@@ -1,7 +1,7 @@
 """Measure with the local MLX stand-ins, then read the result from a bare remote."""
 from contextlib import redirect_stdout, redirect_stderr
 from datetime import datetime, timedelta
-import io, json, os, shlex, shutil, subprocess as sp, sys, time, unittest
+import io, json, os, shlex, shutil, subprocess as sp, sys, tempfile, time, unittest
 from pathlib import Path
 from unittest.mock import patch
 
@@ -26,6 +26,52 @@ class Rules(unittest.TestCase):
         self.assertEqual(dashboard_post.LOGCAT_FORMS,rules.LOGCAT_FORMS)
         self.assertEqual(dashboard_post.app_forms(),rules.app_forms())
         self.assertEqual(dashboard_post.name_forms("ann"),rules.name_forms("ann"))
+
+class SendTasks(unittest.TestCase):
+    def test_record_must_also_match(self):
+        with tempfile.TemporaryDirectory() as home:
+            row = dict(task="short-chat",passes=[])
+            (Path(home)/"record.json").write_text(json.dumps(row))
+            with self.assertRaisesRegex(night.LocalTask, "short-chat"):
+                list(night.files(Path(home),[],{"devices":{}},["native-benchmark-*"]))
+
+    def test_keep_mixed_sitting_until_next_send(self):
+        ready = []
+        def finish(args, state):
+            self.assertNotIn("--send-task",args)
+            state["ready"] = ready
+            return 0
+        def local(*args, **kw):
+            if args[0]=="version": return "git version 2.40"
+            return "tree" if args[0]=="write-tree" else ""
+        with tempfile.TemporaryDirectory() as home, patch.object(night,"busy",return_value=None), \
+                patch.object(night,"wait",return_value=True), patch.object(week,"main",finish), \
+                patch.object(night,"upstream",return_value=("origin","ref","track")), \
+                patch.object(night,"fetch",return_value="tip"), patch.object(night,"advance",return_value="Using tip"), \
+                patch.object(night,"checks",return_value=[]), patch.object(night,"git",side_effect=local), \
+                patch("other_repository.guard",return_value=None), redirect_stdout(io.StringIO()) as out:
+            before = Path.cwd()
+            os.chdir(home)
+            try:
+                for tag, tasks in [("1",["native-benchmark-20x128"]), ("2",["native-benchmark-20x128","short-chat"])]:
+                    folder = Path("group-"+tag)
+                    folder.mkdir()
+                    ready.append((folder,dict(id=tag,wanted=dict(machine="desk"),cause=dict(runtime="cpu",new=tag))))
+                    plan = dict(machine="desk",week=tag,made="2026-12-01",lines=dict(machine={}),
+                                rows=[dict(asked=dict(task=t)) for t in tasks])
+                    (folder/"plan.json").write_text(json.dumps(plan))
+                    (folder/"events.jsonl").write_text('{"what":"closed"}\n')
+                    (folder/"record.json").write_text(json.dumps(dict(task=tasks[0],passes=[])))
+                send = ["--until","17:00","--send"]
+                self.assertEqual(0,night.main([*send,"--send-task","long-context-*","native-benchmark-*"]),out.getvalue())
+                sent = Path("mine/sent.txt")
+                self.assertEqual(["group-1"],sent.read_text().splitlines())
+                self.assertRegex(next(Path("mine/logs").glob("*.log")).read_text(),r"group-2 .*short-chat .*--send-task")
+                self.assertEqual(0,night.main(send),out.getvalue())
+                self.assertEqual(["group-1","group-2"],sent.read_text().splitlines())
+            finally:
+                os.chdir(before)
+
 
 class Nights(unittest.TestCase):
     def setUp(self):

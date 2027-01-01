@@ -152,9 +152,48 @@ class Programs(unittest.TestCase):
             (self.root / name).write_text(text, encoding="utf-8")
         (self.root / "llama-server").chmod(0o755)
 
-    def ask(self, name, settings=TOLD, processor="cpu", replies=3, code=0, platform="mac-arm64", **how):
+    def test_mac_reply_commands(self):
+        import io, run
+        from contextlib import redirect_stdout
+        from unittest.mock import Mock
+        host = "mac-arm64"
+        for path in (HERE/"lists/runtimes").glob("*.json"):
+            entry = json.loads(path.read_bytes())
+            if host not in entry["programs"]: continue
+            engine = engines.on(entry, host)
+            if "replies" not in engine: continue
+            name, cpu = engine["id"], next(iter(engine["processors"]))
+            for task in ["short"] + (["native"] if "native" in engine else []):
+                with self.subTest(name=name,task=task):
+                    lines = dict(runtimes={name:entry}, files={"file":{"from":"model"}}, machine={},
+                                 tasks={task:dict(family=task,text="ask",prompt_tokens=20)})
+                    q = dict(runtime=name, processor=cpu, release=None, model="model", file="file", file_mark=None,
+                             settings={}, replies=3, task=task)
+                    def command(**more):
+                        doc = dict(platform=host,lines=lines,**more)
+                        with redirect_stdout(io.StringIO()) as out:
+                            run.launch(Mock(),doc,q,None,self.root/"prompt",run.preview(),None,None)
+                        return json.loads(out.getvalue())
+                    usual = command()
+                    if name=="litert-lm":
+                        kept = command(keep_litert=True)
+                        self.assertEqual(kept.count("--cache-dir"),1)
+                        self.assertNotIn(":nocache",kept)
+                    self.assertNotIn("--rest",usual)
+                    delayed = command(reply_wait=.2)
+                    if task=="native":
+                        self.assertEqual(delayed,usual)
+                        continue
+                    at = delayed.index("--rest")
+                    self.assertEqual(delayed[at+1],"0.2")
+                    self.assertEqual(delayed[:at]+delayed[at+2:],usual)
+                    q["replies"] = 1
+                    self.assertEqual(command(),command(reply_wait=.2))
+
+    def ask(self, name, settings=TOLD, processor="cpu", replies=3, code=0, platform="mac-arm64", extra=(), **how):
         """The replies as the runner reads them, and what the engine was told."""
         entry = engines.on(json.loads((HERE / "lists/runtimes" / (name + ".json")).read_text(encoding="utf-8")), platform)
+        entry["run"].extend(extra)
         self.told = self.root / "told.json"
         program = self.root / "llama-server" if name == "llama.cpp" else sys.executable
         argv, around = engines.command(entry, self.root, dict(file="a model", prompt_file=self.root / "question.txt", tokens=32, program=program, replies=replies,
@@ -319,6 +358,33 @@ if [ "$method" = POST ]; then echo reply >>events; echo '{"cache_n":0,"tokens":1
     def clock(self, first, last, end):
         self.assertEqual([dict(first_text_ms=first, last_text_ms=last, texts=4, end_ms=end)] * 3,
                          [{k: round(v, 3) for k, v in clock.items()} for clock in self.outside])
+
+    def test_wait_outside_clocks(self):
+        for name, module, cpu, clock in [("litert-lm","litert_lm","cpu",(460,490,490)), ("mlx","mlx_lm","gpu",(470,500,500))]:
+            with (self.root / (module + ".py")).open("a") as file:
+                file.write("def rest(seconds):\n    said.setdefault('waits', []).append(seconds)\n    passes(seconds)\ntime.sleep = rest\n")
+            cache = ["--cache-dir","kept"] if name=="litert-lm" else []
+            told = self.ask(name, processor=cpu, extra=["--rest","0.2",*cache])
+            self.assertEqual(told["waits"], [.2,.2])
+            if cache: self.assertEqual(told["cache"],"kept")
+            self.clock(*clock)
+            for values, _, _, _ in self.parts:
+                self.assertAlmostEqual(values["ttft_ms"],460.)
+                self.assertAlmostEqual(values["decode_tps"],100.)
+
+    def test_ort_wait(self):
+        from programs import ortgenai_replies as wrapper
+        from unittest.mock import patch, Mock
+        og, events = Mock(), []
+        og.Model.return_value.device_type = "CPU"
+        (self.root / "genai_config.json").write_text('{"model":{"eos_token_id":5}}')
+        argv = ["ask",str(self.root),"--provider","cpu","--prompt-file",str(self.root/"question.txt"),
+                "--tokens","20","--replies","3","--rest","0.2"]
+        with patch.dict(sys.modules,onnxruntime_genai=og), patch.object(sys,"argv",argv), patch.dict(os.environ), \
+                patch.object(wrapper,"reply",side_effect=lambda *a:events.append("reply")), patch.object(wrapper,"say"), \
+                patch.object(wrapper.time,"sleep",events.append), patch.object(sys,"stderr",Mock()):
+            wrapper.main()
+        self.assertEqual(events, ["reply",.2,"reply",.2,"reply"])
 
     def test_litert_lm(self):
         """Its numbers are those up to the first token and behind it, whatever its own clocks leave to the reply."""

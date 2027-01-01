@@ -6,7 +6,7 @@ from next import read_lists
 
 KEYS = dict(words="text", answers="mark", sets="set", releases="runtime release", packages="runtime release", usuals="fact runtime machine",
             reasons="machine processor runtime model", widths="machine processor measure task",
-            allowances="fact runtime machine processor measure", short_names="runtime release")
+            allowances="fact runtime machine processor measure", short_names="runtime release", platforms="machine setting")
 encode = json.JSONEncoder(sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode
 
 def unique(items):

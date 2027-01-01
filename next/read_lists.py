@@ -32,6 +32,7 @@ _BY_ID = ("id", {})
 _LISTS = {
     **dict.fromkeys("models tasks machines processors measures views asides".split(), ("id", {"label": str})),
     "nights": ("id", {"machine": (str, list), "when": dict, "days": (int,)}),
+    "platforms": ("machine setting", {"value": object}),
     "files": ("id", {"model": str, "kind": str, "from": str}),
     "runtimes": ("id", {"label": str, "kinds": list}),
     "facts": ("id", {"label": str, "apart": bool}),
@@ -122,6 +123,12 @@ def machine_id(lists, name):
     machines = lists.get("machines", {})
     if name in machines: return name
     return next((k for k, m in machines.items() if name in m.get("also", [])), name)
+
+def platform_settings(lists, machine, kind):
+    """A machine can override any one of the defaults for its kind."""
+    rows = (lists or {}).get("platforms", {})
+    if isinstance(rows, dict): rows = rows.values()
+    return {r["setting"]: r["value"] for place in (f"kind:{kind}", machine) for r in rows if r["machine"] == place}
 
 
 def made_elsewhere(file, machine, kind, processor, runtime=None):
@@ -331,6 +338,19 @@ def told_about_thinking(model, runtime, column=None):
 
 def _check(name, row, needed):
     _fields(row, needed, name)
+    if name == "platforms":
+        setting, value = row["setting"], row["value"]
+        if row["machine"].startswith("kind:") and row["machine"][5:] not in MACHINES:
+            raise ValueError("Give a machine id or a kind such as kind:Mac.")
+        if setting == "reply_wait":
+            if type(value) not in (int, float) or not 0 <= value <= 86400:
+                raise ValueError("Give reply_wait in seconds from 0 to 86400.")
+        elif setting == "first_text":
+            if not _names(value): raise ValueError("Give first_text a list of task names or patterns.")
+        elif setting == "keep_litert":
+            if type(value) is not bool: raise ValueError("Give keep_litert true or false.")
+        else:
+            raise ValueError("Use reply_wait, first_text or keep_litert.")
     if name == "nights":
         if extra := row.keys() - _KNOWN[name]:
             raise ValueError(f"unknown field {min(extra)!r}.")

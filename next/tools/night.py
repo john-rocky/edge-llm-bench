@@ -2,6 +2,7 @@
 import argparse, getpass, io, json, os, platform, re, shlex, subprocess as sp, sys, tempfile
 from contextlib import redirect_stdout, redirect_stderr, suppress
 from datetime import datetime, timedelta
+from fnmatch import fnmatchcase
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -102,7 +103,10 @@ def checks(machines):
     return [("home folder or serial number",page),("network address",NETWORK),("private text",PRIVATE),("private address or .local name",OTHER_PRIVATE),
             *rules.SECRET_RES,*(("private name or device id",rx) for rx,_ in forms)]
 
-def files(folder,patterns,tables):
+class LocalTask(Exception):
+    """The whole sitting stays local if any task falls outside --send-task."""
+
+def files(folder,patterns,tables,send_tasks=()):
     from next.tools import rules
     from next import read
     for p in sorted(folder.iterdir()):
@@ -112,7 +116,7 @@ def files(folder,patterns,tables):
             raise ValueError(f"{p.name} is a link, Git file, model or trace")
         if any(rx.search(p.name) for _,rx in patterns): raise ValueError("private file name")
         if p.is_dir():
-            yield from files(p,patterns,tables)
+            yield from files(p,patterns,tables,send_tasks)
             continue
         if not p.is_file() or p.stat().st_nlink!=1 or p.stat().st_size>rules.BIG_FILE_BYTES:
             raise ValueError(f"{p.name} is large or not a plain file")
@@ -137,11 +141,17 @@ def files(folder,patterns,tables):
             alone = dict(session={"system_builds":()},way=row.get("way"))
             if not read.public_names(row,{},row.get("settings",{}),tables,**alone) or "passes" in row and not read.publishable(row,{}):
                 raise ValueError(f"{p.name} has private fields or a test system")
+            if send_tasks:
+                tasks = [r["asked"]["task"] for r in row["rows"]] if low=="plan.json" else []
+                if "passes" in row: tasks.append(row["task"])
+                for task in tasks:
+                    if not any(fnmatchcase(task,pat) for pat in send_tasks):
+                        raise LocalTask(task)
         yield p,data
 
-def snapshot(folder,order,patterns,tables,index):
+def snapshot(folder,order,patterns,tables,index,send_tasks=()):
     if folder.is_symlink(): raise ValueError("linked sitting")
-    items = {p.relative_to(folder).as_posix():data for p,data in files(folder,patterns,tables)}
+    items = {p.relative_to(folder).as_posix():data for p,data in files(folder,patterns,tables,send_tasks)}
     doc,c = json.loads(items["plan.json"]),order["cause"]
     machine = doc["machine"]
     if doc["week"]!=order["id"] or machine!=order["wanted"]["machine"]: raise ValueError("wrong order")
@@ -158,7 +168,7 @@ def snapshot(folder,order,patterns,tables,index):
     git("update-index","-z","--index-info",index=index,data=entries.encode())
     return base,git("write-tree",index=index)
 
-def publish(ready,branch,tip,hold):
+def publish(ready,branch,tip,hold,send_tasks=(),log=print):
     import other_repository, read_lists
     from next.read.tables import index as tables_of
     patterns,tables = checks({o["wanted"]["machine"] for _,o in ready}),tables_of(read_lists.read())
@@ -169,7 +179,9 @@ def publish(ready,branch,tip,hold):
         before = book.read_text(encoding="utf-8").split("\n") if book.exists() else []
         for folder,order in sorted(ready):
             try:
-                batch[snapshot(folder,order,patterns,tables,index)] = folder.name
+                batch[snapshot(folder,order,patterns,tables,index,send_tasks)] = folder.name
+            except LocalTask as task:
+                if folder.name not in before: log(f"{folder.name} kept here. Task {task} does not match --send-task.")
             except (ValueError,OSError,KeyError,TypeError,AttributeError) as exc: hold(f"{folder.name} held. Check {exc}")
         if not batch: return []
         for attempt in range(5):
@@ -220,6 +232,8 @@ def options(argv,clock=False):
     parser.add_argument("--wait-with",metavar="COMMAND")
     parser.add_argument("--set",action="append",default=[],metavar="NAME=VALUE",help="an environment variable of this night")
     parser.add_argument("--send",action="store_true",help="publish finished sittings")
+    parser.add_argument("--send-task",action="extend",nargs="+",default=[],metavar="PATTERN",
+                        help="with --send, publish only sittings where every task matches a listed shell pattern")
     parser.add_argument("--make-room-on-iphone",action="store_true",help="let the app remove old model files when space is short")
     a,args = parser.parse_known_args([x for x in (sys.argv[1:] if argv is None else argv) if x!="--"])
     for t in (a.until,a.at or "00:00"):
@@ -281,7 +295,7 @@ def main(argv=None):
                 if night["ready"]:
                     if not a.send: notes.append("Local only. Use --send to publish")
                     elif not branch: hold("Set an upstream before sending")
-                    else: sent = publish(night["ready"],branch,tip,hold)
+                    else: sent = publish(night["ready"],branch,tip,hold,a.send_task,lambda text: print(text,file=out))
             else: notes.append("Time ran out. Try again tomorrow")
         except (OSError,ValueError,sp.TimeoutExpired) as exc: hold(str(exc)+". Retry tomorrow")
         def list_of(xs): return ", ".join(xs) or "none"

@@ -2,7 +2,8 @@
 import json, math, re
 from copy import deepcopy
 from datetime import datetime, timedelta
-from .elapsed import current_total, finish_totals
+from fnmatch import fnmatchcase
+from .elapsed import clock_count, current_total, finish_totals
 from .fields import UNUSABLE, SHORT_REPLY
 from .identity import quantization
 from .tables import say_made_for, read_lists
@@ -141,12 +142,48 @@ def enrich(a, lists, files):
                 a['notes'].append(f"The record says {c['bits']} bit. The file list says {bits} bit.")
             c['bits'], known['bits'] = str(bits), 'list'
 
-def split(a):
+def use_first_text(a, lists):
+    task = a.get('task')
+    if not (lists or {}).get('platforms') or not isinstance(task, str) or task.startswith('native-benchmark-'):
+        return False
+    machine = a.get('machine')
+    device = lists.get('devices', {}).get(machine, {})
+    kind = device.get('kind') or a['kind']
+    kind = {'macOS':'Mac', 'iOS':'iPhone'}.get(kind, kind)
+    options = read_lists.platform_settings(lists, device.get('id', machine), kind)
+    return (any(fnmatchcase(task, pattern) for pattern in options.get('first_text', ()))
+            and not any(t.get('id') == task and t.get('family') == 'native' for t in rows(lists, 'tasks')))
+
+
+def first_text(p, outside):
+    """Replace both prompt readings together. A timed reading also supplies the release comparisons."""
+    vals = p['values']
+    for key in ('prefill_tps', 'ttft_ms'):
+        vals.pop(key, None)
+        p[UNUSABLE].pop(key, None)
+    ms, tokens = outside.get('first_text_ms'), clock_count(p.get('prompt_tokens'))
+    if not number(ms) or ms <= 0:
+        return 'no time to the first text (outside.first_text_ms)'
+    # The decode clock starts at the first token. Adding it to the first text time would count some steps twice.
+    if not p.get('_total'): p['total_unavailable'] = True
+    vals['ttft_ms'] = dict(v=ms, how='timed')
+    if type(tokens) is not int or tokens <= 0:
+        return 'no prompt token count for the speed to the first text'
+    speed = tokens / ms * 1000
+    if not number(speed) or speed <= 0:
+        return 'no usable prompt speed to the first text'
+    vals['prefill_tps'] = dict(v=speed, how='timed')
+
+
+def split(a, use_text=False):
     ps, c = a['passes'], a['conditions']
     for i,p in enumerate(ps):
         outside = mapping(p.get('outside')).copy()
         extract(p, PASS, a['details'], f'passes.{i}.')
         measures(p, a, outside, defer=True)
+        # Keep the total and the reply speed on their original clocks.
+        if use_text and (why := first_text(p, outside)):
+            a['notes'].append(f"Pass {p.get('n') or i+1} has {why}.")
         if not isinstance(p.get('counts'), bool): p.pop('_total', None)       # a time is added up only for a pass that says whether it counts
     for p in ps:
         p.setdefault('n')
@@ -261,7 +298,7 @@ def converted(prepared, times, kinds, lists):
             elif missing: a['broken'] = a['broken'] or 'The record does not say its '+missing
             if not isinstance(a.get('passes'),list): a['passes'] = []
             whole_native(a, lists)
-            made = list(split(a))
+            made = list(split(a, use_first_text(a, lists)))
             # The full reader validates the launches once more before adding their totals.
             if not full_reader:
                 finish_totals(made)

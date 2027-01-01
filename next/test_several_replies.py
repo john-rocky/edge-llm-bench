@@ -71,6 +71,66 @@ class Several(unittest.TestCase):
         record, = self.records()
         return record, record["passes"]
 
+    def test_platform_defaults(self):
+        path = self.root / "platforms.jsonl"
+        def line(place, key, value):
+            return json.dumps(dict(machine=place, setting=key, value=value)) + "\n"
+        path.write_text(line("kind:Mac","reply_wait",.2) + line("kind:Mac","keep_litert",True)
+                        + line("kind:Mac","first_text",["short-chat*"]) + line("desk","reply_wait",0))
+        book = self.read_folder(self.root)
+        self.assertFalse(book.faults or book.notes)
+        options = dict(keep_litert=True, first_text=["short-chat*"], reply_wait=.2)
+        self.assertEqual(options, run.read_lists.platform_settings(book, "one", "Mac"))
+        self.assertEqual({}, run.read_lists.platform_settings(book, "two", "Linux"))
+        self.assertEqual(dict(options, reply_wait=0), run.read_lists.platform_settings(book, "desk", "Mac"))
+        for key, bad in (("reply_wait",-1), ("reply_wait",True), ("reply_wait",86401),
+                         ("keep_litert","false"), ("first_text","*"), ("first_text",[None])):
+            path.write_text(line("kind:Mac",key,bad))
+            self.assertTrue(self.read_folder(self.root).faults)
+
+    def test_wait_does_not_change_the_row(self):
+        self.book["machines"] = dict(desk=dict(id="desk",kind="Mac"))
+        self.book["facts"]["rest"] = dict(apart=False)
+        self.engine["settings"]["rest"] = ["--rest", "{value}"]
+        with patch.object(run,"now",return_value="2026-04-04T12:00:00+00:00"):
+            off = self.plan_only()
+            self.book["platforms"] = [dict(machine="kind:Mac",setting="first_text",value=["chat"]),
+                                      dict(machine="kind:Linux",setting="reply_wait",value=.2),
+                                      dict(machine="kind:Mac",setting="keep_litert",value=False)]
+            self.assertEqual(off, self.plan_only())
+            self.book["platforms"][1]["machine"] = "kind:Mac"
+            self.assertEqual(json.loads(self.plan_only()), dict(json.loads(off),reply_wait=.2))
+        data = Path(__file__).with_name("testdata") / "several-replies/in"
+        self.engine["reads"] = test_run.load(data/"entry.json")["reads"]
+        out = (data/"out.txt").read_bytes()
+        done = places.Done(0, out, (data/"err.txt").read_bytes(), 0, [(len(out),.5)], 10, False, None)
+        with patch.object(places.Here, "start", return_value=done) as start:
+            new, _ = self.one("--limit","10")
+            self.assertEqual(start.call_args.args[3], 10.8)
+            self.assertEqual(new["reply_wait"], .2)
+            self.assertEqual(new["settings"]["rest"], 0)
+            self.assertEqual(new["command"][new["command"].index("--rest")+1], "0.2")
+            self.assertEqual(run.plan.owed(json.loads(off), [self.folder()])["g1"]["state"], "done")
+            both, _ = self.one("--fact","rest=1")
+            self.assertEqual(both["settings"]["rest"], 1)
+            self.assertEqual(both["command"][both["command"].index("--rest")+1], "1.2")
+            start.return_value = done._replace(ended=.7)
+            broken, _ = self.one(code=1)
+            self.assertIn("rest 0.8 seconds",broken["broken"])
+            start.return_value = done
+            for settings in (dict(rest={"1": ["--pause"]}), {}):
+                self.engine["settings"] = settings
+                unsupported, _ = self.one()
+                self.assertIn("cannot wait 0.2 seconds", " ".join(unsupported["notes"]))
+                self.assertEqual(unsupported["reply_wait"],0)
+                self.assertNotIn("--rest", unsupported["command"])
+            del self.book["platforms"]
+            old, _ = self.one()
+            self.assertNotIn("reply_wait", old)
+            self.assertNotIn("--rest", old["command"])
+            for key in ("conditions", "settings", "way", "passes", "notes"):
+                self.assertEqual(old[key], new[key])
+
     def test_a_rest_that_was_not_kept(self):
         """A launch that ends before the rests alone are over shows that the program did not keep them."""
         self.book["facts"]["rest"] = dict(apart=False)

@@ -1,7 +1,7 @@
 // Ask a model several times in one start of MLX Swift, or let it read and write given numbers of tokens.
 //
-//     replies FOLDER --prompt-file FILE --tokens N [--replies N] [--thinking true|false]
-//     replies FOLDER --prompt-tokens N --tokens N [--replies N]
+//     replies FOLDER --prompt-file FILE --tokens N [--replies N] [--thinking true|false] [--rest SECONDS]
+//     replies FOLDER --prompt-tokens N --tokens N [--replies N] [--rest SECONDS]
 //
 // Each reply starts with "<<< reply N >>>" and ends with one line of JSON.
 // Chat uses the model's template, a fresh cache and greedy decoding.
@@ -158,7 +158,7 @@ func main() async throws {
     guard let path = words.first, !path.hasPrefix("--") else { throw Wrong(description: "Give the folder of a model first.") }
     words.removeFirst()
     while let name = words.first {
-        guard ["--prompt-file", "--prompt-tokens", "--tokens", "--replies", "--thinking"].contains(name), words.count > 1 else {
+        guard ["--prompt-file", "--prompt-tokens", "--tokens", "--replies", "--thinking", "--rest"].contains(name), words.count > 1 else {
             throw Wrong(description: "\(name) is not known, or has no value.")
         }
         given[name] = words[1]
@@ -169,6 +169,9 @@ func main() async throws {
         return value
     }
     let tokens = try number("--tokens", 128), replies = try number("--replies", 1)
+    guard let rest = Double(given["--rest"] ?? "0"), rest.isFinite, rest >= 0 else {
+        throw Wrong(description: "Give --rest a nonnegative number of seconds.")
+    }
     guard (given["--prompt-file"] == nil) != (given["--prompt-tokens"] == nil) else {
         throw Wrong(description: "Give either --prompt-file or --prompt-tokens.")
     }
@@ -184,6 +187,7 @@ func main() async throws {
     // The thoughts of a model are a part of its reply here, as in every other engine.
     await container.update { $0.configuration.reasoningConfig = nil }
     for n in 1...replies {
+        if n > 1 && rest > 0 { try await Task.sleep(for: .seconds(rest)) }
         say("<<< reply \(n) >>>\n")
         if let question { try await ask(container, question, tokens: tokens, thinking: thinking) } else {
             try await lengths(container, folder, prompt: prompt, tokens: tokens)

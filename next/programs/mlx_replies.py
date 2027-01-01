@@ -1,7 +1,7 @@
 """Ask a model several times in one start of mlx-lm and print each reply as it comes.
 
     python3 mlx_replies.py FOLDER --prompt-file FILE --tokens N --replies N [--max-kv-size N] [--kv-bits N] [--draft-model FOLDER]
-                           [--thinking true|false]
+                           [--thinking true|false] [--rest SECONDS]
 
 The Python is the one that the package lives in. Every reply stands behind a line "<<< reply N >>>", and one line of JSON behind it
 holds what mlx-lm says of it: prompt_tokens, reply_tokens, prefill_tps, decode_tps, and ttft_ms, from the question to the first token.
@@ -29,6 +29,7 @@ def main():
     parser.add_argument("--prompt-file", required=True)
     parser.add_argument("--tokens", type=int, default=128)
     parser.add_argument("--replies", type=int, default=1)
+    parser.add_argument("--rest", type=float, default=0)
     parser.add_argument("--max-kv-size", type=int, help="tokens to keep room for")
     parser.add_argument("--kv-bits", type=int)
     parser.add_argument("--draft-model")
@@ -42,6 +43,7 @@ def main():
     if a.draft_model:
         options["draft_model"] = load(a.draft_model)[0]
     for n in range(1, a.replies + 1):
+        if n > 1 and a.rest: time.sleep(a.rest)
         say(f"<<< reply {n} >>>\n")
         texts = pieces = 0
         asked, first = time.perf_counter(), None

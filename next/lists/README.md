@@ -230,6 +230,9 @@ between the two. `"public":false` keeps a machine off the page until you take it
 
 ## Nightly rows
 
+With `next/tools/night.py --until 06:00 --send --send-task 'native-benchmark-*'`, every task in a finished sitting must match the pattern.
+Give several names or quoted shell patterns to allow any of them. The log names each sitting kept here and the task that excluded it, and a later `--send` without the filter can send it.
+
 Each line of `nights.jsonl` needs an `id`, a `machine` (a name or `kind:Mac`, for example), a positive whole number of `days` and a `when` naming `model`, `processor`, `task` and `bits`.
 Use a name or list for each. The launch defaults below describe the optional `set` and other conditions.
 Without `runtime`, all runtimes that fit are measured. Overlapping rules share a sitting and take the shorter interval.
@@ -271,6 +274,29 @@ A processor's own `environment` overrides the program's values before these choi
 The plan and record keep the chosen settings, including prefixes as text and variables by name.
 Constant program and processor variables stay out. A path such as `{folder}/lib` expands only at launch.
 Runs from a saved plan use its settings even if the rules have changed.
+
+## Platform defaults
+
+Add any of these lines to `mine/lists/platforms.jsonl` or to the shared `next/lists/platforms.jsonl`. The shared list turns the first and the third on for a Mac.
+Use a machine id in place of `kind:Mac` to override one setting for one machine.
+
+`{"machine":"kind:Mac","setting":"reply_wait","value":0.2}`
+
+Wait this many seconds in addition to any engine `rest` between replies in one launch, outside the reply clocks. The tasks of a fixed length never wait.
+The plan and record keep `reply_wait` separate from `rest`, so changing it leaves rows and trials together.
+If a program cannot wait, the record says so in its notes.
+
+`{"machine":"kind:Mac","setting":"first_text","value":["short-chat*","long-context*","endurance-chat-*","chat"]}`
+
+For tasks matching these shell patterns, the reader uses the time to the first visible text for `ttft_ms` and divides the prompt token count by that time in seconds for `prefill_tps`.
+If a pass lacks that time, the reader omits both numbers and says why.
+Fixed-length tasks and reply speeds keep their original clocks.
+
+`{"machine":"kind:Mac","setting":"keep_litert","value":true}`
+
+LiteRT-LM's Python program keeps the files that it builds for a model on disk until the sitting ends, in a folder for each task and way to run.
+One start for a single token fills the folder and does not count. The record says under `kept_files` whether its own start only read them.
+A start that still wrote some is left out, and the next one takes its place. If that one wrote too, the engine builds them every time: it counts, and `kept_files` is `made`. Without any files it is `none`.
 
 ## Tasks
 

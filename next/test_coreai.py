@@ -71,6 +71,7 @@ class CoreAI(unittest.TestCase):
             if line["runtime"] == ENGINE: del line["Package.resolved"]
         (self.lists / "packages.jsonl").write_text("".join(json.dumps(line) + "\n" for line in lines))
         self.book = self.read(self.lists)
+        self.book["platforms"] = {}      # the stand-in for the program does not wait
         self.entry = self.book["runtimes"][ENGINE]
         self.pair = self.book["packages"][ENGINE, TAG]
         self.compiles = []

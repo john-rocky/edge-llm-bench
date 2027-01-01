@@ -116,6 +116,7 @@ def run(folder, args):
     with args.prompt_file.open(encoding="utf-8", newline="") as prompt:
         messages = json.dumps([{"role": "user", "content": prompt.read()}])
     for n in range(1, args.replies + 1):
+        if n > 1 and args.rest: time.sleep(args.rest)
         say(f"<<< reply {n} >>>\n")
         reply(og, model, tokenizer, messages, eos if isinstance(eos, list) else [eos], args.context, args.tokens)
 
@@ -128,6 +129,7 @@ def main():
     parser.add_argument("--context", type=int, default=2048)
     parser.add_argument("--tokens", type=int, required=True)
     parser.add_argument("--replies", type=int, default=1)
+    parser.add_argument("--rest", type=float, default=0)
     args = parser.parse_args()
     with local_weights(args.folder) as folder:
         run(folder, args)

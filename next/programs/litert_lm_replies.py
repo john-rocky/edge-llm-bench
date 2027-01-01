@@ -1,15 +1,15 @@
 """Ask a model several times in one start of LiteRT-LM's Python package and print each reply as it comes.
 
     python3 litert_lm_replies.py FILE --prompt-file FILE --tokens N --replies N [--backend cpu|gpu] [--threads N] [--context N]
-                                 [--draft on|off] [--thinking true|false]
+                                 [--draft on|off] [--thinking true|false] [--rest SECONDS] [--cache-dir FOLDER]
 
 The Python is the one that the package lives in. Every reply stands behind a line "<<< reply N >>>", and one line of JSON behind it
 holds what the engine says of it: prompt_tokens, reply_tokens, prefill_tps, decode_tps, and first_s and ended_s, the seconds from the
 question to the first token and to the end of the reply. Outside the engine we time the first and last text and the end of the stream.
 The engine's log goes to standard error.
 
-No question finds anything of an earlier one: each is the first message of a new conversation, and nothing is kept on the disk
-(cache_dir ":nocache"). The question goes through the chat template of the file, and the sampler is the file's own."""
+Each question starts a new conversation. The engine can keep its files on disk when given a cache folder.
+The question goes through the chat template of the file, and the sampler is the file's own."""
 import argparse
 import ctypes
 import json
@@ -51,6 +51,7 @@ def benchmark(a, backend, draft, question):
         engine._get_or_create_engine()       # Entering a Benchmark leaves the model unloaded.
         opened = time.perf_counter()
         for n in range(1, a.replies + 1):
+            if n > 1 and a.rest: time.sleep(a.rest)
             say(f"<<< reply {n} >>>\n")
             asked = time.perf_counter()
             info = engine.run()
@@ -70,6 +71,7 @@ def main():
     parser.add_argument("--cache-dir")
     parser.add_argument("--tokens", type=int, default=128)
     parser.add_argument("--replies", type=int, default=1)
+    parser.add_argument("--rest", type=float, default=0)
     parser.add_argument("--backend", choices=("cpu", "gpu"), default="cpu")
     parser.add_argument("--threads", type=int)
     parser.add_argument("--context", type=int, help="tokens to keep room for")
@@ -90,11 +92,12 @@ def main():
         draft = {"enable_speculative_decoding": a.draft == "on"}
     if a.prompt_tokens:
         return benchmark(a, backend, draft, question)
-    engine = litert_lm.Engine(a.file, backend=backend, max_num_tokens=a.context, cache_dir=":nocache", enable_benchmark=True, **draft)
+    engine = litert_lm.Engine(a.file, backend=backend, max_num_tokens=a.context, cache_dir=a.cache_dir or ":nocache", enable_benchmark=True, **draft)
     loaded = time.perf_counter()
     thinking = None if a.thinking is None else litert_lm.ThinkingConfig(enable_thinking=a.thinking == "true")
     with engine:
         for n in range(1, a.replies + 1):
+            if n > 1 and a.rest: time.sleep(a.rest)
             say(f"<<< reply {n} >>>\n")
             with engine.create_conversation(max_output_tokens=a.tokens, thinking_config=thinking) as conversation:
                 stream = getattr(conversation, "send_message_stream", None) or conversation.send_message_async      # its name until 0.20

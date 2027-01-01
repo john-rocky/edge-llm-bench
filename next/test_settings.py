@@ -62,6 +62,8 @@ class Settings(unittest.TestCase):
         else:
             path.write_bytes(b"1" * 64)
         file = {k: v for k, v in file.items() if k not in ("mark", "bytes", "revision", "made_for", "first_on")}
+        # The stand-in cannot fill a folder of kept files.
+        book["platforms"] = {k: r for k, r in book["platforms"].items() if r["setting"] != "keep_litert"}
         file["from"] = str(path)
         path.with_name("tokenizer.json").write_text("{}", encoding="utf-8")
         if "with" in file:

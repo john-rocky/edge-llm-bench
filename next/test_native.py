@@ -241,9 +241,10 @@ class LiteRT(unittest.TestCase):
             self.book["files"][key] = dict(id=key,kind="litertlm",model="qwen3-0.6b",facts=dict(bits="4"),**{"from":str(path)})
             self.book._locations["files",key] = "files.jsonl:1"
 
-    def run_cpu(self, start, *args, android=False, code=0):
-        host = Mock(platform="android-arm64" if android else "windows-x64")
-        host.facts.return_value = dict(machine="test",cores=4,system="Android 15" if android else "Windows 11")
+    def run_cpu(self, start, *args, android=False, code=0, platform="windows-x64", task="native-benchmark-1024x256", tag="0.21.0"):
+        host = Mock(platform="android-arm64" if android else platform)
+        system = "macOS 27" if platform=="mac-arm64" else "Windows 11"
+        host.facts.return_value = dict(machine="test",cores=4,system="Android 15" if android else system)
         host.state.return_value = {}
         host.put.side_effect = lambda path: path
         host.apart.side_effect = lambda path, program, prepares: path
@@ -252,11 +253,11 @@ class LiteRT(unittest.TestCase):
         with patch.dict(os.environ,BENCH_CACHE=str(self.home/"cache")), \
                 patch.object(run,"Here",return_value=host), patch("iphone.phone",return_value=host), \
                 patch.object(places,"LOCKS",self.home/"locks"), patch.object(run.read_lists,"read",return_value=self.book), \
-                patch.object(run,"versions",return_value={"v0.21.0" if android else "0.21.0":None}), \
+                patch.object(run,"versions",return_value={"v0.21.0" if android else tag:None}), \
                 patch.multiple(run.releases,needed=lambda *a:{},fetch=lambda *a:self.home,mark=lambda *a:"sha256:"+"b"*64,
                                program_of=lambda *a:self.home/("litert_lm_advanced_main" if android else "python")), \
                 contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
-            status = run.main(["--into",str(root),"--runtime","litert-lm","--task","native-benchmark-1024x256",
+            status = run.main(["--into",str(root),"--runtime","litert-lm","--task",task,
                                "--processor","cpu","--launches","1","--replies","2","--rest","0","--wait","0",
                                *(["--on","fake"] if android else []),*args])
         self.assertEqual(code,status,err.getvalue())
@@ -283,6 +284,109 @@ class LiteRT(unittest.TestCase):
             with self.subTest(self.fault):
                 record, = self.run_cpu(self.package,"--file","one",code=int(bool(self.fault)))
                 self.assertEqual([not self.fault]*2,[p["counts"] for p in record["passes"]])
+
+    def test_kept_files(self):
+        starts = []
+        def start(argv):
+            cache = Path(argv[argv.index("--cache-dir")+1]) if "--cache-dir" in argv else None
+            prepare = argv[argv.index("--tokens")+1] == "1"
+            starts.append((cache, prepare))
+            if prepare:
+                self.assertNotIn("--rest", argv)
+                self.assertTrue(cache.is_dir())
+                (cache/"weights").write_bytes(b"prepared")
+                return done(b"", CPU)
+            if cache: self.assertTrue((cache/"weights").exists())
+            info = dict(prompt_tokens=20, reply_tokens=20, prefill_tps=1000, decode_tps=25, first_s=.04, ended_s=.8)
+            out = "".join(f"<<< reply {i} >>>\nA phone can answer offline because the model runs on its own chip.\n{json.dumps(info)}\n" for i in (1,2)).encode()
+            return done(out, CPU)._replace(pieces=[(len(out),1)])
+        def ask(*args, **kw):
+            starts.clear()
+            return self.run_cpu(start,"--file","one",*args,platform="mac-arm64",task="short-chat",**kw)
+        with patch.object(run,"now",return_value="2026-04-04T12:00:00+00:00"), \
+                patch.object(run,"TemporaryDirectory",return_value=contextlib.nullcontext(self.home)):
+            shipped, self.book["platforms"] = self.book["platforms"], []
+            old, = ask()
+            before = self.plan
+            (self.home/"results").rename(self.home/"original")
+            for patterns in ([], ["short-chat*"]):
+                self.book["platforms"] = [dict(machine="kind:Mac",setting=k,value=v) for k,v in
+                                          (("keep_litert",False),("reply_wait",0),("first_text",patterns))]
+                self.assertEqual([old],ask())
+                self.assertEqual(before,self.plan)
+                (self.home/"results").rename(self.home/("reader" if patterns else "off"))
+        self.assertEqual(starts, [(None,False)])
+        self.assertNotIn("keep_litert", self.plan)
+        self.assertIn(":nocache", old["way"]["replies"])
+        self.book["platforms"] = [dict(machine="kind:Mac",setting="keep_litert",value=True)]
+        records = ask("--launches","2")
+        folder = starts[0][0]
+        self.assertEqual(starts, [(folder,True),(folder,False),(folder,False)])
+        self.assertEqual(["read","read"],[r["kept_files"] for r in records])
+        self.assertNotIn("kept_files",old)
+        self.assertFalse(folder.exists())      # gone with the set
+        self.assertTrue(self.plan["keep_litert"])
+        for r in records:
+            self.assertNotIn(":nocache",r["way"]["replies"])
+            self.assertNotIn("--rest",r["command"])
+            self.assertEqual(old["passes"],r["passes"])
+            self.assertNotIn(str(self.home),json.dumps(r))
+        self.book["platforms"].append(dict(machine="kind:Mac",setting="reply_wait",value=.2))
+        r, = ask()
+        self.assertEqual(folder.name, starts[-1][0].name)
+        self.assertEqual(r["command"][r["command"].index("--rest")+1],"0.2")
+        # The first start that is measured has to make a file after all, or to write one again. Or every start does.
+        ready, made = start, []
+        for name, most in (("program",1),("weights",1),("weights",9)):
+            made.clear()
+            def start(argv):
+                done = ready(argv)
+                if argv[argv.index("--tokens")+1]!="1" and len(made)<most:
+                    made.append((Path(argv[argv.index("--cache-dir")+1])/name).write_bytes(b"prepared"))
+                return done
+            first, second = sorted(ask("--launches","2"),key=lambda r: r["start"])
+            self.assertEqual([True,False,False,False],[prepare for _,prepare in starts])
+            self.assertEqual(["read" if most==1 else "made"]*2,[first["kept_files"],second["kept_files"]])
+            self.assertEqual([[True,True]]*2,[[p["counts"] for p in r["passes"]] for r in (first,second)])
+            self.assertEqual([True,False],[any("It is left out" in n for n in r["notes"]) for r in (first,second)])
+        def start(argv):
+            weights = Path(argv[argv.index("--cache-dir")+1])/"weights"
+            weights.write_bytes(b"")
+            done = ready(argv)
+            weights.unlink()
+            return done
+        self.assertEqual(["none"],[r["kept_files"] for r in ask()])      # an engine that keeps nothing
+        # A start that was cut: the next one begins with a new folder that a start of its own fills.
+        def start(argv):
+            done = ready(argv)
+            return done._replace(exit=1) if len(starts)==2 else done
+        ask("--launches","2",code=1)
+        self.assertEqual([True,False,True,False],[prepare for _,prepare in starts])
+        self.assertEqual(2,len({path for path,_ in starts}))
+        # The start that takes the place of a left out one is cut. In the new folder the first start builds again, and is left out again.
+        def start(argv):
+            done = ready(argv)
+            if argv[argv.index("--tokens")+1]!="1" and sum(not prepare for _,prepare in starts) in (1,3):
+                (Path(argv[argv.index("--cache-dir")+1])/"program").write_bytes(b"prepared")
+            return done._replace(exit=1) if len(starts)==3 else done
+        waits = iter([["busy"]]*9)
+        with patch.object(run,"wait_for",lambda *_: ({},next(waits)[:])):
+            first, second = sorted(ask("--launches","2",code=1),key=lambda r: r["start"])
+        self.assertEqual([True,False,False,True,False,False],[prepare for _,prepare in starts])
+        self.assertEqual(["made" if first["broken"] is None else "read","read"],["read",second["kept_files"]])
+        self.assertEqual(1,second["notes"].count("busy"))
+        self.assertIsNone(second["broken"])
+        start = ready
+        self.book["platforms"] = shipped
+        ask()
+        self.assertEqual((.2,True),(self.plan["reply_wait"],self.plan["keep_litert"]))
+        ask(tag="0.22.0")
+        self.assertNotEqual(folder.name, starts[-1][0].name)
+        ask("two")
+        self.assertEqual(len({path for path,_ in starts}),2)
+        with patch.dict(os.environ,BENCH_KEEP_FREE="1e12"):
+            self.assertEqual(ask(code=1),[])
+            self.assertFalse(starts)
 
     def test_text_for_one_file(self):
         self.book["files"]["two"]["facts"]["prompt"] = "text"

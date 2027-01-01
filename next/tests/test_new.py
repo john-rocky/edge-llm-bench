@@ -88,6 +88,80 @@ TABLES = {
 
 
 class NewRecords(unittest.TestCase):
+    def test_first_text_by_machine_and_task(self):
+        data = record(kind='Mac', machine='desk')
+        p = data['passes'][0]
+        p['values'].update(prefill_tps=timed(400), ttft_ms=estimate(55, 45, 70))
+        p['outside'] = dict(first_text_ms=125, last_text_ms=3160, end_ms=3200, texts=100)
+        original = copy.deepcopy(data)
+        rules = dict(platforms=[dict(machine='kind:Mac', setting='first_text', value=['short-chat*', 'long-context-*'])])
+        before, after = one(data), one(data, rules)
+        self.assertEqual(original, data)
+        self.assertEqual(before['passes'][0]['values']['ttft_ms'], estimate(55, 45, 70))
+        self.assertEqual(after['passes'][0]['values'], dict(before['passes'][0]['values'],
+                         prefill_tps=timed(152), ttft_ms=timed(125)))
+        from next.read import current_launches, lists_api, new, SOURCE, RECORD, TO
+        entry = {SOURCE:'example.json', RECORD:1, TO:[]}
+        fresh = [('record', entry, dict(data, kind=None, system='macOS 27'), ((),None))]
+        recent, _ = current_launches(new, fresh, lists_api.index(rules))
+        new.finish_totals(recent)
+        self.assertEqual(recent[0]['passes'][0]['values'], after['passes'][0]['values'])
+        self.assertEqual(before, one(data, dict(platforms=[])))
+        for other in (dict(data, kind='Linux'), dict(data, task='other')):
+            self.assertEqual(one(other), one(other, rules))
+        rules['platforms'][0]['value'] = ['*']
+        for task in ('native-benchmark-20x128', 'fixed'):
+            other = dict(data, task=task)
+            self.assertEqual(one(other), one(other, dict(rules, tasks=[dict(id='fixed', family='native')])))
+
+    def test_first_text_missing_in_one_pass(self):
+        rules = dict(platforms=[dict(machine='desk', setting='first_text', value=['*'])])
+        data = record(machine='desk', task='long-context-1024-gen256')
+        first = data['passes'][0]
+        first['values'].update(prefill_tps=timed(200), ttft_ms=timed(100))
+        first['outside'] = dict(first_text_ms=250)
+        for bad in ({}, dict(first_text_ms=0), dict(first_text_ms=True), dict(first_text_ms=float('inf'))):
+            data['passes'] = [first, dict(first, n=2, role='later', outside=bad)]
+            later, cold = launches([('x', 'x.json', data)], rules)
+            self.assertEqual(cold['passes'][0]['values']['prefill_tps'], timed(76))
+            second = later['passes'][1]
+            self.assertTrue(second['counts'])
+            self.assertEqual(second['values']['decode_tps'], timed(41.2))
+            self.assertFalse({'prefill_tps','ttft_ms'} & second['values'].keys())
+            self.assertIn('Pass 2 has no time to the first text', ' '.join(later['notes']))
+        row = one(dict(data, passes=[dict(first, prompt_tokens=None)]), rules)
+        self.assertEqual(row['passes'][0]['values']['ttft_ms'], timed(250))
+        self.assertNotIn('prefill_tps', row['passes'][0]['values'])
+        from next.measurements import pass_total
+        only_decode = dict(first, values=dict(decode_tps=timed(41.2)))
+        row = one(dict(data, passes=[only_decode]), rules)
+        self.assertIsNone(pass_total(row['passes'][0]))
+
+    def test_same_row_and_trial_across_a_change_of_wait(self):
+        from next.choose import choose
+        from next.watch import watch
+        from next.tests.test_choose import LISTS, run, sample
+        book = support.read_lists.read(LISTS)
+        book['platforms'] = [dict(machine='tulip', setting='first_text', value=['verse'])]
+        records = []
+        for i, release in enumerate([1, 2, 2, 1, 1, 2]):
+            p = sample(10, 3000, tokens=30, prefill_tps=500, ttft_ms=60)
+            p['outside'] = dict(first_text_ms=100 * release, end_ms=3000)
+            d = run(str(i), release=release, passes=[p], hour=12+i, form=1, builds=[str(release)])
+            if i >= 2: d['reply_wait'] = .2
+            records.append((d['id'], d['source'][0], d))
+        page, _, _ = choose(launches(records, book), book)
+        self.assertEqual(len(page['rows']), 1)
+        self.assertEqual(len(page['numbers']), 2)
+        for n in page['numbers'].values():
+            rate = 300 if n['release']=='r1' else 150
+            self.assertEqual(n['values']['prefill_tps']['v'], rate)
+            self.assertEqual([x['values']['prefill_tps'] for x in n['watch']['launches']], [rate]*3)
+        pairs = {p['measure']:p for p in watch(page, book)['pairs']}
+        self.assertTrue(pairs['prefill_tps']['in_turns'])
+        self.assertEqual(pairs['prefill_tps']['pct'], -50)
+        self.assertEqual(pairs['decode_tps']['pct'], 0)
+
     def test_short_native_first_pass(self):
         task = dict(id='native-benchmark-1024x256', family='native', prompt_tokens=1024, tokens=256)
         first = dict(n=1, role='first', counts=False, prompt_tokens=1024, reply_tokens=255,
