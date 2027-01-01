@@ -919,6 +919,94 @@ class PlainTests(unittest.TestCase):
         self.record("z")["uncoloured"] = ["answers"]
         self.assertEqual(self.green(self.draw(colour=1)), [("z", "a", "decode_tps")])
 
+    def test_a_runtime_that_was_not_measured_that_day(self):
+        """Its number in the newest view can take a green away in the view of one day, and nothing else. It needs no column, only to be one of the runtimes."""
+        self.view["views"][0]["pick"] = self.view["views"][2]["pick"] = "newest"
+        line = next(row for row in self.view["rows"] if row["id"] == "z")
+        other = next(row for row in self.view["rows"] if row["id"] == "extra")["cells"]["off"]["show"]["now"]["decode_tps"]
+        self.view["numbers"]["70"] = deepcopy(self.view["numbers"][str(other)])
+        line["cells"]["off"] = dict(all=[70], show=dict(now=dict(decode_tps=70, time=70)), why=dict(aligned="Not measured that day"))
+        for rt in ("a", "z"):
+            shows = line["cells"][rt]["show"]
+            shows["aligned"] = dict(shows["now"])
+        absent = self.view["numbers"]["70"]
+        def lit(mode="aligned", **state):
+            return "".join(rt for _, rt, _ in self.green(self.draw(colour=1, view=mode, **state)))
+        for speeds, reasons, newest, its, green in (
+                ((100.0, 97.0), (), 90.0, (), "az"), ((100.0, 97.0), (), 101.0, (), "az"), ((100.0, 97.0), (), 103.0, (), "a"), ((100.0, 97.0), (), 106.0, (), ""),
+                ((95.0, 20.0), (), 100.0, (), "a"), ((94.99, 20.0), (), 100.0, (), ""),          # exactly at the edge, and behind it
+                ((100.0, 97.0), (), 101.0, ("unchecked",), ""), ((100.0, 97.0), (), 100.0, ("passes",), ""), ((100.0, 97.0), (), 99.0, ("unchecked", "answers"), "az"),
+                ((100.0, 99.0), ("passes",), 101.0, (), ""),          # no green of the day, and none by the other one
+                ((100.0, 97.0), ("unchecked",), 106.0, (), "")):
+            with self.subTest(speeds=speeds, reasons=reasons, newest=newest, its=its):
+                self.speeds(a=speeds[0], z=speeds[1])
+                self.record("a")["uncoloured"], absent["uncoloured"] = list(reasons), list(its)
+                absent["values"]["decode_tps"] = dict(v=newest)
+                self.assertEqual(lit(), green)
+        self.speeds(a=100.0, z=97.0)
+        self.record("a")["uncoloured"], absent["uncoloured"] = [], []
+        absent["values"]["decode_tps"] = dict(v=200.0)
+        self.assertEqual((lit(), lit("now")), ("", "off"))          # the other view shows it, and there it is the fastest itself
+        self.view["views"].reverse()
+        self.assertEqual(lit(), "")          # a view of one day is never the newest one, also where it stands first
+        self.view["runtimes"] = [rt for rt in self.view["runtimes"] if rt["id"] != "off"]
+        self.assertEqual(lit(), "az")          # not among the runtimes, no part
+        del line["cells"]["z"]["show"]["aligned"]["decode_tps"]
+        absent["values"]["decode_tps"] = dict(v=20.0)
+        self.assertEqual(lit(), "")          # one number of that day
+
+    def test_the_line_below_says_who_took_a_green_away(self):
+        """Also where that runtime has no column. One line for the table, in the order of its lines."""
+        self.view["views"][0]["pick"] = "newest"
+        lines = {row["id"]: row for row in self.view["rows"]}
+        for line in lines["z"], lines["y"]:
+            line["cells"] = {rt: dict(all=[n], show={key: dict(decode_tps=n) for key in ("now", "aligned")}) for rt, n in (("a", 10), ("z", 0))}
+            line["cells"]["off"] = dict(all=[50], show=dict(now=dict(decode_tps=50)), why=dict(aligned="Not measured that day"))
+        self.speeds(a=100.0, z=97.0)
+        absent = self.view["numbers"]["50"]
+        def told(mode="aligned", **state):
+            return [p.text for p in self.draw(**dict(dict(colour=1, view=mode), **state)).find("p", "data-less")]
+        say = WORDS["lessGreen"].format(view="Recent") + ": "
+        one, two = "Qwen3-4B Warm: Away, ", "Alpha Warm: Away, "
+        plain = f" ({WORDS['plainToo']})"          # only where the line would have a green without the reason
+        for newest, its, text in ((101.0, [], None), (103.0, [], "103 per second"), (200.0, ["passes"], "200 per second"), (105.0, ["passes"], "105 per second" + plain),
+                                  (100.0, ["unchecked"], "100 per second" + plain), (106.0, ["unchecked"], "106 per second"), (99.0, ["unchecked"], None)):
+            with self.subTest(newest=newest, its=its):
+                absent["values"]["decode_tps"], absent["uncoloured"] = dict(v=newest), its
+                self.assertEqual(told(), [say + one + text + "; " + two + text] if text else [])
+        absent["values"]["decode_tps"] = dict(v=200.0, how="estimate", low=190.0, high=210.0)
+        self.assertEqual(told(), [say + one + "200 per second (estimate); " + two + "200 per second (estimate)"])
+        for state in (dict(colour=0), dict(mode="now"), dict(mode="peak"), dict(measure="time")):
+            self.assertEqual(told(**state), [], state)
+        self.view["views"][0]["label"] = "$& first"          # a label stands as it is
+        self.assertTrue(told()[0].startswith(WORDS["lessGreen"].format(view="$& first") + ": "))
+        self.record("a")["uncoloured"] = ["passes"]          # no green of the day that another runtime could take
+        self.assertEqual(told(), [])
+
+    def test_a_dash_names_the_newest_number(self):
+        line = next(row for row in self.view["rows"] if row["id"] == "z")
+        line["cells"]["off"] = dict(all=[50], show=dict(now=dict(decode_tps=50, time=50)), why=dict(aligned="Not measured that day"))
+        for rt in ("a", "z"):
+            line["cells"][rt]["show"]["aligned"] = dict(line["cells"][rt]["show"]["now"])
+        beside = next(row for row in self.view["rows"] if row["id"] == "y")
+        beside["cells"]["off"] = dict(all=[50], show=dict(aligned=dict(decode_tps=50, time=50)))          # so that its column stands
+        def titles(**state):
+            return {td.attrs["data-measure"]: td.attrs["title"] for td in self.draw(**state).find("td", "data-why")
+                    if (td.attrs["data-row"], td.attrs["data-runtime"]) == ("z", "off")}
+        plain = titles(view="aligned")
+        self.assertEqual(set(plain.values()), {"Not measured that day"})          # no view says that its numbers are the newest
+        self.view["views"][0]["pick"] = self.view["views"][2]["pick"] = "newest"
+        for colour in (0, 1):
+            for measure, value in (("decode_tps", "1.00 per second"), ("time", "5 s (estimate)")):
+                with self.subTest(colour=colour, measure=measure):
+                    self.assertEqual(titles(view="aligned", measure=measure, colour=colour)[measure], f"Not measured that day. Recent: {value}.")
+        del self.view["numbers"]["50"]["values"]["time"]["how"]
+        self.assertEqual(titles(view="aligned", measure="time")["time"], "Not measured that day. Recent: 5 s.")
+        line["cells"]["off"]["why"]["aligned"] = "It stopped."
+        self.assertEqual(titles(view="aligned", measure="time")["time"], "It stopped. Recent: 5 s.")
+        self.assertEqual(titles(view="now"), {})
+        self.assertNotIn("Recent: ", " ".join(titles(view="peak").values()))
+
     def test_unchecked_stars(self):
         """The slower speed is always unchecked. Only the faster one can be green."""
         from next.tests.test_choose import LISTS, choose, estimate, read_lists, run, sample

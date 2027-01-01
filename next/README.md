@@ -57,7 +57,8 @@ To measure a model of your own and see it in the table, read [ADDING.md](ADDING.
   the engine’s own times for that pass up to the last token. Where our program stopped its clock and the engine wrote on, no whole time is shown,
   and the table says why.
 - **The page shows numbers and the conditions of each one.** It does not say which runtime is better. **Colour the fastest** is off when the page opens, unless the link has it on. It marks
-  in green, in the Decode columns alone, the highest number of a row and those within 5% of it before rounding. For the 5% it looks at the numbers only: they can be from different
+  in green, in the Decode columns alone, the highest number of a row and those within 5% of it before rounding. In **Same day**, a chosen
+  runtime without a Decode speed for that day still counts with the one in **Newest**, but only in the search for the highest, and gets no green itself. For the 5% it looks at the numbers only: they can be from different
   days, files or releases. The answers of a file are checked apart from the speed runs: its right answers to school maths questions are
   counted. A file with fewer bits than the MLX file that it is held against can fail, when clearly fewer of its answers are right; `answers_list.py` has the whole
   rule. The check is open as long as something that it needs, such as a count, is missing. While it is open for one of the

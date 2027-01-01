@@ -371,7 +371,7 @@ class Omission(unittest.TestCase):
     def test_drawn_id(self):
         grid = object.__new__(check_drawn.Grid)
         grid.mids, grid.opened, grid.withheld, grid.colour = [], set(), {}, False
-        grid.green_boxes = set()
+        grid.green_boxes, grid.green_by_row = set(), {}
         grid.s = dict(sort="", view="day")
         rows = [dict(id=r, model=r) for r in "ab"]
 

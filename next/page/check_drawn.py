@@ -277,7 +277,7 @@ class Document(HTMLParser):
                        "data-more-of", "data-about", "data-apart", "data-link", "data-place",
                        "data-theme-button", "data-note", "data-gap", "data-mark", "data-alone",
                        "data-on", "data-compared-more", "data-behind", "data-not-yet", "data-yet", "data-way",
-                       "data-said", "data-star", "data-stars", "data-common", "data-compared",
+                       "data-said", "data-star", "data-stars", "data-common", "data-less", "data-compared",
                        "data-differs", "data-differs-count", "data-width", "data-since",
                        "data-what", "data-unsettled", "data-colour", "data-withheld",
                        "data-left-out", "data-number", "data-to", "data-open", "data-new-release"}:
@@ -569,6 +569,8 @@ class Catalogue:
         for measure in view["measures"]:
             precision_steps(measure)
         self.modes = {v["id"]: v for v in view["views"]}
+        self.newest = next((v["id"] for v in view["views"]
+                            if v.get("pick") == "newest" and not v.get("one_day")), None)
         self.unlisted = {c["id"] for c in view["conditions"] if c.get("listed") is False}
         self.under = {c["id"]: c["under"] for c in view["conditions"] if "under" in c}
         self.unrated = {t["id"] for t in view["runtimes"] if t.get("listed") is False}
@@ -899,7 +901,10 @@ def census(cat, words=None):
                     if not cat.orders and DECODE in groups:
                         if not grid.pair:
                             claims["colour tables"].add(key(row) + (mode,))
-                        for t in green_runtimes(cat, row, mode, grid.runtimes):
+                        green, lost_to, _ = green_and_loss(cat, row, mode, grid.runtimes)
+                        if lost_to:
+                            claims["less green"].add((line, lost_to, mode, cid))
+                        for t in green:
                             claims["marks"].add((line, t, mode, DECODE, cid))
                     for t in grid.runtimes:
                         cell = row["cells"].get(t, {})
@@ -1162,9 +1167,9 @@ def signature(s):
 def coverage(report, required):
     counts = []
     for kind in ("numbers", "marks", "distances", "letters", "opened lines", "interactions",
-                 "release lines", "not-yet sentences", "yet cells", "folds", "colour tables", "withheld"):
+                 "release lines", "not-yet sentences", "yet cells", "folds", "colour tables", "less green", "withheld"):
         target = required[kind]
-        if kind in ("colour tables", "withheld") and not target:
+        if kind in ("colour tables", "less green", "withheld") and not target:
             continue
         missing = target - report.asked[kind]
         counts.append(f"{kind} {len(target)-len(missing)}/{len(target)}")
@@ -1224,9 +1229,9 @@ def switch_starts(cat):
     modes = list(cat.modes)
     for mode in modes[1:] + modes[:1]:
         for row in cat.rows.values():
-            used = [t for t in row["cells"] if shown(row, t, mode, DECODE) is not None]
-            if len(used) >= 2 and green_runtimes(cat, row, mode, used):
-                yield dict(cat.base(key(row)), measure=DECODE, view=mode, sort=used[0], by=DECODE,
+            present = [t for t in row["cells"] if shown(row, t, mode, DECODE) is not None]
+            if len(present) >= 2 and green_runtimes(cat, row, mode, cat.labels["runtime"]):
+                yield dict(cat.base(key(row)), measure=DECODE, view=mode, sort=present[0], by=DECODE,
                            find=cat.labels["model"][row["model"]], open=[row["id"]])
                 return
 
@@ -1739,10 +1744,14 @@ def outcomes(report, words, cat):
 PLAIN_WORDS = dict(
     colour="Colour the fastest", noColour="Remove the colour", runtimeChoice="Runtimes",
     unusual="not one of the usual ones", sortHere="Sort by this column", reset="Restore list order",
+    lessGreen="less green, or none, where a runtime without a Decode speed for that day has one in {view}"
+              " that matches or beats the best of the row",
+    plainToo="stays plain itself, so the row does too",
     aboutColour="In a row with two or more Decode speeds, green marks the fastest and any within 5% of it before rounding. A speed with"
                 " too few runs or passes, a broken reply, failed answers or an estimate stays plain; if it is the fastest, so does the"
                 " row. The row also stays plain while the answers of the fastest file, or of one within 5% of it, are still to be"
-                " checked.")
+                " checked. In Same day, a chosen runtime without a Decode speed for that day still counts with the one in Newest,"
+                " but only in the search for the fastest, so green can be missing from a row.")
 
 
 def plain_controls(report, doc, words, switches, available, on):
@@ -2443,8 +2452,14 @@ def plain_claims(report, cat):
 
 
 def green_runtimes(cat, row, mode, runtimes):
-    """Compare exact decimal speeds before rounding or excluding any records."""
+    return green_and_loss(cat, row, mode, runtimes)[0]
+
+
+def green_and_loss(cat, row, mode, runtimes):
+    """Return the green runtimes, the one to name below the table and whether to explain its reason."""
     speeds, excluded, waiting = {}, set(), set()
+    absent = {}
+    newest = cat.newest if cat.modes[mode].get("one_day") else None
     for t in runtimes:
         ref = shown(row, t, mode, DECODE)
         if ref is not None:
@@ -2454,15 +2469,34 @@ def green_runtimes(cat, row, mode, runtimes):
                 excluded.add(t)
             if "unchecked" in (record.get("uncoloured") or ()):
                 waiting.add(t)
+        elif newest:
+            other = shown(row, t, newest, DECODE)
+            if other is not None:
+                other = str(other)
+                absent[t] = cat.speeds[other], bool(cat.view["numbers"][other].get("uncoloured"))
     if len(speeds) < 2:
-        return set()
+        return set(), None, False
     fastest = max(speeds.values())
     if any(speeds[t] == fastest for t in excluded):
-        return set()
-    threshold = fastest * Fraction(19, 20)
+        return set(), None, False
+    edge = Fraction(19, 20)
+    threshold = fastest * edge
     if any(speeds[t] >= threshold for t in waiting):
-        return set()
-    return {t for t, speed in speeds.items() if t not in excluded and speed >= threshold}
+        return set(), None, False
+    green = {t for t, speed in speeds.items() if t not in excluded and speed >= threshold}
+    if not absent:
+        return green, None, False
+    # On a tie prefer a reason, then keep the order of the runtimes.
+    first = max(absent, key=absent.get)
+    speed, plain = absent[first]
+    if speed < fastest:
+        return green, None, False
+    threshold = speed * edge
+    kept = {t for t in green if speeds[t] >= threshold}
+    if plain:
+        # Mention the reason only if speed alone would leave some green.
+        return set(), first, bool(kept)
+    return kept, first if kept != green else None, False
 
 
 def outline(root, blocks):
@@ -2478,7 +2512,7 @@ def outline(root, blocks):
 
 class Grid:
     def __init__(self, report, cat, words):
-        self.report, self.cat, self.words = report, cat, {**MEANING, **words}
+        self.report, self.cat, self.words = report, cat, {**MEANING, **PLAIN_WORDS, **words}
         self.view, self.labels = cat.view, cat.labels
         self.s = report.state
         report.line = False
@@ -2549,6 +2583,12 @@ class Grid:
                 else cell.get("best", {}))
         return m in wins.get(self.v, [])
 
+    def newest_value(self, ref, m):
+        measure = self.cat.measures[m]
+        value = self.view["numbers"][str(ref)]["values"][m]
+        estimate = " (estimate)" if value.get("how") == "estimate" else ""
+        return f"{printed(value['v'], measure)[0]} {measure['unit']}{estimate}"
+
     def prepare(self, rows, used):
         # Freeze the list order before the body is sorted. Each occurrence
         # counts, including two measures that refer to the same record.
@@ -2557,7 +2597,19 @@ class Grid:
         releases = collections.defaultdict(list)
         self.dates = {}
         self.green = False
+        self.green_by_row, self.less = {}, {}
         for row in rows:
+            if self.colour and row["id"] not in self.withheld:
+                green, lost_to, plain_too = green_and_loss(self.cat, row, self.v, self.runtimes)
+                self.green_by_row[row["id"]] = green
+                if lost_to:
+                    model, condition = (self.labels[k][row[k]] for k in ("model", "condition"))
+                    ref = shown(row, lost_to, self.cat.newest, DECODE)
+                    claim = row["id"], lost_to, self.v, self.s["compare"]
+                    self.less[claim] = (f"{model} {condition}: {self.labels['runtime'][lost_to]}, "
+                                        f"{self.newest_value(ref, DECODE)}")
+                    if plain_too:
+                        self.less[claim] += f" ({self.words['plainToo']})"
             dates = []
             for m in self.mids:
                 for t in used:
@@ -2582,6 +2634,9 @@ class Grid:
             self.dates[row["id"]] = day(iso, self.made) if iso else ""
         self.releases = {col: frequent(values) for col, values in releases.items()}
         self.words_at(numbers, uncoloured)
+        if self.less:
+            why = self.words["lessGreen"].replace("{view}", self.labels["view"][self.cat.newest])
+            self.said.append(("data-less", "", why + ": " + "; ".join(self.less.values()), None))
 
     def words_at(self, numbers, uncoloured=None):
         # A carrier always keeps the unabridged text. Assign display
@@ -2831,6 +2886,12 @@ class Grid:
                 self.mark_counts["data-yet"] += 1
                 if "data-yet" in a:
                     report.asked["yet cells"].add(key + (self.v, self.s["compare"]))
+            elif self.one_day and self.cat.newest:
+                newest = self.cat.newest
+                other = shown(row, rid, newest, m)
+                if other is not None:
+                    reason = reason.removesuffix(".")
+                    reason += f". {self.labels['view'][newest]}: {self.newest_value(other, m)}."
             report.same("empty place", td.text(), self.words["yet"] if yet else self.words.get("dash", "—"), *where)
             report.same("why title", title, self.words["notYet"] if yet else clean(reason), *where)
             if nodes or td.has("best"):
@@ -3152,7 +3213,7 @@ class Grid:
         extra = self.check_notices(doc, None, self.notices[None])
         search = "" if self.whole else self.search(doc, expected, apart)
         for attr in ("data-way", "data-yet", "data-not-yet", "data-note", "data-said",
-                     "data-mark", "data-stars", "data-star", "data-common", "data-width"):
+                     "data-mark", "data-stars", "data-star", "data-common", "data-less", "data-width"):
             report.same(attr + " count", len(doc.origins[attr]), self.mark_counts[attr])
         self.page_text(doc, differences, change_text, " ".join([named or search, *extra]))
 
@@ -3202,7 +3263,7 @@ class Grid:
 
     def below(self, table, blocks, first, differences):
         report = self.report
-        row, said, notes = self.tails[table]
+        row, said, notes, less = self.tails[table]
 
         def block(node, name):
             blocks[node] = name
@@ -3227,15 +3288,18 @@ class Grid:
                 actual = [e.text() for e in lines if "data-common" in e.attrs]
                 report.same("data-common text", sorted(actual), sorted(common), row)
                 for e, (attr, code, caption, title) in zip(lines, said):
+                    before = report.count
                     report.same("said paragraph", (e.tag, e.attrs.get(attr)),
                                 ("p", code if attr == "data-mark" else ""), row)
                     report.same("said superscript", [x.text() for x in e.inside("sup")], [code] if code else [], row)
                     if attr != "data-common":
-                        report.wording(attr + " text " + code, e.text(), code + " " + caption, row)
+                        report.wording((attr + " text " + code).rstrip(), e.text(), code + " " + caption, row)
                     if title is not None:
                         report.wording("letter title " + code, e.attrs.get("title", ""), title, row)
                     elif "title" in e.attrs:
                         report.fault("extra word title", e.attrs["title"], "none", row)
+                    if attr == "data-less" and report.count == before:
+                        report.asked["less green"].update(less)
         actual = []
         while following and "data-note" in following[0].attrs:
             e = following.pop(0)
@@ -3812,7 +3876,7 @@ class Grid:
         self.mark_counts["data-said"] += int(bool(self.said))
         for attr, _, _, _ in self.said:
             self.mark_counts[attr] += 1
-        self.tails[table] = first, self.said, notes
+        self.tails[table] = first, self.said, notes, self.less
         self.body(visible, used, lines, first, paired, full, width)
 
     def spans(self, cells, widths, row, corner=False):
@@ -4029,7 +4093,7 @@ class Grid:
             report.same("places in line", len(actual_cells), len(places), row)
             if len(actual_cells) != len(places):
                 continue
-            green = green_runtimes(self.cat, row, self.v, used) if self.colour else set()
+            green = self.green_by_row.get(rid, ())
             for td, (m, t) in zip(actual_cells, places):
                 report.measure = m
                 report.same("place", td.tag, "td", row, t)

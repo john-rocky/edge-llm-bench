@@ -1374,6 +1374,241 @@ class PrintedTest(unittest.TestCase):
                     checker.Catalogue(data)
 
 
+class SameDay(unittest.TestCase):
+    def setUp(self):
+        view = self.view = plain_table()
+        view["views"] = fixture()["views"]
+        view["views"][0]["pick"] = "newest"
+        # The second line keeps Bolt's column in the table.
+        view["rows"] = view["rows"][:2]
+        for row in view["rows"]:
+            row["day"] = "2026-12-27"
+            for cell in row["cells"].values():
+                cell["show"]["same"] = cell["show"]["latest"].copy()
+        self.row = view["rows"][0]
+        bolt = self.row["cells"]["b"]
+        del bolt["show"]["same"]
+        bolt["why"]["same"] = "Not measured that day"
+        self.numbers = {t: view["numbers"][str(cell["all"][0])] for t, cell in self.row["cells"].items()}
+        self.numbers["b"]["values"]["decode_tps"]["v"] = 12
+        self.numbers["b"]["values"]["wait"]["v"] = 1234.5
+        self.words = json.loads(CHECK.with_name("words.json").read_bytes())
+
+    def test_present_and_absent(self):
+        for core, bolt, reasons, green in (
+                (99, 120, {}, ""), (99, 103, {}, "ac"), (97.85, 103, {}, "ac"),
+                (97.8499, 103, {}, "a"), (99, 101, {"a": "passes"}, ""),
+                (99, 98, {}, "ac"), (99, 101, {"b": "passes"}, ""),
+                (99, 99, {"b": "unchecked"}, "ac"), (99, 100, {"b": "unchecked"}, ""),
+                (95, 103, {"c": "unchecked"}, "")):
+            with self.subTest(core=core, bolt=bolt, reasons=reasons):
+                for t, speed in (("a", 100), ("c", core), ("b", bolt)):
+                    num = self.numbers[t]
+                    num["values"]["decode_tps"]["v"] = speed
+                    num["uncoloured"] = [reasons[t]] if t in reasons else []
+                cat = checker.Catalogue(self.view)
+                self.assertEqual(checker.green_runtimes(cat, self.row, "same", "bac"), set(green))
+                self.assertEqual(checker.green_runtimes(cat, self.row, "same", "ab"), set())
+
+    def test_absent_without_column(self):
+        self.view["rows"] = [self.row]
+        self.view["compares"].append(dict(id="ac", label="Arc v Core", runtimes=["a", "c"]))
+        for choice, green in (("all", 0), ("ac", 2)):
+            with self.subTest(compare=choice):
+                html = self.draw(view="same", colour=True, measure="decode_tps", compare=choice)
+                self.assertNotIn('data-sort="b"', html)
+                self.assertEqual(html.count('class="n best"'), green)
+                report = self.inspect(html)
+                self.assertEqual(report.count, 0, report.first)
+        marks = checker.census(checker.Catalogue(self.view))["marks"]
+        self.assertEqual({(t, c) for _, t, v, _, c in marks if v == "same"}, {("a", "ac"), ("c", "ac")})
+
+    def test_folding(self):
+        self.view["rows"][1]["condition"] = "d"
+        self.numbers["b"]["values"]["decode_tps"]["v"] = 10
+        for others in (False, True):
+            with self.subTest(others=others):
+                html = self.draw(view="same", colour=True, measure="decode_tps", others=others)
+                self.assertEqual('data-sort="b"' in html, others)
+                report = self.inspect(html)
+                self.assertEqual(report.count, 0, report.first)
+                self.assertEqual(report.asked["marks"], {("edge", "a", "same", "decode_tps", "all")})
+
+    def test_switch_starts(self):
+        latest, fast, same = self.view["views"]
+        self.view["views"] = [latest, same, fast]
+        self.view["rows"] = [self.row]
+        # Delay keeps Bolt in the two-measure table, but not in Decode alone.
+        bolt = self.row["cells"]["b"]
+        for shown in ({}, {"wait": bolt["all"][0]}):
+            with self.subTest(shown=shown):
+                bolt["show"]["same"] = shown
+                cat = checker.Catalogue(self.view)
+                self.assertFalse(any(v == "same" for _, _, v, _, _ in checker.census(cat)["marks"]))
+                _, start = checker.switch_starts(cat)
+                self.assertEqual(start["view"], "fast")
+
+    def test_first_newest_outside_same_day(self):
+        latest, fast, same = self.view["views"]
+        same["pick"] = fast["pick"] = "newest"
+        self.view["views"] = [same, latest, fast]
+        self.assertEqual(checker.green_runtimes(checker.Catalogue(self.view), self.row, "same", "bac"), set())
+        report = self.inspect(self.draw(view="same", colour=True))
+        self.assertEqual(report.count, 0, report.first)
+        del latest["pick"], fast["pick"]
+        self.assertEqual(checker.green_runtimes(checker.Catalogue(self.view), self.row, "same", "bac"), set("ac"))
+        report = self.inspect(self.draw(view="same", colour=True))
+        self.assertEqual(report.count, 0, report.first)
+
+    def draw(self, **choices):
+        cat = checker.Catalogue(self.view)
+        checker.worker_init(cat, self.words)
+        self.state = dict(cat.default, **choices)
+        with tempfile.TemporaryFile() as output:
+            checker.run_node(CHECK.parent, self.view, self.words, [self.state], [], output)
+            return json.loads(output.readline())
+
+    def inspect(self, html):
+        return checker.inspect_state((self.state, json.dumps(html)))
+
+    def test_wrong_greens(self):
+        self.view["rows"] = [self.row]
+        for mode, old, new in (("same", "n", "n best"), ("fast", "n best", "n")):
+            with self.subTest(view=mode):
+                html = self.draw(view=mode, colour=True, measure="decode_tps")
+                report = self.inspect(html)
+                self.assertEqual(report.count, 0, report.first)
+                wrong = html.replace(f'class="{old}"><b class="v">9.5', f'class="{new}"><b class="v">9.5')
+                report = self.inspect(wrong)
+                self.assertEqual(report.kinds["green number"], 2, report.first)
+
+    def test_old_title(self):
+        for colour in (False, True):
+            with self.subTest(colour=colour):
+                html = self.draw(view="same", colour=colour, measure="both")
+                report = self.inspect(html)
+                self.assertEqual(report.count, 0, report.first)
+                wrong = re.sub(r'title="Not measured that day[^"]*"', 'title="Not measured that day"', html)
+                report = self.inspect(wrong)
+                self.assertEqual(report.kinds, {"why title": 2})
+                for value in ("12.0 tokens/s", "1,235 items"):
+                    self.assertIn("Not measured that day. Latest: " + value + ".", " ".join(report.first))
+
+    def test_title_full_stop(self):
+        self.row["cells"]["b"]["why"]["same"] = "Not measured that day."
+        html = self.draw(view="same", colour=False, measure="both")
+        report = self.inspect(html)
+        self.assertEqual(report.count, 0, report.first)
+        wrong = html.replace("that day. Latest:", "that day.. Latest:")
+        self.assertEqual(self.inspect(wrong).kinds, {"why title": 2})
+
+    def test_less_green(self):
+        html = self.draw(view="same", colour=True, measure="decode_tps")
+        why = self.words["lessGreen"].format(view="Latest")
+        line = f"<p data-less>{why}: Edge Quantized: Bolt, 12.0 tokens/s</p>"
+        box = f"<div data-said>{line}</div>"
+        self.assertIn(box, html)
+        report = self.inspect(html)
+        self.assertEqual(report.count, 0, report.first)
+        required = checker.census(checker.Catalogue(self.view))
+        self.assertEqual(required["less green"], {("edge", "b", "same", "all")})
+        self.assertEqual(report.asked["less green"], required["less green"])
+        missing = self.inspect(html.replace(box, ""))
+        self.assertIn("data-less count", missing.kinds)
+        self.assertIn("less green 0/1", checker.coverage(missing, required))
+        for old, new in (("Bolt,", "Arc,"), ("12.0", "12.1"),
+                         ("</p>", "; Single Quantized: Bolt, 10.0 tokens/s</p>")):
+            with self.subTest(change=new):
+                wrong = html.replace(line, line.replace(old, new))
+                self.assertIn("data-less text", self.inspect(wrong).kinds)
+        self.assertIn("data-less count", self.inspect(html + line).kinds)
+        for view, colour, measure in (("same", False, "decode_tps"), ("same", True, "wait"),
+                                      ("latest", True, "decode_tps")):
+            with self.subTest(view=view, colour=colour, measure=measure):
+                html = self.draw(view=view, colour=colour, measure=measure)
+                self.assertEqual(self.inspect(html).count, 0)
+                self.assertIn("data-less count", self.inspect(html + box).kinds)
+
+    def test_less_tie(self):
+        # Echo comes first, but only Bolt rules out green.
+        self.numbers["b"]["values"]["decode_tps"]["v"] = 9.5
+        self.view["numbers"]["0"] = dict(self.numbers["b"], runtime="e")
+        self.numbers["b"]["uncoloured"] = ["unchecked"]
+        self.view["runtimes"].insert(0, dict(id="e", label="Echo"))
+        self.row["cells"]["e"] = dict(all=[0], show={"latest": {"decode_tps": 0}},
+                                      why={"*": "Not measured that day"})
+        html = self.draw(view="same", colour=True, measure="decode_tps")
+        self.assertIn(f"Edge Quantized: Bolt, 9.5 tokens/s ({self.words['plainToo']})</p>", html)
+        report = self.inspect(html)
+        self.assertEqual(report.count, 0, report.first)
+        self.assertEqual(report.asked["less green"], {("edge", "b", "same", "all")})
+        self.assertEqual(checker.census(checker.Catalogue(self.view))["less green"], report.asked["less green"])
+        wrong = html.replace("Bolt, 9.5", "Echo, 9.5")
+        self.assertIn("data-less text", self.inspect(wrong).kinds)
+
+    def test_plain_too(self):
+        self.view["views"][0]["label"] = "Latest $$ {view}"
+        bolt = self.numbers["b"]
+        bolt["uncoloured"] = ["estimate"]
+        suffix = f" ({self.words['plainToo']})"
+        # Arc's 9.5 is on the first edge and just outside the second.
+        for speed, wanted, wrong in ((10, suffix, ""), (10.001, "", suffix)):
+            with self.subTest(speed=speed):
+                bolt["values"]["decode_tps"].update(v=speed, how="estimate")
+                html = self.draw(view="same", colour=True, measure="decode_tps")
+                self.assertIn("in Latest $$ {view} that matches", html)
+                end = "Bolt, 10.0 tokens/s (estimate)"
+                self.assertIn(end + wanted + "</p>", html)
+                report = self.inspect(html)
+                self.assertEqual(report.count, 0, report.first)
+                changed = html.replace(end + wanted, end + wrong)
+                self.assertEqual(self.inspect(changed).kinds, {"data-less text": 1})
+
+    def test_less_order_and_fold(self):
+        # Sorting by Bolt puts Pair first. Only Edge has a star.
+        pair = plain_table()["rows"][-1]
+        pair.update(machine="desk", processor="cpu", condition="d", day=self.row["day"])
+        self.view["conditions"][1]["label"] = "Draft"
+        self.view["rows"] = [pair, self.row]
+        for t in ("a", "b"):
+            cell = pair["cells"][t]
+            cell["show"]["same"] = cell["show"]["latest"]
+        pair["cells"]["c"]["why"] = {"same": "Not measured that day"}
+        self.numbers["c"]["uncoloured"] = ["passes"]
+        edge = "Edge Quantized: Bolt, 12.0 tokens/s"
+        other = "Pair Draft: Core, 12.0 tokens/s"
+        for others in (False, True):
+            with self.subTest(others=others):
+                html = self.draw(view="same", colour=True, measure="decode_tps", sort="b", by="decode_tps",
+                                 others=others)
+                report = self.inspect(html)
+                self.assertEqual(report.count, 0, report.first)
+                self.assertIn(edge + ("; " + other if others else "") + "</p>", html)
+                wrong = re.sub(r"(<p data-stars>.*?</p>)(<p data-less>.*?</p>)", r"\2\1", html)
+                self.assertIn("said paragraph", self.inspect(wrong).kinds)
+        wrong = html.replace(edge + "; " + other, other + "; " + edge)
+        self.assertIn("data-less text", self.inspect(wrong).kinds)
+
+    def test_estimate(self):
+        bolt = self.numbers["b"]
+        bolt["uncoloured"] = ["estimate"]
+        for value in bolt["values"].values():
+            value["how"] = "estimate"
+        html = self.draw(view="same", colour=True, measure="both")
+        report = self.inspect(html)
+        self.assertEqual(report.count, 0, report.first)
+        self.assertIn("Bolt, 12.0 tokens/s (estimate)</p>", html)
+        wrong = self.inspect(html.replace(" (estimate)", ""))
+        self.assertEqual(wrong.kinds, {"why title": 2, "data-less text": 1})
+
+    def test_old_words(self):
+        shorter = re.sub(r"(?<= checked\.).*", "", self.words["aboutColour"])
+        for key, text in (("aboutColour", shorter), ("lessGreen", "faster in {view}"), ("plainToo", "always plain")):
+            with self.subTest(key=key), patch.dict(self.words, {key: text}):
+                report = self.inspect(self.draw(view="latest", colour=True))
+                self.assertEqual(report.kinds, {"meaning of " + key: 1})
+
+
 class DecodeStars(unittest.TestCase):
     def draw(self, colour, stars, number, *, note=None, caption=None, bolt="9.4"):
         """Bolt is slower and unchecked. Arc has the number under test."""
@@ -2078,7 +2313,7 @@ class DrawnTest(unittest.TestCase):
             ("runtime wording", "rt.listed === false && unusual(ctx)", "rt.listed === false && words.unlisted",
              on, "runtime=c .*unlisted runtime title saw"),
             # On the phone, b wins among b and a. The faster c is hidden.
-            ("hidden winner", "const found = runtimes.map", "const found = view.runtimes.map",
+            ("hidden winner", "ctx.runtimes.map", "ctx.view.runtimes.map",
              pair, "id=pair .*runtime=b measure=decode_tps .*compare=ab .*" + missing),
             ("6 percent", "within: 5", "within: 6", on, "id=edge .*runtime=c measure=decode_tps .*" + re.escape(unexpected)),
             ("another measure", "measure.id === colour.measure && ctx.green", "ctx.green",
@@ -2086,9 +2321,9 @@ class DrawnTest(unittest.TestCase):
             ("one number", "found.length < 2", "found.length < 1", on, "id=single .*" + re.escape(unexpected)),
             ("excluded fastest", "why.length && value === best", "false", on, "id=blocked .*" + re.escape(unexpected)),
             ("excluded runner-up", "=> !why.length", "=> true", on, "id=excluded .*runtime=a .*" + re.escape(unexpected)),
-            ("missing winner", "near.filter(({ why }) => !why.length", "near.filter(({ value, why }) => value !== best && !why.length",
+            ("missing winner", "({ why }) => !why.length", "({ value, why }) => value !== best && !why.length",
              on, "id=edge .*runtime=b .*" + missing),
-            ("switch off", "state.colour && measures.find", "measures.find", off, "green without switch saw"),
+            ("switch off", "ctx.state.colour && ", "", off, "green without switch saw"),
             ("missing sentence", "${words.aboutColour}", "", on, "colour sentence saw"),
             ("distance", 'row: ["gap", "refused"', 'row: ["refused"', off, "distance column saw"),
             ("opened line", '"refused", "open", "undecided"', '"refused", "undecided"',
@@ -2140,7 +2375,7 @@ class DrawnTest(unittest.TestCase):
         source = CHECK.with_name("page.js").read_text()
         self.view = view = dict(view, rows=view["rows"][:1])
         for old, new, diagnostic in [
-                ("state.colour && measures.find", "state.colour && state.others && measures.find", "green number"),
+                ("ctx.state.colour &&", "ctx.state.colour && ctx.state.others &&", "green number"),
                 ("view.orders || !measures.some", "view.orders || !state.colour && !measures.some", "colour switch"),
                 ("if (set) {", "if (set) return; if (set) {", "switch address"),
                 ("[key]: !state[key]", "[key]: true", "switch address off"),

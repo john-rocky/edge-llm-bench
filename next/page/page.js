@@ -540,18 +540,41 @@ function isBest(cell, measure, { mode, pair, state }) {
   return Boolean(lookup(pair ? lookup(cell?.best_in, state.compare) : cell?.best, mode.id)?.includes(measure.id));
 }
 
+const newestNumbers = ({ pick, one_day }) => pick === "newest" && !one_day;
+
+// In a view of one day: what the newest numbers have where that day has none.
+function otherDay(cell, measure, { view, mode }) {
+  const newest = mode.one_day && shown(cell, mode.id, measure.id) == null && view.views.find(newestNumbers);
+  return { label: newest?.label, record: newest && view.numbers[shown(cell, newest.id, measure.id)] };
+}
+
+function speed(record, measure) {
+  const value = record.values[measure.id];
+  return `${formatValue(value.v, measure)} ${measure.unit}${value.how === "estimate" ? " (estimate)" : ""}`;
+}
+
 // The runtimes whose number is coloured in this line: with two numbers or more, the fastest one and those close behind it, from the numbers alone.
 // Any reason in `uncoloured` rules out green. Where such a number is fastest, or the answers behind one that close are not checked yet, the line has no green.
-function coloured(row, { view, state, mode, measures, runtimes }) {
-  const measure = state.colour && measures.find(m => m.id === colour.measure);
-  if (!measure) return new Set();
-  const found = runtimes.map(({ id }) => ({ id, record: view.numbers[shown(lookup(row.cells, id), mode.id, measure.id)] })).filter(({ record }) => record)
-    .map(({ id, record }) => ({ id, value: record.values[measure.id].v, why: record.uncoloured ?? [] }));
-  const best = Math.max(...found.map(({ value }) => value));
+// In a view of one day, a runtime without a speed for that day can take a green away with the one in the newest view. It never gives one.
+// by: the fastest such speed of a line that has lost a green to it. plain: by its speed alone a green would be left, but it has a reason to stay plain.
+function coloured(row, ctx) {
+  const measure = ctx.state.colour && ctx.measures.find(m => m.id === colour.measure);
+  if (!measure) return { green: new Set() };
+  const speeds = find => ctx.runtimes.map(({ id }) => ({ id, record: find(lookup(row.cells, id)) })).filter(({ record }) => record)
+    .map(({ id, record }) => ({ id, record, value: record.values[measure.id].v, why: record.uncoloured ?? [] }));
+  const found = speeds(cell => ctx.view.numbers[shown(cell, ctx.mode.id, measure.id)]);
+  const absent = speeds(cell => otherDay(cell, measure, ctx).record);
   // A number exactly at the edge is inside, whatever its last binary digit.
-  const near = found.filter(({ value }) => 100 * (best - value) <= colour.within * best * (1 + 1e-12));
-  if (found.length < 2 || near.some(({ value, why }) => why.includes("unchecked") || why.length && value === best)) return new Set();
-  return new Set(near.filter(({ why }) => !why.length).map(({ id }) => id));
+  const close = (value, best) => 100 * (best - value) <= colour.within * best * (1 + 1e-12);
+  const best = Math.max(...found.map(({ value }) => value));
+  const near = found.filter(({ value }) => close(value, best));
+  if (found.length < 2 || near.some(({ value, why }) => why.includes("unchecked") || why.length && value === best)) return { green: new Set() };
+  const top = Math.max(best, ...absent.map(({ value }) => value));
+  const barred = absent.some(({ value, why }) => why.length && value === top);
+  const own = near.filter(({ why }) => !why.length), left = barred ? [] : own.filter(({ value }) => close(value, top));
+  const firsts = absent.filter(({ value }) => value === top);
+  const by = left.length < own.length && (firsts.find(({ why }) => why.length) ?? firsts[0]);
+  return { green: new Set(left.map(({ id }) => id)), by, plain: barred && own.some(({ value }) => close(value, top)) };
 }
 
 function colourChoice({ state, measures, words, view }) {
@@ -593,7 +616,9 @@ function place(row, rt, measure, ctx) {
     if (reason === words.missing && ctx.yet.has(inTable(row, row.model, rt.id))) {
       return `${start} data-why data-yet title="${esc(words.notYet)}">${words.yet}</td>`;
     }
-    return `${start} data-why title="${esc(reason)}">${words.dash}</td>`;
+    const { label, record } = otherDay(cell, measure, ctx);
+    const newest = record ? `. ${label}: ${speed(record, measure)}.` : "";
+    return `${start} data-why title="${esc(newest ? reason.replace(/\.$/, "") + newest : reason)}">${words.dash}</td>`;
   }
   const record = view.numbers[id];
   const best = (view.orders ? isBest(cell, measure, ctx) : measure.id === colour.measure && ctx.green.has(rt.id)) ? " best" : "";
@@ -970,13 +995,23 @@ function tableHead(part, runtimes, withGap, ctx) {
 }
 
 // What the letters and the star of a table mean, and what most of its numbers have in common: below it.
-function legend({ letters, values, labels, whole, common, stars }, { words, models, conditions }) {
+function legend(rows, ctx) {
+  const { view, words, models, conditions, measures } = ctx;
+  const { letters, values, labels, whole, common, stars } = ctx.small;
   const line = row => `${models.get(row.model).label} ${conditions.get(row.condition).label}`;
   const said = [...letters].map(([text, mark]) => `<p data-mark="${mark}" title="${esc([...whole.get(text)].join(" · "))}"><sup>${mark}</sup> ${esc(text + quoted([...labels.get(text) ?? []]))}` +
     `${values.has(text) ? ": " + values.get(text).map(([row, value]) => esc(`${line(row)} ${value}`)).join(", ") : ""}</p>`);
   if (stars) said.push(`<p data-stars><sup>*</sup> ${words.star}</p>`);
   for (const { word, about, count, of } of common) {
     said.push(`<p data-common>${about.length ? esc(about.join(", ")) + ": " : ""}${esc(word)} (${count} ${words.of} ${of} ${words.numbers})</p>`);
+  }
+  // Why a green is missing. The runtime can be one without a column here.
+  const missing = rows.filter(row => !row.withheld).map(row => [row, coloured(row, ctx)]).filter(([, { by }]) => by);
+  if (missing.length) {
+    const measure = measures.find(m => m.id === colour.measure);
+    const { label } = view.views.find(newestNumbers);
+    said.push(`<p data-less>${esc(words.lessGreen.replace("{view}", () => label))}: ${missing.map(([row, { by, plain }]) =>
+      esc(`${line(row)}: ${ctx.runtimes.find(rt => rt.id === by.id).label}, ${speed(by.record, measure)}${plain ? ` (${words.plainToo})` : ""}`)).join("; ")}</p>`);
   }
   return said.length ? `<div data-said>${said.join("")}</div>` : "";
 }
@@ -1109,7 +1144,7 @@ function table(part, widest, ctx) {
     const open = ctx.expanded.has(row.id);
     ctx.lineDays = lineDays(row, runtimes, ctx);
     ctx.lineDay = ctx.mode.one_day ? "" : most(ctx.lineDays);
-    ctx.green = coloured(row, ctx);
+    ctx.green = coloured(row, ctx).green;
     if (divided && !state.sort && !row.withheld && part.placed.has(above) && !part.placed.has(row.model)) {
       body.push(`<tr data-alone><td colspan="${columns + 1}"><div>${words.alone}</div></td></tr>`);
     }
@@ -1146,7 +1181,7 @@ function table(part, widest, ctx) {
   const sizes = `--columns:${widest};--count:${columns};--gaps:${withGap.length}`;
   return `<div class="scroll"><table data-part="${esc(part.key)}" style="${sizes}">` +
     tableHead(part, runtimes, withGap, ctx) + `<tbody>${body.join("")}</tbody>${foot}</table></div>` +
-    (part.rows.some(row => !row.withheld) ? legend(ctx.small, ctx) + tableNotes(part, ctx) : "") +
+    (part.rows.some(row => !row.withheld) ? legend(rows, ctx) + tableNotes(part, ctx) : "") +
     newReleases(part.row, ctx);
 }
 
