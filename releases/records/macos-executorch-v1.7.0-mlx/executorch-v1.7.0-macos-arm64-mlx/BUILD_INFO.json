@@ -1,0 +1,57 @@
+{
+  "engine": "executorch",
+  "backend": "mlx",
+  "source_url": "https://github.com/pytorch/executorch",
+  "tag": "v1.7.0",
+  "commit": "4cf3601e4004596aa520e0e4d48de8c2d84a5208",
+  "xcode_version": "Xcode 27.0\nBuild version 27A266a",
+  "cmake_version": "4.5.2",
+  "cmake_cache": {
+    "cmake-out-mlx/CMakeCache.txt": {
+      "CMAKE_BUILD_TYPE": "Release",
+      "EXECUTORCH_BUILD_COREML": "OFF",
+      "EXECUTORCH_BUILD_EXTENSION_LLM_RUNNER": "ON",
+      "EXECUTORCH_BUILD_KERNELS_LLM": "ON",
+      "EXECUTORCH_BUILD_KERNELS_OPTIMIZED": "ON",
+      "EXECUTORCH_BUILD_KERNELS_QUANTIZED": "ON",
+      "EXECUTORCH_BUILD_PRESET_FILE": "$BUILD_ROOT/src/executorch/tools/cmake/preset/mlx.cmake",
+      "EXECUTORCH_BUILD_XNNPACK": "OFF",
+      "EXECUTORCH_ENABLE_LOGGING": "ON",
+      "EXECUTORCH_LOG_LEVEL": "Info",
+      "CMAKE_OSX_DEPLOYMENT_TARGET": "14.0",
+      "EXECUTORCH_BUILD_MLX": "ON",
+      "ET_MIN_LOG_LEVEL": "Error"
+    },
+    "cmake-out-mlx/examples/models/llama/CMakeCache.txt": {
+      "CMAKE_BUILD_TYPE": "Release",
+      "EXECUTORCH_BUILD_KERNELS_OPTIMIZED": "OFF",
+      "CMAKE_OSX_DEPLOYMENT_TARGET": "14.0",
+      "EXECUTORCH_BUILD_MLX": "ON"
+    },
+    "cmake-out-mlx/backends/mlx/mlx/CMakeCache.txt": {
+      "CMAKE_BUILD_TYPE": "Release",
+      "CMAKE_OSX_DEPLOYMENT_TARGET": "14.0",
+      "MLX_BUILD_METAL": "ON",
+      "MLX_BUILD_CPU": "OFF",
+      "MLX_METAL_JIT": "ON"
+    }
+  },
+  "runners": {
+    "llama_main": {
+      "sha256": "276ba081a7402adea6dffd1eb779283a48e4b843a10708f6bd258ddbad7bbf92",
+      "size_bytes": 14171112,
+      "minimum_macos": "14.0"
+    },
+    "et_llama_passes": {
+      "sha256": "f310e0c0a542c01f9e27ed335e95e3f25e48ae8ff463b8cda7822cd5ca370d3c",
+      "size_bytes": 14171680,
+      "minimum_macos": "14.0"
+    }
+  },
+  "mlx_commit": "cfc675e9e59cb6ee29a647cf8fe87ef844eff879",
+  "metallib": {
+    "sha256": "108feeac792d8a975a0bdd8cc14ea14496fa70a7cae99e1618783bb3648aa915",
+    "size_bytes": 3804640
+  },
+  "bench_commit": "96cc6ad1ef2fb67027e266f9ba724297f63ab5ef"
+}

@@ -1,0 +1,54 @@
+{
+  "engine": "executorch",
+  "backend": "xnnpack",
+  "source_url": "https://github.com/pytorch/executorch",
+  "tag": "v1.7.0",
+  "commit": "4cf3601e4004596aa520e0e4d48de8c2d84a5208",
+  "xcode_version": "Xcode 27.0\nBuild version 27A266a",
+  "cmake_version": "4.5.2",
+  "cmake_cache": {
+    "cmake-out/CMakeCache.txt": {
+      "CMAKE_BUILD_TYPE": "Release",
+      "EXECUTORCH_BUILD_COREML": "ON",
+      "EXECUTORCH_BUILD_EXTENSION_LLM_RUNNER": "ON",
+      "EXECUTORCH_BUILD_KERNELS_LLM": "ON",
+      "EXECUTORCH_BUILD_KERNELS_OPTIMIZED": "ON",
+      "EXECUTORCH_BUILD_KERNELS_QUANTIZED": "ON",
+      "EXECUTORCH_BUILD_KERNELS_TORCHAO": "ON",
+      "EXECUTORCH_BUILD_PRESET_FILE": "$BUILD_ROOT/src/executorch/tools/cmake/preset/llm.cmake",
+      "EXECUTORCH_BUILD_XNNPACK": "ON",
+      "EXECUTORCH_ENABLE_LOGGING": "OFF",
+      "EXECUTORCH_LOG_LEVEL": "Info"
+    },
+    "cmake-out/examples/models/llama/CMakeCache.txt": {
+      "CMAKE_BUILD_TYPE": "Release",
+      "EXECUTORCH_BUILD_KERNELS_OPTIMIZED": "OFF"
+    },
+    "cmake-out/examples/models/gemma4/CMakeCache.txt": {
+      "CMAKE_BUILD_TYPE": "Release"
+    }
+  },
+  "runners": {
+    "llama_main": {
+      "sha256": "568eb91f85d17f2b3f1ba56475247a1f5782cdbfd951f44e471e2604ec50ee43",
+      "size_bytes": 10104600,
+      "minimum_macos": "27.0"
+    },
+    "gemma4_e2e_runner": {
+      "sha256": "149247b7f20b387425a62b23fdf147cbb9e3656235e9eb85ef3704c825d0fe4e",
+      "size_bytes": 9703952,
+      "minimum_macos": "27.0"
+    },
+    "et_llama_passes": {
+      "sha256": "9eb406efbd60ae7126b51f11f0b406784740bf7c300e6707ced8a5f3f9e29123",
+      "size_bytes": 10105200,
+      "minimum_macos": "27.0"
+    },
+    "et_gemma4_passes": {
+      "sha256": "0a781f6af21ffe155167138d86f464fe6e11dab0b5c8859c96d8adc44b77fd64",
+      "size_bytes": 9562848,
+      "minimum_macos": "27.0"
+    }
+  },
+  "bench_commit": "96cc6ad1ef2fb67027e266f9ba724297f63ab5ef"
+}
