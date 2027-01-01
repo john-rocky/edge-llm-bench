@@ -406,7 +406,7 @@ def aggregate(group, ident, machine, answers, measures):
              asides=sorted({a for x in launches for a in x.get("asides") or ()}),
              records=sum(len(x.get("records") or x.get("source") or ()) for x in launches),
               source=next(iter(sources), None), notes=list(dict.fromkeys(notes)),
-             answers=description if checks else None, checked=checks.get("ok"), uncompared=bool(checks.get("uncompared")), values=result, required=need)
+             answers=description if checks else None, checked=checks.get("ok"), uncompared=bool(checks.get("uncompared")), alone=all(x.get("alone") for x in launches), values=result, required=need)
     n["complete"], n["ran_on"] = not warning(n, need), ran_on
     if any(x.get("bits_told") for x in launches):
         n["labels"] = list(dict.fromkeys(x["bits_label"] for x in launches if x.get("bits_label")))

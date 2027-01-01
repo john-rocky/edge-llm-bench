@@ -567,6 +567,7 @@ def _read(root, lists, public, originals, copies, made_at):
         if not plugin:
             notice='Missing next/read/'+name+'.py'
             if notice not in tables['_notes']: tables['_notes'].append(notice)
+    if new: new.asked.cache_clear()
     stream = records(root, inputs, public.outside)
     if originals is not None:
         stream = distinct(stream, originals, copies)
@@ -667,6 +668,7 @@ def _read(root, lists, public, originals, copies, made_at):
     current = [(x, originals[x[ID] if x[ID] in originals else x[ID].removesuffix('#first')][1]) for x in recent]
     for x, record in current:
         new.withhold(x, record, tables)
+        if new.alone((root/x[SOURCE][0]).parent, record, tables['engines']): x['alone']=True
     public.check_numbers(launches)
     odd_clocks = set()
     for n,x in enumerate(launches):

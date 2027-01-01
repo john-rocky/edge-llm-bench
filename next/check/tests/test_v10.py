@@ -255,10 +255,59 @@ class SelectionAndPrecision(Witness):
         self.spoil(lambda d:cell(d[0])["beside"]["newest"][0].update(text=text),"shows beside")
 
 
+class TimedAlone(Witness):
+    def test_two_separate_plans_do_not_replace_a_shared_day(self):
+        self.good(launch(1),launch(2,rt=2),launch(3,day=2,set="a",alone=True),
+                  launch(4,rt=2,day=2,set="b",alone=True))
+        self.assertEqual(self.view["rows"][0]["day"],"2026-03-01")
+        self.chose(1,3,"day")
+        self.chose(2,4,"day",rt=2)
+        self.chose(3,1,"newest")
+
+    def test_a_third_runtime_timed_alone_counts_and_can_win(self):
+        self.good(launch(1),launch(2,rt=2),launch(3,rt=3,alone=True,speed=200),
+                  launch(4,unit="v",start="2026-03-01T02:00:00Z"),launch(5,rt=2,unit="v"))
+        self.chose(1,4,"day")
+        self.assertEqual(shown(self.view,"day",rt=3),number(self.view,3))
+        self.assertIn(RATE,cell(self.view,3)["best"]["day"])
+        self.assertEqual(self.view["rows"][0]["coverage"]["day"],[3,3])
+
+    def test_only_distinct_listed_runtimes_can_make_a_group(self):
+        self.good(launch(1),launch(2,rt=2),launch(3,unit="v"),launch(4,unit="v",mark=2),
+                  launch(5,rt=2,unit="v",alone=True),launch(6,rt=3,unit="v",alone=True),launch(7,rt=4,unit="v"))
+        self.chose(1,3,"day")
+        self.assertEqual(self.view["rows"][0]["coverage"]["day"],[2,3])
+
+    def test_a_shared_day_holds_for_35_days(self):
+        for day,want in (("2026-04-05","2026-03-01"),("2026-04-06","2026-04-06")):
+            with self.subTest(day=day):
+                later = dict(day=day,start=day+"T01:00:00Z",set=day)
+                self.good(launch(1),launch(2,rt=2),launch(3) | later,launch(4,rt=2,alone=True) | later)
+                self.assertEqual(self.view["rows"][0]["day"],want)
+
+    def test_without_a_shared_day_the_newest_pair_still_counts(self):
+        self.good(launch(1),launch(2,rt=2,alone=True),launch(3,day=2,alone=True),
+                  launch(4,rt=2,day=2,alone=True))
+        self.chose(3,1,"day")
+
+    def test_one_shared_launch_is_enough_for_a_number(self):
+        self.good(launch(1,alone=True),launch(2),launch(3,rt=2),launch(4,day=2),
+                  launch(5,rt=3,day=2,alone=True))
+        self.assertEqual(number(self.view,1),number(self.view,2))
+        self.chose(1,4,"day")
+        self.assertEqual(cell(self.view,3)["why"]["day"],"Not measured that day")
+
+
 class OlderTiming(Witness):
     def setUp(self):
         super().setUp()
         self.old = ["older way of measuring"]
+
+    def test_only_a_number_timed_alone_remains_after_removing_the_older_timing(self):
+        self.good(launch(1,rel=2),launch(2,rt=2),launch(3,day=2,asides=self.old),
+                  launch(4,day=2,mark=2,alone=True),launch(5,rt=2,day=2))
+        self.chose(1,4,"day")
+        self.chose(2,5,"day",rt=2)
 
     def test_newest_keeps_the_older_timing_when_the_newer_unit_is_unknown(self):
         self.data["machines"][0]["several"] = True

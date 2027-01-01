@@ -1,5 +1,6 @@
 """Selection pools. All scores and tie breakers use the original measurements."""
 from collections import defaultdict, namedtuple
+from datetime import date
 from functools import cached_property
 from statistics import median_low
 from next.engines import same_program
@@ -325,6 +326,30 @@ def older_timings(pool, newest):
     return {n for n in older if (n.mark,n.series) in current}
 
 
+def day_group(groups, known, held):
+    """The day of a view of one day and its numbers: first the days with two runtimes that this view puts behind nothing, then those that not only runs alone made."""
+    def pairs(fits):
+        return {k for k,g in groups.items() if sum(any(map(fits, ns)) for rt,ns in g.items() if rt in known) >= 2}
+    if pairs(lambda n: not held(n)):
+        fits = lambda n: not held(n)
+    else:
+        fits = lambda n: True
+    met, made = pairs(fits), pairs(lambda n: fits(n) and not n.alone)
+    if not met:
+        return None, {}
+    day = max(d for d,_ in met)
+    if made:
+        last = max(d for d,_ in made)
+        if (date.fromisoformat(day) - date.fromisoformat(last)).days <= 35:
+            day, met = last, made
+
+    def rank(group):
+        # Every number of the day counts when choosing between its groups.
+        listed = [ns for rt,ns in group.items() if rt in known and ns]
+        return -len(listed), min(n.tie for ns in listed for n in usable_files(ns))
+    return day, min((groups[k] for k in met if k[0] == day), key=rank)
+
+
 def pools_for(b, full, view):
     fields = view.get("apart", [])
     daily = view.get("one_day")
@@ -349,18 +374,8 @@ def pools_for(b, full, view):
                 if not aside.isdisjoint(ns):
                     # Keep an empty list to explain the absence if this group wins.
                     group[rt] = [n for n in ns if n not in aside and n.ok is not False]
-        known = b.lines("runtimes").keys()
-        def size(g):
-            return sum(bool(ns) for rt,ns in g.items() if rt in known)
-        def newest(g):
-            return min(n.tie for rt,ns in g.items() if rt in known for n in usable_files(ns))
-        def free(g):
-            return {rt:[n for n in ns if not holding(b, n, view["id"], scoped=True)] for rt,ns in g.items()}
-        met = [k for k,g in groups.items() if size(g)>1]
-        # A day on which two runtimes have a number that this view puts behind no other comes first.
-        met = [k for k in met if size(free(groups[k]))>1] or met
-        day = max((d for d,_ in met), default=None)
-        leader = min((groups[k] for k in met if k[0] == day), key=lambda g:(-size(g),newest(g)), default={})
+        held = lambda n: holding(b, n, view["id"], scoped=True)
+        day, leader = day_group(groups, b.lines("runtimes"), held)
     emptied = {rt for rt,ns in leader.items() if not ns}
     return day, {rt:Pool(b, leader.get(rt, []), view["id"]) for rt in full}, emptied
 

@@ -2,7 +2,7 @@
 import ast
 from collections import Counter, defaultdict
 from copy import deepcopy
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from fractions import Fraction
 from itertools import combinations, product
 import json
@@ -684,6 +684,25 @@ class Days(Table):
         pairs = [p for p in self.pairs if p["measure"] == REPLY and p["view"] == "day"]
         self.assertEqual(len(pairs), 4)
         self.assertEqual(sum(p["may"] for p in pairs), 2)
+
+    def test_a_comparison_of_releases_makes_no_day(self):
+        """Two runtimes met on one day, and later each had its own releases compared, all on one day."""
+        def day(*launches):
+            self.table(*launches)
+            return self.rows[0]["day"], self.rows[0]["coverage"]["day"]
+        on = lambda n: (date(2026, 2, 1) + timedelta(days=n)).isoformat()
+        met = [run("a"), run("b", "ash")]
+        own = lambda n, *names: [run(f"{r}{n}{k}", r, day=on(n), release=k, hour=k, alone=True) for r in names for k in (2, 3)]
+        self.assertEqual(day(*met, *own(1, "reed", "ash")), (D1, [2, 2]))
+        self.assertEqual(day(*met, *own(35, "reed", "ash")), (D1, [2, 2]))
+        self.assertEqual(day(*met, *own(36, "reed", "ash")), (on(36), [2, 2]))
+        self.assertEqual(day(*own(1, "reed", "ash")), (D2, [2, 2]))          # no other day
+        self.assertEqual(day(*met, *own(1, "reed"), run("c", "ash", day=D2)), (D1, [2, 2]))
+        # It takes part in a day that others made, with its newer release.
+        self.assertEqual(day(*met, run("c", day=D2), run("d", "ash", day=D2), *own(1, "reed")), (D2, [2, 2]))
+        self.assertEqual(self.shown("day")["release"], "r3")
+        # A number is such a one only if all its launches are.
+        self.assertEqual(day(*met, run("c", "ash", day=D2), run("d", day=D2, alone=True), run("e", day=D2, hour=2)), (D2, [2, 2]))
 
     def test_a_day_leaves_out_what_was_timed_again(self):
         # Reed ran in the older way with two others, and later alone in the way of today.

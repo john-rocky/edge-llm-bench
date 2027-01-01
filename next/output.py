@@ -35,7 +35,7 @@ def label_of(n, names):
 def display(n, names):
     label = label_of(n, names)
     hidden = ("history_rep", "required", "first_id", "known", "id", "condition", "machine", "processor",
-              "model", "task", "start", "order", "complete", "told", "counted_by", "apart", "ran_on", "asked", "uncompared")
+              "model", "task", "start", "order", "complete", "told", "counted_by", "apart", "ran_on", "asked", "uncompared", "alone")
     result = {k: v for k, v in n.items() if k not in hidden and v not in (None, {}, [], "")}
     if n["words"]: result["words"] = [word for _, word in n["words"]]
     result["order"] = n["order"]

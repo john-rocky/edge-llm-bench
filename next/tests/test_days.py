@@ -55,6 +55,31 @@ class Days(unittest.TestCase):
                 with self.subTest(name, form=form):
                     self.assertEqual(self.of(*(make(FIRST, when) for when in records), fields=("day", "began")), {wanted})
 
+    def test_a_run_that_only_compared_releases(self):
+        """The plan beside a record says whether anything but releases of one runtime was asked for on its line of the table. Without such a plan nothing is said."""
+        def wish(i, runtime, release, **more):
+            asked = dict(runtime=runtime, release=release, model="machine-learning", task="test", processor="cpu", conditions=dict(bits="8"))
+            return dict(id=f"r{i}", asked=dict(asked, **more), launches=[dict(id=f"r{i}.1", at=i)])
+        two = [wish(1, "engine", "1"), wish(2, "engine", "2")]
+        for name, plan, wanted in (
+                ("two releases of one runtime", dict(rows=two), True),
+                ("one release", dict(rows=two[:1]), False),
+                ("another runtime on the line", dict(rows=[*two, wish(3, "motor", "1")]), False),
+                ("the other program of that runtime", dict(rows=[*two, wish(3, "engine-swift", "1")]), True),
+                ("its two programs, each at one release", dict(rows=[two[0], wish(3, "engine-swift", "2")]), False),
+                ("another runtime with another question, model, processor or width", dict(rows=[*two, *(wish(i, "motor", "1", **{k: v}) for i, (k, v) in enumerate(
+                    dict(task="chat", model="other", processor="gpu", conditions=dict(bits="4")).items(), 3))]), True),
+                ("a plan of another program", dict(campaign="x", args=[]), False), ("no plan that can be read", "{", False), ("no plan", None, False)):
+            with self.subTest(name), tempfile.TemporaryDirectory() as tmp:
+                folder = Path(tmp, "results/raw/example")
+                folder.mkdir(parents=True)
+                (folder / "0001.json").write_text(json.dumps(modern(launch="r1.1")), encoding="utf-8")
+                if plan is not None:
+                    (folder / "plan.json").write_text(plan if isinstance(plan, str) else json.dumps(plan), encoding="utf-8")
+                lists = {"runtimes": {"engine-swift": dict(id="engine-swift", runtime="engine")}}
+                one, = read(Path(tmp), lists)[0]
+                self.assertEqual(one.get("alone", False), wanted)
+
     def test_a_set_without_any_time_has_no_such_date(self):
         found = self.of(old(FIRST, ""), folder="2026-10-08-example", fields=("day", "began"))
         self.assertEqual(found, {("2026-10-08", None)})

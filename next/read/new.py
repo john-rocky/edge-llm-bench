@@ -1,6 +1,7 @@
 """Convert form 1 records into launches."""
 import json, math, re
 from copy import deepcopy
+from functools import lru_cache
 from datetime import datetime, timedelta
 from fnmatch import fnmatchcase
 from .elapsed import clock_count, current_total, finish_totals
@@ -305,6 +306,30 @@ def launches(objects, lists):
         for p in a['passes']:
             for k,how in p.pop(UNUSABLE,{}).items(): p['values'].setdefault(k,{'v':None,'how':how})
     return sorted(result,key=lambda a:a['id'])
+
+
+@lru_cache(maxsize=None)
+def asked(path):
+    """What a plan asked for: the line of the table that each of its launches belongs to, and the releases of each such line."""
+    lines, releases = {}, {}
+    try:
+        for row in json.loads(path.read_bytes())['rows']:
+            wish = row['asked']
+            line = json.dumps([*(wish[k] for k in ('model','task','processor')), mapping(wish.get('conditions')).get('bits')])
+            releases.setdefault(line, set()).add((wish['runtime'], wish['release']))
+            lines.update((x['id'], line) for x in row['launches'])
+    except (OSError, ValueError, TypeError, LookupError, RecursionError):
+        return {}, {}           # a record without a plan that can be read says nothing of its company
+    return lines, releases
+
+
+def alone(folder, record, engines):
+    """Did the plan beside a record only compare releases of its runtime, for its model, task, processor and width? The programs of one runtime are one."""
+    lines, releases = asked(folder/'plan.json')
+    launch = record.get('launch')
+    found = releases.get(lines.get(launch), ()) if isinstance(launch, str) else ()
+    programs = {rt for rt, _ in found}
+    return len({mapping(engines.get(rt)).get('runtime', rt) for rt in programs}) == 1 and len(found) > len(programs)
 
 
 def swift_driver(a):

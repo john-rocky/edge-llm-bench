@@ -227,6 +227,7 @@ class Number:
         self.starts = [(instant(a),a["id"]) for a in xs]
         self.entries, self.order_facts = own.collect(xs)
         self.prompt = watch["prompt_tokens"]
+        self.alone = all(a.get("alone") for a in xs)
         self.drawn = any(a.get("drawn") for a in xs)
         self.empty = any(a.get("empty_context") for a in xs)
         self.repairs = {a["before_repair"] for a in xs if a.get("before_repair")}

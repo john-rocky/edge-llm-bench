@@ -1,6 +1,6 @@
 """Stable ordering, variant representatives and selection within one scope."""
 from collections import defaultdict
-from datetime import timedelta
+from datetime import date, timedelta
 from importlib import import_module
 import json
 import re
@@ -51,6 +51,7 @@ def same_variant(n, other):
 
 
 ROUND = timedelta(hours=36)     # Allow a gap of up to 36 hours when preferring sets with alternating runtimes.
+COMPANY = timedelta(days=35)      # a list of nights comes round within 28 days, and a week more
 NEWEST = dict(id="newest", pick="newest")
 
 
@@ -394,7 +395,8 @@ def outdated(ns, stands):
 
 def shared_day(ns, apart, listed, left=(), behind=None):
     """The newest day on which two runtimes met, its numbers, and the runtimes that it lacks because their number is one of those in left.
-    behind: whether this view puts a number behind others. A day on which two runtimes have one that it does not comes first."""
+    behind: whether this view puts a number behind others. A day on which two runtimes have one that it does not comes first.
+    A number of a run that only compared releases of its runtime makes no day, unless the days that others made are more than COMPANY older. It takes part in each."""
     # Filtering representatives first would lose an earlier shared measurement.
     groups, left, late = defaultdict(list), {n["id"] for n in left}, {}
     for n in ns:
@@ -409,9 +411,12 @@ def shared_day(ns, apart, listed, left=(), behind=None):
         newest = min(positions[n["id"]] for pool in cells.values() for n in eligible(pool))
         return g[0]["day"], len(cells), -newest
 
-    met = lambda g: len({n["runtime"] for n in g} & listed.keys()) >= 2
-    candidates = [at for at, g in groups.items() if met(g)]
-    if behind:
-        candidates = [at for at in candidates if met([n for n in groups[at] if not behind(n)])] or candidates
+    def met(*but):
+        return [at for at, g in groups.items() if len({n["runtime"] for n in g if not any(out(n) for out in but)} & listed.keys()) >= 2]
+
+    free = (behind,) if behind and met(behind) else ()
+    candidates, made = met(*free), met(*free, lambda n: n["alone"])
+    if made and date.fromisoformat(max(candidates)[0]) - date.fromisoformat(max(made)[0]) <= COMPANY:
+        candidates = made
     at = max(candidates, key=lambda at: priority(groups[at]), default=None)
     return (at[0], groups[at], late.get(at, set()) - {n["runtime"] for n in groups[at]}) if at else (None, [], set())
