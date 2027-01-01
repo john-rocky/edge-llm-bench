@@ -135,7 +135,7 @@ def main():
     args = ap.parse_args()
 
     et = args.et_dir.resolve()
-    described = subprocess.run(["git", "-C", str(et), "describe", "--tags"], capture_output=True, text=True).stdout.strip()
+    described = subprocess.run(["git", "-C", str(et), "describe", "--tags", "--match", args.tag], capture_output=True, text=True).stdout.strip()
     if described != args.tag:
         sys.exit(f"ERROR: {et} describes as {described!r}, expected {args.tag!r}")
     head = subprocess.run(["git", "-C", str(et), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()

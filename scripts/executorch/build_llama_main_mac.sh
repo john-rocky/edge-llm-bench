@@ -46,7 +46,8 @@ done
 
 [[ "$(basename "$ET_DIR")" == executorch ]] || {
   echo "ERROR: $ET_DIR: the directory must be named exactly 'executorch' (#6475)" >&2; exit 1; }
-observed="$(git -C "$ET_DIR" describe --tags --exact-match 2>/dev/null || git -C "$ET_DIR" describe --tags)"
+# A commit can carry other tags beside the release.
+observed="$(git -C "$ET_DIR" describe --tags --exact-match --match "$ET_TAG" 2>/dev/null || git -C "$ET_DIR" describe --tags)"
 [[ "$observed" == "$ET_TAG" ]] || {
   echo "ERROR: $ET_DIR describes as '$observed', expected '$ET_TAG'" >&2; exit 1; }
 [[ -x "$ET_VENV/bin/python" ]] || { echo "ERROR: no python in $ET_VENV" >&2; exit 1; }

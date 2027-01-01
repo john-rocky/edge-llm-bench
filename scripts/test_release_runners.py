@@ -5,6 +5,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import shlex
 import shutil
 import subprocess
@@ -1132,6 +1133,30 @@ class Releases(unittest.TestCase):
         write(old/INFO, json.dumps(info))
         manifest(old)
         self.assertIn("EXECUTORCH_ENABLE_LOGGING", self.invoke("--before", old, code=1))
+
+
+class ReleaseTag(unittest.TestCase):
+    def test_commit_with_other_tags(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp)/"executorch"
+            git = ["git", "-C", source, "-c", "user.name=a", "-c", "user.email=a@example.com"]
+            subprocess.run(["git", "init", "-q", source], check=True)
+            (source/"CMakeLists.txt").write_text("")
+            subprocess.run([*git, "add", "."], check=True)
+            subprocess.run([*git, "commit", "-q", "-m", "release"], check=True)
+            for tag in ("ci/rc4", "v1.6.0", "v1.6.0-rc4"):
+                subprocess.run([*git, "tag", tag], check=True)
+            env = {**os.environ, "ET_DIR": str(source), "ET_SRC": str(source), "ET_VENV": tmp+"/none", "ANDROID_NDK": tmp+"/none"}
+            for script in ("scripts/executorch/build_llama_main_mac.sh", "scripts/executorch/build_llama_main_mac_mlx.sh",
+                           "android/scripts/build_executorch_llama_main.sh"):
+                for tag, right in (("v1.6.0", True), ("v1.5.1", False)):
+                    done = subprocess.run(["bash", TOP/script], env={**env, "ET_TAG": tag}, capture_output=True, text=True)
+                    said = done.stdout + done.stderr
+                    with self.subTest(script=script, tag=tag):
+                        self.assertNotEqual(0, done.returncode)
+                        self.assertEqual(right, not re.search("describes as|observed .* != requested", said), said)
+                        if right and "android" in script:
+                            self.assertIn(f"executorch at {tag} (", said)
 
 
 class Checks(unittest.TestCase):

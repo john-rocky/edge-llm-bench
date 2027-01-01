@@ -127,7 +127,8 @@ EOF
 fi
 [[ "$(basename "$SRC")" == "executorch" ]] || {
   echo "ERROR: ET_SRC basename must be 'executorch' (the tag's CMakeLists.txt refuses '$(basename "$SRC")'); clone or link it as .../executorch" >&2; exit 1; }
-OBSERVED="$(git -C "$SRC" describe --tags --always)"
+# A commit can carry other tags beside the release.
+OBSERVED="$(git -C "$SRC" describe --tags --exact-match --match "$TAG" 2>/dev/null || git -C "$SRC" describe --tags --always)"
 COMMIT="$(git -C "$SRC" rev-parse HEAD)"
 echo "== source: $SRC at $OBSERVED ($COMMIT)"
 [[ "$OBSERVED" == "$TAG" ]] || echo "WARN: observed $OBSERVED != requested $TAG (recorded as-is in BUILD_INFO.json)"
