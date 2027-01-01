@@ -30,6 +30,10 @@ class Checks(unittest.TestCase):
 
     def test_export_and_package_rules(self):
         self.fault("file_names: invalid expression", file_names="[")
+        other = dict(file_names=".*", program="second", run=["{program}"], reads=dict(reply="stdout"))
+        self.fault("by_file.file_names: invalid expression", by_file=dict(other, file_names="["))
+        self.fault("by_file.program: give a file name", by_file=dict(other, program="../other"))
+        self.fault("by_file.run: nothing fills", by_file=dict(other, run=["{wrong}"]))
         self.fault("optional: use true or false", optional=1)
         self.fault("programs.mac-arm64.beside: give a list of file names",
                    programs={"mac-arm64": dict(program="example", beside=["../bad"])})
@@ -688,6 +692,63 @@ class Entries(unittest.TestCase):
                                "--prompt_file", "in", "--temperature", "0", "--max_new_tokens", "128",
                                "--cpu_threads", "4"], {}), engines.command(entry, "/run", values, {"threads": 4}, "cpu"))
             self.assertIsNone(engines.ran_on(entry, "cpu", log("executorch-stats"), b""))
+
+    def test_gemma4_report(self):
+        cpu = self.entry("executorch")
+        f = {"from":"https://example.com/Gemma%2D4-E2B.pte?download=1"}
+        entry = engines.for_file(cpu, f, "v1.6.0")
+        self.assertNotIn("replies", entry)
+        reply = "猫\n  Generation: 1 ms (5 tokens, 5000 tok/s)\n"
+        out = (reply + "\n").encode()
+        measures, counts, text, notes = engines.reads(entry, out, log("executorch-report"))
+        self.assertEqual((dict(prompt_tokens=1106, reply_tokens=256), reply, []), (counts, text, notes))
+        self.assertAlmostEqual(1106 / 4.24, measures["prefill_tps"])
+        self.assertAlmostEqual(256 / 38.55, measures["decode_tps"])
+        self.assertEqual((4240, 42790), (measures["ttft_ms"], measures["total_ms"]))
+        self.assertIs(cpu, engines.for_file(cpu, {"from":"hf:org/gemma4/Qwen3.pte"}, "v1.7.0"))
+
+    def test_gemma4_passes(self):
+        entry = engines.for_file(self.entry("executorch", "android-arm64"), {"from":"gemma4-E2B.pte"}, "v1.7.0")
+        # Galaxy S26 short chat. The report rounds times and speeds. The closing lines keep milliseconds.
+        readings = [("3027.448", "3027.597", "3031.636", 147.848, 4039.559),
+                    ("3151.638", "3151.707", "3155.726", 67.669, 4018.893)]
+        replies = ["Imagine a smartphone,\na smart camera", "電話で AI\n"]
+        out, err = b"", b"model loaded\n"
+        for n, (start, first, end, ms, generation) in enumerate(readings, 1):
+            begin = f"ET_PASS pass={n} passes=2 rest_s={120*(n-1)} process_started_at=1798573025.435\n".encode()
+            last = (f"ET_PASS_END pass={n} started_at=179857{start} first_token_at=179857{first} ended_at=179857{end} "
+                    f"prompt_tokens=20 generated_tokens=128 prefill_ms={ms} generation_ms={generation}\n").encode()
+            out += begin + replies[n-1].encode() + b"\n" + last
+            err += begin + (f"=== Gemma 4 Performance Report ===\n  Prefill: {ms:.1f} ms (20 tokens, {20000/ms:.0f} tok/s)\n"
+                            f"  Generation: {generation/1000:.2f} s (128 tokens, 32 tok/s)\n  TTFT: {ms:.1f} ms\n"
+                            f"  Total: {(ms+generation)/1000:.2f} s\n").encode() + last
+        tail = b"ET_PASSES_END passes=2\n"
+        parts = engines.parts(entry, out + tail, err + tail)
+        self.assertEqual(2, len(parts))
+        for i, (offset, said, log_part) in enumerate(parts):
+            measures, counts, text, notes = engines.reads(entry, said, log_part)
+            self.assertEqual((replies[i], [], dict(prompt_tokens=20, reply_tokens=128)), (text, notes, counts))
+            self.assertAlmostEqual(20000 / readings[i][3], measures["prefill_tps"])
+            self.assertAlmostEqual(128000 / readings[i][4], measures["decode_tps"])
+            self.assertEqual(readings[i][3], measures["ttft_ms"])
+            self.assertEqual([4190, 4090][i], measures["total_ms"])
+            start, end = engines.where(entry, said, log_part)
+            self.assertEqual(text.strip().encode(), out[offset+start:offset+end])
+            report = log_part.partition(b"\n")[2].partition(b"ET_PASS_END")[0]
+            one = engines.reads(entry, said, report)[0]
+            self.assertEqual(round(readings[i][3], 1), one["ttft_ms"])
+            self.assertAlmostEqual(20000 / one["ttft_ms"], one["prefill_tps"])
+        extra = b"ET_PASS pass=3 passes=3 rest_s=0 process_started_at=1.000\n"
+        for wrong in (extra + err, err + extra, err.replace(b"(128 tokens", b"(127 tokens"),
+                      err.replace(b"(20 tokens", b"(21 tokens"), err.replace(b"4.04 s", b"4.14 s")):
+            with self.subTest(err=wrong):
+                self.assertIsNone(engines.parts(entry, out + tail, wrong + tail))
+        single = engines.for_file(self.entry("executorch"), {"from":"gemma4.pte"}, "v1.6.0")
+        self.assertIsNone(engines.parts(single, out + tail, err + tail))
+        def inflated(data): return data.replace(b"generated_tokens=128", b"generated_tokens=129") + tail
+        self.assertIsNone(engines.parts(entry, inflated(out), inflated(err)))
+        self.assertIsNone(engines.parts(entry, out, err))
+        self.assertIsNone(engines.parts(entry, out + tail, err.replace(b"pass=2", b"pass=3") + tail))
 
     def test_several_packages(self):
         entry = self.entry("mlx")

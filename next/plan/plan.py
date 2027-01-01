@@ -181,18 +181,31 @@ def _records(root, ends, sitting, notes):
                 records[lid].append((rec, passes))
     return records, ids
 
-def _differences(rec, asked, entry):
+def _differences(rec, asked, doc):
+    lines = doc.get("lines", {})
+    entry = lines.get("runtimes", {}).get(asked["runtime"], {})
+    by_file = "by_file" in entry or entry.get("id") == "executorch"    # a Qwen-only plan leaves out by_file
     # The plan names the entry. Two entries may write the same runtime in a record.
     if "runtime" in entry:
         if rec.get("program") != asked["runtime"]:
             yield f"the record says program {rec.get('program')}, the plan {asked['runtime']}"
         asked = dict(asked, runtime=entry["runtime"])
-    elif entry.get("counted_apart"):
+    elif entry.get("counted_apart") or by_file:
         if __package__ == "next.plan":
             from .. import engines
         else:
             import engines
-        programs = {engines.counted_by(entry, spec) for spec in entry.get("programs", {}).values()}
+        if by_file:
+            engine = engines.for_row(lines, doc["platform"], asked)
+            name = engines.program_name(engine, engine["programs"][doc["platform"]]["program"])
+            programs = {name}
+            if isinstance(rec.get("way"), dict) and rec["way"].get("program", name) != name:
+                yield f"the record says way.program {rec['way']['program']}, the plan {name}"
+            count = asked.get("replies", 1)
+            if not _positive(rec.get("asked_replies")) or rec["asked_replies"] != count or len(rec["passes"]) != count:
+                yield f"the plan asks for {count} replies"
+        else:
+            programs = {engines.counted_by(entry, spec) for spec in entry.get("programs", {}).values()}
         if programs and None not in programs and rec.get("program") not in programs:
             yield f"the record says program {rec.get('program')}, the plan names another program"
     own = ("program_mark",) if "program_mark" in asked else ()      # a program of one's own has no release
@@ -211,10 +224,10 @@ def valid_number(p, name):
     value = measure.get("v") if isinstance(measure, dict) else None
     return type(value) in (int, float) and 0 < value < math.inf
 
-def _passes(records, row, limit, ids, entry, says):
+def _passes(records, row, limit, ids, doc, says):
     slots, reasons, wants, missed = {}, [], row["wants"], False
     for rec, passes in records:
-        wrong = list(_differences(rec, row["asked"], entry))
+        wrong = list(_differences(rec, row["asked"], doc))
         if rec.get("broken"): wrong.append(str(rec["broken"]))
         reasons.extend(wrong)
         position, own = 0, any("reply" in p for _, p in passes)     # a launch with several replies tells them pass by pass
@@ -262,7 +275,6 @@ def _score(folder, answers=False):
     records, ids = _records(root, ends, doc["sitting"], notes)
     rows, groups, tried, never, chip, faults = {}, {}, set(), {}, {}, set()
     for row in doc["rows"]:
-        entry = doc.get("lines", {}).get("runtimes", {}).get(row["asked"]["runtime"], {})
         task = doc.get("lines", {}).get("tasks", {}).get(row["asked"]["task"], {})
         says = answers and task.get("answer",True) and task.get("says")
         missed = False
@@ -278,7 +290,7 @@ def _score(folder, answers=False):
                 if status == "not-reached": status = "left-out"
             elif end or lid in began:
                 status = "short"
-                passed, issues, miss = _passes(records[lid], row, limit, ids, entry, says)
+                passed, issues, miss = _passes(records[lid], row, limit, ids, doc, says)
                 missed |= miss
                 good += passed
                 if passed < limit and end and end["how"] != "crowded": faults.add(rid)

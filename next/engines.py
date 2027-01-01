@@ -17,7 +17,7 @@ from urllib.parse import unquote, urlsplit
 HERE = Path(__file__).resolve().parent
 PLATFORMS = "mac-arm64 mac-x64 linux-x64 linux-arm64 windows-x64 windows-arm64 android-arm64 ios-arm64".split()
 OVERRIDES = "native run processors settings fixed reads replies version releases warm_up defaults".split()
-FIELDS = "id every runtime label kinds file_names programs runner also release_texts counted_apart system_release no_file optional".split() + OVERRIDES    # also, release_texts: what old records write
+FIELDS = "id every runtime label kinds file_names by_file programs runner also release_texts counted_apart system_release no_file optional".split() + OVERRIDES    # also, release_texts: what old records write
 COMES = {"archive", "python", "built_from"}
 PROGRAM = ["archive", "python", "extras", "built_from", "program", "beside", "environment"]
 OF_A_BUILD = PROGRAM + [k for k in OVERRIDES if k != "releases"]    # the builds of one release come from one place
@@ -88,16 +88,81 @@ def runtime_of(book, key):
     return book.get("runtimes", {}).get(key, {}).get("runtime", key)
 
 
-def accepts(entry, file):
+def accepts(entry, file, platform=""):
     """Some exports of the same kind require different programs."""
     if file["kind"] not in entry["kinds"]: return False
-    if "file_names" not in entry: return True
+    if entry.get("id") in ("executorch", "executorch-mlx"):
+        name = basename(file)
+        model, export = executorch_family(file.get("model", "")), executorch_family(name)
+        if model and export and model != export: return False
+        if (model or export) == "gemma4" and ("-mlx-" in name.lower() or platform.startswith("linux-")): return False
+    return matches_file(entry, file)
+
+
+def executorch_family(name):
+    if re.search("gemma-?4", name, re.I): return "gemma4"
+    if re.search("qwen", name, re.I): return "qwen"
+
+
+def basename(file):
     path = file["from"]
-    if path.startswith("https:"): path = unquote(urlsplit(path).path)
-    return bool(re.fullmatch(entry["file_names"], Path(path).name))
+    return Path(unquote(urlsplit(path).path) if path.startswith("https:") else path).name
+
+
+def matches_file(rule, file):
+    if "file_names" not in rule: return True
+    name = basename(file)
+    if rule.get("program") == "gemma4_e2e_runner" and executorch_family(file.get("model", "")):
+        name = file["model"]
+    return bool(re.fullmatch(rule["file_names"], name))
+
+
+def merge(line, key, value, where):
+    if isinstance(value, dict) and isinstance(line.get(key, {}), dict):
+        into = line.setdefault(key, {})
+        if where=="tasks" and value.get("family")=="native" and into:
+            # A program that supplies its own tokens leaves the text empty.
+            if not value["text"]: value = dict(value,text=into["text"])
+            if not into["text"]: into["text"] = value["text"]
+        for field, part in value.items():
+            merge(into, field, part, f"{where} {key}")
+    elif line.setdefault(key, value) != value or type(line[key]) is not type(value):
+        raise ValueError(f"The plans disagree about {where} {key}.")
+
+
+def for_plan(entry, files):
+    """Keep the other program in a saved plan only when one of the files uses it."""
+    if (other := entry.get("by_file")) and not any(matches_file(other, f) for f in files):
+        return {k:v for k,v in entry.items() if k != "by_file"}
+    return entry
+
+
+def for_file(entry, file, tag, several=None):
+    """The program beside the usual one uses the same archive, defaults and release order."""
+    other = entry.get("by_file")
+    if not other or not matches_file(other, file): return entry
+    name = other["program"]
+    own = dict(entry, run=other["run"], reads=other["reads"])
+    replies = other.get("replies")
+    if replies and (in_range(replies, tag) if several is None else several):
+        own["replies"] = replies
+        name = replies["program"]
+    else:
+        own.pop("replies", None)
+    own["programs"] = {host:dict(spec, program=name) for host,spec in entry["programs"].items()}
+    return own
+
+
+def for_row(lines, platform, q):
+    entry = on(lines["runtimes"][q["runtime"]], platform, q["settings"].get("build"))
+    if "by_file" not in entry: return entry
+    return for_file(entry, lines["files"][q["file"]], q["release"], q.get("replies", 1) > 1)
 
 
 def program_name(entry, path):
+    # The several-pass executable repeats the same runner. Its path and digest identify the binary.
+    if (other := entry.get("by_file")) and Path(path).name == other.get("replies", {}).get("program"):
+        return other["program"]
     return next((Path(word).name for word in entry.get("run", ()) if word.startswith("{programs}/")), Path(path).name)
 
 
@@ -479,7 +544,16 @@ def faults_of(entry, place, source=""):
             if not isinstance(spec, dict):
                 fault(path, "use an object with add, each and anew.")
             else:
-                names(spec, ["add", "each", "anew", "only"], path + ".")
+                allowed = ["add", "each", "anew", "only"]
+                if prefix == "by_file.":
+                    allowed += ["program", "from", "default"]
+                    if not string(spec.get("program")) or not re.fullmatch(r"[\w-][\w.-]*", spec["program"]):
+                        fault(path + ".program", "give a file name beside the program.")
+                    if release_number(spec.get("from")) == (math.inf,):
+                        fault(path + ".from", "give the first release with this program.")
+                    if type(spec.get("default", 1)) is not int or spec.get("default", 1) < 1:
+                        fault(path + ".default", "give a positive number of replies.")
+                names(spec, allowed, path + ".")
                 only = spec.get("only", [])
                 if not isinstance(only, list) or not all(string(name) and name in row.get("settings", {}) for name in only):
                     fault(path + ".only", 'name settings of this entry, like ["rest"].')
@@ -518,8 +592,8 @@ def faults_of(entry, place, source=""):
                 fault(prefix + "reads.outside", 'use a JSON field like {"json": "outside"} for the clock around the engine.')
             elif name == "reply" and isinstance(rule, list):
                 fault(prefix + "reads.reply", 'use one rule, or "stdout". The clock follows the place of the reply.')
-            elif name == "prefill_tps" and isinstance(rule, dict) and rule.keys() == {"per_ms"}:
-                regex(prefix + "reads.prefill_tps.per_ms", rule["per_ms"], capture=True)
+            elif name in ("prefill_tps", "decode_tps") and isinstance(rule, dict) and rule.keys() == {"per_ms"}:
+                expression(prefix + "reads." + name + ".per_ms", rule["per_ms"])
             elif name in ("ttft_ms", "total_ms") and isinstance(rule, dict) and rule.keys() == {"sum"} and isinstance(rule["sum"], list):
                 expression(prefix + "reads." + name + ".sum", rule["sum"])
             elif name != "reply" or rule != "stdout":
@@ -583,6 +657,15 @@ def faults_of(entry, place, source=""):
     kinds = entry.get("kinds")
     if "file_names" in entry:
         regex("file_names", entry["file_names"], tip='Try ".*[.]gguf".')
+    if "by_file" in entry:
+        other = entry["by_file"]
+        if not isinstance(other, dict) or not {"program", "file_names", "run", "reads"} <= other.keys():
+            fault("by_file", "give file_names, program, run and reads.")
+        else:
+            program("by_file", other, ["file_names", "program", "run", "reads", "replies"])
+            regex("by_file.file_names", other["file_names"])
+            if string(other["program"]) and not re.fullmatch(r"[\w-][\w.-]*", other["program"]):
+                fault("by_file.program", "give a file name beside the program.")
     if not isinstance(kinds, list) or not kinds or not all(map(string, kinds)):
         fault("kinds", 'expected a nonempty list like ["gguf"].')
     apart = entry.get("counted_apart", [])
@@ -669,8 +752,53 @@ def captured_replies(entry):
     return entry.get("id") == "litert-lm" and entry["programs"].keys() == {"android-arm64"} and "reply" in entry["reads"]
 
 
+def gemma4(entry):
+    if entry.get("id") != "executorch": return False
+    spec = next(iter(entry.get("programs", {}).values()), {})
+    return spec.get("program") in ("gemma4_e2e_runner", "et_gemma4_passes")
+
+
+def gemma4_report(err, end=None):
+    """One report per reply. The counts in the closing line must agree with it."""
+    fields = re.findall(rb"(?m)^ *(=== Gemma 4 Performance Report ===|Prefill:|Generation:|TTFT:|Total:|ET_PASS_END )", err)
+    expected = [b"=== Gemma 4 Performance Report ===", b"Prefill:", b"Generation:", b"TTFT:", b"Total:"]
+    if end is not None: expected.append(b"ET_PASS_END ")
+    if fields != expected: return False
+    phases = re.findall(rb"(?m)^ +(?:Prefill|Generation): +(\d+(?:\.\d+)?) (ms|s) \(([1-9]\d*) tokens,", err)
+    if len(phases) != 2: return False
+    if end is None: return True
+    stats = re.search(rb" prompt_tokens=(\d+) generated_tokens=(\d+) prefill_ms=(\d+(?:\.\d+)?) generation_ms=(\d+(?:\.\d+)?)$", end)
+    if not stats: return False
+    for i, (rounded, unit, tokens) in enumerate(phases, 1):
+        # The report rounds to tenths of a millisecond or hundredths of a second.
+        scale, half = (1, .05) if unit == b"ms" else (1000, 5)
+        if tokens != stats[i] or abs(float(rounded) * scale - float(stats[i+2])) > half + .001: return False
+    return True
+
+
+def gemma4_parts(found):
+    """The pass program puts the same closing lines on both streams. Only stderr holds the report."""
+    parts = []
+    for n, (at, out, err) in enumerate(found, 1):
+        if not err.startswith(f"ET_PASS pass={n} passes={len(found)} ".encode()): return None
+        reply, mark, tail = out.partition(b"\nET_PASS_END ")
+        if not mark or not tail.startswith(f"pass={n} ".encode()): return None
+        end, _, rest = tail.partition(b"\n")
+        if not gemma4_report(err, end): return None
+        last = [f"ET_PASSES_END passes={n}".encode()] if n == len(found) else []
+        if rest.splitlines() != last: return None
+        parts.append((at, reply + b"\n", err))
+    return parts
+
+
 def parts(entry, out, err, question="", chat=None):
     """Each reply's byte offset in stdout for the clock, its output and its matching messages. None if the markers disagree."""
+    if gemma4(entry):
+        marks = re.compile(rb"^ET_PASS.*", re.M)
+        if re.search(rb"[DIWEF] \d\d:\d\d:\d\d\.\d+ executorch:", out): return None
+        if "replies" not in entry:
+            if marks.search(out) or marks.search(err) or not gemma4_report(err): return None
+        elif marks.findall(err) != marks.findall(out): return None
     if "replies" not in entry:
         return [(0, out, err)]
     marker = re.compile(entry["replies"]["each"], re.M)
@@ -756,7 +884,7 @@ def parts(entry, out, err, question="", chat=None):
         messages.setdefault(key, []).append(err[mark:end])
     if not captured_replies(entry):
         if found := [(at, out[at:end], messages[key].pop(0) if messages.get(key) else b"") for key, _, at, end in split(out)]:
-            return found
+            return gemma4_parts(found) if gemma4(entry) else found
     # Some programs print one reply after the other without a mark, and tell them apart among their messages, with each reply once more.
     # Then only the first one has a place in the output that is known.
     held = [err[mark:end] for _, mark, _, end in split(err) if isinstance(rule, str) and rule != "stdout"
@@ -829,6 +957,8 @@ def answer(entry, stdout, text, question, chat):
     """Reply, selected JSON object if any, and the span and replacement for the log without model text."""
     rule = entry["reads"].get("reply")
     if rule == "stdout":
+        if gemma4(entry):
+            stdout = stdout.removesuffix("\n")     # std::endl after the last token
         return stdout, None, (0, len(stdout), "")
     if isinstance(rule, dict) and "json" in rule:
         result, start, end = last_object(text, json_fields(entry["reads"]))
@@ -861,7 +991,9 @@ def reads(entry, out, err, question="", chat=None, log=b""):
     notes = [] if "reply" in entry["reads"] else ["the program does not show its reply"]
     value, result, (begin, end, keep) = answer(entry, stdout, text, question, chat)
     reply = "" if value is None else str(value)
-    if "replies" in entry:
+    if gemma4(entry):
+        text = err.decode("utf-8", "replace")
+    elif "replies" in entry:
         start = len(stdout) if captured_replies(entry) and err else 0
         text = text[start:begin] + keep + text[end:]
 
@@ -898,7 +1030,7 @@ def reads(entry, out, err, question="", chat=None, log=b""):
         except (ValueError, OverflowError):
             notes.append(f"{key}: ignored {value!r}. Expected a finite number above zero, like 1.5.")
 
-    prefill_ms = None
+    durations = {}
     for key, rule in entry["reads"].items():
         if key == "reply":
             continue
@@ -922,13 +1054,15 @@ def reads(entry, out, err, question="", chat=None, log=b""):
         elif key == "prompt_split":
             value, _ = found(rule, key)
             if value is not None: fields[key] = value      # native_error checks it
-        elif key == "prefill_tps" and isinstance(rule, dict) and "per_ms" in rule:
-            prefill_ms = number(rule["per_ms"], "prefill_ms")
+        elif key in ("prefill_tps", "decode_tps") and isinstance(rule, dict) and "per_ms" in rule:
+            durations[key] = number(rule["per_ms"], key.replace("_tps", "_ms"))
         elif key != "first_token" and (value := number(rule, key)) is not None:
             target = fields if key.endswith("_tokens") else measures
             target[key] = int(value) if target is fields and value.is_integer() else value
-    if prefill_ms and fields.get("prompt_tokens"):
-        measures["prefill_tps"] = fields["prompt_tokens"] * 1000 / prefill_ms
+    for key, ms in durations.items():
+        count = fields.get("prompt_tokens" if key == "prefill_tps" else "reply_tokens")
+        if ms and count:
+            measures[key] = count * 1000 / ms
     if rule := entry["reads"].get("first_token"):
         # The engine's own two speeds do not part at the first token, so they never stand for themselves.
         own = [fields.get("prompt_tokens"), fields.get("reply_tokens"), measures.pop("prefill_tps", None), measures.pop("decode_tps", None)]
@@ -1067,7 +1201,7 @@ def launch_timing(doc, q, entry=None):
         lines, host = doc["lines"], doc["platform"]
         task = lines["tasks"][q["task"]]
         if entry is None:
-            base = on(lines["runtimes"][q["runtime"]], host, q["settings"].get("build"))
+            base = for_row(lines, host, q)
             entry = for_task(base, task)
         keep = keep and "{programs}/litert_lm_replies.py" in entry["run"]
         if task.get("family") == "native":

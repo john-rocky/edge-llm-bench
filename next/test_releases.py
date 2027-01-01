@@ -44,6 +44,9 @@ def executorch(files, backend, library=b"metal", tag="v1.7.0"):
     data = io.BytesIO()
     with tarfile.open(fileobj=data, mode="w:gz") as archive:
         parts = {"llama_main": backend.encode(), "et_llama_passes": backend.encode()}
+        if backend == "xnnpack":
+            parts["gemma4_e2e_runner"] = b"gemma4"
+            if tag == "v1.7.0": parts["et_gemma4_passes"] = b"passes"
         if backend == "mlx" and library is not None: parts["mlx.metallib"] = library
         for name, content in parts.items():
             member = tarfile.TarInfo("package/" + name)

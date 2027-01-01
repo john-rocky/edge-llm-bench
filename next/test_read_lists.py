@@ -1214,6 +1214,20 @@ class Shipped(unittest.TestCase):
     def lines(self, name):
         return [json.loads(line) for line in (self.lists / name).read_text(encoding="utf-8").splitlines() if line]
 
+    def test_executorch_gemma4(self):
+        lists = bench.read(self.lists)
+        file, = lists.files_for("executorch", "gemma-4-e2b-it")
+        folder = "hf:mlboydaisuke/edge-llm-bench-executorch/gemma-4-E2B-it/"
+        self.assertEqual(folder + "gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte", file["from"])
+        # The source changed its tokenizer after this export, so the address names the version.
+        self.assertEqual({"tokenizer":"https://huggingface.co/google/gemma-4-E2B-it/resolve/3e22461f65e89153144f8adb70e3b8c2cc9845a7/tokenizer.json"}, file["with"])
+        self.assertEqual(3964857088, file["bytes"])
+        self.assertEqual("sha256:f1db0147579216e39dad7c747ebc9331fb44b9165330805ee2bb12a1a213f384", file["mark"])
+        self.assertTrue(file.get("public", True))
+        self.assertEqual(["executorch"], [e["id"] for e in lists.runtimes_for(file)])
+        self.assertIn("ExecuTorch", lists["measures"]["decode_tps"]["about"])
+        self.assertIn("all reply tokens", lists["notes"]["How speeds are timed"]["text"])
+
     def test_mixed_bits_have_a_letter(self):
         letters = [line for line in self.lines("words.jsonl") if "letter" in line]
         self.assertIn("*% * bit", [line["text"] for line in letters])

@@ -71,5 +71,45 @@
   },
   "fixed": {
     "sampler": "greedy"
+  },
+  "by_file": {
+    "file_names": "(?is).*gemma-?4.*",
+    "program": "gemma4_e2e_runner",
+    "run": [
+      "{program}", "--model_path", "{file}", "--tokenizer_path", "{tokenizer}",
+      "--prompt", "{prompt}", "--temperature", "0", "--max_new_tokens", "{tokens}"
+    ],
+    "replies": {
+      "program": "et_gemma4_passes",
+      "from": "v1.7.0",
+      "default": 2,
+      "add": ["--passes", "{value}"],
+      "each": "^ET_PASS pass=[0-9]+ ",
+      "anew": "Gemma reads the whole prompt from position zero and writes the cache anew for each pass."
+    },
+    "reads": {
+      "prompt_tokens": ["^ET_PASS_END .* prompt_tokens=(\\d+)", "^ +Prefill: .*\\((\\d+) tokens,"],
+      "reply_tokens": ["^ET_PASS_END .* generated_tokens=(\\d+)", "^ +Generation: .*\\((\\d+) tokens,"],
+      "prefill_tps": {"per_ms": [
+        "^ET_PASS_END .* prefill_ms=([\\d.]+)",
+        "^ +Prefill: +([\\d.]+) ms",
+        {"find": "^ +Prefill: +([\\d.]+) s", "times": 1000}
+      ]},
+      "decode_tps": {"per_ms": [
+        "^ET_PASS_END .* generation_ms=([\\d.]+)",
+        "^ +Generation: +([\\d.]+) ms",
+        {"find": "^ +Generation: +([\\d.]+) s", "times": 1000}
+      ]},
+      "ttft_ms": [
+        "^ET_PASS_END .* prefill_ms=([\\d.]+)",
+        "^ +TTFT: +([\\d.]+) ms",
+        {"find": "^ +TTFT: +([\\d.]+) s", "times": 1000}
+      ],
+      "total_ms": [
+        "^ +Total: +([\\d.]+) ms",
+        {"find": "^ +Total: +([\\d.]+) s", "times": 1000}
+      ],
+      "reply": "stdout"
+    }
   }
 }

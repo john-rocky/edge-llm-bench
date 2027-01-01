@@ -184,6 +184,20 @@ class Android(unittest.TestCase):
         self.clean()
         self.assertEqual("mine", personal.read_text())
 
+    def test_gemma4_prompt(self):
+        import engines
+        cpu = json.loads((TOOLS.parent / "lists/runtimes/executorch.json").read_bytes())
+        entry = engines.for_file(engines.on(cpu, self.p.platform), {"from":"gemma-4-E2B.pte"}, "v1.7.0")
+        question = ODD + "\r\n猫の話をして。 {prompt}\n"
+        values = dict(file="a model.pte", tokenizer="tokenizer.json", prompt=question, tokens=32, replies=2)
+        cmd, env = engines.command(entry, phone.ROOT, values, {}, "cpu")
+        script = "import json, sys; print(json.dumps(sys.argv[1:]))"
+        done = self.p.start([sys.executable, "-c", script, *cmd[1:]], env, phone.ROOT, 15)
+        self.assertEqual(0, done.exit)
+        received = json.loads(done.out)
+        self.assertEqual(cmd[1:], received)
+        self.assertEqual(question, received[received.index("--prompt") + 1])
+
     def test_snapshot(self):
         import engines
         import fetch

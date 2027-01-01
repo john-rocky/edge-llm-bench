@@ -25,8 +25,6 @@ def exceptions():
     add(["iphone18pro"], ["gpu"], [CHAT,LONG], ["gemma-4-e2b-it/mlx/gemma-4-e2b-it-4bit",
                                                "gemma-4-e2b-it/mlx/gemma-4-e2b-it-qat-OptiQ-4bit",
                                                "gemma-4-e4b-it/mlx/gemma-4-e4b-it-4bit"])
-    reason = "This ExecuTorch export has no listed size."
-    add(["s26"], ["cpu"], [CHAT,LONG], ["gemma-4-e2b-it/pte/gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048"])
     return out
 
 

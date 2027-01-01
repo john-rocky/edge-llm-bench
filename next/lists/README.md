@@ -60,7 +60,10 @@ The record keeps the original `prompt_mark` and adds `way.chat_mark` for the tex
 
 Each file belongs to one model, and `lists.model_of("ORG/REPO")` gives the model of a repository or of an older name. A runtime must read the file's `kind` and may also need a file made for its processor or program.
 If the runtime gives a `file_names` regular expression, the whole file name in `from`, without the folders, must match it.
-This also applies to `--file` and `--all-files`. For ExecuTorch the name alone decides, so put `-mlx-` in the name of your own GPU `.pte` file and leave it out for the CPU (a name with both `-mlx-` and `-xnnpack-` goes to both).
+This also applies to `--file` and `--all-files`. For ExecuTorch put `-mlx-` in the name of your own GPU `.pte` file and leave it out for the CPU (a Qwen name with both `-mlx-` and `-xnnpack-` goes to both).
+The model selects the CPU program for Qwen and Gemma 4. For a model of your own, put `gemma-4` or `gemma4` in the file name to use the Gemma runner.
+Gemma requires a CPU export. Give its `tokenizer.json` in `with.tokenizer`.
+The runner puts the question in Gemma's chat form itself. Qwen uses `llama_main` and a formatted prompt file.
 The order is the order of preference: a run without `--file` takes the first file of each kind and width.
 `add.py file ... --first` puts one before the others of its model and kind. Shared files stay before your own: name yours with `--file`.
 Where another file goes first on some machines only, its line names them: `"first_on":[{"machine":"kind:Mac","processor":"gpu"}]`.
@@ -121,6 +124,10 @@ To put a separate file in display order, write just `{"id":"example-engine"}` in
 `runtimes.jsonl` and give the full entry in `runtimes/example-engine.json`.
 Files without an order line follow in name order.
 For a downloaded program, `"beside":["mlx.metallib"]` requires a nonempty file next to the executable. The runner skips this check for your own executable.
+Use `by_file` for another program in the same archive with the same settings and release order.
+Its `file_names` selects which files use its `program`, `run` and `reads`. Its `replies` can name a program for several passes,
+the first release expected to include it (`from`) and the usual count (`default`). A night checks the archive before saving the count.
+The page uses the single-pass program name for both. The command and digest identify the executable that ran.
 With `"optional":true` a run takes only final releases already installed here, unless you name the program with `--runtime` or `--try`.
 After a night that measured something and built its page, the computer looks once for a final release of each optional
 program in its rules, if a few minutes are left. It installs a complete one for the next night.
@@ -143,6 +150,7 @@ that later starts find. The runner then starts it once for each file, asking for
 ### The first token
 
 `prefill_tps` counts the question up to the first token of the reply, and `decode_tps` the tokens after that one over their own time.
+ExecuTorch on Mac and Android divides all Gemma 4 reply tokens, including the first, by the generation time.
 `"reply_tokens":{"find":"([0-9]+) steps","plus":1}` is for a program that does not count the
 first token. Of a list of rules the first that finds something counts.
 

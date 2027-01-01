@@ -3098,6 +3098,21 @@ class Reading(unittest.TestCase):
         other["wanted"] = False
         self.assertTrue(run.complete(record, task))
 
+    def test_one_gemma_report_within_budget(self):
+        cpu = engines.on(load(ENGINE.parents[1] / "lists/runtimes/executorch.json"), "mac-arm64")
+        entry = engines.for_file(cpu, {"from":"gemma4.pte"}, "v1.6.0")
+        report = (ENGINE.parents[1] / "testdata/executorch-report.txt").read_bytes()
+        reply = GOOD.encode() + b"\n"
+        def counted(out, err, budget=256):
+            done = places.Done(0, out, err, 0, [(len(out),1)], 60, False, None)
+            return run.measure(entry,"cpu",done,budget,[],False)["passes"][0]["counts"]
+        self.assertTrue(counted(reply,report))
+        for out, err, budget in ((reply, report, 255), (reply, report*2, 256),
+                                 (reply, b"ET_PASS pass=1 passes=2 rest_s=0\n"+report, 256),
+                                 (reply.strip()+b"I 00:00:00.002157 executorch:gemma4_runner.cpp:64] Loading model\n", report, 256)):
+            with self.subTest(out=out, err=err, budget=budget):
+                self.assertFalse(counted(out, err, budget))
+
     def litert(self, words, out=None, proof=True):
         data = ENGINE.parents[1] / "testdata"
         entry = engines.on(load(ENGINE.parents[1] / "lists/runtimes/litert-lm.json"), "android-arm64")

@@ -49,19 +49,6 @@ def key(book, machine, q, rules=()):
     return read_lists.row_id(machine, q["processor"], q["model"], q["task"], facts)
 
 
-def merge(line, key, value, where):
-    if isinstance(value, dict) and isinstance(line.get(key, {}), dict):
-        into = line.setdefault(key, {})
-        if where=="tasks" and value.get("family")=="native" and into:
-            # A program that supplies its own tokens leaves the text empty.
-            if not value["text"]: value = dict(value,text=into["text"])
-            if not into["text"]: into["text"] = value["text"]
-        for field, part in value.items():
-            merge(into, field, part, f"{where} {key}")
-    elif line.setdefault(key, value) != value or type(line[key]) is not type(value):
-        raise ValueError(f"The plans disagree about {where} {key}.")
-
-
 @dataclass
 class Row:
     days: int
@@ -87,7 +74,10 @@ class Row:
                 k = q[name]
                 for part in (table, table + "_at"):
                     if k in source.get(part, {}):
-                        merge(lines.setdefault(part, {}), k, source[part][k], part)
+                        value = source[part][k]
+                        if part == "runtimes" and "by_file" in value:
+                            value = engines.for_plan(value, [source["files"][q["file"]]])
+                        engines.merge(lines.setdefault(part, {}), k, value, part)
             days.setdefault(q["runtime"], {})[q["release"]] = doc["days"][q["runtime"]][q["release"]]
             rows.append(dict(row, asked=q.copy(), id=f"r{len(rows)+1}", group="g1", launches=[]))
         if not rows: return
@@ -109,7 +99,7 @@ def unplanned(book, host, machine, rule, names, tags, rows, reasons, gaps, repor
         processors = {p for p,b in engines.ways(entry,host) if engines.matches(when,dict(processor=p,build=b))
                       and run.on_this_chip(entry,host,b,p,machine.get("chip"))[0]}
         for cpu,model,bits in product(processors,engines.choices(when["model"]),engines.choices(when.get("bits"))):
-            files = [f for f in book["files"].values() if f["model"]==model and engines.accepts(entry,f)
+            files = [f for f in book["files"].values() if f["model"]==model and engines.accepts(entry,f,host)
                      and not f.get("helper") and (not bits or f.get("facts",{}).get("bits")==bits)]
             if "file" in when:
                 named = set(engines.choices(when["file"]))
@@ -602,10 +592,33 @@ def label_of(q):
     return f"{q['model']} {q['processor']} {q['task']} {q['conditions'].get('bits','?')} bit"
 
 
+def gemma(entry,f):
+    return entry.get("id")=="executorch" and "by_file" in entry and engines.matches_file(entry["by_file"],f)
+
+
+def archive_row(w,r,entry,f,folder=None):
+    """Use the replies the installed program can give, leaving the prediction alone."""
+    q = r["asked"]
+    engine,count = run.file_program(entry,f,q["release"],w["lines"]["machine"].get("replies"),w["platform"],folder)
+    if engine is entry or count == q.get("replies",1): return r
+    q = dict(q,conditions=q["conditions"].copy(),settings=q["settings"].copy())
+    run.ask_replies(q,engine,count)
+    return dict(r,asked=q,launches=[dict(l,passes=min(4,count)) for l in r["launches"]])
+
+
 def current(row,o):
+    import releases
     c = o["cause"]
+    def today(w,r):
+        q,lines,host = r["asked"],w["lines"],w["platform"]
+        entry,f = lines["runtimes"][q["runtime"]],lines["files"][q["file"]]
+        if gemma(entry,f) and q["release"] and releases.is_here(entry,q["release"],host):
+            folder = releases.slot(entry,q["release"],host)/"program"
+            try: r = archive_row(w,r,entry,f,folder)
+            except (OSError,ValueError): return None
+        return launch(w,r)
     def cells(items):
-        return {(r["asked"]["release"],launch(w,r)) for w,r in items}
+        return {(r["asked"]["release"],today(w,r)) for w,r in items}
     saved = ordered(o["wanted"])
     if c["old"]:
         pair = c["runtime"],c["old"],c["new"]
@@ -708,24 +721,30 @@ def room(doc, a, clean=None):
     import fetch, releases, week
     dry = a.dry_run
     files, sizes, details = {}, {}, {}
-    for f in doc["lines"]["files"].values():
-        if dry:
+    if dry:
+        for f in doc["lines"]["files"].values():
             for item in fetch._entries(f).values():
                 path,url = fetch._locate(item,{})
                 if url: files[path] = url, item.get("bytes")
-        else: files.update(fetch.needed(f,details))
-    if not dry:
+        files = run.costs(files,sizes,float("inf"))
+    elif not doc["rows"]:
+        for f in doc["lines"]["files"].values():
+            files.update(fetch.needed(f,details))
+        files = run.costs(files,sizes,run.DOWNLOAD)
+    else:
         host = doc["platform"]
         for r in doc["rows"]:
             q = r["asked"]
             e = engines.on(doc["lines"]["runtimes"][q["runtime"]],host,q["settings"].get("build"))
             try:
                 week.build_time(a,e,host,q["release"])
-                if not e.get("optional"): files.update(releases.needed(e,q["release"],host))
+                needed = fetch.needed(doc["lines"]["files"][q["file"]],details)
+                if not e.get("optional"): needed.update(releases.needed(e,q["release"],host))
+                files.update(run.costs(needed,sizes,run.DOWNLOAD))
             except (OSError, ValueError) as why:
                 if fetch.shortage(why): raise
                 raise Unavailable(q["runtime"], build_of(doc,q), why) from why
-    size = sum(run.costs(files,sizes,float("inf") if dry else run.DOWNLOAD).values())
+    size = sum(files.values())
     def weight(key):
         f = doc["lines"]["files"][key]
         if n := fetch.weight_size(f): return n
@@ -814,14 +833,23 @@ def without_absent(row, w, a, waiting, clean=None):
 def prepare(w):
     """Pin only the selected files. The saved order must name the same bytes as its sitting."""
     import fetch, week
-    for r in w["rows"]:
+    lines, host = w["lines"], w["platform"]
+    for i,r in enumerate(w["rows"]):
         q = r["asked"]
-        f = w["lines"]["files"][q["file"]]
-        if not (q["file_mark"] or "").startswith("sha256:") or f.get("mark_of"):
-            q["file_mark"] = fetch.mark_of(fetch.fetch(f)["file"], kind=f["kind"])
-        entry = engines.on(w["lines"]["runtimes"][q["runtime"]],w["platform"],q["settings"].get("build"))
-        if not engines.COMES.intersection(entry["programs"][w["platform"]]):
-            q["program_mark"] = week.own_mark(entry,w["platform"])
+        f = lines["files"][q["file"]]
+        entry = engines.on(lines["runtimes"][q["runtime"]],host,q["settings"].get("build"))
+        try:
+            if not (q["file_mark"] or "").startswith("sha256:") or f.get("mark_of"):
+                q["file_mark"] = fetch.mark_of(fetch.fetch(f)["file"], kind=f["kind"])
+            elif len(lines["runtimes"]) > 1 or gemma(entry,f):
+                fetch.fetch(f)     # A known digest does not say whether the file and its companions are there.
+            if not engines.COMES.intersection(entry["programs"][host]):
+                q["program_mark"] = week.own_mark(entry,host)
+            elif "by_file" in entry:
+                w["rows"][i] = archive_row(w,r,entry,f)
+        except (OSError, ValueError) as why:
+            if fetch.shortage(why): raise
+            raise Unavailable(q["runtime"], build_of(w,q), why) from why
     return run.for_others(w)
 
 
@@ -1256,7 +1284,12 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
             while True:
                 try:
                     room(doc,a,clean)
-                    if not a.dry_run: build_here(doc,a)
+                    if not a.dry_run:
+                        build_here(doc,a)
+                        if not prior:
+                            with week.ExitStack() as hold:
+                                week.machine(hold,a.on)
+                                w = prepare(w)
                     break
                 except Unavailable as why:
                     # Only a fresh shared sitting may continue with fewer programs.
@@ -1269,10 +1302,6 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
                     timing = seconds>limit
             if reason=="open": o = prior
             else:
-                if not prior and not a.dry_run:
-                    with week.ExitStack() as hold:
-                        week.machine(hold,a.on)
-                        w = prepare(w)
                 q = w["rows"][0]["asked"]
                 old,new = tags[name] if name else (None,q.get("program_mark") or q["release"] or "local")
                 cause = dict(runtime=runtime,new=new,old=old,rank=list(week.place(book,runtime,new)),row=k)

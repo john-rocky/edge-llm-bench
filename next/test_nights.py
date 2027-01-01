@@ -15,6 +15,7 @@ REQUEST = releases.request
 LONG = "long-context-1024-gen256"
 MODEL = "qwen3-0.6b"
 GPU = "executorch-mlx"
+GEMMA = "gemma-4-e2b-it"
 
 def rule(machine="kind:Mac", **when):
     return dict(id="test", machine=machine, days=7, trial=True,
@@ -48,6 +49,14 @@ class Space(unittest.TestCase):
                        patch.object(shutil,"disk_usage",return_value=self.disk)):
             change.start()
             self.addCleanup(change.stop)
+
+    def test_room_for_files_without_rows(self):
+        self.doc["rows"] = []
+        self.doc["lines"]["files"] = {k:{"from":"https://example.org/"+k,"bytes":7} for k in ("old","new")}
+        self.disk.free = 41_000_000_013
+        with self.assertRaises(fetch.NoRoom): nights.room(self.doc,self.args)
+        self.disk.free += 1
+        nights.room(self.doc,self.args)
 
     def test_sitting_folders(self):
         before = inventory(self.root)
@@ -284,6 +293,25 @@ class Night(unittest.TestCase):
             program = Path(command[0])
             if program.name=="python": return lab.launch(command, env, folder, limit)
             backend = program.read_bytes().decode()
+            if "gemma-4-" in Path(command[2]).name:
+                self.assertEqual(["--tokenizer_path",str(tokenizer),"--prompt"], command[3:6])
+                prompts = [test_source.HERE.parent / self.book["tasks"][task]["prompt"] for task in (CHAT, LONG)]
+                self.assertIn(command[6].encode(), [p.read_bytes() for p in prompts])
+                report = (test_source.HERE / "testdata/executorch-report.txt").read_bytes()
+                reply = b"A phone can use AI offline to translate words and recognise faces.\n"
+                if program.name == "gemma4_e2e_runner":
+                    self.assertNotIn("--passes", command)
+                    out, err = reply, report
+                else:
+                    self.assertEqual("et_gemma4_passes", program.name)
+                    self.assertEqual(["--passes","2"], command[-2:])
+                    def passes(body):
+                        return b"".join(f"ET_PASS pass={n} passes=2 rest_s=0 process_started_at=1.000\n".encode() + body +
+                                        f"ET_PASS_END pass={n} started_at=2.000 first_token_at=6.240 ended_at=44.790 "
+                                        "prompt_tokens=1106 generated_tokens=256 prefill_ms=4240.000 generation_ms=38550.000\n".encode()
+                                        for n in (1,2)) + b"ET_PASSES_END passes=2\n"
+                    out, err = passes(reply), passes(report)
+                return run.places.Done(0, out, err, 1, [(len(out),2)], 100, False, None)
             self.assertEqual("et_llama_passes" if backend=="mlx" else "llama_main", program.name)
             self.assertIn("-"+backend+"-", Path(command[2]).name)
             self.assertEqual(str(tokenizer), command[4])
@@ -492,6 +520,28 @@ class Night(unittest.TestCase):
             self.assertEqual({"cpu":"llama_main","gpu":"executorch-mlx"}[row["processor"]],n["program"])
             seen.add((row["processor"],row["model"],row["task"]))
         self.assertEqual({(cpu,m,t) for cpu in ("cpu","gpu") for m in (MODEL,"qwen3-1.7b","qwen3-4b") for t in (CHAT,LONG)},seen)
+
+    def test_gemma_program_across_releases(self):
+        files, rows = self.mac_packages("executorch")
+        self.book["nights"] = {"test":rule(model=[MODEL,GEMMA],runtime="executorch",processor="cpu",task=LONG)}
+        records = []
+        for day, tag in ((1,"v1.6.0"), (9,"v1.7.0")):
+            rows.append(executorch(files,"xnnpack",tag=tag))
+            self.standards(dict(runtime="executorch",machine="kind:Mac",release=tag))
+            docs = self.night(day)
+            doc, = [w for w in docs if w["rows"][0]["asked"]["model"]==GEMMA]
+            record = week.read(self.root / doc["sitting"] / "0001.json")
+            self.assertEqual((tag,"executorch","gemma4_e2e_runner"), (record["release"],record["runtime"],record["program"]))
+            self.assertEqual(record["program"],record["way"]["program"])
+            self.assertEqual(1 if day==1 else 2,len(record["passes"]))
+            self.assertTrue(all(p["counts"] for p in record["passes"]))
+            row = next(r for r in self.lab.placed["rows"] if r["model"]==GEMMA)
+            number = row["cells"]["executorch"]["show"]["newest"]["decode_tps"]
+            self.assertEqual("gemma4_e2e_runner",self.lab.placed["numbers"][str(number)]["program"])
+            records.append(dict(record,watch=dict(way=record["way"])))
+        self.assertTrue(run.engines.same_program(*records))
+        self.assertNotEqual(records[0]["program_mark"],records[1]["program_mark"])
+        self.assertFalse(run.engines.same_program(records[0],dict(records[1],program="llama_main")))
 
     def two_builds(self):
         self.book["nights"]["test"] = rule(runtime="mlx")
@@ -3517,7 +3567,186 @@ class Plans(unittest.TestCase):
                     self.assertTrue(nights.current(row,o))
                     for model in saved["lines"]["models"].values():
                         if "chat" in model: model["chat"] = "another template"
-                    self.assertFalse(nights.current(row,o))
+                    self.assertEqual(saved["rows"][0]["asked"]["model"]==GEMMA,nights.current(row,o))      # Gemma's own program writes the template itself
+
+    def test_two_cpu_programs_in_one_plan(self):
+        larger = self.book["nights"]["android-larger"]
+        for host, machine in ((MAC,"Mac17,14"),(MAC,"Mac16,9"),("android-arm64","SM-S942Q")):
+            rule = dict(larger,id="mac-cpu",machine=machine,set=dict(context=2048)) if host==MAC else larger
+            tags = {"executorch":dict.fromkeys(["v1.5.1","v1.6.0","v1.7.0"])}
+            planned = list(nights.plans(self.book,dict(machine=machine),host,[rule],tags,[]))
+            self.assertEqual(12,len(planned))
+            doc = json.loads(json.dumps(run.for_others(planned[0][1])))
+            self.assertFalse(run.find_again(doc, self.book))
+            self.assertEqual(["executorch"],list(doc["lines"]["runtimes"]))
+            for row in doc["rows"]:
+                q = row["asked"]
+                self.assertEqual(2048,q["conditions"]["context"])
+                self.assertNotIn("context",q["settings"])
+                gemma = q["model"]==GEMMA
+                two = gemma and q["release"]=="v1.7.0"
+                self.assertEqual(2 if two else 1,q.get("replies",1))
+                self.assertEqual({q.get("replies",1)}, {l["passes"] for l in row["launches"]})
+                with redirect_stdout(io.StringIO()) as out:
+                    run.launch(SimpleNamespace(), doc, q, None, Path("question.txt"), run.preview(), None, None)
+                cmd = json.loads(out.getvalue())
+                file = doc["lines"]["files"][q["file"]]
+                program = "et_gemma4_passes" if two else "gemma4_e2e_runner" if gemma else "llama_main"
+                self.assertEqual(program,Path(cmd[0]).name)
+                self.assertEqual(["--model_path",file["from"],"--tokenizer_path",file["with"]["tokenizer"]],cmd[1:5])
+                if gemma:
+                    self.assertEqual(["--prompt",doc["lines"]["tasks"][q["task"]]["text"]],cmd[5:7])
+                else:
+                    self.assertEqual("--prompt_file",cmd[5])
+                self.assertEqual(["--temperature","0","--max_new_tokens",str(q["tokens"]),"--cpu_threads","8"] +
+                                 (["--passes","2"] if two else []),cmd[7:])
+
+    def test_gemma_alone_needs_its_files_before_the_order(self):
+        line = rule(model=GEMMA,processor="cpu",runtime="executorch")
+        tags = {"executorch":{"v1.6.0":None}}
+        _, doc, _ = next(nights.plans(self.book,dict(machine="Mac16,9"),MAC,[line],tags,[]))
+        with patch.object(releases,"fetch"), patch.object(releases,"program_problem",return_value=None), \
+                patch.object(fetch,"fetch",side_effect=ValueError("HTTP 404")) as get:
+            with self.assertRaisesRegex(nights.Unavailable,"404"): nights.prepare(doc)
+            self.assertIn("tokenizer",get.call_args.args[0]["with"])
+
+    def test_gemma_retry_follows_the_archive(self):
+        line = rule(model=GEMMA,processor="cpu",runtime="executorch")
+        with TemporaryDirectory() as tmp, patch.dict(os.environ,BENCH_CACHE=tmp), patch.object(fetch,"fetch"):
+            for tag,binary in (("v1.7.0","gemma4_e2e_runner"),("v1.6.0","et_gemma4_passes")):
+                folder = releases.slot(self.book["runtimes"]["executorch"],tag,MAC)/"program"
+                folder.mkdir(parents=True)
+                (folder/".ready").touch()
+                (folder/binary).write_bytes(b"program")
+                (folder/binary).chmod(0o755)
+                tags = {"executorch":{tag:None}}
+                row, = nights.table(self.book,dict(machine="Mac16,9"),MAC,[line],tags,[]).values()
+                saved = nights.prepare(row.plan())
+                order = dict(wanted=saved,cause=dict(old=None))
+                with self.subTest(tag):
+                    self.assertTrue(nights.current(row,order))
+                    saved["rows"][0]["asked"]["tokens"] += 1
+                    self.assertFalse(nights.current(row,order))
+
+    def test_gemma_replies_follow_the_archive(self):
+        line = rule(model=GEMMA,processor="cpu",runtime="executorch")
+        with TemporaryDirectory() as tmp, patch.object(releases,"fetch",return_value=Path(tmp)), patch.object(fetch,"fetch"):
+            for tag, binary, count in (("v1.7.0","gemma4_e2e_runner",1), ("v1.6.0","et_gemma4_passes",2)):
+                path = Path(tmp) / binary
+                path.write_bytes(b"program")
+                path.chmod(0o755)
+                tags = {"executorch":{tag:None}}
+                _, doc, _ = next(nights.plans(self.book,dict(machine="Mac16,9"),MAC,[line],tags,[]))
+                other = Path(tmp) / "et_gemma4_passes"
+                if count==1: other.touch(mode=0o755)
+                saved = json.loads(json.dumps(nights.prepare(doc)))
+                self.assertEqual(count,saved["rows"][0]["asked"].get("replies",1))
+                if count==1:
+                    other.write_bytes(b"passes")
+                    other.chmod(0o644)
+                    self.assertNotIn("replies",nights.prepare(doc)["rows"][0]["asked"])
+                    other.unlink()
+                path.unlink()
+                saved = run.plan.again(saved,[])
+                for row in saved["rows"]:
+                    q = row["asked"]
+                    self.assertEqual(count,q.get("replies",1))
+                    self.assertEqual({count},{l["passes"] for l in row["launches"]})
+                    self.assertEqual(count==1,"reply" in q["conditions"])
+                    engine = run.engines.for_row(saved["lines"], MAC, q)
+                    self.assertEqual(binary,engine["programs"][MAC]["program"])
+                with self.assertRaisesRegex(nights.Unavailable, "lacks gemma4_e2e_runner"):
+                    nights.prepare(doc)
+            (Path(tmp)/"gemma4_e2e_runner").touch(mode=0o755)
+            with self.assertRaisesRegex(nights.Unavailable, "nonempty executable"):
+                nights.prepare(doc)
+
+    def test_gemma_unavailable_on_the_phone(self):
+        host, facts, now = "android-arm64", dict(machine="SM-S942Q"), week.now()
+        line = dict(self.book["nights"]["android-larger"],trial=True)
+        tags = {name:{"v1.7.0":None} for name in line["when"]["runtime"]}
+        a = run.preview(start=now,end=now+timedelta(hours=6),dry_run=False,on="phone")
+        for missing in ("archive","program","tokenizer","pte"):
+            rows = nights.table(self.book,facts,host,[line],tags,[])
+            k = next(k for k,row in rows.items() if nights.label(row.plan()).startswith(GEMMA))
+            answer, started = dict(waiting=[],given_up=[]), []
+            def needed(f, details):
+                return {Path("tokenizer"):("url",None)} if missing=="tokenizer" and f["kind"]=="pte" else {}
+            def get(f):
+                if missing=="pte" and f["kind"]=="pte": raise ValueError("HTTP 404")
+                return {}
+            with self.subTest(missing), TemporaryDirectory() as folder, patch.object(week,"machine"), \
+                    patch.object(fetch,"needed",needed), patch.object(fetch,"look",side_effect=ValueError("HTTP 404")), \
+                    patch.object(fetch,"fetch",get), patch.object(releases,"needed",return_value={}), \
+                    patch.object(releases,"fetch",return_value=Path(folder),side_effect=OSError("download") if missing=="archive" else None):
+                if missing=="pte":
+                    (Path(folder)/"gemma4_e2e_runner").write_bytes(b"program")
+                    (Path(folder)/"gemma4_e2e_runner").chmod(0o755)
+                nights.schedule(a,self.book,host,rows,[("new",k,None,None)],0,{},Path(folder)/"next",
+                                lambda o,opened:started.append(o) or True,answer)
+                self.assertEqual([{"litert-lm","llama.cpp"}],[set(o["wanted"]["lines"]["runtimes"]) for o in started],answer)
+                self.assertEqual(["executorch"],[w["what"] for w in answer["waiting"]])
+                if missing in ("tokenizer","pte"): self.assertIn("404",answer["waiting"][0]["why"])
+
+    def test_join_keeps_both_programs(self):
+        tags = {"executorch":{"v1.7.0":None}}
+        def plan(model):
+            line = rule(model=model,processor="cpu",runtime="executorch")
+            return next(nights.plans(self.book,dict(machine="Mac17,14"),MAC,[line],tags,[]))[1]
+        for models in ((GEMMA,MODEL),(MODEL,GEMMA)):
+            doc = week.join([plan(m) for m in models])
+            for row in doc["rows"]:
+                q = row["asked"]
+                engine = run.engines.for_row(doc["lines"], MAC, q)
+                self.assertEqual("et_gemma4_passes" if q["model"]==GEMMA else "llama_main",engine["programs"][MAC]["program"])
+
+    def test_program_and_count_must_match_the_order(self):
+        for model,wrong,count in ((MODEL,"gemma4_e2e_runner",1),(GEMMA,"llama_main",2),(GEMMA,"gemma4_e2e_runner",1)):
+            a = run.preview(model=[model],runtime=["executorch"],task=[CHAT],launches=1)
+            _, doc = run.make_plan(a,{},MAC,self.book,{"executorch":{"v1.7.0":None}})
+            row, = doc["rows"]
+            lid, q = row["launches"][0]["id"], row["asked"]
+            record = dict(q,form=1,id="test",launch=lid,set=doc["sitting"],program=wrong,asked_replies=count,
+                          file=dict(id=q["file"],mark=q["file_mark"]),asked_tokens=q["tokens"],reply="yes",
+                          passes=[dict(n=n+1,counts=True,values=dict(decode_tps=dict(v=2))) for n in range(q.get("replies",1))])
+            with self.subTest(model=model,program=wrong), TemporaryDirectory() as folder:
+                run.told(run.plan.make(folder,doc))
+                (Path(folder)/"1.json").write_text(json.dumps(record))
+                for event in (dict(what="began",launch=lid),dict(what="ended",launch=lid,how="ok",exit=0,records=["1.json"]),
+                              dict(what="closed",how="done")):
+                    run.told(run.plan.append(folder,dict(event,at=doc["made"])))
+                self.assertEqual(0,run.plan.state(folder)["rows"][row["id"]]["good"])
+                self.assertIn("rows",run.plan.again(doc,[folder]))
+                record.update(program="llama_main" if model==MODEL else "gemma4_e2e_runner",asked_replies=len(record["passes"]))
+                (Path(folder)/"1.json").write_text(json.dumps(record))
+                self.assertEqual(len(record["passes"]),run.plan.state(folder)["rows"][row["id"]]["good"])
+
+    def test_linux_executorch_has_no_gemma_program(self):
+        tags = {"executorch":{"v1.7.0":None}}
+        a = run.preview(runtime=["executorch"],task=[CHAT])
+        with redirect_stderr(io.StringIO()):
+            _, doc = run.make_plan(a,{},"linux-x64",self.book,tags)
+        models = {r["asked"]["model"] for r in doc["rows"]}
+        self.assertIn(MODEL,models)
+        self.assertNotIn(GEMMA,models)
+        a.file = [self.book.files_for("executorch",GEMMA)[0]["id"]]
+        _, old = run.make_plan(a,{},MAC,self.book,tags)
+        self.assertTrue(run.saved_problem(dict(old,platform="linux-x64"),self.book,old["rows"][0]["asked"]))
+        a.trial = "executorch"
+        with self.assertRaises(run.SelectionError): run.make_plan(a,{},"linux-x64",self.book,tags)
+
+    def test_executorch_uses_the_model_of_a_named_file(self):
+        tags = {name:{"v1.7.0":None} for name in ("executorch",GPU)}
+        def plan(model, leaf, runtime="executorch"):
+            f = self.book.files_for("executorch",model)[0]
+            f["from"] = "hf:org/dir/"+leaf
+            a = run.preview(runtime=[runtime],file=[f["id"]],task=[CHAT])
+            return run.make_plan(a,{},MAC,self.book,tags)[1]
+        doc = plan(GEMMA,"new.pte")
+        engine = run.engines.for_row(doc["lines"], MAC, doc["rows"][0]["asked"])
+        self.assertEqual("et_gemma4_passes",engine["programs"][MAC]["program"])
+        with self.assertRaises(run.SelectionError): plan(MODEL,"Gemma4.pte")
+        with self.assertRaises(run.SelectionError): plan(GEMMA,"Gemma4-mlx-new.pte",GPU)
 
     def test_executorch_exports(self):
         for name, backend in (("executorch","xnnpack"),("executorch-mlx","mlx")):

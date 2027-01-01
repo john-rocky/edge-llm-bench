@@ -194,6 +194,8 @@ def measure(entry, cpu, done, tokens, notes, trial, changed=False, question="", 
     markers = 0 if driver and replies == 1 else replies
     if entry.get("benchmark_info") and len(parts) != replies:
         broken = broken or "Wrong number of benchmark iterations or turns."
+    elif extra and engines.gemma4(entry):
+        broken = broken or "The Gemma report, pass markers or output did not match."
     elif extra or ("reply" in entry["reads"] or not answer) and len(parts) > markers:
         broken = broken or "The program printed extra reply markers."
     elif not tests and replies == 1 and not parts and not engines.captured_replies(entry):       # no marker when the program was given no count
@@ -212,6 +214,9 @@ def measure(entry, cpu, done, tokens, notes, trial, changed=False, question="", 
             one = read_pass(entry, done, parts[n - 1], texts, n, replies, notes, trial)
             count = one.get("reply_tokens")
             why = problem(one["reply"], count) if answer and one["reply"] is not None else None
+            if engines.gemma4(entry):
+                if not count or count > tokens: why = f"Expected between 1 and {tokens} reply tokens, got {count}."
+                elif "total_ms" not in one["values"]: why = "The Gemma report gave no total time."
             if prompt_tokens is not None:
                 why = engines.native_error(one, prompt_tokens, tokens, entry.get("benchmark_info"))
             if replies > 1 and count is None and not why:
@@ -511,7 +516,7 @@ def saved_problem(doc, book, q):
     file = doc["lines"]["files"][key]
     entry = doc["lines"]["runtimes"][q["runtime"]]
     entry = book.get("runtimes", {}).get(q["runtime"], entry)
-    if "file_names" in entry and not engines.accepts(entry, file):
+    if "file_names" in entry and not engines.accepts(entry, file, doc["platform"]):
         return f"{entry['id']} cannot read {Path(file['from']).name}."
     return file_problem(file, doc["platform"], book.get("files", {}).get(key), q["file_mark"])
 
@@ -744,6 +749,31 @@ def launch_settings(book, machine, platform, kind=None, trial=False):
     return {k: options[k] for k in LAUNCH if options.get(k) and (k != "start_before" or not trial and not platform.startswith(("android-", "ios-")))}
 
 
+def file_program(entry, file, tag, count, host=None, folder=None):
+    """For a fresh row use the archive when available, otherwise the release rule."""
+    engine = engines.for_file(entry, file, tag, several=True if host else None)
+    if engine is entry: return engine, count
+    replies = engine.get("replies", {})
+    count = count or replies.get("default", 2)
+    if host and folder is None: folder = releases.fetch(entry, tag, host)
+    if replies and count > 1 and (not host or not releases.program_problem(replies, folder, optional=True)):
+        return engine, count
+    if host and (why := releases.program_problem(entry["by_file"], folder, optional=True)):
+        raise ValueError(f"{tag} {why}")
+    return engines.for_file(entry, file, tag, several=False), 1
+
+
+def ask_replies(q, engine, count):
+    if count > 1 and "replies" in engine:
+        q["replies"] = count
+        q["conditions"].pop("reply", None)
+    else:
+        q.pop("replies", None)
+        q["conditions"]["reply"] = reply_roles(engine, count)[0]
+        for name in engine.get("replies", {}).get("only", []):
+            q["settings"].pop(name, None)        # the program refuses it without a second reply
+
+
 def make_plan(a, facts, platform, book, releases_here=None, machine=None, catalogs=None):
     if catalogs is None: catalogs = {}
     if a.wait is None: a.wait = WAIT
@@ -763,7 +793,8 @@ def make_plan(a, facts, platform, book, releases_here=None, machine=None, catalo
     # On Linux a launch for the CPU is tied to these. An engine that counts by itself would see the whole computer.
     linux = platform.startswith("linux-")
     tied = len(places.cores() or ()) if linux else 0
-    replies = 1 if a.trial else a.replies or machine.get("replies", 2 if phone else 5)
+    requested_replies = 1 if a.trial else a.replies or machine.get("replies")
+    replies = requested_replies or (2 if phone else 5)
     roles = []
     given, rows, groups, days = {}, [], {}, {}
     for pair in a.fact:
@@ -830,7 +861,7 @@ def make_plan(a, facts, platform, book, releases_here=None, machine=None, catalo
     requested = {k: v for k, v in given.items() if k != "build"}
     for entry in entries:
         rid = entry["id"]
-        files = [f for f in choices if engines.accepts(entry, f)]
+        files = [f for f in choices if engines.accepts(entry, f, platform)]
         if not files:
             if "file_names" in entry and any(f["kind"] in entry["kinds"] for f in choices):
                 other_kind[rid] = f"{rid}: none of these file names identifies an export for this program. Try another --file."
@@ -906,7 +937,7 @@ def make_plan(a, facts, platform, book, releases_here=None, machine=None, catalo
                 if f["id"] in first.get(cpu, [f["id"]]):
                     say(by_matrix(platform, entry, f, task["id"], cpu))
             continue
-        if roles:
+        if roles and "by_file" not in entry:
             eligible = []
             for cpu, build in ways:
                 engine = engines.on(entry, platform, build)
@@ -977,7 +1008,7 @@ def make_plan(a, facts, platform, book, releases_here=None, machine=None, catalo
             met = True
             engine = engines.on(entry, platform, build)
             if task.get("family") == "native" and not engine.get("native"): continue
-            engine = engines.for_task(engine, task)
+            engine = engines.for_task(engines.for_file(engine, f, ...), task)
             if why := unread(engine, task["id"], task.get("numbers") or ["decode_tps"], replies if "replies" in engine else 1):
                 skipped.append(f"{book.where('runtimes', rid)}: {why}")
                 continue
@@ -989,7 +1020,7 @@ def make_plan(a, facts, platform, book, releases_here=None, machine=None, catalo
         if a.trial:
             smallest, = fetch.smallest([c[0] for c in candidates], book)
             candidates = [(smallest, *c[1:]) for c in candidates if c[0]["id"] == smallest["id"]]
-        lines["runtimes"][rid] = entry
+        lines["runtimes"][rid] = engines.for_plan(entry, (c[0] for c in candidates))
         builds = {build: {} for _, _, build, *_ in candidates}
         tags, days[rid] = {}, {}
         for some, teller in tellers(entry, platform, builds):
@@ -1023,7 +1054,12 @@ def make_plan(a, facts, platform, book, releases_here=None, machine=None, catalo
                 build = driver.build(libraries.get(key) or driver.packages(key, book.get("packages", {})))
                 if build and build in builds: continue  # The explicitly listed program has its own row.
                 if hasattr(a, "when") and not engines.matches(a.when, dict(build=build)): continue
-            engine = engines.for_task(engines.on(entry, platform, build), task)
+            engine, count = file_program(engines.on(entry, platform, build), f, tag, requested_replies)
+            engine = engines.for_task(engine, task)
+            count = count or replies
+            if roles and "by_file" in entry and not set(roles).intersection(reply_roles(engine, count)):
+                skipped.append(f"{rid} {tag} cannot give {roles[0]!r} for {f['id']}. Remove --fact reply={roles[0]}")
+                continue
             if not (pair := proposal(engine, f, cpu, build, task, tag)):
                 continue
             cond, settings = pair
@@ -1046,16 +1082,10 @@ def make_plan(a, facts, platform, book, releases_here=None, machine=None, catalo
                          processor=cpu, conditions=cond.copy(), settings=settings, **extra)
             # A first reply runs in turn with the first of a longer launch.
             key = json.dumps([f["model"], task["id"], cpu, read_lists.column_of(book, cond, rid, name).id])
-            count = replies
             if (task.get("family") == "native" and isinstance(engine["native"], dict)
                     and not (a.trial or a.replies or "replies" in machine or phone)):
                 count = 5 if engine.get("llama_bench") and cpu == "gpu" else 4
-            if count > 1 and "replies" in engine:
-                asked["replies"] = count
-            else:
-                asked["conditions"]["reply"] = reply_roles(engine, count)[0]
-                for name in engine.get("replies", {}).get("only", []):
-                    settings.pop(name, None)        # the program refuses it without a second reply
+            ask_replies(asked, engine, count)
             rows.append(dict(id=f"r{len(rows)+1}", asked=asked, group=groups.setdefault(key, f"g{len(groups)+1}"),
                              wants=dict(numbers=required_numbers(task), answer=task.get("answer", True) and "reply" in engine.get("reads", {"reply": 0})), launches=[]))
     if not rows:
@@ -1070,7 +1100,7 @@ def make_plan(a, facts, platform, book, releases_here=None, machine=None, catalo
         say(reason)
     # Report requested choices missing from the plan and mark the run as incomplete.
     offered = dict.fromkeys(role for q in (row["asked"] for row in rows)
-                            for role in roles_in(engines.on(lines["runtimes"][q["runtime"]], platform, q["settings"].get("build")), q))
+                            for role in roles_in(engines.for_row(lines, platform, q), q))
     for role in roles:
         if role not in offered:
             say(f"No engine here gives the reply {role!r}. They give: {', '.join(offered)}")
@@ -1088,7 +1118,7 @@ def make_plan(a, facts, platform, book, releases_here=None, machine=None, catalo
             return f"{key} is not measured: it belongs to {of_it[0]['model']}."
         if len(entries) == 1 and "no_file" in entries[0]:
             return f"{key}: " + no_file(entries[0], [key], book)
-        read = any(engines.accepts(entry, f) for entry in entries for f in of_it)
+        read = any(engines.accepts(entry, f, platform) for entry in entries for f in of_it)
         if kind == "model" and not read:
             return f"{key} is not measured: no engine here reads it, no file in a supported format."
         return f"{key} is not measured: " + ("no combination matches the other options." if read else "no engine here reads it.")
@@ -1263,8 +1293,8 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready, left_out=Non
     if not a.dry_run: resolve_preview(doc, q)
     lines, platform = doc["lines"], doc["platform"]
     rid, tag, cpu = q["runtime"], q["release"], q["processor"]
-    entry, task, file = lines["runtimes"][rid], lines["tasks"][q["task"]], lines["files"][q["file"]]
-    entry = engines.on(entry, platform, q["settings"].get("build"))
+    task, file = lines["tasks"][q["task"]], lines["files"][q["file"]]
+    entry = engines.for_row(lines, platform, q)
     if entry.get("runner"):
         raise ValueError(by_matrix(platform, entry, file, q["task"], cpu))
     if isinstance(inputs, str):
@@ -1757,7 +1787,7 @@ def execute(a, place, installed=None):
         rid, key, build = q["runtime"], q["file"], q["settings"].get("build")
         entry = lines["runtimes"][rid]
         there, why = on_this_chip(entry, place.platform, build, q["processor"], chip)
-        entry = engines.on(entry, place.platform, build)
+        entry = engines.for_row(lines, place.platform, q)
         left = None if there else ("chip", why, True)
         if (a.plan or a.again) and (why := saved_problem(doc, book, q)):
             left = "unavailable", f"{key}: {why}", False

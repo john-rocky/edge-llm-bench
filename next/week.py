@@ -374,10 +374,12 @@ def order(cause,why,w,said):     # Keep the planning messages from run.py, inclu
     o = dict(form=1,id=uuid.uuid4().hex,made=now().isoformat(),cause=cause,why=why,wanted=plan.for_machine(w),said=said)
     validate(o); return o
 def join(plans):   # the rows of several plans as one plan
-    out,at = {**plans[0],"rows":[],"base":[],"lines":dict(plans[0]["lines"])},0
+    import engines
+    out,at = {**plans[0],"rows":[],"base":[],"lines":dict(plans[0]["lines"],runtimes={})},0
     for n,w in enumerate(plans):
         for k,v in w["lines"].items():
-            if isinstance(v,dict): out["lines"][k] = {**out["lines"].get(k,{}),**v}
+            if k=="runtimes": engines.merge(out["lines"],k,v,"lines")
+            elif isinstance(v,dict): out["lines"][k] = {**out["lines"].get(k,{}),**v}
         for r in w["rows"]: r.update(id=f"w{n}-{r['id']}",group=f"w{n}-{r['group']}"); out["rows"].append(r)
         out["base"] += [f"w{n}-{b}" for b in w["base"]]
         for x in sorted((x for r in w["rows"] for x in r["launches"]),key=lambda x:x["at"]):
@@ -856,7 +858,7 @@ def tick(a,ans,say,idle,moved,stack,night=None):
                         if own and here and own_mark(engines.on(here,host,build),host)!=own:
                             o["stop"] = "its program changed"; return
                         if why := lost.get(ask["runtime"]) or lost.get(ask["file"]): raise ValueError(why)
-                        e = engines.on(lines["runtimes"][ask["runtime"]],host,build)
+                        e = engines.for_row(lines,host,ask)
                         if own:
                             if own_mark(e,host)!=ask["program_mark"]: o["stop"] = "its program changed"; return
                         elif not dry and ask["runtime"] not in a.local:
