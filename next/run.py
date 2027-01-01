@@ -1549,6 +1549,24 @@ def summary(folder, doc, state):
     at, here = folder.parent.absolute(), Path.cwd()
     print("Make the table: python3 next/make.py", add.join(["--records", (at.relative_to(here) if here in at.parents else at).as_posix(), "--out", "mine/page"]))
 
+def preparation_error(err, paths, serial, platform):
+    """Keep the last nonempty line only if the entire line can be published."""
+    if platform == "ios-arm64" or not err: return ""
+    last = next((s.strip() for s in reversed(err.decode("utf-8", "replace").splitlines()) if s.strip()), "")
+    if not last: return ""
+    try:
+        from next.tools import night
+        line = no_places(last, paths)
+        node = night.platform.node().split(".")[0]
+        names = [*places.local_names(), node, serial, str(Path.home())]
+        if any(s and s.casefold() in line.casefold() for s in names): return ""
+        # Even a machine name shared with a model was checked above.
+        if any(rx.search(line) for _, rx in night.checks([node])): return ""
+        if re.search(r"(?i)https?://|\b(?:\d{1,3}\.){3}\d{1,3}\b|(?:[a-f\d]{0,4}:){3,}[a-f\d:]+|::[a-f\d]", line): return ""
+        return line[-300:]
+    except (ImportError, OSError, ValueError, KeyError, TypeError, AttributeError):
+        return ""       # A missing privacy check leaves the original explanation alone.
+
 def execute(a, place, installed=None):
     facts, book = place.facts(), read_lists.read()
     a.to_install, a.installed = {}, installed or {}
@@ -1692,11 +1710,13 @@ def execute(a, place, installed=None):
                 def left_out(start, why):
                     event("prepared", launch=key, began=start, exit=0, how="ok", why=why)
                     say(prefix + why)
+                detail = ""
                 def get_ready(limit, entry, start, files=()):
                     """Once in a set for each file, program and way to run it. It is no launch: nothing of it is a number."""
+                    nonlocal detail
                     what = (q["file"], q["runtime"], q["release"], q["processor"], tuple(entry["run"]), json.dumps(q["settings"], sort_keys=True),
                             q["task"] if doc.get("keep_litert") and "--cache-dir" in entry["run"] else None)
-                    previous, problem = ready.get(what, (None, None))
+                    previous, problem, detail = ready.get(what, (None, None, ""))
                     if new := files != previous:
                         say(prefix + "gets ready once, at most " + until(limit))
                         began = now()
@@ -1708,7 +1728,8 @@ def execute(a, place, installed=None):
                         problem = (f"was stopped after {done.ended - done.started:.3g} seconds, its time limit" if done.killed
                                    else f"ended with code {done.exit}" if done.exit
                                    else f"did not say that it ran on {q['processor']}" if elsewhere else None)
-                        ready[what] = files, problem
+                        detail = preparation_error(done.err, paths, a.on, place.platform) if problem else ""
+                        ready[what] = files, problem, detail
                     if problem:
                         raise ValueError(f"The start that gets this program ready {problem}")
                     return new
@@ -1733,6 +1754,7 @@ def execute(a, place, installed=None):
                             a.pause = pause     # the rest before this launch was used up, and the next one copies its files
                     where = doc["lines"]["runtimes_at"][q["runtime"]]
                     why = str(error) if re.search(r":\d+:", str(error)) else f"{where}: {error}. Try --try {q['runtime']}"
+                    if detail: why += "\n" + detail
                     never = str(error).startswith("measured by")
                     if isinstance(error, (phone.NoRoom, phone.Refused)):
                         a.omitted = True

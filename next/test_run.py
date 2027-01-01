@@ -1150,6 +1150,31 @@ class Runner(unittest.TestCase):
         closed, = self.events()
         self.assertEqual("stopped", closed["how"])
 
+    def test_preparation_error_in_the_record(self):
+        self.engine["processors"]["cpu"] = dict(add=[], prepare=True)
+        def left(text):
+            failure = output()._replace(exit=3, err=("earlier line\n" + text + "\r\n  \n").encode())
+            with patch.object(places.Here, "start", return_value=failure) as start:
+                self.call("--processor","cpu","--file","4","--launches","2",code=1)
+            start.assert_called_once()
+            one, two = [e["why"] for e in self.events() if e["what"]=="left-out"]
+            self.assertEqual(one, two)
+            self.assertNotIn("earlier line", one)
+            return one
+        prefix = left("/home/unknown/secret")
+        self.assertTrue(prefix.endswith("--try " + RID))
+        why = left("cannot load " + str(self.models["4"]))
+        self.assertTrue(why.endswith("cannot load model 4"),why)
+        self.assertNotIn(str(self.models["4"].parent),why)
+        self.assertTrue(left("x"*500+"end").endswith("x"*297+"end"))
+        self.assertNotIn("x"*298,left("x"*500+"end"))
+        with patch("platform.node",return_value="example-host.local"), patch("getpass.getuser",return_value="example-user"):
+            for private in ("example-user", "example-host", "serial number: 12345", "10.1.2.3",
+                            "ab:cd:ef:12:34:56", "a@b.test", "somewhere.local", "192.168.3.2 " + "x"*400):
+                with self.subTest(private): self.assertEqual(prefix,left("failure "+private))
+        self.assertEqual("",run.preparation_error(b"failure",[],None,"ios-arm64"))
+        self.assertEqual("",run.preparation_error(b"failure on USB123",[],"USB123","android-arm64"))
+
     def test_gets_ready_once(self):
         """What the first start of a program builds for a processor is built before anything is measured, once for each file."""
         self.engine["processors"]["cpu"] = dict(add=["--tidy"], prepare=True)

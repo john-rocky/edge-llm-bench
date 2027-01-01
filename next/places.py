@@ -582,12 +582,15 @@ def publish(temp, path):
     else:
         temp.unlink()
 
-def save_record(path, record, done, serial, given=()):
+def local_names():
     names = [socket.gethostname(), os.environ.get("HOSTNAME"), os.environ.get("COMPUTERNAME"),
              os.environ.get("USERNAME"), os.environ.get("USER"), os.environ.get("LOGNAME")]
     with suppress(OSError, KeyError):
         names.append(getpass.getuser())
-    names = [s for s in names if s and s.lower() not in SHARED]
+    return [s for s in names if s]
+
+def save_record(path, record, done, serial, given=()):
+    names = [s for s in local_names() if s.lower() not in SHARED]
     pattern = "|".join(map(re.escape, names))
 
     def clean(value):
