@@ -1471,7 +1471,9 @@ class Clock(unittest.TestCase):
         name, tag = "onnxruntime-genai", "0.21.0"
         book["packages"][name+"-android", tag] = dict(packages={name:tag, "onnxruntime-android":"1.33.0"})
         tags = {name:{tag:None}, "llama.cpp":{"b12345":None}}
-        rows = nights.table(book, dict(machine="phone"), "android-arm64", [book["nights"]["android-trial"]], tags, [])
+        trial = book["nights"]["android-trial"]
+        trial["when"].update(runtime=[name, "llama.cpp"])
+        rows = nights.table(book, dict(machine="phone"), "android-arm64", [trial], tags, [])
         row, = (r for r in rows.values() if name in {n for n,_,_ in r.cells})
         names = lambda w: {r["asked"]["runtime"] for r in w["rows"]}
         self.assertEqual({name, "llama.cpp"}, names(row.plan()))
@@ -1483,7 +1485,7 @@ class Clock(unittest.TestCase):
         book["packages"][name+"-android", tag] = dict(packages={name:tag, "onnxruntime-android":"1.33.0"})
         trial = book["nights"]["android-trial"]
         trial["when"].update(runtime=name, build="ort1.32.0")
-        rules = [trial, book["nights"]["android-onnx"], rule("kind:Android", processor="cpu", runtime="llama.cpp")]
+        rules = [trial, dict(id="android-onnx", machine="kind:Android", days=7, when=dict(model="qwen3-1.7b", processor="cpu", task="short-chat", bits="4", runtime="onnxruntime-genai")), rule("kind:Android", processor="cpu", runtime="llama.cpp")]
         tags = {name:{tag:None}, "llama.cpp":{"b12345":None, "b12346":None}}
         rows = nights.table(book, dict(machine="phone"), "android-arm64", rules, tags, say)
         self.assertIn("llama.cpp", {rt for row in rows.values() for rt in row.trials})

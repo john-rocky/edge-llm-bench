@@ -52,6 +52,12 @@ DISTRIBUTIONS = {
 }
 
 
+def android_trial(book):
+    """The trial rule of Android phones with every runtime; the list leaves ONNX Runtime GenAI out for now."""
+    rule = book["nights"]["android-trial"]
+    return dict(rule, when={k:v for k,v in rule["when"].items() if k != "runtime"})
+
+
 def done(out, err=b"", peak=None):
     return places.Done(0, out, err, 0, [(len(out), 1.)], 2., False, peak)
 
@@ -718,7 +724,7 @@ class GenAI(unittest.TestCase):
     def test_android_night(self):
         entry = self.android()
         book, say, waiting, cache = read_lists.read(), [], [], {}
-        rule = book["nights"]["android-trial"]
+        rule = android_trial(book)
         builds = {build for _, build in nights.programs(book, [rule], ANDROID)[BASE]}
         today = date(2026,12,4)
         tags = nights.versions(book, ANDROID, BASE, builds, "0.20.0", [], today, False, say, waiting, cache)
@@ -819,7 +825,7 @@ class GenAI(unittest.TestCase):
             with self.subTest(tag=tag), patch.object(week, "published", sources), patch.object(week, "machine"), \
                     patch.object(fetch, "needed", return_value={}), patch.object(releases, "needed", size), \
                     patch.object(nights, "prepare", lambda w:w):
-                nights.follow(args, book, dict(machine="phone"), ANDROID, [book["nights"]["android-trial"]], jobs,
+                nights.follow(args, book, dict(machine="phone"), ANDROID, [android_trial(book)], jobs,
                               {BASE:[], "llama.cpp":[]}, None, {}, {}, {}, self.root/"next",
                               lambda o,opened: started.extend(r["asked"]["runtime"] for r in o["wanted"]["rows"]), ans, [])
                 self.assertEqual(["llama.cpp"], started, ans)
@@ -835,7 +841,7 @@ class GenAI(unittest.TestCase):
             self.rows[:], ans = rows, dict(waiting=[], given_up=[])
             args = run.preview(on="phone", dry_run=False, start=at, end=at+timedelta(hours=4), page=self.root/"page")
             with patch.object(nights, "room"), patch.object(nights, "prepare", lambda w:w):
-                compared = nights.follow(args, read_lists.read(), dict(machine="phone"), ANDROID, [self.book["nights"]["android-trial"]],
+                compared = nights.follow(args, read_lists.read(), dict(machine="phone"), ANDROID, [android_trial(self.book)],
                                          [(BASE, orders, *job[2:]) for job in jobs], {BASE:orders}, lambda o:"done", dates, latest, {}, self.root/"next",
                                          lambda o,opened: orders.append(o) or True, ans, [])
             o, day = orders[-1], standard.night(at)
@@ -932,7 +938,7 @@ class GenAI(unittest.TestCase):
             return published(entry, *options)
         with patch.dict(os.environ, ANDROID_NDK_HOME=""), patch.object(week, "published", sources), \
                 patch.object(nights, "room"), patch.object(nights, "prepare", lambda w:w):
-            nights.follow(args, book, dict(machine="phone"), ANDROID, [book["nights"]["android-trial"]], jobs,
+            nights.follow(args, book, dict(machine="phone"), ANDROID, [android_trial(book)], jobs,
                           {BASE:[],"llama.cpp":[]}, None, {}, {}, {}, self.root/"next",
                           lambda o,opened: started.append(o["cause"]["runtime"]), ans, [])
         self.assertEqual(["llama.cpp"], started, ans)
