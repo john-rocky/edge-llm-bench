@@ -834,6 +834,7 @@ runpy.run_path({str(week.HERE/'run.py')!r},run_name="__main__")
         self.assertEqual(4,self.now()["calls"].count("process launch"))
         for r in records:
             self.assertEqual(("iPhone","iPhone18,1","iOS 27.0 (24B1)"), (r["kind"],r["machine"],r["way"]["system"]))
+            self.assertEqual(0,r["reply_wait"])      # a record without it is of an app that waited
             self.assertEqual(["nominal","fair"],[r["state"][k]["thermal"] for k in ("before","after")])
             self.assertEqual(2,len(r["passes"]))
             for p in r["passes"]:

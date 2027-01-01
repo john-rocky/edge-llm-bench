@@ -1021,6 +1021,7 @@ def prepares(entry, processor):
 
 def can_wait(entry, spec, machine, q, seconds):
     """The local reply programs take --rest. Other programs must declare their own option."""
+    if spec.get("built_from", {}).get("folder") == "iphone": return False      # its app never waits between replies
     if "rest" in entry.get("settings", {}):
         usual = defaults(entry, machine, q["processor"], q["settings"].get("build"), q["model"], q["release"])
         return usual.get("rest", 0) is not None and bool(words_for(entry, "rest", seconds))

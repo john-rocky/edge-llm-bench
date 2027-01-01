@@ -1374,6 +1374,8 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready, left_out=Non
         before, waits = wait_for(place, a)
     if doc.get("reply_wait"):
         record["reply_wait"] = extra
+    elif platform == "ios-arm64":
+        record["reply_wait"] = 0        # said here, because records of an earlier app, with 0.2 seconds, say nothing
     fixed = {k: v for k, v in {**entry.get("fixed", {}), **q["settings"]}.items() if k not in q["conditions"]}
     failure = None
     if weights and weight_state != "loaded":

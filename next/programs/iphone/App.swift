@@ -236,7 +236,7 @@ struct NextApp: App {
                 throw LLMRuntimeError.loadFailed("The phone is warm. Let it cool.")
             }
             let row = try await runner.run(.init(runtime: runtime, model: request.model, task: task, coldRun: i == 0,
-                                                 contextTokens: context, passesBefore: i))
+                                                 contextTokens: context, passesBefore: i, settleSeconds: 0))
             rows.append(row)
         }
         try JSONEncoder().encode(rows).write(to: result, options: .withoutOverwriting)

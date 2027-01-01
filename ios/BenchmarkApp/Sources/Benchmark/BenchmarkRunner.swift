@@ -114,6 +114,8 @@ public actor BenchmarkRunner {
         public var passesBefore: Int?
         /// Seconds the caller waited before this run, for the record (`conditions.restBeforeSeconds`); `nil` = none.
         public var restBeforeSeconds: Int?
+        /// Seconds from the end of the reply to the reading of `memoryAfterMB`. Another reply of the same launch waits for them too.
+        public var settleSeconds: Double
 
         public init(
             runtime: any LLMRuntime,
@@ -122,8 +124,10 @@ public actor BenchmarkRunner {
             coldRun: Bool,
             contextTokens: Int? = nil,
             passesBefore: Int? = nil,
-            restBeforeSeconds: Int? = nil
+            restBeforeSeconds: Int? = nil,
+            settleSeconds: Double = 0.2
         ) {
+            self.settleSeconds = settleSeconds
             self.restBeforeSeconds = restBeforeSeconds
             self.runtime = runtime
             self.model = model
@@ -343,7 +347,7 @@ public actor BenchmarkRunner {
         device.batteryLevel = endBattery.level
 
         // Wait briefly for transient buffers to drop.
-        try? await Task.sleep(nanoseconds: 200_000_000)
+        if configuration.settleSeconds > 0 { try? await Task.sleep(for: .seconds(configuration.settleSeconds)) }
         let memoryAfterMB = MemoryMonitor.footprintMB()
 
         if let error = capturedError {
@@ -412,7 +416,7 @@ public actor BenchmarkRunner {
             memoryMedianResidentMB: memoryMedianResident > 0 ? memoryMedianResident : nil,
             memoryFinalResidentMB: memoryFinalResident > 0 ? memoryFinalResident : nil,
             contextTokensConfigured: runtimeContextTokens ?? contextTokens,
-            harnessStamp: Self.harnessStamp + (await configuration.runtime.harnessSuffix)
+            harnessStamp: Self.harnessStamp + (await configuration.runtime.harnessSuffix) + (configuration.settleSeconds > 0 ? "" : "+memory-after-unsettled")
                 + (isShortChat && configuration.contextTokens == nil ? Self.shortChatContextSuffix(for: configuration.runtime.kind) : ""),
             initialThermalState: ThermalMonitor.describe(await thermalSampler.initialState),
             peakThermalState: ThermalMonitor.describe(await thermalSampler.peakState),
