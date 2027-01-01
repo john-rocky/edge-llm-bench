@@ -108,6 +108,10 @@ Other rows come back in order of age once 70% of their days have passed.
 Leave off the selectors after `--` in the clock example to follow this list.
 Explicit model, task, processor, fact or runtime options keep the usual selection from the full lists.
 
+When disk space runs short, the nightly list can remove old model downloads, least recently used first, if the publisher still offers them.
+It keeps programs, paths you named, linked or changed files, unfinished downloads, anything it cannot verify as its own, files that a measurement is using, and files that a pending row or open order needs.
+Set `BENCH_KEEP_FILES=1` before running the list or setting the clock to keep all downloads.
+
 ```sh
 python3 next/tools/clock.py on --at 02:30 --until 07:00 -- --model qwen3-0.6b --runtime llama.cpp --processor cpu --task short-chat
 python3 next/tools/clock.py show
@@ -117,7 +121,7 @@ python3 next/tools/clock.py off
 Run `on` again to change the time or the options. Use local time. An end earlier than the start means the next morning.
 The clock uses your launchd agent, systemd user timer, crontab or Windows task. On Windows an administrator's clock starts with nobody signed in, anybody else stays signed in.
 A Windows laptop has to be on its charger.
-It runs `next/tools/night.py` with the Python that set the clock, and with `BENCH_CACHE`, `BENCH_MINE`, `BENCH_KEEP_FREE`, `BENCH_SWIFT_RESOLVE`, `BENCH_IOS_SIGNING`, `BENCH_IOS_APPS`, `HF_HOME` and `ANDROID_NDK_HOME` as they were then. See `mine/logs/YYYY-MM-DD.log` the next day.
+It runs `next/tools/night.py` with the Python that set the clock, and with `BENCH_CACHE`, `BENCH_MINE`, `BENCH_KEEP_FREE`, `BENCH_KEEP_FILES`, `BENCH_SWIFT_RESOLVE`, `BENCH_IOS_SIGNING`, `BENCH_IOS_APPS`, `HF_HOME` and `ANDROID_NDK_HOME` as they were then. See `mine/logs/YYYY-MM-DD.log` the next day.
 Add `--wait-with "program arguments"` before `--` to wait for other work. Give a program that exits with 0 when
 the machine is ready. If time runs out first, the measurement waits until the next night.
 An order can include several rows. While time remains and the machine still answers,

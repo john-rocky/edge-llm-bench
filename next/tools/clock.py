@@ -127,9 +127,9 @@ def change(action,at,cmd):
 
 def settings():
     """Where files and compilers lie and how much disk stays free are as in the shell that set the clock. A token is never written down."""
-    for key in ("BENCH_CACHE","BENCH_MINE","HF_HOME","ANDROID_NDK_HOME","BENCH_KEEP_FREE","BENCH_SWIFT_RESOLVE","BENCH_IOS_SIGNING","BENCH_IOS_APPS"):
+    for key in ("BENCH_CACHE","BENCH_MINE","HF_HOME","ANDROID_NDK_HOME","BENCH_KEEP_FREE","BENCH_KEEP_FILES","BENCH_SWIFT_RESOLVE","BENCH_IOS_SIGNING","BENCH_IOS_APPS"):
         if value := os.environ.get(key):
-            yield from ("--set",f"{key}={value if key in ('BENCH_KEEP_FREE','BENCH_SWIFT_RESOLVE') else Path(value).expanduser().absolute()}")
+            yield from ("--set",f"{key}={value if key in ('BENCH_KEEP_FREE','BENCH_KEEP_FILES','BENCH_SWIFT_RESOLVE') else Path(value).expanduser().absolute()}")
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__,allow_abbrev=False,

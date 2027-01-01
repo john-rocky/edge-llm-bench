@@ -19,7 +19,7 @@ class Clock(unittest.TestCase):
         self.manager,self.linger,self.cron = True,b"yes",True
         stack.enter_context(patch.object(clock,"FAULTS",self.home/"logs/clock.txt"))
         stack.enter_context(patch.dict(os.environ,HOME=str(self.home),USERPROFILE=str(self.home),XDG_CONFIG_HOME="",
-                                       BENCH_CACHE="",BENCH_MINE="",BENCH_KEEP_FREE="",BENCH_SWIFT_RESOLVE="",BENCH_IOS_SIGNING="",BENCH_IOS_APPS="",HF_HOME="",ANDROID_NDK_HOME=""))
+                                       BENCH_CACHE="",BENCH_MINE="",BENCH_KEEP_FREE="",BENCH_KEEP_FILES="",BENCH_SWIFT_RESOLVE="",BENCH_IOS_SIGNING="",BENCH_IOS_APPS="",HF_HOME="",ANDROID_NDK_HOME=""))
         stack.enter_context(patch.object(clock.os,"getuid",return_value=42,create=True))
         stack.enter_context(patch.object(clock.shutil,"which",side_effect=lambda name:name))
         stack.enter_context(patch.object(clock.sp,"run",self.scheduler))
@@ -29,9 +29,10 @@ class Clock(unittest.TestCase):
         self.posix = ["/usr/bin/env","PATH="+os.environ["PATH"],*self.args]      # as it was when the clock was set
 
     def test_settings_of_the_shell(self):
-        with patch.dict(os.environ,BENCH_CACHE="~/my cache",ANDROID_NDK_HOME="~/ndk",BENCH_KEEP_FREE="68",BENCH_IOS_SIGNING="~/sign.json",HF_TOKEN="hf_x"):
+        with patch.dict(os.environ,BENCH_CACHE="~/my cache",ANDROID_NDK_HOME="~/ndk",BENCH_KEEP_FREE="68",BENCH_KEEP_FILES="1",BENCH_IOS_SIGNING="~/sign.json",HF_TOKEN="hf_x"):
             said = list(clock.settings())
-        self.assertEqual(["--set",f"BENCH_CACHE={self.home/'my cache'}","--set",f"ANDROID_NDK_HOME={self.home/'ndk'}","--set","BENCH_KEEP_FREE=68","--set",f"BENCH_IOS_SIGNING={self.home/'sign.json'}"],said)
+        self.assertEqual(["--set",f"BENCH_CACHE={self.home/'my cache'}","--set",f"ANDROID_NDK_HOME={self.home/'ndk'}",
+                          "--set","BENCH_KEEP_FREE=68","--set","BENCH_KEEP_FILES=1","--set",f"BENCH_IOS_SIGNING={self.home/'sign.json'}"],said)
         from next.tools.night import options
         self.assertEqual(said[1::2],options([*said,"--at","02:30","--until","07:00"],clock=True)[0].set)
 
