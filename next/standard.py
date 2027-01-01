@@ -265,7 +265,7 @@ def comparison(lists,name,old,new,group,scores,view,watch,required=(),past=(),si
     def release(i): return one(lists,name,nums[str(i)]["release"])
     slower = {(p["to"],p["measure"]) for p in watch["changes"] if p["way"]=="slower" and release(p["from"]) in olds}
     again = {p["new"] for p in watch["again"] if any(release(i) in olds for i in p["olds"].values())}
-    seen,paired,unsure,lost = set(),set(),set(),{}
+    seen,paired,unsure,lost = set(),defaultdict(set),set(),{}
     def build(cell): return cell[0],cell[3],cell[-1]
     for p in watch["pairs"]:
         a,b = (nums[str(p[k])] for k in ("old","new"))
@@ -292,16 +292,18 @@ def comparison(lists,name,old,new,group,scores,view,watch,required=(),past=(),si
             unsure.add(p["old"])
             continue
         seen.add(entry)
-        paired.add(p["old"])
+        paired[p["old"]].add(m)
         passes[cell,p["row"]].add(start(b))
     # One launch can give two rows, for the first reply and the later ones.
     for row in rows.values():
         for runtime,cell in row.get("cells",{}).items():
             for i in cell["all"]:
                 a = nums[str(i)]
-                if i in paired or not belongs(lists,name,runtime,[a]) or release(i) not in olds: continue
+                # The prompt speed can come from the first visible text while the engine timed nothing. Each speed of the row has to be compared.
+                left = {"prefill_tps","decode_tps"}.intersection(a["values"])-paired.get(i,set())
+                if i in paired and not left or not belongs(lists,name,runtime,[a]) or release(i) not in olds: continue
                 entry = a["session"],slot(row,a["file"]["mark"],a)
-                if entry in expected: return None,f"{'missing numbers' if i in unsure else 'broken'} on {expected[entry]} ({row['id']})"
+                if entry in expected: return None,f"{'missing numbers' if i in unsure or i in paired else 'broken'} on {expected[entry]} ({row['id']})"
     for entry,where in expected.items():
         if entry not in seen: return None,"missing numbers on "+where
     compared = {build(cell) for cell,_ in passes}
