@@ -286,6 +286,27 @@ class Verdict(unittest.TestCase):
         self.night(7)
         self.assertEqual("v2",self.decide()[0])
 
+    def test_a_prompt_too_short_for_a_speed(self):
+        """Reading 19 tokens takes longer in some runs, with either release. The replies decide there. The same loss on a long prompt counts."""
+        words = read_lists.read(HERE/"lists")["asides"][standard.SHORT]
+        self.assertEqual((["prefill_tps"],{"below":100}),(words["measures"],words["when"]["passes.prompt_tokens"]))
+        for day in (5,6): self.night(day)
+        line = standard.for_place(self.book,"rt","box","2027-01-01")
+        for short,asked,winner,word in ((True,False,"v2",None),(True,True,"v2",None),(False,False,None,"slower on"),(False,True,None,"one more run")):
+            with self.subTest(short=short,asked=asked):
+                view = test_watch.fixture(self.rows,spread=None)
+                for n in view["numbers"].values():
+                    speed = 70 if n["release"]=="v2" and n["session"]=="set0" and (short or not asked) else 100
+                    for one in n["watch"]["launches"]: one["values"][test_watch.PROMPT] = speed
+                    n["watch"]["complete"][test_watch.PROMPT] = True
+                    n.update(values={test_watch.SPEED:dict(v=100),test_watch.PROMPT:dict(v=speed)},asides=[standard.SHORT]*short)
+                report = watch.watch(view,self.book)
+                self.assertIn(test_watch.PROMPT,{p["measure"] for p in report["pairs"]})
+                if asked: report["again"].append(dict(new=2,olds={test_watch.PROMPT:1},row="main",runtime="rt"))
+                new,why = standard.judge(self.book,line,self.orders,self.scores,view,report)
+                self.assertEqual(winner,new)
+                self.assertIn(word or "",why or "")
+
     def test_loss_of_another_processor(self):
         self.night(5,80)
         lost = self.orders.pop()["debt"]["g"]["by"]

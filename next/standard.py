@@ -250,6 +250,12 @@ def reliable(scores,sittings):
 
 
 SPEEDS = {"prefill_tps","decode_tps"}
+SHORT = "too few prompt tokens for a speed"      # a word of the list `asides`, beside the speed of a short prompt
+
+
+def speaks(m,*numbers):
+    """A prompt speed that the page does not call a speed says nothing about a release. It changes from run to run."""
+    return m!="prefill_tps" or not any(SHORT in n.get("asides",()) for n in numbers)
 
 
 def margin(lists,machines,row,m,speed):
@@ -284,10 +290,13 @@ def check(lists,scores,view,watch):
     rows = {r["id"]:r for r in view["rows"]}
     machines = {**lists.get("machines",{}),**{r["id"]:r for r in view.get("machines",[])}}
     changes = {(p["to"],p["measure"]) for p in watch["changes"] if p["way"]=="slower"}
-    again = {p["new"] for p in watch["again"]}
+    again = {p["new"] for p in watch["again"] if any(speaks(m,view["numbers"][str(p["new"])]) for m in p["olds"])}
     for p in watch["pairs"]:
         a,b = (view["numbers"][str(p[k])] for k in ("old","new"))
         if a["session"]!=b["session"]: continue
+        if not speaks(p["measure"],a,b):
+            p["refusal"] = None
+            continue
         why = outcome(lists,machines,rows[p["row"]],p,a,b,changes,again)
         saved = scores.get(b["session"],{}).get("checks",{})
         key = json.dumps([p["row"],p["runtime"],b.get("program"),b["file"]["mark"],b.get("settings",{}).get("build"),
@@ -392,7 +401,7 @@ def comparison(lists,name,old,new,group,scores,view,watch,required=(),past=(),si
             losses[k] = max(losses.get(k,()),(when,where))
         if entry not in expected or release(i)!=expected[entry][1][2]: continue
         if why: bad[entry] = why+" on "+where
-        if m in SPEEDS:
+        if m in SPEEDS and speaks(m,a,b):
             replies[entry].add(p["row"])
             x,y = (Fraction(str(n["values"].get(m,{}).get("v") or 0)) for n in (a,b))
             if x: speeds[entry][p["row"],m] = y/x,margin(lists,machines,row,m,x)/x
