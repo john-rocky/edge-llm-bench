@@ -1,0 +1,2 @@
+session start 2027-01-01 17:58:20 cells=pairs/gaps/S26_GRANITE42.cells cooldown=120s BENCH_TWO_PASS=1
+gate retry litert-lm-gpu litert-community/granite-4.2-3b native-benchmark-1024x256 regime=warm verdict=SPREAD 12.4 (block re-run, not interleaved)
