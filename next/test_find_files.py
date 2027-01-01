@@ -295,6 +295,11 @@ class Files(unittest.TestCase):
             self.assertEqual(len(found.others), 3)
             self.assertTrue(all(not row["facts"] for row in found.others))
 
+    def test_mix_named_after_the_width_before_a_shorter_name(self):
+        self.hub.add(REPO, {"Q2_K.gguf": gguf(10), "Q3_K_S.gguf": gguf(11), "Q4_K_M.gguf": gguf(12), "Q6_K.gguf": gguf(14), "Q8_0.gguf": gguf(8)})
+        self.assertEqual([("Q8_0.gguf", "8"), ("Q4_K_M.gguf", "4")],
+                         [(Path(f["from"]).name, f["facts"]["bits"]) for f in ff.find(BASE, self.hub).taken])
+
     def test_budget(self):
         self.hub.add(REPO, {f"{i}.gguf": gguf() for i in range(65)})
         found = ff.find(BASE, self.hub)

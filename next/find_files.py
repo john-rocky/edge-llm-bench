@@ -316,7 +316,9 @@ def exclusion(name):
 UNNAMED = "ONNX files not named by a genai_config.json"
 
 def order(n):
-    return not re.search(r"(?:q|int|wi)[48](?:_0)?\.", n, re.I), len(n), n
+    """Plain 4 and 8 bit first, then mixes named after them. Q2_K is a shorter name than Q4_K_M, and its 3 bits count as 4."""
+    plain, mixed = re.search(r"(?:q|int|wi)[48](?:_0)?\.", n, re.I), re.search(r"(?:q|int|wi)[48](?!\d)", n, re.I)
+    return 0 if plain else 1 if mixed else 2, len(n), n
 
 def candidates(info, skipped, ask):
     paths, names = {}, {item["rfilename"] for item in info.get("siblings", [])}
