@@ -1137,6 +1137,19 @@ class Runner(unittest.TestCase):
         self.assertIn(f"two has no build other for {self.platform}. It has: one program without a name. Remove --fact build=other",
                       self.single("--runtime", "two", "--fact", "build=other", code=2))
 
+    def test_no_room_for_an_input(self):
+        original = fetch.fetch
+        def get(entry, **kwargs):
+            if entry["id"] == "4": fetch._room(self.root / "download", 10)
+            return original(entry, **kwargs)
+        with patch.dict(os.environ, BENCH_KEEP_FREE="5"), patch.object(fetch, "fetch", get), \
+                patch("shutil.disk_usage", return_value=SimpleNamespace(free=5*10**9)), \
+                patch.object(places.Here, "start", return_value=output()) as start:
+            self.call("--processor", "cpu", "--all-files", "--launches", "1", code=1)
+        start.assert_not_called()
+        closed, = self.events()
+        self.assertEqual("stopped", closed["how"])
+
     def test_gets_ready_once(self):
         """What the first start of a program builds for a processor is built before anything is measured, once for each file."""
         self.engine["processors"]["cpu"] = dict(add=["--tidy"], prepare=True)

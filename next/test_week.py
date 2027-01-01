@@ -115,6 +115,7 @@ def stopped(entry, cause, platform): return None
 FETCH = '''
 from read_lists import *
 def planned(entry, mark): return dict(entry, mark=mark)
+def shortage(error): return "The disk is full" if getattr(error,"errno",None)==28 else None
 def fetch(entry):
     trace("file", entry["id"])
     with open("marks","a") as f: print(entry["mark"],file=f)
@@ -771,7 +772,8 @@ class Cases(Garden):
 
     def test_full(self):
         self.go(names=["nut","pear"],full="nut",code=1)
-        self.assertIn("No space left",self.msg)
+        self.assertEqual([dict(what="nut",why="The disk is full")],self.answer["waiting"])
+        self.assertFalse(self.answer["errors"])
         self.counts(done=1,pending=1)
         self.assertEqual(read(self.seats()[0]/"plan.json")["rows"][0]["asked"]["runtime"],"pear")
 

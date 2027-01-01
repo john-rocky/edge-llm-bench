@@ -1,5 +1,5 @@
 """Fetch listed files and remember their content marks."""
-import argparse, contextlib, decimal, http.client, io, json, os, re, shutil, sqlite3, sys, threading, time
+import argparse, contextlib, decimal, errno, http.client, io, json, os, re, shutil, sqlite3, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
 from contextvars import ContextVar, copy_context
 from hashlib import sha256
@@ -189,9 +189,17 @@ class _Redirect(HTTPRedirectHandler):
 sitting = ContextVar('temporary folder of this sitting', default=None)
 
 class NoRoom(ValueError):
-    def __init__(self, path, size, keep, free):
-        self.missing = size + keep * 1e9 - free
-        super().__init__(f'{path} needs {size} bytes plus {keep:g} GB, {free} bytes free. Run python3 next/fetch.py clean')
+    def __init__(self, message, missing=None):
+        self.missing = missing
+        super().__init__(message)
+
+def shortage(error):
+    if isinstance(error, NoRoom):
+        if error.missing is None: return 'The disk is full'
+        gb = f'{error.missing / 1e9:.9f}'.rstrip('0').rstrip('.')
+        return f'Need {gb} GB more disk space'
+    if isinstance(error, OSError) and error.errno in (errno.ENOSPC, getattr(errno, 'EDQUOT', -1)):
+        return 'The disk is full'
 
 def _room(path, size, *, kept=0):
     free, keep = shutil.disk_usage(path.parent).free, float(os.getenv('BENCH_KEEP_FREE') or 5)
@@ -202,7 +210,8 @@ def _room(path, size, *, kept=0):
         # On one disk we need the larger of the two totals, before and during the sitting.
         size, keep = size + kept, small
     if free < size + keep * 1e9:
-        raise NoRoom(path, size, keep, free)
+        raise NoRoom(f'{path} needs {size} bytes plus {keep:g} GB, {free} bytes free. Run python3 next/fetch.py clean',
+                     size + keep * 1e9 - free)
 
 allowance = ContextVar('download allowance', default=None)
 
@@ -316,8 +325,9 @@ def look(address, first=None, last=None, *, part=None, size=None, info=None, hea
         except KeyboardInterrupt:
             raise ValueError(f'{url.path} interrupted. Run the same command to resume.') from None
         except (http.client.HTTPException, OSError) as e:
-            if part and part.exists() or attempt + 1 == attempts:
-                raise ValueError(f'{url.path} stopped ({type(e).__name__}). Check disk and network and retry.') from None
+            problem = NoRoom if shortage(e) else ValueError
+            if problem is NoRoom or part and part.exists() or attempt + 1 == attempts:
+                raise problem(f'{url.path} stopped ({type(e).__name__}). Check disk and network and retry.') from None
         time.sleep(attempt + 1)
 
 def page(address):

@@ -599,8 +599,9 @@ class FetchTests(unittest.TestCase):
     def test_full_disk(self):
         self.answers = [Reply(b'ab', error=OSError(28, 'No space left on device'), Content_Length=6),
                         Reply(b'cdef', 206, Content_Range='bytes 2-5/6')]
-        with self.assertRaisesRegex(ValueError, 'disk and network and retry'):
+        with self.assertRaisesRegex(ValueError, 'disk and network and retry') as caught:
             fetch.download(URL, self.target, size=6)
+        self.assertEqual(fetch.shortage(caught.exception), 'The disk is full')
         self.assertEqual(fetch.download(URL, self.target, size=6), MARK[7:])
         self.assertEqual(self.calls[-1][1], 'bytes=2-')
 

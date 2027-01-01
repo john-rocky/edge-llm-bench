@@ -659,6 +659,7 @@ def room(doc, a, clean=None):
                 week.build_time(a,e,host,q["release"])
                 files.update(releases.needed(e,q["release"],host))
             except (OSError, ValueError) as why:
+                if fetch.shortage(why): raise
                 raise Unavailable(q["runtime"], build_of(doc,q), why) from why
     size = sum(run.costs(files,sizes,float("inf") if dry else run.DOWNLOAD).values())
     def weight(key):
@@ -696,7 +697,7 @@ def phone_build(spec):
 
 def build_here(doc, a):
     """Build what a phone needs, and fetch the MLX Swift program of a Mac without Xcode, before the sitting is promised. Where that fails, the other programs go on without it."""
-    import releases, week
+    import fetch, releases, week
     host, todo = doc["platform"], {}
     for q in (r["asked"] for r in doc["rows"]):
         e = engines.on(doc["lines"]["runtimes"][q["runtime"]],host,q["settings"].get("build"))
@@ -709,7 +710,9 @@ def build_here(doc, a):
             try: week.build_time(a,e,host,tag)
             except ValueError as why: raise Unavailable(name, build, why) from why
             try: releases.fetch(e,tag,host)
-            except (OSError, ValueError) as why: raise Unavailable(name, build, why, failed=not releases.mlx_swift(e["programs"][host])) from why
+            except (OSError, ValueError) as why:
+                if fetch.shortage(why): raise
+                raise Unavailable(name, build, why, failed=not releases.mlx_swift(e["programs"][host])) from why
 
 
 def prepare(w):
@@ -1024,7 +1027,7 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
     def report(what,exc):
         if isinstance(exc,Unavailable) and exc.failed:
             if str(exc) not in ans["errors"]: ans["errors"].append(str(exc))
-        else: waiting.append(dict(what=what,why=str(exc)))
+        else: waiting.append(dict(what=what,why=fetch.shortage(exc) or str(exc)))
     def shared(row,skip):
         # A program whose build is known to be lost must not take time away from its neighbours.
         for (n,b,_),(_,r) in row.cells.items():
@@ -1136,6 +1139,7 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
             ran = week.now()
             first_run = first_run or ran
             finished = a.dry_run or start(o,reason=="open")
+            if o and o.get("space"): continue
             if finished:
                 pending_rows[k] -= 1
                 measured = True
@@ -1154,6 +1158,7 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
         except week.Busy: raise
         except (ValueError,OSError,RuntimeError) as exc:
             report(title,exc)
+            if reason=="open" and fetch.shortage(exc) and "orders" in ans: ans["orders"]["open"] += 1
             if retry and isinstance(exc,Unavailable) and exc.failed:
                 if retire: retire(prior,str(exc))
                 after_retry(k)

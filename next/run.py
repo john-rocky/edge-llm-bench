@@ -1073,11 +1073,12 @@ def costs(items, sizes, most):
             raise ValueError(f"{path.name} has unknown size. Allow it with --download inf.")
     return {path: sizes[path] if type(sizes[path]) is int else 0 for path in items}
 
-def kept_space(doc, size_of):
+def kept_space(doc, size_of, off=()):
     """All the different folders that survive from one launch to the next."""
     folders = {}
     lines = doc["lines"]
     for row in doc["rows"]:
+        if off and all(l["id"] in off for l in row["launches"]): continue
         q = row["asked"]
         if not engines.launch_timing(doc, q).keep: continue
         entry = engines.on(lines["runtimes"][q["runtime"]], doc["platform"], q["settings"].get("build"))
@@ -1097,6 +1098,7 @@ def prepare(lines, todo, files, details, platform):
             draft = fetch.describe(file["with"]["draft"], paths["draft"], {}) if "draft" in paths else None
             result[key] = paths, info, draft, fetch.stamps(paths, file.get("kind"))
         except (ValueError, OSError) as error:
+            if fetch.shortage(error): raise
             result[key] = f"{lines['files_at'][key]}: {error}"
             if "python3 next/" not in result[key]:      # a command ends its line, so that it can be pasted
                 result[key] += "." if isinstance(error, fetch.Exhausted) else f". Try python3 next/fetch.py {add.join([key])}"
@@ -1573,6 +1575,7 @@ def execute(a, place, installed=None):
             try:
                 resolve_preview(doc, q)
             except (ValueError, OSError) as error:
+                if fetch.shortage(error): raise
                 unsettled = "unavailable", f"{lines['runtimes_at'][q['runtime']]}: {q['runtime']}: {error}", False
         rid, key, build = q["runtime"], q["file"], q["settings"].get("build")
         entry = lines["runtimes"][rid]
@@ -1597,6 +1600,7 @@ def execute(a, place, installed=None):
                     files[key] = file
                 missing.update(program)
             except (ValueError, OSError) as error:
+                if fetch.shortage(error): raise
                 left = "unavailable", f"{where}: {error}", False
         if left:
             off.update({l["id"]: (row["id"], *left) for l in row["launches"]})
@@ -1656,6 +1660,7 @@ def execute(a, place, installed=None):
         a.pause = pause         # its files are read or written right before the first launch
     how, code, busy = "stopped", int(a.omitted), 0
     silent = False
+    space = None
     token = fetch.allowance.set(budget)
     temporary = fetch.sitting.set(None)
     try:
@@ -1668,6 +1673,12 @@ def execute(a, place, installed=None):
         ready = {}
         with TemporaryDirectory() as tmp:
             fetch.sitting.set(Path(tmp))
+            # Downloads are finished. Check all folders together before even the first program starts.
+            if not a.dry_run:
+                def weight(key):
+                    return inputs[key][1]["bytes"] if isinstance(inputs.get(key), tuple) else 0
+                if kept := kept_space(doc, weight, off):
+                    fetch._room(Path(tmp) / "sitting", kept)
             for n, (at, key, q) in enumerate(todo):
                 prefix = f"{at} of {len(todo)}  {q['runtime']}  {q['file']}  {processor_of(q)}  "
                 if key in off:
@@ -1715,6 +1726,7 @@ def execute(a, place, installed=None):
                         place.later = {mark[7:23] for mark in marks if mark and mark.startswith("sha256:")}
                     result = launch(place, doc, q, inputs.get(q["file"]), question, a, begin, get_ready, left_out)
                 except (OSError, ValueError, KeyError, re.error, phone.Refused) as error:
+                    if fetch.shortage(error): raise
                     if place.platform == "android-arm64" and not a.dry_run:
                         place.left_out()
                         if not a.trial:
@@ -1782,6 +1794,11 @@ def execute(a, place, installed=None):
                     if n + 1 == len(todo): how = "done"
                     return 1
         how = "done"
+    except (OSError, fetch.NoRoom) as error:
+        space = fetch.shortage(error)
+        if not space: raise
+        say(space)
+        return 1
     except RuntimeError as error:
         if not getattr(error, "retry", True): retry = ""
         raise
@@ -1790,6 +1807,8 @@ def execute(a, place, installed=None):
         fetch.allowance.reset(token)
         if how == "done":
             event("closed", how=how, busy_timeout=a.wait == WAIT and a.waited.get("busy_timeout", False))
+        elif space:
+            event("closed", how=how, space=True, why=space)
         else:
             event("closed", how=how, **(dict(why=phone.SILENT) if silent else {}))
         if place.platform == "ios-arm64" and getattr(place, "removed", 0):

@@ -1974,6 +1974,67 @@ class Night(unittest.TestCase):
         doc, = self.night(7)
         self.assertEqual(2,len(self.tags(doc)))
 
+    def test_three_nights_short_of_space(self):
+        self.book["runtimes"]["mlx"]["run"][1] = "{programs}/litert_lm_replies.py"
+        disk = SimpleNamespace(free=6*10**9)
+        def late(file,*args,**kw):
+            if "--plan" in args: disk.free = 3_750_000_007
+            return self.lab.call(file,*args,**kw)
+        with patch.dict(os.environ,BENCH_KEEP_FREE="5"), patch.object(shutil,"disk_usage",return_value=disk):
+            with patch.object(week,"call",late):
+                self.assertFalse(self.night(1,error=True))
+            self.assertFalse(self.lab.commands)
+            self.assertEqual(self.answer["orders"]["open"],1)
+            self.assertIn("1.25 GB",self.answer["waiting"][0]["why"])
+            order, = map(week.read,(self.root/"orders").glob("*.json"))
+            seat, = [p.parent for p in self.root.glob("*/plan.json")]
+            self.assertEqual(["closed"],[json.loads(s)["what"] for s in (seat/"events.jsonl").read_text().splitlines()])
+            self.book["nights"]["other"] = dict(rule(runtime=SWIFT,task=LONG),trial=False)
+            other, = self.night(2,error=True)
+            self.assertEqual(LONG,other["rows"][0]["asked"]["task"])
+            waiting, = self.answer["waiting"]
+            self.assertIn(CHAT,waiting["what"])
+            self.assertIn("1.25 GB",waiting["why"])
+            self.assertEqual(len(self.lab.commands),len(other["rows"][0]["launches"]))
+            self.assertEqual(self.answer["orders"]["open"],1)
+            self.assertEqual(0,week.plan.owed(order["wanted"],[seat])["g1"]["tries"])
+            self.assertEqual(2,len(week.plan.again(order["wanted"],[seat])["rows"]))
+            disk.free = 6*10**9
+            done, = self.night(3)
+            self.assertEqual(order["id"],done["week"])
+            self.assertEqual([("mlx","0.32.5"),(SWIFT,"0.33.0")],self.tags(done))
+            self.assertEqual(1,self.answer["orders"]["done"])
+
+    def test_disk_fills_after_a_launch(self):
+        self.book["runtimes"][SWIFT]["run"].append("{programs}/litert_lm_replies.py")
+        disk = SimpleNamespace(free=6*10**9)
+        def first(*args):
+            disk.free = 4*10**9
+            return self.lab.launch(*args)
+        with patch.dict(os.environ,BENCH_KEEP_FREE="5"), patch.object(shutil,"disk_usage",return_value=disk), \
+                patch.object(run.Here,"start",side_effect=first):
+            self.night(1,error=True)
+        self.assertEqual(1,len(self.lab.commands))
+        order, = map(week.read,(self.root/"orders").glob("*.json"))
+        seat, = [p.parent for p in self.root.glob("*/plan.json")]
+        self.assertEqual("stopped",week.plan.state(seat)["closed"])
+        debt = week.plan.owed(order["wanted"],[seat],tries=1)["g1"]
+        self.assertEqual(("owed",0),(debt["state"],debt["tries"]))
+        self.assertEqual(2,len(week.plan.again(order["wanted"],[seat],tries=1)["rows"]))
+        retry, = self.night(2)
+        self.assertEqual(order["id"],retry["week"])
+        self.assertEqual(2,len(self.tags(retry)))
+
+    def test_no_order_until_room(self):
+        self.book["runtimes"]["mlx"]["run"][1] = "{programs}/litert_lm_replies.py"
+        with patch.dict(os.environ,BENCH_KEEP_FREE="5"), patch.object(shutil,"disk_usage",return_value=SimpleNamespace(free=4_000_000_007)):
+            self.assertFalse(self.night(1,error=True))
+            self.assertIn("1 GB",self.answer["waiting"][0]["why"])
+            self.assertFalse(list((self.root/"orders").glob("*.json")))
+            self.assertFalse(self.lab.commands)
+        doc, = self.night(2)
+        self.assertEqual(2,len(self.tags(doc)))
+
     def test_cleanup_in_the_nightly_list(self):
         source = "https://example.org/older"
         self.book["files"]["older"] = dict(id="older",model="other",kind="mlx",bytes=3,**{"from":source})

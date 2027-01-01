@@ -671,7 +671,7 @@ def work(lists,host,a,orders,errors,machine=None):
             yield name,relevant,line,None if len(cpus)==len(processors) else cpus
 
 def tick(a,ans,say,idle,moved,stack,night=None):
-    import read_lists, engines
+    import read_lists, engines, fetch
     from places import replace_note
     root,dry,errors,cutoff = a.results,a.dry_run,ans["errors"],now().timestamp()-28*86400
     store = root/"orders"
@@ -726,6 +726,11 @@ def tick(a,ans,say,idle,moved,stack,night=None):
                     # Only the parent knows whether it stopped the runner for time.
                     checked(plan.append(f,dict(what="time-limit",at=now().isoformat(),why="The night reached its time limit.")))
                 scores[sid].update(checked(plan.state(f,answers=bool(oid))))
+                if space := scores[sid].get("space"):
+                    # A disk stop counts toward neither the try limit nor the age of a measured row.
+                    del scores[sid]
+                    if current and oid==current["id"]: current["space"] = space
+                    continue
                 if not initial and host=="android-arm64":
                     import phone
                     if phone.SILENT in scores[sid]["notes"]:
@@ -754,7 +759,7 @@ def tick(a,ans,say,idle,moved,stack,night=None):
                 evenings[oid].append(evening)
                 dates[oid] = max(evening,dates.get(oid,evening))
                 closed = scores[sid]["closed"]; seats[oid].append(f)
-                if not initial and oid==current and not a.on and closed=="done":
+                if not initial and oid==current["id"] and not a.on and closed=="done":
                     events = plan._objects(f/"events.jsonl",[],plan._event)
                     short_wait |= next((e.get("busy_timeout") is True for e in events if e["what"]=="closed"),False)
                 if night is not None and closed=="done": night["finished"].add(f)
@@ -804,9 +809,12 @@ def tick(a,ans,say,idle,moved,stack,night=None):
                             import releases
                             build_time(a,e,host,ask["release"])
                             releases.program_of(e,releases.fetch(e,ask["release"],host),host)
-                        if not dry: import fetch; fetch.fetch(fetch.planned(lines["files"][ask["file"]],ask["file_mark"]))
+                        if not dry: fetch.fetch(fetch.planned(lines["files"][ask["file"]],ask["file_mark"]))
                     except Exception as exc:
                         if HALT: raise KeyboardInterrupt
+                        if space := fetch.shortage(exc):
+                            o["space"] = space
+                            return
                         blocked[r["id"]] = str(exc)
             if a.end:
                 window = (a.end-a.start).total_seconds() if "row" in o["cause"] else None
@@ -833,12 +841,13 @@ def tick(a,ans,say,idle,moved,stack,night=None):
                     if listed: o["ended"] = now()      # the check below takes its own seconds
                     removed.extend(m for s in said if (m:=re.fullmatch(r"iPhone removed (\d+) files? \((\d+) bytes\)",s)))
                     # Rescan after the attempt. Only what is still owed needs another try.
-                    scan(o["id"],timed_out); del o["debt"]
+                    scan(o,timed_out); del o["debt"]
                     if not a.stopped and not lost_phone and night and night.get("check") and not night["check"]():
                         a.stopped = True
                         ans["waiting"].append(dict(what="Machine not ready.",why="Any remaining rows wait until the next night"))
             finally: path.unlink(missing_ok=True)
         except Exception as exc:
+            if o.get("space"): return
             errors.append(str(exc))
             if host=="ios-arm64":
                 a.gone = iphone.over(str(exc))
@@ -1003,6 +1012,9 @@ def tick(a,ans,say,idle,moved,stack,night=None):
     for o in report:
         name = o["why"] if listed else o["cause"]["runtime"]
         ans["orders"][status(o)] += 1
+        if o.get("space"):
+            ans["waiting"].append(dict(what=name,why=o["space"]))
+            continue
         for g,d in o["debt"].items():
             if d["state"]=="done": continue
             w,c = o["wanted"],o.get("cannot",{})

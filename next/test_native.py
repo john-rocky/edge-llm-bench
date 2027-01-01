@@ -338,6 +338,20 @@ class LiteRT(unittest.TestCase):
             record, = self.run_litert(self.package,"--file","one")
             self.assertEqual(record["kept_files"],"read")
 
+    def test_disk_fills_in_preparation(self):
+        disk = SimpleNamespace(free=6*10**9)
+        def prepare(argv):
+            disk.free = 4*10**9
+            return done(b"",CPU)
+        with patch.dict(os.environ,BENCH_KEEP_FREE="5"), patch("shutil.disk_usage",return_value=disk):
+            self.assertFalse(self.run_litert(prepare,"--file","one",code=1))
+        events, = self.home.glob("results/*/events.jsonl")
+        history = list(map(json.loads,events.read_text().splitlines()))
+        self.assertEqual(["prepared","closed"],[e["what"] for e in history])
+        ready, closed = history
+        self.assertEqual(("prepared","stopped"),(ready["what"],closed["how"]))
+        self.assertIn("1 GB",closed["why"])
+
     def test_weights(self):
         for self.fault in ("","changed","built","silent","missing","empty","other"):
             with self.subTest(self.fault):

@@ -243,12 +243,13 @@ def _score(folder, answers=False):
     root = Path(folder).resolve()
     doc, members, launches = _read(root)
     began, ends, notes, closed = set(), {}, [], None
-    stop = None
+    stop = space = None
     for e in _objects(root / "events.jsonl", notes, lambda e: _event(e, launches)):
         if e["what"] == "closed":
             if not closed:
                 closed = e["how"]
                 if _name(e.get("why")): stop = e["why"]
+                if closed == "stopped" and e.get("space") is True: space = stop
         elif e["what"] == "time-limit":
             # The runner has exited, even if it could not close the sitting itself.
             closed, stop = closed or "stopped", e["why"]
@@ -302,6 +303,7 @@ def _score(folder, answers=False):
                 ends.get(x["id"], {}).get("how") == "crowded" for r in needed for x in r["launches"]):
             groups[g]["crowded"] = True     # other programs alone stood in its way
     result = dict(rows=rows, groups=groups, base="open" if base else "whole", closed=closed, notes=notes)
+    if space: result["space"] = space
     return result, doc, members, tried, never
 
 @_answer
@@ -325,6 +327,7 @@ def _debt(wanted, folders, tries=2):
         done = busy = stop = None
         gap = "owed", None, "not measured yet"
         for score, doc, groups, began, never in history:
+            if score.get("space"): continue
             sid = doc["sitting"]
             ours = {r["id"] for r in doc["rows"] if _identity(r) in turns}
             if ours and not score["closed"]: busy = "busy", sid, "sitting still open"
