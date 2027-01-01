@@ -445,9 +445,10 @@ llama-server --host=127.0.0.1, loading model.local.gguf on Windows 10.0.26200.43
     def test_wait_help(self):
         with redirect_stdout(io.StringIO()) as out, self.assertRaises(SystemExit):
             night.options(["--help"])
-        text = " ".join(out.getvalue().split())
-        for words in ("each attempted order","several rows","ten seconds","time left"):
-            self.assertIn(words,text)
+        readme = (TOP/"next/README.md").read_text(encoding="utf-8")
+        for text in (out.getvalue(),readme.split("--wait-with",1)[1].split("\n\n",1)[0]):
+            for words in ("each attempted order","several rows","time remains","machine still answers","ten seconds","time left"):
+                self.assertIn(words," ".join(text.split()))
 
     def test_wait_timeout(self):
         cmd = [sys.executable,"-c","import time; time.sleep(20)"]

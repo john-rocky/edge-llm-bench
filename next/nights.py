@@ -802,10 +802,14 @@ class Window:
             if self.age_waits: self.later,self.back = self.later+len(extra),extra
             else: yield from extra
 
+    def excess(self,reason,k,name,cost,prior=None):
+        """New rows have half of the night. The rest of them comes after the due rows."""
+        if self.extra is None or reason not in ("trial","new") or cost<=self.half: return False
+        self.extra.append((reason,k,name,prior))
+        return True
+
     def fits(self,reason,k,name,cost,prior=None):
-        if self.extra is not None and reason in ("trial","new") and cost>self.half:
-            self.extra.append((reason,k,name,prior))
-            return False
+        if self.excess(reason,k,name,cost,prior): return False
         if cost <= self.left: return True
         if reason=="age": self.age_waits = True
         if not self.queue and reason!="open":
@@ -858,6 +862,8 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
     while (job := returned or next(pending,None)):
         returned = None
         reason,k,name,prior = job
+        stopped = getattr(a,"stopped",False)
+        if stopped and reason=="open": continue      # the next scan puts open retries first
         if getattr(a,"gone",False):      # an iPhone that stopped answering is asked no more
             untried.append([k,name])
             continue
@@ -880,6 +886,10 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
         title = label(w) + (" "+runtime+" "+" to ".join(tags[name]) if name else "")
         if not prior and any(None in tags[n] and {"releases","version"} & engines.on(book["runtimes"][n],host).keys()
                              for n in (r["asked"]["runtime"] for r in w["rows"])): continue
+        if stopped:
+            if window.excess(reason,k,name,cost(w),prior): continue
+            if not window.queue: window.queue.append([k,name])
+            break
         seconds = cost(w)
         began = week.now()
         left = (a.end-began).total_seconds()
@@ -937,18 +947,13 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
             # A download can take the time that a row had. Then it waits for the next night, and the rows behind it have their turn.
             if o: o["timing"] = timing
             finished = a.dry_run or start(o,reason=="open")
-            # The next scan retries only what is still owed. Hold the first untried row behind those retries.
-            if getattr(a,"stopped",False):
-                if not window.queue and (job := next((j for j in pending if j[0]!="open"),None)):
-                    window.queue.append(list(job[1:3]))
-                break
             if finished:
                 measured = True
                 for r in w["rows"]: latest[part(k,w,r)] = today
                 if retry: returned = after_retry(k)
             else:
                 failed.add(k)
-                if timing and "left" in o and o["left"]+60>=total and week.now()>=a.end:      # without "left" nothing was started
+                if timing and "left" in o and o["left"]+60>=total and o["ended"]>=a.end:      # without "left" nothing was started
                     tonight["late"].append(o["id"])
         except week.Busy: raise
         except (ValueError,OSError,RuntimeError) as exc:

@@ -808,21 +808,24 @@ def tick(a,ans,say,idle,moved,stack,night=None):
             if dry: say.append("would measure "+o["why"]+" if its files can be had"); return
             if short_wait: job["wait"] = .5
             stream = tempfile.NamedTemporaryFile("w",encoding="utf8",dir=store,suffix=".part",delete=False)
-            path,said,timed_out = Path(stream.name),[],None
+            path,said,timed_out,lost_phone = Path(stream.name),[],None,False
             try:
                 with stream: json.dump(dict(job,week=o["id"]),stream)
                 left = (a.end-now()).total_seconds() if a.end else None
                 if listed: o["left"] = left
                 try: call(HERE/"run.py","--plan",path,*on,"--into",root,*cleanup,timeout=left,said=said if cleanup else None,night=night is not None)
-                except TimeLimit:
-                    if host in ("android-arm64","ios-arm64"): timed_out = o["id"]
-                    if host=="android-arm64": a.stopped = True
+                except Exception as exc:
+                    if isinstance(exc,TimeLimit):
+                        if host in ("android-arm64","ios-arm64"): timed_out = o["id"]
+                        if host=="android-arm64": a.stopped = True
+                    lost_phone = iphone_over(a,exc)
                     raise
                 finally:
+                    if listed: o["ended"] = now()      # the check below takes its own seconds
                     removed.extend(m for s in said if (m:=re.fullmatch(r"iPhone removed (\d+) files? \((\d+) bytes\)",s)))
                     # Rescan after the attempt. Only what is still owed needs another try.
                     scan(o["id"],timed_out); del o["debt"]
-                    if not a.stopped and night and night.get("check") and not night["check"]():
+                    if not a.stopped and not lost_phone and night and night.get("check") and not night["check"]():
                         a.stopped = True
                         ans["waiting"].append(dict(what="Machine not ready.",why="Any remaining rows wait until the next night"))
             finally: path.unlink(missing_ok=True)

@@ -260,6 +260,21 @@ class Sitting(unittest.TestCase):
         self.assertEqual(d, old)
         self.assertEqual(sequence(retry), [(r, 1) for r in "zaba"])
 
+    def test_file_name_beside_a_file_entry(self):
+        d = spec("a")
+        d["lines"] = dict(files=dict(f="model.gguf", g=dict(id="g", first_on=["other"])))
+        for doc in (plan.make(self.root, d), plan.again(d, [])):
+            self.assertNotIn("error", doc)
+            self.assertEqual(doc["lines"]["files"], dict(f="model.gguf", g=dict(id="g")))
+        self.assertIn("first_on", d["lines"]["files"]["g"])
+
+    def test_plans_without_a_map_of_files(self):
+        for n, lines in enumerate((dict(files={}, machine="desk"), dict(files=["model.gguf"]))):
+            d = dict(spec("a"), lines=lines)
+            for doc in (plan.make(self.root / str(n), d), plan.again(d, [])):
+                self.assertNotIn("error", doc)
+                self.assertEqual(lines, doc["lines"])
+
     def test_numeric_identity(self):
         d = spec("a")
         d["rows"][0]["asked"]["future"] = 1

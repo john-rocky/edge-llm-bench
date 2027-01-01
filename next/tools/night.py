@@ -235,8 +235,9 @@ def options(argv,clock=False):
     parser.add_argument("--until",required=True)
     parser.add_argument("--at",required=clock,help="scheduled start for a night across midnight")
     parser.add_argument("--wait-with",metavar="COMMAND",
-                        help="Wait for exit 0 before the first order. Check once after each attempted order (possibly several rows) "
-                             "for up to ten seconds or the time left, whichever is shorter.")
+                        help="Wait for exit 0 before the first order. While time remains and the machine still answers, "
+                             "check once after each attempted order (possibly several rows) for up to ten seconds "
+                             "or the time left, whichever is shorter.")
     parser.add_argument("--set",action="append",default=[],metavar="NAME=VALUE",help="an environment variable of this night")
     parser.add_argument("--send",action="store_true",help="publish finished sittings")
     parser.add_argument("--send-task",action="extend",nargs="+",default=[],metavar="PATTERN",

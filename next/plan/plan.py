@@ -79,16 +79,17 @@ def _read(folder):
 
 def for_machine(doc):
     """Once the rows are chosen, leave other machines' preferences in the lists."""
-    lines = doc.get("lines", {})
-    if not lines.get("files"): return doc
+    lines = doc.get("lines")
+    if not isinstance(lines, dict) or not isinstance(lines.get("files"), dict) or not lines["files"]: return doc
     system = doc.get("platform", "").split("-")[0]
     kind = lines.get("machine", {}).get("kind") or ("iPhone" if system == "ios" else system.capitalize())
     here = "*", doc["machine"], "kind:" + kind
-    files = {}
-    for key, file in lines["files"].items():
+    files = lines["files"].copy()
+    for key, file in files.items():
+        if not isinstance(file, dict): continue
         line = files[key] = file.copy()
         line.pop("first_on", None)
-        places = [p for p in line.pop("made_for", []) if p.get("machine", "*") in here]
+        places = [p for p in line.pop("made_for", None) or [] if isinstance(p, dict) and p.get("machine", "*") in here]
         if places: line["made_for"] = places
     return dict(doc, lines=dict(lines, files=files))
 

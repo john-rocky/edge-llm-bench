@@ -33,10 +33,11 @@ class Night(unittest.TestCase):
             return (lab.clock()+timedelta(seconds=self.tick)).isoformat()
         lab.stack.enter_context(patch.object(run, "now", stamp))
 
-    def night(self, day, *args, error=False, at="12:00"):
+    def night(self, day, *args, error=False, at="12:00", stop=False):
         self.lab.now = f"2026-12-{day:02}T{at}:00Z"
+        night = dict(new=[],finished=set(),end=self.lab.clock()+timedelta(minutes=66),check=lambda:False) if stop else None
         with redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()):
-            code = week.main(["--results",str(self.root),"--page",str(self.lab.root/"page"),*args])
+            code = week.main(["--results",str(self.root),"--page",str(self.lab.root/"page"),*args],night)
         self.said = out.getvalue()
         self.answer = json.loads(self.said.splitlines()[-1])
         self.assertIn(code,(1,2) if error else (0,10),self.said)
@@ -605,6 +606,17 @@ class Night(unittest.TestCase):
         refresh, = self.night(6,"--until","13:06")
         self.assertIn("1 held",self.said)
         self.assertEqual([(SWIFT,"0.33.0")],self.tags(refresh))
+
+    def test_check_after_a_trial_that_also_refreshed_the_row(self):
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        self.book["nights"]["long"] = dict(rule(runtime="mlx",task=LONG),trial=False)
+        tags = self.publish()
+        self.night(1)
+        tags.append("0.32.6")
+        trial, = self.night(8,stop=True,error=True)
+        self.assertIn(("mlx","0.32.6"),self.tags(trial))
+        first, second = self.night(9)
+        self.assertEqual([LONG,CHAT],[w["rows"][0]["asked"]["task"] for w in (first,second)])
 
     def broken(self, release, task):
         launch = run.launch
@@ -1434,6 +1446,16 @@ class Night(unittest.TestCase):
         self.assertEqual(LONG,other["rows"][0]["asked"]["task"])
         self.assertFalse(self.night(3))
 
+    def test_check_after_a_retry_with_more_to_measure(self):
+        with patch.object(releases,"cannot_build",return_value="No Swift tools"), self.broken("0.32.5",CHAT):
+            first, = self.night(1,error=True)
+        self.book["nights"]["long"] = dict(rule(task=LONG),trial=False)
+        retry, = self.night(2,stop=True,error=True)
+        self.assertEqual(first["week"],retry["week"])
+        returned, other = self.night(3)
+        self.assertEqual([(SWIFT,"0.33.0")],self.tags(returned))
+        self.assertEqual(LONG,other["rows"][0]["asked"]["task"])
+
     def test_return_needs_time(self):
         def late(file,*args,**kw):
             if "--plan" in args: return self.one_per_window(file,*args,**kw)
@@ -1757,6 +1779,18 @@ class Night(unittest.TestCase):
                 for day in (3,3,4,9): self.night(day,"--until","13:06",error=True)
             self.assertEqual([3],attempts)
             self.assertEqual(1,len(self.night(10,"--until","13:06")))
+
+    def test_check_at_the_time_limit(self):
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        def late(file,*args,**kw):
+            if "--plan" not in args: return self.lab.call(file,*args,**kw)
+            self.lab.now = (self.lab.clock()+timedelta(seconds=kw["timeout"])).isoformat()
+            raise week.TimeLimit("run.py stopped at the time limit")
+        with patch.object(week,"guess",return_value=1500):
+            with patch.object(week,"call",late): self.night(3,stop=True,error=True)
+            self.assertIn("Machine not ready",self.said)
+            self.assertFalse(self.night(4,"--until","13:06",error=True))
+            self.assertIn("will try again after seven nights",self.said)
 
     def test_each_run_removes_only_its_own_plan(self):
         self.book["nights"]["test"] = rule(runtime="mlx")

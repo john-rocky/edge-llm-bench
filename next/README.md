@@ -119,7 +119,8 @@ A Windows laptop has to be on its charger.
 It runs `next/tools/night.py` with the Python that set the clock, and with `BENCH_CACHE`, `BENCH_MINE`, `BENCH_KEEP_FREE`, `BENCH_SWIFT_RESOLVE`, `BENCH_IOS_SIGNING`, `BENCH_IOS_APPS`, `HF_HOME` and `ANDROID_NDK_HOME` as they were then. See `mine/logs/YYYY-MM-DD.log` the next day.
 Add `--wait-with "program arguments"` before `--` to wait for other work. Give a program that exits with 0 when
 the machine is ready. If time runs out first, the measurement waits until the next night.
-After each attempted order, which can include several rows, the same program runs once more.
+An order can include several rows. While time remains and the machine still answers,
+the same program runs once after each attempted order.
 It has up to ten seconds or the time left in the night, whichever is shorter, to exit with 0. Otherwise the night ends,
 finished measurements are kept and sent as usual, and the remaining rows wait until the next night.
 Add `--make-room-on-iphone` before `--` in `clock.py on` to let the app remove cached model files this launch does not need. It starts with the least recently used and stops when the missing files fit with 2 GiB free. Without this option it keeps them all.
