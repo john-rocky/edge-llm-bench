@@ -382,7 +382,7 @@ class Verdict(unittest.TestCase):
             sid = o["debt"]["g"]["by"]
             o["debt"]["h"] = dict(by=sid,state="given-up")
             self.scores[sid]["rows"] = dict(other=dict(state="short",good=0))
-        self.assertEqual("v2",self.decide()[0])
+        self.assertIn("broken on pear",self.decide()[1])
         self.scores[sid]["rows"]["other"].update(state="whole",good=3)
         self.assertIn("broken on pear",self.decide()[1])
 

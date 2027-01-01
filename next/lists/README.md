@@ -245,7 +245,10 @@ Without `runtime`, all runtimes that fit are measured. Overlapping rules share a
 Give `file` in `when` (one file ID or a list) to measure each named file on its own interval, outside the shared row and its release trials.
 If `when` also names a `runtime`, only that program takes its turn separately. Another program can still use the same file in the shared row.
 Include a row with `"trial":true` for each runtime to compare new releases against the standard.
-Keep these few, as all of them have to pass twice, and a short window may be over before they do. A release that is slower with another model only
+Keep these few, as all of them have to pass twice, and a short window may be over before they do.
+A missing prompt, file or program makes the trial wait. Removing a trial row ends that requirement.
+If a processor or build disappears from the runtime, a measurement still counts until its row is due again.
+A release that is slower with another model only
 still becomes the standard; the watch names that row after its next measurement.
 A runtime can give `every` in days to space the starts of trials. By default every release can start one.
 Use the same ID in `mine/lists/nights.jsonl` to replace a rule. Adding a new model with files writes 28-day rules alongside it.
@@ -402,8 +405,12 @@ and program choices win. The latest effective day decides within a place. A plac
 After every trial row has two good runs since its last slowdown, with at least 6 hours between their starts,
 `week.py` appends to the file that supplied the standard. For a machine with `"public":false` it keeps the history for that machine
 alone in your own lists. A dry run only reports the decision.
+Both runs must use the current file revision, prompt, reply count and launch settings. Editing a note leaves a run valid.
+If either release fails to run, the row still needs two good comparisons. A selection tries it again.
 Different rows can pass in different runs. Both releases must finish in turns with speeds for the first and later replies
 they give, no wrong answer, no slowdown beyond the page width and no request from the watch to measure again.
+If only the new release misses the topic of the question in a counted reply, the trial stops for you to check the answers.
+If both releases miss the topic on that row in the same run, the warning does not decide the comparison.
 An empty file `standards.hold` beside your `standards.jsonl` keeps all standards where they are. The comparisons go on, and after you delete the
 file the next run moves what has passed.
 Without a standard a release is also measured alone on first use and after 28 days. Start your own history before

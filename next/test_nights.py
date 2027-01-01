@@ -130,13 +130,69 @@ class Night(unittest.TestCase):
         self.book["nights"]["test"] = rule(runtime="mlx",task=[CHAT,LONG])
         self.standards(dict(runtime="mlx",machine="kind:Mac",program="mlx-lm",release="0.32.4"))
 
-    def test_long_loss_needs_long_passes(self):
+    def long_loss(self):
         self.two_tasks()
         self.night(1)
         with self.slower_python("0.32.5"), patch.object(week,"call",self.one_per_window):
             trial, = self.night(2,"--until","13:06")
         self.assertEqual(LONG,trial["rows"][0]["asked"]["task"])
         self.assertIn("slower",[p["call"] for p in self.lab.watch["pairs"]])
+
+    def test_unreadable_trial_still_counts(self):
+        self.long_loss()
+        self.night(2,at="16:00")
+        with patch.dict(self.book["tasks"][LONG],prompt="missing.txt"):
+            self.night(3)
+            self.assertNotIn("is the standard",self.said)
+            self.assertIn(LONG,self.said)
+            self.assertIn("missing prompt",self.said)
+            self.book["nights"]["test"] = rule(runtime="mlx")
+            self.night(4,"--dry-run")
+            self.assertIn("is the standard",self.said)
+
+    def test_only_trial_unavailable(self):
+        self.trial()
+        self.book["nights"] = dict(test=rule(runtime="mlx",task=LONG),
+                                   regular=dict(rule(runtime="mlx"),trial=False,id="regular"))
+        with patch.dict(self.book["tasks"][LONG],prompt="missing.txt"):
+            self.assertTrue(self.night(1))
+            self.assertFalse(self.answer["errors"])
+            self.assertIn(LONG,self.said)
+            self.assertIn("missing prompt",self.said)
+
+    def test_unavailable_trial_with_selectors(self):
+        self.two_tasks()
+        self.night(1,*self.selected)
+        with patch.dict(self.book["tasks"][LONG],prompt="missing.txt"):
+            self.night(2,*self.selected)
+        self.assertNotIn("is the standard",self.said)
+        self.assertIn(LONG,self.said)
+        self.assertIn("missing prompt",self.said)
+
+    def test_missing_file_beside_another_of_the_same_width(self):
+        self.trial()
+        self.night(1)
+        self.night(2)
+        f = self.lab.file
+        f["first_on"] = [dict(machine="Mac16,9")]
+        self.book["files"]["second"] = dict(f,id="second",**{"from":str(self.lab.root/"missing")})
+        self.night(3)
+        self.assertNotIn("is the standard",self.said)
+        self.assertIn("second",self.said)
+        self.assertIn(CHAT,self.said)
+
+    def test_a_recent_build_removed_from_the_runtime(self):
+        self.two_builds()
+        self.night(1)
+        del self.book["runtimes"]["mlx"]["programs"][MAC]["builds"]
+        for day in (2,3): self.night(day)
+        self.assertNotIn("is the standard",self.said)
+        self.assertIn("cuda",self.said)
+        self.night(8,"--dry-run")
+        self.assertIn("is the standard",self.said)
+
+    def test_long_loss_needs_long_passes(self):
+        self.long_loss()
         for day in (3,4): self.night(day,"--runtime","mlx","--task",CHAT)
         self.assertNotIn("is the standard",self.said)
         self.assertIn("slower on",self.said)
@@ -152,9 +208,27 @@ class Night(unittest.TestCase):
         self.two_tasks()
         with self.broken("0.32.4",LONG):
             for day in (1,2,3,4): self.night(day,"--runtime","mlx","--task",CHAT,LONG,error=True)
+        self.assertNotIn("is the standard",self.said)
+        self.assertIn(LONG,self.said)
+        for day in (5,6):
+            self.assertTrue(self.night(day,"--runtime","mlx","--task",CHAT,LONG))
+            self.assertEqual(day==6,"is the standard" in self.said)
+
+    def recover_selection(self,release):
+        self.two_tasks()
+        self.night(1,*self.selected,LONG,at="01:50")
+        with self.broken(release,LONG):
+            for day in (1,2): self.night(day,*self.selected,LONG,at="12:20",error=True)
+        self.assertNotIn("is the standard",self.said)
+        trial, = self.night(3,*self.selected,LONG)
+        self.assertIn(LONG,{r["asked"]["task"] for r in trial["rows"]})
         self.assertIn("0.32.5 is the standard",self.said)
-        self.assertIn(LONG,self.answer["notes"][0])
-        self.assertIn("left out",self.said)
+
+    def test_selected_standard_recovers(self):
+        self.recover_selection("0.32.4")
+
+    def test_selected_challenger_recovers(self):
+        self.recover_selection("0.32.5")
 
     def test_candidate_alone_names_row(self):
         self.two_tasks()
@@ -229,6 +303,7 @@ class Night(unittest.TestCase):
         self.assertFalse(self.night(4,"--dry-run"))
         self.assertIn("1 trial",self.said)
         self.assertIn("one more run",self.said)
+        self.assertNotIn("missing numbers",self.said)
         self.assertFalse((self.lab.root/"standards.jsonl").exists())
         self.assertTrue(self.night(4))
         self.assertEqual("0.32.6",week.read(self.lab.root/"standards.jsonl")["release"])
@@ -719,6 +794,89 @@ class Night(unittest.TestCase):
             self.night(1,at="23:50")
         self.assertIn("0.32.5 is the standard",self.said)
 
+    def test_trial_uses_todays_plan(self):
+        self.trial()
+        machine = self.book["machines"]["Mac16,9"]
+        machine["replies"] = 1
+        self.night(1)
+        self.night(2)
+        machine["replies"] = 5
+        doc, = self.night(3)
+        self.assertNotIn("is the standard",self.said)
+        self.assertEqual({5},{r["asked"]["replies"] for r in doc["rows"]})
+        self.book["nights"]["test"]["set"] = dict(environment=dict(MLX_SDPA_D512_MIN_KL="1000000"))
+        doc, = self.night(4)
+        self.assertNotIn("is the standard",self.said)
+        self.assertTrue(all("MLX_SDPA_D512_MIN_KL" in r["asked"]["settings"] for r in doc["rows"]))
+        self.lab.file["about"] = "Some more detail."
+        machine["note"] = "A note."
+        self.night(5)
+        self.assertIn("is the standard",self.said)
+
+    def test_unmarked_revision_needs_two_runs(self):
+        self.trial()
+        f = self.lab.file
+        del f["mark"]
+        f["revision"] = "a"*40
+        self.night(1)
+        self.night(2)
+        f["revision"] = "b"*40
+        doc, = self.night(3)
+        self.assertNotIn("is the standard",self.said)
+        self.assertEqual(f["revision"],doc["lines"]["files"][f["id"]]["revision"])
+        self.night(4)
+        self.assertIn("is the standard",self.said)
+
+    def test_selected_trial_after_a_change_of_replies(self):
+        self.trial()
+        self.night(1,*self.selected)
+        self.book["machines"]["Mac16,9"]["replies"] = 2
+        doc, = self.night(2,*self.selected)
+        self.assertNotIn("is the standard",self.said)
+        self.assertEqual({2},{r["asked"]["replies"] for r in doc["rows"]})
+        self.night(3,*self.selected)
+        self.assertIn("is the standard",self.said)
+
+    def off_topic(self,reply=2,both=False):
+        launch = run.launch
+        def answer(place,doc,q,*args):
+            def start(*cmd):
+                result = self.lab.launch(*cmd)
+                lines = result.out.splitlines(keepends=True)
+                lines[lines.index(f"<<< reply {reply} >>>\n".encode())+2] = b"The capital of France is Rome.\n"
+                return result._replace(out=b"".join(lines))
+            if not both and q["release"]!="0.32.5": return launch(place,doc,q,*args)
+            with patch.object(place,"start",start): return launch(place,doc,q,*args)
+        return patch.object(run,"launch",answer)
+
+    def test_wrong_answer_waits_for_review(self):
+        self.trial()
+        self.night(1)
+        with self.off_topic(): self.night(2)
+        self.assertIn("wrong answer",self.said)
+        for day in (3,4):
+            self.assertFalse(self.night(day))
+            self.assertIn("wrong answer",self.said)
+            self.assertIn(CHAT,self.said)
+            self.assertNotIn("is the standard",self.said)
+        self.publish().append("0.32.6")
+        trial, = self.night(5)
+        self.assertIn(("mlx","0.32.6"),self.tags(trial))
+
+    def test_selected_wrong_answer_waits_for_review(self):
+        self.trial()
+        with self.off_topic(1): self.night(1,*self.selected)
+        self.assertFalse(self.night(2,*self.selected))
+        self.assertIn("wrong answer",self.said)
+        self.assertNotIn("is the standard",self.said)
+
+    def test_shared_and_uncounted_misses_do_not_stop_a_trial(self):
+        self.trial()
+        self.night(1)
+        with self.off_topic(both=True): self.night(2)
+        with self.off_topic(5): self.night(3)
+        self.assertIn("is the standard",self.said)
+
     def test_replacement_gets_two_turns(self):
         self.trial()
         self.night(1,at="01:50")
@@ -799,9 +957,15 @@ class Night(unittest.TestCase):
                 self.assertIn("28 days",self.said)
 
     def test_an_added_file_needs_two_turns(self):
+        self.added_file()
+
+    def test_selected_model_gains_a_file(self):
+        self.added_file(*self.selected)
+
+    def added_file(self,*args):
         self.trial()
-        self.night(1,at="01:50")
-        self.night(1,at="03:00")
+        if not args: self.night(1,at="01:50")
+        self.night(1,*args,at="03:00")
         f = self.lab.file
         f["first_on"] = [dict(machine="Mac16,9")]
         other = self.lab.root/"other"
@@ -811,7 +975,7 @@ class Night(unittest.TestCase):
         self.book._locations["files","other"] = "files.jsonl:1"
         with patch.object(fetch,"fetch",lambda f,**kw: dict(file=other if f["id"]=="other" else self.lab.model)):
             for at in ("12:20","23:50"):
-                trial, = self.night(1,at=at)
+                trial, = self.night(1,*args,at=at)
                 self.assertEqual({f["id"],"other"},{r["asked"]["file"] for r in trial["rows"]})
                 self.assertEqual(at=="23:50","is the standard" in self.said)
 

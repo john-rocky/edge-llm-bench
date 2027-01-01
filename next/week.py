@@ -588,26 +588,26 @@ def discover(name,entry,last,orders,cutoff,args,lists,idle,a,host,waiting,builds
     if source: names = spelled(lists,name,[w]); new,old = (names.get(key(t),t) for t in (new,old))
     more = {k:v for k,v in (("only",left),("without",lost)) if v}
     return order(dict(runtime=name,new=new,rank=rank,old=old,**more),f"{name}: {old or 'alone'} -> {new}{extra}",w,said)
-def standard_file(q,lines):
-    f = lines["files"][q["file"]]
-    return q["file"],f.get("mark"),f.get("folder_mark")
-
-def second(name,baseline,group,status,scores,lists,view,watch,past,cpus):
+def second(name,line,group,status,scores,lists,view,watch,past,selector):
     import standard
+    baseline = line["release"]
     key = lambda t: one(lists,name,t)
     pairs = defaultdict(list)
     for o in reversed(group):
         c = o["cause"]
-        if key(c["old"])==key(baseline) and status(o)!="open" and any(d["state"]=="done" for d in o["debt"].values()):
+        if key(c["old"])==key(baseline) and status(o)!="open" and any(d["state"] in ("done","given-up") for d in o["debt"].values()):
             pairs[key(c["new"]),tuple(c.get("only",[]))].append(o)
     for tried in pairs.values():
-        o = tried[0]
-        c = o["cause"]
+        if standard.wrong_answer(tried,scores): continue
         if view:
-            standard.comparison(lists,name,baseline,c["new"],tried,scores,view,watch,past=past,cpus=cpus)
-            if o.get("passed"): continue
-        elif "again" in c: continue
+            standard.judge(lists,line,tried,scores,view,watch,name,selector=selector,past=past,cpus=selector[2])
+            o = next((item for item in tried if item.get("passed") is False),None)
+            if not o: continue
+        else:
+            o = tried[0]
+            if "again" in o["cause"] and status(o)=="done": continue
         if standard.too_soon(tried,scores,now()): continue
+        c = o["cause"]
         return order(dict(c,again=[]),f"{name}: {baseline} -> {c['new']} once more",o["wanted"],[])
 
 def work(lists,host,a,orders,errors,machine=None):
@@ -679,6 +679,7 @@ def tick(a,ans,say,idle,moved,stack,night=None):
     seats,times,orders,seen,fresh = {},defaultdict(list),defaultdict(list),set(),set()
     rules = ()      # the nightly list alone has some
     dates,scores,latest,report,evenings,past = {},{},{},[],defaultdict(list),defaultdict(set)
+    measured = defaultdict(dict)
     def tries(o):      # several starts in one night are one try
         return TRIES+len(evenings[o["id"]])-len(set(evenings[o["id"]]))
     try:
@@ -715,7 +716,7 @@ def tick(a,ans,say,idle,moved,stack,night=None):
                 if timed_out and oid==timed_out:
                     # Only the parent knows whether it stopped the runner for time.
                     checked(plan.append(f,dict(what="time-limit",at=now().isoformat(),why="The night reached its time limit.")))
-                scores[sid].update(checked(plan.state(f)))
+                scores[sid].update(checked(plan.state(f,answers=bool(oid))))
                 if not initial and host=="android-arm64":
                     import phone
                     if phone.SILENT in scores[sid]["notes"]:
@@ -732,10 +733,12 @@ def tick(a,ans,say,idle,moved,stack,night=None):
                         if not whole and not scores[sid]["rows"][r["id"]]["good"]: continue
                         q = r["asked"]
                         k = nights.key(lists,doc["machine"],q,rules),q["runtime"],nights.build_of(doc,q)
-                        place = (q["processor"],*k[1:])
-                        if not listed: place = doc["machine"],doc.get("unit"),*place
-                        for k in (k,)*(whole and listed)+(place,):
-                            latest[k] = max(evening,latest.get(k,evening))
+                        if listed:
+                            for key in (k,)*whole+((q["processor"],*k[1:]),):
+                                latest[key] = max(evening,latest.get(key,evening))
+                        here = measured[doc["machine"],doc.get("unit"),q["runtime"]]
+                        place = q["processor"],k[2],q["model"],q["task"],q["conditions"].get("bits")
+                        here[place] = max(evening,here.get(place,evening))
                 if a.end: durations(f,doc,times)
                 if oid not in seats: continue
                 evenings[oid].append(evening)
@@ -849,9 +852,6 @@ def tick(a,ans,say,idle,moved,stack,night=None):
                 if host=="ios-arm64" and o["wanted"]["unit"]!=iphone.unit(a.on): continue
                 if listed and not ours(o["wanted"]) or not listed and "row" in o["cause"]: continue
                 validate(o)
-                if not listed and o["cause"]["old"] and lists.get("standards") and any(
-                        standard_file(q,o["wanted"]["lines"])!=standard_file(q,lists)
-                        for q in (r["asked"] for r in o["wanted"]["rows"]) if lists["files"].get(q["file"],{}).get("mark")): continue
                 seats[o["id"]] = []
                 paths[o["id"]] = p
                 orders[o["cause"]["runtime"]].append(o)
@@ -882,6 +882,11 @@ def tick(a,ans,say,idle,moved,stack,night=None):
     except Exception as exc: errors.append(str(exc)); return 2
     for group in orders.values(): group.sort(key=lambda o:stamp(o["made"]))
     jobs = list(work(lists,host,a,orders,errors,local["id"] if listed else None))
+    if not listed:
+        for name,group,line,_ in jobs:
+            if line and any("platform" in o["wanted"] for o in group):
+                import nights
+                group[:] = [o for o in group if nights.current_selection(lists,host,a.facts,o,a.fact)]
     if a.private:
         # Rebuild before measuring. A cut run may have saved a sitting but no page.
         a.judging = inside(root,lists) if past else (None,None)
@@ -958,7 +963,8 @@ def tick(a,ans,say,idle,moved,stack,night=None):
             if group and (baseline or seats[group[-1]["id"]]) and status(group[-1])=="open": continue
             last = next((o for o in reversed(group) if "again" not in o["cause"] and status(o)=="done"),None)
             pending = len(ans["waiting"])
-            o = baseline and second(name,baseline,group,status,scores,lists,view,watch,past[group[-1]["wanted"]["machine"]],processors) if group else None
+            o = baseline and second(name,line,group,status,scores,lists,view,watch,
+                                    past[group[-1]["wanted"]["machine"]],(host,a.facts,processors)) if group else None
             if not o: o = discover(name,entry,last,group,cutoff,args,lists,idle,a,host,ans["waiting"],builds,status,say,baseline)
             if "built_from" in entry["programs"][host] and len(ans["waiting"])>pending: continue
             # a wish takes the place of no order that waits, and what this start measured is not in the page yet
@@ -1032,10 +1038,10 @@ def tick(a,ans,say,idle,moved,stack,night=None):
                     for o in group: status(o)
                     builds,cpus,omitted = cpus if listed else ((),cpus,set())
                     selector = None if listed else (host,a.facts,cpus)
-                    if selector and lists.get("nights"):
-                        builds = {(p,b) for (machine,unit,p,n,b),when in latest.items()
-                                  if (machine,unit,n)==(group[0]["wanted"]["machine"],a.facts.get("unit"),name)
-                                  and (not cpus or p in cpus) and (standard.night(a.start)-when).days<28}
+                    if lists.get("nights"):
+                        if selector: local,rules = nights.here(lists,a.facts,host)
+                        here = measured[local["id"],(a.facts if selector else facts).get("unit"),name]
+                        builds = set(builds) | nights.recent(lists,host,rules,name,cpus,standard.night(a.start),here)
                     target = dict(line,machine=group[0]["wanted"]["machine"]) if a.private and group else line
                     new,why = standard.judge(lists,target,group,scores,view,w,name,builds,selector,
                                              past[group[0]["wanted"]["machine"]] if group else (),cpus,omitted)

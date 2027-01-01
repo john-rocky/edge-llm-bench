@@ -204,8 +204,8 @@ def _differences(rec, asked, entry):
         if not present or json.dumps(actual, sort_keys=True) != json.dumps(expected, sort_keys=True):
             yield f"the record says {key} {actual}, the plan {expected}"
 
-def _passes(records, row, limit, ids, entry):
-    slots, reasons, wants = {}, [], row["wants"]
+def _passes(records, row, limit, ids, entry, says):
+    slots, reasons, wants, missed = {}, [], row["wants"], False
     for rec, passes in records:
         wrong = list(_differences(rec, row["asked"], entry))
         if rec.get("broken"): wrong.append(str(rec["broken"]))
@@ -229,9 +229,13 @@ def _passes(records, row, limit, ids, entry):
             said = p.get("reply") if own else rec.get("reply")
             if wants["answer"] and not _name(said): reasons.append("missing answer")
             slots[position] = len(reasons) == before
-    return sum(slots.values()), reasons
+            if slots[position] and wants["answer"] and says:
+                if __package__ == "next.plan": from .. import replies
+                else: import replies
+                missed |= replies.remark(said,says)==replies.OTHER
+    return sum(slots.values()), reasons, missed
 
-def _score(folder):
+def _score(folder, answers=False):
     root = Path(folder).resolve()
     doc, members, launches = _read(root)
     began, ends, notes, closed = set(), {}, [], None
@@ -252,6 +256,9 @@ def _score(folder):
     rows, groups, tried, never, chip = {}, {}, set(), {}, {}
     for row in doc["rows"]:
         entry = doc.get("lines", {}).get("runtimes", {}).get(row["asked"]["runtime"], {})
+        task = doc.get("lines", {}).get("tasks", {}).get(row["asked"]["task"], {})
+        says = answers and task.get("answer",True) and task.get("says")
+        missed = False
         rid, asked, good, reasons, status = row["id"], 0, 0, [], "not-reached"
         for i, (_, x, _) in enumerate(_order([row]), 1):
             lid, limit = x["id"], x["passes"]
@@ -264,7 +271,8 @@ def _score(folder):
                 if status == "not-reached": status = "left-out"
             elif end or lid in began:
                 status = "short"
-                passed, issues = _passes(records[lid], row, limit, ids, entry)
+                passed, issues, miss = _passes(records[lid], row, limit, ids, entry, says)
+                missed |= miss
                 good += passed
                 reasons.extend(issues)
                 if passed < limit and not issues:
@@ -273,6 +281,7 @@ def _score(folder):
             else: reasons.append(stop or f"launch {i} not reached")
         rows[rid] = dict(asked=asked, good=good, state="whole" if good == asked else status,
                          why="; ".join(dict.fromkeys(reasons)) or "all passes present")
+        if missed: rows[rid]["missed"] = True
     base = next((rows[i]["why"] for i in doc["base"] if rows[i]["state"] != "whole"), None)
     never.update((r, why) for r, why in chip.items() if r in tried or r in doc["base"])
     for g, group in members.items():
@@ -287,8 +296,8 @@ def _score(folder):
     return result, doc, members, tried, never
 
 @_answer
-def state(folder):
-    return _score(folder)[0]
+def state(folder, answers=False):
+    return _score(folder, answers)[0]
 
 def _debt(wanted, folders, tries=2):
     targets, _ = _validate(wanted)

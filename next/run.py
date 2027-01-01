@@ -506,8 +506,8 @@ def saved_problem(doc, book, q):
     key = q["file"]
     return file_problem(doc["lines"]["files"][key], doc["platform"], book.get("files", {}).get(key), q["file_mark"])
 
-def file_fits(f, *here):
-    return can_be_had(f) and not read_lists.left_out(f, *here)
+def file_fits(f, *here, listed=False):
+    return (listed or can_be_had(f)) and not read_lists.left_out(f, *here)
 
 def sort_of(f):
     return f["model"], f["kind"], f.get("facts", {}).get("bits"), f.get("with", {}).get("draft")
@@ -527,7 +527,7 @@ def unassigned(places):
     """A choice for a particular program leaves the usual order elsewhere alone."""
     return all("runtime" in p and p.get("machine", "*") != "*" and not p["machine"].startswith("kind:") for p in places)
 
-def first_of_each(files, *here):
+def first_of_each(files, *here, listed=False):
     """Which files a run takes that names none, by their ids. here: the machine, its kind, the processor and the program.
     Of each form, width and companion that can be had: every file whose line names this place in `first_on`. Where no line names it,
     the first that was made for this processor alone (`made_for`), then the first without a general assignment, and where all of them are for
@@ -535,7 +535,7 @@ def first_of_each(files, *here):
     Only a place naming this very program can override made_for."""
     alike = {}
     for f in files:
-        if file_fits(f, *here):
+        if file_fits(f, *here, listed=listed):
             alike.setdefault(sort_of(f), []).append(f)
     taken = set()
     for some in alike.values():

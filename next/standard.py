@@ -181,11 +181,8 @@ def runnable(lists,name,group,host,facts,cpus):
     """Replan the selected files for this standard without a hand-picked build."""
     entry = lists["runtimes"][name]
     if not entry["programs"][host].get("builds"): return set()
-    import run
-    asked = [r["asked"] for o in group for r in o["wanted"]["rows"] if r["id"] not in o["wanted"]["base"]]
-    values = lambda k: list(dict.fromkeys(q[k] for q in asked))
-    a = run.preview(runtime=[name],processor=cpus or [],file=values("file"),task=values("task"))
-    _,doc = run.make_plan(a,facts,host,lists,{name:dict.fromkeys(values("release"))})
+    import nights
+    doc = nights.selection(lists,name,group,host,facts,cpus)
     ways = {(q["processor"],q["settings"].get("build")) for q in (r["asked"] for r in doc["rows"])}
     return {(p,b) for p,b in ways if engines.COMES.intersection(engines.on(entry,host,b)["programs"][host])}
 
@@ -216,8 +213,8 @@ def judge(lists,line,orders,scores,view,watch,name=None,required=(),selector=Non
             if lists.get("nights"):
                 import nights
                 trials,missing = nights.selected_trials(lists,name,group,*selector,left_out)
-        count,why = comparison(lists,name,old,new,group,scores,view,watch,builds,past,line.get("since",""),cpus,trials,left_out)
-        if not why and missing: why = "missing comparison for "+", ".join(missing)
+        count,why = comparison(lists,name,old,new,group,scores,view,watch,builds,past,line.get("since",""),cpus,trials)
+        if missing: why = (why+". " if why else "")+"missing comparison for "+", ".join(missing)
         if not why:
             if omitted is not None: omitted.update(left_out)
             rows = "row" if count==1 else "rows"
@@ -287,10 +284,32 @@ def check(lists,scores,view,watch):
         p["refusal"] = saved.get(key)
 
 
-def comparison(lists,name,old,new,group,scores,view,watch,required=(),past=(),since="",cpus=(),trials=(),left_out=None):
+def wrong_answer(group,scores):
+    """Only a new miss in a completed comparison calls for a person."""
+    for o in group:
+        w,c = o["wanted"],o["cause"]
+        missed = defaultdict(set)
+        for r in w["rows"]:
+            if r["id"] in w["base"]: continue
+            debt = o["debt"][r["group"]]
+            if debt["state"]!="done": continue
+            if not scores.get(debt["by"],{}).get("rows",{}).get(r["id"],{}).get("missed"): continue
+            import nights
+            q = r["asked"]
+            cell = r["group"],q["file"],q["model"],q["processor"],q["task"],nights.build_of(w,q)
+            missed[cell].add(q["release"])
+        for (_,file,model,cpu,task,build),tags in missed.items():
+            if c["new"] in tags and c["old"] not in tags:
+                where = " ".join(filter(None,(model,cpu,task,file,build)))
+                return f"wrong answer on {where}. Only {c['new']} missed the question. Check the replies before changing the standard"
+
+
+def comparison(lists,name,old,new,group,scores,view,watch,required=(),past=(),since="",cpus=(),trials=()):
     """Judge each sitting once for each file and build. Both replies must be good there."""
     from week import belongs, one
+    if why := wrong_answer(group,scores): return 0,why
     expected,needed = {},defaultdict(set)
+    columns,latest = defaultdict(set),{}
     fields = ("machine","model","task","processor")
     def slot(row,mark,number,program=None):
         settings = engines.variant_settings(number.get("program", program), number.get("settings", {}))
@@ -309,20 +328,19 @@ def comparison(lists,name,old,new,group,scores,view,watch,required=(),past=(),si
             own = spec.get("builds", {}).get(q["settings"].get("build"), {})
             cell = slot(dict(q,machine=w["machine"]),q["file_mark"],q,own.get("program", spec.get("program")))
             where = " ".join(cell[1:4])+" "+q["file"]
-            state = scores.get(sid,{}).get("rows",{}).get(r["id"],{})
-            if debt["state"]!="done":
-                if state.get("state")=="whole": return 0,"broken on "+where
-                if debt["state"]=="given-up" and state and not state["good"]:
-                    if left_out is not None: left_out.add(where)
-                    continue
-                return 0,"unfinished on "+where
             k = o["cause"].get("row")
             if trials and not k: k = trial_row(lists,name,dict(q,machine=cell[0]),q)
             key = cell,q["file"],one(lists,name,q["release"]),k
             needed[id(o)].add(key)
-            expected[sid,cell] = o,key,where,q
+            if debt["state"]=="done":
+                expected[sid,cell] = o,key,where,q
+            elif debt["state"]=="given-up":
+                # Either release can fail. The row still needs two passes in completed comparisons.
+                columns[key] = set()
+                latest[key] = (-1,"broken on "+where)
+            else: return 0,"unfinished on "+where
     if missing: return 0,"missing file "+min(missing)
-    if not expected: return 0,"no rows ran"
+    if not expected and not columns: return 0,"no rows ran"
 
     starts = reliable(scores,set(past)|{sid for sid,_ in expected})
     nums = view["numbers"]
@@ -371,8 +389,7 @@ def comparison(lists,name,old,new,group,scores,view,watch,required=(),past=(),si
                 if not paired[i]&SPEEDS or SPEEDS.intersection(a["values"])-paired[i]:
                     why = "missing numbers" if paired[i] else "broken"
                     bad.setdefault(entry,f"{why} on {expected[entry][2]} ({row['id']})")
-    good,columns = defaultdict(set),defaultdict(set)
-    refused,reason = None,None
+    good,refused = defaultdict(set),None
     for entry,(o,key,where,q) in expected.items():
         sid,cell = entry
         columns[key].update(replies[entry])
@@ -386,13 +403,17 @@ def comparison(lists,name,old,new,group,scores,view,watch,required=(),past=(),si
             if reason.startswith(("missing numbers","not in turns")): o["gap"] = reason
         elif sid in starts:
             good[key].add(starts[sid])
+        # Keep each gap for the retry limit, but describe the latest result of each row.
+        if entry in bad or sid in starts:
+            latest[key] = max(latest.get(key,()),(scores.get(sid,{}).get("recorded",0),bad.get(entry,"")))
     passed = {key for key,ts in good.items() if max(ts)-min(ts)>=APART}
     for o in group: o["passed"] = bool(needed[id(o)]) and needed[id(o)]<=passed
     for k in losses.keys()-{key[-1] for key in columns}-{None}: return 0,"slower on "+losses[k][1]
     compared = {(cell[3],cell[-1]) for cell,*_ in columns}
     for cpu,b in required:
-        if (cpu,b) not in compared: return 0,f"missing comparison for {b or 'default'} on {cpu}. Include it in the trial or wait 28 days after its last run if it left the list"
+        if (cpu,b) not in compared: return 0,f"missing comparison for {b or 'default'} on {cpu}. A removed program counts until its row is due. Other builds count for 28 days after leaving the list"
     if left := columns.keys()-passed:
         n = sum(max(1,len(columns[k])) for k in left)
+        reason = max((latest[k] for k in left if k in latest and latest[k][1]),default=(0,None))[1]
         return 0,refused or reason or f"one more run for {n} {'row' if n==1 else 'rows'}"
     return sum(map(len,columns.values())),None

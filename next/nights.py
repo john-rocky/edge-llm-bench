@@ -3,7 +3,8 @@ import io, json
 from collections import Counter, defaultdict
 from contextlib import redirect_stderr
 from dataclasses import dataclass, field
-from itertools import zip_longest
+from itertools import product, zip_longest
+from pathlib import Path
 import engines, read_lists, run, standard
 from places import replace_note, single
 
@@ -92,7 +93,32 @@ class Row:
         return dict(doc, lines=lines, days=days, rows=rows)
 
 
-def plans(book, facts, host, rules, tags, say, catalogs=None):
+def unplanned(book, host, machine, rule, names, tags, rows, reasons, gaps):
+    """A rule can ask for several rows even when the runner can make only one."""
+    when = rule["when"]
+    kind = machine.get("kind") or run.KINDS[host.split("-")[0]]
+    planned = defaultdict(set)
+    for r in rows:
+        q = r["asked"]
+        planned[q["runtime"],q["release"],q["processor"],q["task"]].add(q["file"])
+    for name in names:
+        entry = engines.on(book["runtimes"][name],host)
+        processors = {p for p,b in engines.ways(entry,host) if engines.matches(when,dict(processor=p,build=b))}
+        for cpu,model,bits in product(processors,engines.choices(when["model"]),engines.choices(when.get("bits"))):
+            files = [f for f in book["files"].values() if f["model"]==model and f["kind"] in entry["kinds"]
+                     and not f.get("helper") and (not bits or f.get("facts",{}).get("bits")==bits)]
+            wanted = run.first_of_each(files,machine["id"],kind,cpu,name,listed=True)
+            if not wanted and "runtime" not in when: continue
+            for tag,task in product(tags[name],engines.choices(when["task"])):
+                if not engines.in_range(when,tag): continue
+                missing = wanted-planned[name,tag,cpu,task]
+                if wanted and not missing: continue
+                why = next((s for k in (task,*sorted(missing),model,name) for s in reasons if k in s),
+                           "no matching file or program")
+                gaps[name,tag,cpu,bool(wanted)].add(f"{rule['id']} {model} {cpu} {task} {bits or '?'} bit: {why}")
+
+
+def plans(book, facts, host, rules, tags, say, catalogs=None, gaps=None):
     """Use the runner's file choices, chip checks, defaults and grouping before joining rules."""
     def notice(text):
         if text not in say: say.append(text)
@@ -106,13 +132,17 @@ def plans(book, facts, host, rules, tags, say, catalogs=None):
         machine = local
         if "set" in rule:
             machine = dict(machine, defaults=[*machine.get("defaults", []), dict(set=rule["set"])])
-        with redirect_stderr(io.StringIO()):
+        with redirect_stderr(io.StringIO()) as messages:
             try:
                 _, doc = run.make_plan(a, facts, host, book, tags, machine, catalogs)
             except run.SelectionError as exc:
                 why = str(exc).splitlines()[0]
                 if why not in say: notice(rule["id"] + " skipped: " + why)
-                continue
+                print(exc,file=messages)
+                doc = None
+        if gaps is not None and rule.get("trial"):
+            unplanned(book,host,local,rule,names,tags,doc["rows"] if doc else [],messages.getvalue().splitlines(),gaps)
+        if not doc: continue
         doc["lines"]["machine"] = local
         for r in doc["rows"]:
             q = r["asked"]
@@ -120,9 +150,9 @@ def plans(book, facts, host, rules, tags, say, catalogs=None):
             if q["release"] is ... or engines.in_range(when, q["release"]): yield rule, doc, r
 
 
-def table(book, facts, host, rules, tags, say, places=None, needed=None, catalogs=None, omitted=None):
+def table(book, facts, host, rules, tags, say, places=None, needed=None, catalogs=None, omitted=None, gaps=None):
     rows, trials = {}, set()
-    for rule, doc, r in plans(book, facts, host, rules, tags, say, catalogs):
+    for rule, doc, r in plans(book, facts, host, rules, tags, say, catalogs, gaps):
         q = r["asked"]
         name, tag, build = q["runtime"], q["release"], build_of(doc,q)
         own = (name,build) in tags
@@ -148,6 +178,8 @@ def table(book, facts, host, rules, tags, say, places=None, needed=None, catalog
             slot = name if len(tags[name])==2 else (name,*releases)
             row.tags[slot] = releases
             row.trials.setdefault(slot, {})[cell, tag] = doc, r
+    # A listed file may be unreadable. A rule with no matching file in the list is still invalid on its own.
+    trials.update(n for n,_,_,listed in gaps or () if listed)
     missing = {n for row in rows.values() for n,_,_ in row.cells}-trials
     for name in sorted(missing):
         # An ONNX file says which program can read it, so a slip in one line can take the trial away. The other rows stay.
@@ -173,27 +205,32 @@ def table(book, facts, host, rules, tags, say, places=None, needed=None, catalog
     return {k:v for k,v in rows.items() if v.cells}
 
 
+def unavailable(gaps,name,tags,cpus):
+    return {why for (n,t,p,_),reasons in gaps.items() if n==name and t in tags and (not cpus or p in cpus)
+            for why in reasons}
+
+
 def selected_trials(book, name, group, host, facts, cpus, left_out):
     """Check a selection against the trials here, without the command line filters."""
-    from week import standard_file
     _,rules = here(book,facts,host)
     old,new = (group[0]["cause"][k] for k in ("old","new"))
-    omitted = defaultdict(set)
+    omitted,gaps = defaultdict(set),defaultdict(set)
     rows = table(book,facts,host,[r for r in rules if r.get("trial")],
-                 {name:{old:None,new:None}},[],omitted=omitted)
+                 {name:{old:None,new:None}},[],omitted=omitted,gaps=gaps)
     for (_,_,cpu),labels in omitted.items():
         if not cpus or cpu in cpus: left_out.update(labels)
-    def slot(w,q):
-        return key(book,w["machine"],q),standard_file(q,w["lines"]),build_of(w,q),json.dumps(q["settings"],sort_keys=True)
-    asked = {slot(o["wanted"],r["asked"]) for o in group for r in o["wanted"]["rows"]
-             if r["id"] not in o["wanted"]["base"] and r["asked"]["release"]==o["cause"]["old"]}
-    needed = {}
-    for row in rows.values():
-        for (_,tag),(w,r) in row.trials.get(name,{}).items():
+    asked = {item for o in group for item in ordered(o["wanted"])}
+    trials = set()
+    missing = unavailable(gaps,name,(old,new),cpus)
+    for k,row in rows.items():
+        cells = row.trials.get(name,{})
+        for (_,tag),(w,r) in cells.items():
             q = r["asked"]
-            if tag==old and (not cpus or q["processor"] in cpus):
-                needed[slot(w,q)] = label_of(q)
-    return {k for k,*_ in needed},sorted({needed[s] for s in needed.keys()-asked})
+            if cpus and q["processor"] not in cpus: continue
+            trials.add(k)
+            if (tag,launch(w,r)) not in asked: missing.add(label_of(q))
+        if k in trials and (why := difference(cells,(old,new))): missing.add(why)
+    return trials,sorted(missing)
 
 
 def variant(entry, host, build):
@@ -206,16 +243,72 @@ def build_of(doc, q):
     return variant(doc["lines"]["runtimes"][q["runtime"]], doc["platform"], q["settings"].get("build"))
 
 
+def launch(doc,r):
+    """The runner's request and the inputs it uses, apart from the release."""
+    import fetch
+    from plan import plan
+    q,lines,host = r["asked"],doc["lines"],doc["platform"]
+    cpu,settings = q["processor"],q["settings"]
+    task = lines["tasks"][q["task"]]
+    entry = engines.for_task(engines.on(lines["runtimes"][q["runtime"]],host,settings.get("build")),task)
+    program = entry["programs"][host]
+    f = lines["files"][q["file"]]
+    # Saved plans shorten local paths and replace weak file marks with the digest of the bytes.
+    def source(path): return Path(path).name if run.of_this_computer(path) else path
+    mark = q["file_mark"]
+    if not (mark or "").startswith("sha256:") or f.get("mark_of") and mark==f.get("mark"):
+        mark = fetch.content_of(f)
+    conditions = q["conditions"]
+    # A program without a setting for the context runs the same whatever length the plan names.
+    if run.asked_context(entry,settings) is None: conditions = dict(conditions,context="usual")
+    asked = dict(q,release=None,file_mark=mark,conditions=conditions,settings=engines.variant_settings(program.get("program"),settings))
+    inputs = [source(f["from"]),f.get("revision"),f.get("kind"),f.get("mark_of"),f.get("folder_mark"),
+              {k:source(v) for k,v in f.get("with",{}).items()},lines.get("models",{}).get(q["model"]),
+              task.get("prompt_tokens"),task.get("says"),doc.get("rest"),program.get("program"),
+              None if "before" in settings else lines["machine"].get("before"),engines.arguments_for(entry,cpu),
+              engines.environment(entry,program,cpu,settings),
+              {k:engines.words_for(entry,k,v) for k,v in asked["settings"].items()},
+              entry.get("replies",{}).get("add") if q.get("replies") else None]
+    return plan._identity(dict(r,asked=asked)),json.dumps(inputs,sort_keys=True)
+
+
+def ordered(doc):
+    return {(r["asked"]["release"],launch(doc,r)) for r in doc["rows"] if r["id"] not in doc["base"]}
+
+
+def selection(book,name,group,host,facts,cpus,overrides=(),by_model=False):
+    """Replan the files of a selection with today's defaults."""
+    rows = [r["asked"] for o in group for r in o["wanted"]["rows"] if r["id"] not in o["wanted"]["base"]]
+    values = lambda k: list(dict.fromkeys(q[k] for q in rows))
+    a = run.preview(runtime=[name],fact=overrides or [],processor=cpus or [],task=values("task"))
+    if by_model:
+        a.model,a.processor = values("model"),values("processor")
+    else: a.file = values("file")
+    with redirect_stderr(io.StringIO()):
+        return run.make_plan(a,facts,host,book,{name:dict.fromkeys(values("release"))})[1]
+
+
+def current_selection(book,host,facts,o,overrides):
+    """Check a saved comparison before using it as a retry or counting its passes."""
+    w,c = o["wanted"],o["cause"]
+    if not c["old"] or "platform" not in w: return True
+    # A model selection can gain a file. A partial download or a request from the watch names specific files.
+    by_model = not (c.get("only") or c.get("without") or c.get("again"))
+    try: today = selection(book,c["runtime"],[o],host,facts,[],overrides,by_model)
+    except run.SelectionError: return False
+    def files(doc): return {r["asked"]["file"] for r in doc["rows"] if r["id"] not in doc["base"]}
+    return w.get("unit")==today.get("unit") and files(w)==files(today) and ordered(w)<=ordered(today)
+
+
 def difference(cells, tags):
     old, new = tags
     for cell in {cell for cell,_ in cells}:
         if (cell, old) not in cells or (cell, new) not in cells:
             return "The releases cannot use the same files and builds."
-        before, after = (dict(r["asked"], settings=dict(r["asked"]["settings"], build=build_of(doc,r["asked"])))
-                         for doc, r in (cells[cell,t] for t in (old,new)))
-        if before.get("file_mark") != after.get("file_mark"):
+        before,after = (cells[cell,t] for t in (old,new))
+        if before[1]["asked"].get("file_mark") != after[1]["asked"].get("file_mark"):
             return "The two releases need different files."
-        if dict(before, release=new) != after:
+        if launch(*before)!=launch(*after):
             return "The launch settings or environment variables differ between releases."
 
 
@@ -230,7 +323,7 @@ def exhausted(group,dates):
             if len(days)>=week.TRIES: return o
 
 
-def repeat(group, old, status, dates, key, review):
+def repeat(group, old, status, dates, key, review, scores=None):
     """Keep the current challenger until the trial finishes or gives way."""
     if not old: return
     tried,latest,pair = [],set(),None
@@ -244,7 +337,7 @@ def repeat(group, old, status, dates, key, review):
         if state!="done": continue
         tried.append(o)
         latest.add(c["row"])
-    if not tried: return
+    if not tried or scores and standard.wrong_answer(tried,scores): return
     days = len({dates[o["id"]] for o in tried})
     if days>1:
         review(pair,tried)
@@ -365,11 +458,10 @@ def label_of(q):
 
 
 def current(row,o):
-    from week import standard_file
     c = o["cause"]
     def cells(items):
-        return {(q["runtime"],build_of(w,q),standard_file(q,w["lines"]),q["release"]) for w,r in items for q in [r["asked"]]}
-    saved = cells((o["wanted"],r) for r in o["wanted"]["rows"])
+        return {(r["asked"]["release"],launch(w,r)) for w,r in items}
+    saved = ordered(o["wanted"])
     if c["old"]:
         pair = c["runtime"],c["old"],c["new"]
         return saved==cells(row.trials.get(pair,row.trials.get(c["runtime"],{})).values())
@@ -403,6 +495,9 @@ def due(rows, orders, status, dates, latest, today, saved, failed, waiting, scop
     complete = set()
     for s,jobs in expected.items():
         group = [o for done in jobs.values() for o in done]
+        if scores and standard.wrong_answer(group,scores):
+            complete.add(s)
+            continue
         if review and group: review(s,group,trials={k for k,_ in jobs})
         if exhausted(group,dates): complete.add(s)
     for k,row in rows.items():
@@ -547,6 +642,21 @@ def saved_queue(path, say):
         return {},None
 
 
+def recent(book,host,rules,name,cpus,today,measured):
+    """Keep a processor or build that disappeared until its measured row is due again."""
+    entry = book["runtimes"][name]
+    ways = {(p,variant(entry,host,b)) for p,b in engines.ways(engines.on(entry,host),host)}
+    required = set()
+    for (p,b,model,task,bits),when in measured.items():
+        if cpus and p not in cpus: continue
+        days = 28
+        if (p,b) not in ways:
+            row = dict(runtime=name,processor=p,build=b,model=model,task=task,bits=bits)
+            days = min((r["days"] for r in rules if engines.matches(r["when"],row)),default=0)
+        if (today-when).days<days: required.add((p,b))
+    return required
+
+
 def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, times, saved, start, ans, say, retire=None, scores=None, view=None, watch=None):
     """Plan all the releases together, then judge each standard on its own trial rows."""
     import releases, week
@@ -594,7 +704,7 @@ def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, tim
                     old = line["release"] if line else max(last.get((name,p,kind(b)),((),None)) for p in processors[b])[1]
                     choices = versions(book,host,name,{b},old,orders[name],today,a.dry_run,say,ans["waiting"],cache,teller,
                                        repeat(group,old,status,dates,lambda t: week.one(book,name,t),
-                                              lambda new,tried: review((name,new,cpus),tried,line or {})),some,catalogs)
+                                              lambda new,tried: review((name,new,cpus),tried,line or {}),scores),some,catalogs)
                     if "releases" not in teller:
                         tags[name,kind(b)] = choices
                         continue
@@ -611,8 +721,8 @@ def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, tim
                     for cpu in processors[b]: places[name,cpu,kind(b)] = choices
             if not tags[name] and not any(k[0]==name for k in tags if isinstance(k,tuple)): del tags[name]
     ans["given_up"].extend(gone.values())
-    omitted = defaultdict(set)
-    rows = table(book,facts,host,rules,tags,say,places,needed,catalogs,omitted)
+    omitted,gaps = defaultdict(set),defaultdict(set)
+    rows = table(book,facts,host,rules,tags,say,places,needed,catalogs,omitted,gaps)
     oldest = {k:min(latest[k,n,b] for n,b,_ in row.cells) for k,row in rows.items()
               if all((k,n,b) in latest for n,b,_ in row.cells)}
     seen = {(k,n) for k,row in rows.items() for n in {n for n,_,_ in row.cells} if all((k,m,b) in latest for m,b,_ in row.cells if m==n)}
@@ -622,6 +732,12 @@ def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, tim
     schedule(a,book,host,rows,pending,late,times,saved,start,ans,state.get("windows",{}),latest,retire)
     comparisons = []
     for (name,new,cpus),line in scopes.items():
+        releases_here = {tag for (n,p,b),choices in places.items() if n==name and new in choices for tag in choices}
+        if absent := unavailable(gaps,name,releases_here,cpus):
+            note = f"{name} {new} waits for " + ", ".join(sorted(absent))
+            ans.setdefault("notes",[]).append(note)
+            say.append(note)
+            continue
         required = {(p,b) for p,b in needed[name,new] if not cpus or p in cpus}
         # A build that this computer measured, for whatever row, counts too while the list has rows for it or its last run is no four weeks old.
         entry = book["runtimes"][name]
@@ -639,6 +755,9 @@ def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, tim
         group = [o for o in orders[name] if job(o) in keys and o["cause"]["new"]==new and status(o)=="done" and
                  current(rows[o["cause"]["row"]],o) and (not line or standard.day(week.plan._made(o))>=line.get("since",""))]
         if left := keys-{job(o) for o in group}:
+            if scores and (why := standard.wrong_answer(group,scores)):
+                say.append(f"{name} {new}: {why}")
+                continue
             if lost := exhausted(group,dates):
                 rest = ", ".join(sorted({label(rows[k].plan()) for k,_ in left}))
                 ans["given_up"].append(dict(what=lost["why"],why=f'{week.TRIES} nights: {lost["gap"]}. Not measured: {rest}'))
