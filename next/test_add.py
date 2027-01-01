@@ -91,6 +91,42 @@ class Add(unittest.TestCase):
         self.err = err.getvalue()
         return out.getvalue().strip()
 
+    def test_nights(self):
+        self.put("models", MODEL)
+        self.put("processors", dict(id="cpu", label="CPU"), dict(id="gpu", label="GPU"))
+        self.put("tasks", dict(id="short-chat", label="Ask"))
+        self.put("runtimes", json.loads((HERE / "lists/runtimes/llama.cpp.json").read_bytes()))
+        self.put("files", file("one"))
+        own = dict(id="own", machine=["kind:Mac"], days=3,
+                   when=dict(model=["example"], processor="gpu", task="short-chat", bits="4"))
+        self.put("nights", own)
+        cmd = "nights", "example"
+        before = (self.shared / "nights.jsonl").read_bytes()
+        said = self.call(*cmd, "--dry-run")
+        self.assertIn("new-example-linux", said)
+        self.assertNotIn("new-example-mac", said)
+        self.assertFalse(self.mine.exists())
+        self.call(*cmd)
+        book = self.reader.read()
+        self.assertEqual({"own", "new-example-linux", "new-example-windows"}, set(book["nights"]))
+        self.assertEqual(own, book["nights"]["own"])
+        self.assertEqual("Already listed. Nothing added.", self.call(*cmd))
+        self.assertEqual(before, (self.shared / "nights.jsonl").read_bytes())
+        self.call(*cmd, "--shared")
+        self.assertTrue((self.shared / "nights.jsonl").read_bytes().startswith(before))
+        self.assertEqual(book["nights"], self.reader.read(self.shared)["nights"])
+        self.find.assert_not_called()
+        self.describe.assert_not_called()
+
+    def test_no_nights(self):
+        self.put("models", MODEL)
+        self.put("files", dict(file("wide"), facts=dict(bits="16")))
+        self.call("nights", "example", error="no 4 or 8 bit file", ends=1)
+        self.put("runtimes", ENGINE)
+        self.put("files", file("one"))
+        self.call("nights", "example", error="No machine", ends=1)
+        self.assertFalse(self.mine.exists())
+
     def test_two_ids_for_one_content(self):
         self.describe.side_effect = find_files.describe
         Path("one.gguf").write_bytes(gguf())

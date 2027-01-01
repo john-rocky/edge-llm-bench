@@ -172,11 +172,9 @@ def _describe(what, look, get, info=None, known=None, most=Source.most):
                 if side:
                     templates[n] = data.decode("utf-8", "replace")
                 return hashlib.sha256(data).hexdigest()
-        members = list(files) if folder else mb.shard_names(name, files)
-        weights = [n for n in members if n.endswith(".safetensors")]
-        core = folder and any(n.endswith("main.mlirb") for n in files)
-        body = members if core or not folder else weights or members
-        beside = [n for n in mb.MLX_SIDE_FILES if folder and weights and not core and n in files]
+        body, beside = fetch.folder_members(files) if folder else (mb.shard_names(name, files), [])
+        weights = [n for n in body if n.endswith(".safetensors")]
+        core = folder and any(n.endswith("main.mlirb") for n in body)
         fields["bytes"] = sum(map(size, body))
         aliases = ["name:" + what.removeprefix("hf:")]
         if rev:

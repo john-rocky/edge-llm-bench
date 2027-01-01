@@ -4,10 +4,15 @@
   "kinds": [
     "gguf"
   ],
+  "every": 7,
   "releases": {
     "from": "github:ggml-org/llama.cpp",
     "names": "b[0-9]+",
     "early": true
+  },
+  "native": {
+    "run": ["{python}", "{programs}/llama_server_replies.py", "{program}", "--prompt-tokens", "{prompt_tokens}", "--tokens", "{tokens}", "--no-warmup", "-lv", "4", "-m", "{file}"],
+    "settings": {"threads": ["-t", "{value}", "-tb", "{value}"], "context": ["-c", "{value}"], "rest": ["--rest", "{value}"]}
   },
   "release_texts": [
     {
@@ -83,6 +88,11 @@
       "warm_up": true,
       "archive": "llama-{release}-bin-win-cpu-x64.zip",
       "program": "llama-server.exe",
+      "native": {
+        "llama_bench": {"program": "llama-bench.exe", "cpu": "auto", "vulkan": "Vulkan0", "cuda": "CUDA0"},
+        "run": ["{program}", "-m", "{file}", "-o", "json"],
+        "settings": {"threads": ["-t", "{value}"]}
+      },
       "processors": {
         "cpu": {
           "add": [
@@ -145,6 +155,11 @@
     "android-arm64": {
       "warm_up": true,
       "archive": "llama-{release}-bin-android-arm64.tar.gz",
+      "native": {
+        "llama_bench": {"program": "llama-bench", "plain": "auto", "cpu": "none", "gpu": "GPUOpenCL", "npu": "HTP0"},
+        "run": ["{program}", "-m", "{file}", "-o", "json"],
+        "settings": {"threads": ["-t", "{value}"]}
+      },
       "program": "llama-server",
       "environment": {
         "LD_LIBRARY_PATH": "{folder}"
@@ -255,6 +270,29 @@
         {"when": {"processor": ["gpu", "npu"], "build": "snapdragon", "from": "b13368"}, "set": {"threads": 4}},
         {"when": {"processor": ["gpu", "npu"], "build": "snapdragon", "from": "b11469", "through": "b11469"}, "set": {"environment": {"GGML_HEXAGON_OPPOLL": "1"}}}
       ]
+    },
+    "ios-arm64": {
+      "program": "BenchmarkAppDDP.app",
+      "built_from": {"folder": "iphone", "packages": {"llama.cpp": "github:ggml-org/llama.cpp"}},
+      "archive": "llama-{release}-xcframework.zip",
+      "run": ["{program}", "--runtime", "llama.cpp", "--release", "{release}", "--model", "{file}", "--prompt", "{prompt_file}", "--tokens", "{tokens}", "--no-warmup"],
+      "processors": {"cpu": ["--backend", "cpu"], "gpu": ["--backend", "gpu"]},
+      "settings": {"thinking": ["--thinking", "{value}"], "context": ["--context", "{value}"]},
+      "defaults": [],
+      "replies": {"add": ["--replies", "{value}"], "each": "^<<< reply [0-9]+ >>>$", "anew": "The app clears the context for each question."},
+      "reads": {
+        "reply": {"json": "outputSample"},
+        "prompt_tokens": {"json": "metrics.promptTokenCount"},
+        "reply_tokens": {"json": "metrics.generatedTokenCount"},
+        "prefill_tps": {"json": "metrics.promptTokensPerSecond"},
+        "decode_tps": {"json": "metrics.decodeTokensPerSecond"},
+        "memory_mb": {"json": "metrics.memoryPeakDuringDecodeMB"},
+        "memory_steady_mb": {"json": "metrics.memoryMedianMB"},
+        "total_ms": {"json": "total_ms"},
+        "outside": {"json": "outside"},
+        "context_tokens": {"json": "conditions.contextTokensAllocated"},
+        "ttft_ms": {"json": "metrics.firstTokenLatencyMS"}
+      }
     }
   },
   "version": {

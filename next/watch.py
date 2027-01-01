@@ -380,11 +380,11 @@ class Series:
         note, changed = self.ways.note(a, b), build_changed(a, b)
         spread, source, count = spread_of(self.samples, self.peers, {a.session, b.session})
         enough = enough_runs(a, b, m, self.limit)
-        confirmed, days = False, None
+        confirmed, days, turns = False, None, in_turn(a, b, m)
         if changed:
             (na, old), (nb, new) = self.witnesses(a), self.witnesses(b)
             days = [na, nb]
-            if not note and in_turn(a, b, m):
+            if not note and turns:
                 confirmed = apart(a, b, m)
             elif not note and min(days) >= NIGHTS_EACH and not (m == "memory_mb" and "gpu programs" in b.way):
                 sign = 1 if pct > 0 else -1
@@ -395,14 +395,14 @@ class Series:
         lacks = ("no build" if changed is None else "few" if not enough else "no spread" if drop == "unjudged" else
                  "one day" if days and min(days) < NIGHTS_EACH else "memory" if m == "memory_mb" and "gpu programs" in b.way else "some runs")
         why = note["said"] if note else WHY[lacks if drop in ("unjudged", "unconfirmed") else drop if drop in WHY else call]
-        if self.place is not None and changed and not note and in_turn(a, b, m):
+        if self.place is not None and changed and not note and turns:
             # one night that measured both in turns decides by the limit of the place, whether the usual spread is known or not
             beyond = self.place < DOUBLED and passes(a, b, m, self.place, ONE_NIGHT)
             call = ("small" if not passes(a, b, m, 0, ONE_NIGHT) else      # as shown at most 5 %; a larger move that decides nothing is open
                     "open" if not beyond or not apart(a, b, m) or m != "memory_mb" and a.reply == b.reply == "first" else "slower" if pct < 0 else "faster")
             why = WHY["turns " + ("open" if not apart(a, b, m) else "night" if says(a, b, m, self.each) else "little") if call == "open" else "turns " + call]
             call, why = self.settled.get((a, b), (call, why))
-        return dict(self.key, old=a.id, new=b.id, one_set=a.session == b.session, pct=pct,
+        return dict(self.key, old=a.id, new=b.id, one_set=a.session == b.session, in_turns=turns, pct=pct,
                     build_changed=changed, spread=spread, spread_from=source, spread_n=count, days=days,
                     enough=enough, note=note, confirmed=confirmed, drop=drop, call=call, why=why, **clock(m, a, b))
 
@@ -674,6 +674,19 @@ def watch(view, lists, before=None):
                     found.append(group.change(p, facts))
                     places.append((group.key["runtime"], facts["machine"], p, group.loss(p, facts) if group.stands in UNSETTLED else None, group.m, group.stands))
             found += [group.change(p, facts, variant_words(view["numbers"][str(p.id)], raw)) for p in group.variants(n)]
+        # A standard can be older than the neighbour that change() compares.
+        if group.place is not None and len(group.inside) > 1:
+            turns = defaultdict(list)
+            for a, b in group.inside:
+                if in_turn(a, b, group.m) and group.ways.clean(a, b):
+                    turns[a.release, b.release].append((a, b))
+            for sets in turns.values():
+                while len(sets) > 1:
+                    newest = sets[0][1]
+                    alike = [t for t in sets if group.ways.clean(t[1], newest)]
+                    if len(alike) > 1:
+                        group.together(alike)
+                    sets = [t for t in sets[1:] if t not in alike]
         steps = [(a, b) for b, a in group.links.items()] + group.inside
         steps += [pair for pair in dict.fromkeys(group.deciding) if pair not in steps]
         for a, b in sorted(steps, key=lambda t: (t[1].session, t[0].id, t[1].id)):

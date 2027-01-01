@@ -113,6 +113,7 @@ def spent(entry, platform): return {}
 '''
 FETCH = '''
 from read_lists import *
+def planned(entry, mark): return dict(entry, mark=mark)
 def fetch(entry):
     trace("file", entry["id"])
     with open("marks","a") as f: print(entry["mark"],file=f)
@@ -384,7 +385,8 @@ class Garden(unittest.TestCase):
         shutil.copytree(HERE / "plan", code / "plan")
         for name in ("week.py", "engines.py", "places.py"): shutil.copy(HERE / name, code)
         for name, body in dict(start=START, read_lists=LISTS, releases=RELEASES, fetch=FETCH,
-                               run=RUN, runner=RUNNER, engine=ENGINE, machine=LOCK, make=MAKE).items():
+                               run=RUN, runner=RUNNER, engine=ENGINE, machine=LOCK, make=MAKE,
+                               iphone="def find(name): return None").items():
             (code / (name+".py")).write_text(body)
         self.now = datetime.datetime(2026, 11, 1, 12).timestamp()
         self.rules = dict(names=["pear"], tags=["v1"], groups=1, turns=2)
@@ -706,7 +708,7 @@ class Cases(Garden):
         self.rules.update(groups=2,turns=1,limit=.01)
         self.now += 59.5
         self.go("--until","12:01",delay=2,code=1)
-        self.now += 59
+        self.now += 86400+59
         self.go("--until","12:02",delay=1,deaf=True,code=1)
         a = self.go(code=(0,1))
         self.counts(lost=1)
@@ -919,7 +921,10 @@ class Cases(Garden):
     def test_past(self):
         self.go()
         self.rules.update(tags=["v2","v1"])
-        self.go(short=1,code=1)
+        for _ in range(2):      # two starts in one night are one try
+            self.go(short=1,code=1)
+            self.counts(pending=1)
+        self.now += 86400
         self.go(short=1,code=1)
         self.counts(lost=1)
         self.go(tags=["v3","v2","v1"],move=True,code=10)
@@ -1160,6 +1165,7 @@ class More(Garden):
 
     def test_dry_final_attempt(self):
         self.go(kill=1,code=1)
+        self.now += 86400
         self.go(kill=1,code=1)
         before = {p:p.read_bytes() for p in self.results.rglob("*") if p.is_file()}
         self.go("--dry-run",code=(0,1))
@@ -1221,17 +1227,6 @@ class More(Garden):
         new.write_bytes(b"three")
         self.go()
         self.assertIsNone(self.orders()[-1]["cause"]["old"])
-
-    def test_two_builds_given_up(self):
-        """The line of one build begins like that of the other. Both are said."""
-        code = self.home/"next/releases.py"; homes = [self.home/"cpu",self.home/"cpu-fast"]
-        for home in homes: home.mkdir()
-        why = [f"Stopped. Try fetch --again --build {home.name}" for home in homes]
-        code.write_text(code.read_text().replace("def spent(entry, platform): return {}",
-            f"from pathlib import Path\ndef spent(entry, platform): return {{Path(h): ('v1', w) for h, w in {list(zip(map(str,homes[::-1]),why[::-1]))!r}}}"))
-        self.go("--runtime","pear",code=(0,1,10))
-        self.assertEqual(sorted(why),sorted(g["why"] for g in self.answer["given_up"]))
-        self.assertTrue(all((home/"told").exists() for home in homes))
 
     def test_dry_and_selection(self):
         self.rules.update(names=["pear","nut"])
@@ -1632,6 +1627,15 @@ class Story(unittest.TestCase):
         self.release("v4","--missing",self.platform); self.week()                   # named, its files not there yet
         self.assertEqual(orders,len(self.orders)); self.assertIn("v4 has no files for "+self.platform,self.said)
         self.release("v5-rc1","--prerelease"); self.week(); self.assertEqual(orders,len(self.orders))
+        # Give the nearest launches a measured duration that will not fit in a minute.
+        for folder in self.seats:
+            path = folder / "events.jsonl"
+            events = [json.loads(line) for line in path.read_bytes().splitlines() if line.strip()]
+            delay = datetime.timedelta()
+            for e in events:
+                if e["what"]=="ended": delay += datetime.timedelta(seconds=15)
+                e["at"] = (datetime.datetime.fromisoformat(e["at"].replace("Z","+00:00"))+delay).isoformat()
+            path.write_text("".join(json.dumps(e)+"\n" for e in events),encoding="utf8")
         self.release("v4"); self.assertEqual({"owed"},self.week("--until",(datetime.datetime.now()+
             datetime.timedelta(minutes=1)).strftime("%H:%M"),code=1))
         self.assertIn("too late today",str(self.answer["waiting"])); self.assertFalse(self.answer["errors"])

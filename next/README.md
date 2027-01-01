@@ -73,12 +73,12 @@ python3 next/week.py --model qwen3-0.6b --runtime llama.cpp litert-lm --processo
 python3 next/week.py --model qwen3-0.6b --runtime llama.cpp litert-lm --processor cpu --task short-chat --clock "Fri 05:30"
 ```
 
-The first command downloads the programs and model files that it needs and measures the newest available release of each engine. On a Mac `--runtime mlx mlx-swift --processor gpu` does the same for MLX. MLX needs Python 3.11 or newer. MLX Swift needs Xcode and macOS 27, and the first run builds it. On the first run
-there is nothing to compare. Run it again to check for a newer release. When it finds one, it measures
-old and new in turns in one set and says what got faster or slower.
-When the last complete measurement was started 28 days ago or more, it measures the newest release alone, whether it is new or not. Each run builds `mine/page` again from `mine/results` alone. To keep a page with other records there, add `--page mine/weekly`.
+The first command downloads the programs and model files that it needs and measures the newest available release of each engine. On a Mac `--runtime mlx mlx-swift --processor gpu` does the same for MLX. MLX needs Python 3.11 or newer. MLX Swift needs Xcode and macOS 27, and the first run builds it.
+It measures a newer release in turns with the [standard](lists/README.md#what-the-comparison-reads) of this machine.
+The newer one becomes the standard after two good nights. Without a standard the last completed release takes its place.
+Each run builds `mine/page` again from `mine/results` alone. To keep a page with other records there, add `--page mine/weekly`.
 
-The second command prints a cron line, a launchd file and a PowerShell line (Windows starts it only while you are signed in).
+The second command prints a cron line, a launchd file and a PowerShell line (Windows starts that one only while you are signed in).
 Use the one for your computer to check every Friday at 05:30.
 
 | Exit | What it means |
@@ -87,6 +87,36 @@ Use the one for your computer to check every Friday at 05:30.
 | 1 | Something failed, is waiting or was given up. |
 | 2 | Check the command or the lists. |
 | 10 | A measurement finished and found a new change. The screen names it. |
+
+## Every night
+
+Run `python3 next/week.py --dry-run` to see which rows of `lists/nights.jsonl` come first on this machine.
+Run without `--dry-run` to measure them. The default window is four and a half hours.
+Open orders and the first row held over come first. New rows and release comparisons share half a night, then use any time left after the older rows.
+Other rows come back in order of age once 70% of their days have passed.
+Leave off the selectors after `--` in the clock example to follow this list.
+Explicit model, task, processor, fact or runtime options keep the usual selection from the full lists.
+
+```sh
+python3 next/tools/clock.py on --at 02:30 --until 07:00 -- --model qwen3-0.6b --runtime llama.cpp --processor cpu --task short-chat
+python3 next/tools/clock.py show
+python3 next/tools/clock.py off
+```
+
+Run `on` again to change the time or the options. Use local time. An end earlier than the start means the next morning.
+The clock uses your launchd agent, systemd user timer, crontab or Windows task. On Windows an administrator's clock starts with nobody signed in, anybody else stays signed in.
+A Windows laptop has to be on its charger.
+It runs `next/tools/night.py` with the Python that set the clock, and with `BENCH_CACHE`, `BENCH_MINE`, `BENCH_KEEP_FREE`, `BENCH_SWIFT_RESOLVE` and `HF_HOME` as they were then. See `mine/logs/YYYY-MM-DD.log` the next day.
+Add `--wait-with "program arguments"` before `--` to wait for other work. Give a program that exits with 0 when
+the machine is ready. If time runs out first, the measurement waits until the next night.
+
+The command updates a clean clone by fast forward. It keeps measurements here unless you add **`--send` before `--`**.
+That publishes **all** finished sittings of completed or given-up weekly orders in the results folder,
+including earlier nights, to the branch this clone follows. Check `git branch -vv`, your Git name and email,
+and the contents of the records first. The checks can miss private information. Git must be able to push unattended.
+If a file fails the checks, the log names the sitting to review. After a failed push the next night tries again.
+`mine/sent.txt` names what was sent. It is not sent again, also after you take it off the branch.
+To run once without changing the clock, use `python3 next/tools/night.py --until 07:00` with the same options.
 
 ## When something is wrong
 

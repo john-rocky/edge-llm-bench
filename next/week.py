@@ -5,13 +5,14 @@ from multiprocessing.pool import ThreadPool
 from threading import Event, current_thread
 from collections import defaultdict
 from contextlib import ExitStack, redirect_stdout, suppress
-from datetime import datetime
+from contextvars import copy_context
+from datetime import datetime, timedelta
 from pathlib import Path
 from plan import plan
 HERE = Path(__file__).resolve().parent
 GRACE, NET, WIN, HALT = 30, 60, os.name=="nt", []
 ABOUT = """Check for new releases, resume unfinished measurements and build a local results page.
-Compare new releases when possible, repeat requested measurements or refresh after 28 days. This command does not upload results."""
+Without selectors, follow nights.jsonl. With selectors, compare releases or refresh after 28 days. This command does not upload results."""
 ENDS = """exit code: 0 busy, no measurement or no new change, 10 measured with a new change, 1 failure or pending or abandoned work, 2 invalid command or list
 The last line of a measurement report is a JSON summary."""
 def halt(*_): HALT.append(1); raise KeyboardInterrupt
@@ -149,9 +150,49 @@ def validate(o):
     if len(groups)==len(w["base"]): raise ValueError("no comparison")
     for g,rows in groups.items():
         if rows[0]["id"] in w["base"]: continue
+        if "row" in c and not c["old"]:
+            # The releases of the other runtimes stand in the plan itself.
+            tags_here = {(q["runtime"],q.get("program_mark",q["release"])) for q in (r["asked"] for r in rows)}
+            same = {(q["model"],q["task"],q["processor"]) for q in (r["asked"] for r in rows)}
+            plan._require(len(groups)==len(same)==1 and (c["runtime"],c["new"]) in tags_here,"wrong row")
+            continue
         pair = {r["asked"]["program_mark" if own else "release"] for r in rows}
         fits = pair<=set(c["new"].split()) if own else pair==tags
         if not fits or any(r["asked"]["runtime"]!=c["runtime"] for r in rows): raise ValueError("wrong releases in "+g)
+def neighbours(doc,r,same_task=False):
+    q = r["asked"]
+    here = doc["machine"],doc.get("unit"),q["processor"],q["settings"].get("build")
+    yield here,plan._identity(r)
+    yield here,q["file"],q["runtime"],q["task"]
+    if not same_task:
+        yield here,q["file"],q["runtime"]
+        size = doc["lines"]["files"][q["file"]].get("bytes")
+        if size: yield here,size,q["task"]
+
+def guess(w,q):
+    """Seconds of a launch that nobody has timed here. Reading and writing a token both touch the whole file, in bytes a second of a slow machine."""
+    size,task = w["lines"]["files"][q["file"]].get("bytes"),w["lines"].get("tasks",{}).get(q["task"],{})
+    if not size: return 300
+    prompt = task.get("prompt_tokens") or len(task.get("text") or "")/4
+    return 30+size/1e8+q.get("replies",1)*size*((q.get("tokens") or 128)/4e10+prompt/4e11)
+
+def pace_of(w,q): return "pace",w["machine"],w.get("unit"),q["processor"],q["runtime"],q["settings"].get("build")
+
+def paced(w,q,times):
+    """The guess, shortened to twice what the slowest launch here needed of its own guess. It never grows."""
+    return guess(w,q)*min(1,2*max(times.get(pace_of(w,q)) or [1]))
+
+def seconds(w,r,times,minimum=False):
+    q = r["asked"]
+    pause = r.get("rest",w.get("rest")) or 0
+    for k in neighbours(w,r,same_task=True):
+        if times.get(k): return statistics.median(times[k])+pause
+    between = (q.get("replies",1)-1)*float(q["settings"].get("rest") or 0)
+    if minimum: return between+pause
+    estimate = (w.get("limit") or paced(w,q,times))+between
+    other = next((statistics.median(times[k]) for k in neighbours(w,r) if times.get(k)),estimate)
+    return min(estimate,other)+pause
+
 def durations(f,doc,times):
     rows,starts = {x["id"]:r for r in doc["rows"] for x in r["launches"]},{}
     for e in plan._objects(f/"events.jsonl",[],plan._event):
@@ -160,21 +201,30 @@ def durations(f,doc,times):
         elif e["what"]=="ended" and lid in starts:
             with suppress(ValueError,KeyError,TypeError):
                 dt = stamp(e["at"])-stamp(starts.pop(lid))
-                if dt>=0: times[plan._identity(rows[lid])].append(dt)
-def fit(w,folders,cannot,times,left):
+                if dt>=0:
+                    for k in neighbours(doc,rows[lid]): times[k].append(dt)
+                    q = rows[lid]["asked"]
+                    if doc["lines"]["files"][q["file"]].get("bytes"): times[pace_of(doc,q)].append(dt/guess(doc,q))
+def cost(w,r,times,minimum=False):
+    duration = seconds(w,r,times,minimum=True) if minimum else seconds(w,r,times)
+    return len(r["launches"])*duration
+
+def fit(w,folders,cannot,times,left,window=None):
     rows = checked(plan.again(w,folders,cannot=cannot)).get("rows",[])
     costs,base = defaultdict(float),0
-    for _,_,r in plan._order(rows):     # Add any row-level pause. Recorded durations include pauses between replies.
-        between = (r["asked"].get("replies",1)-1)*float(r["asked"]["settings"].get("rest") or 0)
-        t = statistics.median(times.get(plan._identity(r),[(w.get("limit") or 300)+between]))+(r.get("rest") or 0)
+    for r in rows:
+        t = cost(w,r,times)
         if r["id"] in w["base"]: base += t
         else: costs[r["group"]] += t
-    for group,cost in costs.items():
-        left -= cost
-        if left<=base:
+    for group,needed in costs.items():
+        if window is not None and needed>left:
+            needed = sum(cost(w,r,times,minimum=True) for r in rows if r["group"]==group)
+        left -= needed
+        # Selector orders have always left time to spare. A nightly row can fill the window.
+        if left<base or left==base and window is None:
             for r in rows:
                 if r["group"]==group: cannot[r["id"]] = f"too late today, shortest needs {min(costs.values())+base:g}s"
-def planned(cmd,lists,a,waiting,idle,say):   # Replan if fetching can supply a missing file digest for matching completed work.
+def planned(cmd,lists,a,waiting,idle,say,baseline=None):   # Replan if fetching can supply a missing file digest for matching completed work.
     said,odd,name = [],[],cmd[cmd.index("--runtime")+1]
     asked = cmd[cmd.index("--release")+1:] if "--release" in cmd else []      # always the last words
     def ask():
@@ -187,6 +237,8 @@ def planned(cmd,lists,a,waiting,idle,say):   # Replan if fetching can supply a m
             if not lost: continue
             why = ": ".join([f"no row for release {', '.join(lost)}",*(x for x in said if any(t in x for t in lost))])
             odd.append(" ".join([name,*(has[0][k] for k in ("model","task","processor"))])+f" is left out, {why}")
+            if baseline and len(asked)==2 and asked[-1] in lost and one(lists,name,baseline)==one(lists,name,asked[0]):
+                raise ValueError("broken: "+odd[-1])
             w["rows"] = [r for r in w["rows"] if r["group"]!=g]
         if odd and all(r["id"] in w["base"] for r in w["rows"]): raise ValueError(odd[0])
         return numbered(w)
@@ -236,16 +288,21 @@ def join(plans):   # the rows of several plans as one plan
 def one(lists,name,text):   # one release may be written in two ways, and with its build in the text
     from read_lists import release_of
     return text and release_of(lists,name,text)[0]
+def pin_order(day,line):
+    return [*map(int,day.split("-")), *((line or {}).get("order") or [])]
 def place(lists,name,text):   # which of two releases is the later one
     import engines
     line = lists.get("releases",{}).get((engines.runtime_of(lists,name),text))
+    pins = lists.get("packages",{})
+    pin = pins.get((name,text)) or pins.get((name,one(lists,name,text)),{})
+    if pin.get("state")=="pinned": return tuple(pin_order(pin["day"],line))
     if line: return tuple(line.get("order") or ())
     told = re.match(r"b?(\d+(?:\.\d+)*)",one(lists,name,text))
     return tuple(map(int,told[1].split("."))) if told else ()
 def spelled(lists,name,plans):   # each release as the plan writes it, which is its publisher's way
     return {one(lists,name,r["asked"]["release"]):r["asked"]["release"] for w in plans
             for r in w["rows"] if r["id"] not in w["base"]}
-def wished(name,entry,last,orders,cutoff,a,on,lists,idle,say,waiting):
+def wished(name,entry,last,orders,cutoff,a,on,lists,idle,say,waiting,baseline=None):
     if not (last and entry.get("releases") and (a.page/"watch.json").exists()): return
     import releases; from read_lists import release_of
     view,again,pairs = read(a.page/"view.json"),read(a.page/"watch.json").get("again",[]),defaultdict(dict)
@@ -270,6 +327,8 @@ def wished(name,entry,last,orders,cutoff,a,on,lists,idle,say,waiting):
         both = [(t["release"],text(t["release"])[0],t.get("settings",{}).get("build") or text(t["release"])[1])
                 for t in (n,*(view["numbers"][str(k)] for k in {*e["olds"].values()}))]
         (_,new,build),(_,old,_),*_ = both
+        if baseline and (old!=one(lists,name,baseline) or any(one(lists,name,o["cause"]["new"])==new and
+                one(lists,name,o["cause"]["old"])==old and "again" not in o["cause"] for o in orders)): continue
         why = (f"{len(both)-1} older releases" if len({x[1] for x in both[1:]})>1 else "one release" if old==new else
                " and ".join(sorted({str(x[2]) for x in both}))+" are two programs" if len({x[2] for x in both})>1 else
                f"{file.get('name')} is not in the lists" if file["mark"] not in files else "")
@@ -301,7 +360,7 @@ def wished(name,entry,last,orders,cutoff,a,on,lists,idle,say,waiting):
                 gone = [t for t in (old,new) if not (release := releases.named(entry,t)) or not getattr(release,"there",True)]
                 if gone: raise ValueError(f"there is no {gone[0]}")
                 w,_,said_ = planned([*on,"--runtime",name,*picked,*(["--fact",*facts] if facts else []),"--release",old,new],
-                              lists,a,waiting,idle,say)
+                              lists,a,waiting,idle,say,baseline)
                 w["rows"] = [r for r in w["rows"] if r["id"] in w["base"] or of(r)]
                 got = [c for r in w["rows"] if r["id"] not in w["base"] for c in of(r)]
                 cells += [[*c,facts] for c in some if c in got]
@@ -323,28 +382,42 @@ def build_time(a,entry,host,tag):
         if not releases.holds(entry,spec,releases.slot(entry,tag,host)/"program",tag):
             raise ValueError("too late today to allow 45 minutes for a build")
 
-def discover(name,entry,last,orders,cutoff,args,lists,idle,a,host,waiting,builds,status,say):
+def release_order(lists,name,r):
+    import engines
+    line = lists.get("releases",{}).get((engines.runtime_of(lists,name),r.name))
+    if getattr(r,"state",None) == "pinned":
+        return pin_order(r.day,line)
+    return line.get("order") if line else r.order       # what a list says goes before the name
+
+def published(entry,host,builds,lists,dry,tell):
+    import engines, releases
+    spec = entry["programs"][host]
+    several = len(engines.packages(spec))>1
+    late = Event(); options = dict(book=lists,dry=dry,tell=tell) if several else {}
+    with ThreadPool(1,lambda: setattr(current_thread(),"late",late)) as pool:
+        # The thread shares what the publisher has answered in this run.
+        try: return pool.apply_async(copy_context().run,(releases.known,entry,None,host,builds),options).get(NET)
+        except TooSlow:
+            late.set()
+            names = releases.settled(entry,lists) if "built_from" in spec else []
+            if not names: raise
+            tell("GitHub answers slowly. This start goes by the releases that the shared list has settled")
+            return releases.known(entry,None,host,builds,names=names,**options)
+
+def discover(name,entry,last,orders,cutoff,args,lists,idle,a,host,waiting,builds,status,say,baseline=None):
     import engines, releases
     old,extra,rank,source = last and last["cause"]["new"],"",None,entry.get("releases")
+    if baseline: old = baseline
     key = lambda t: one(lists,name,t)
     if source:
         spec = entry["programs"][host]
         several = len(engines.packages(spec))>1
         def tell(why): say.append(f"{name}: {why}")
-        late = Event(); options = dict(book=lists,dry=a.dry_run,tell=tell) if several else {}
-        with ThreadPool(1,lambda: setattr(current_thread(),"late",late)) as pool:
-            try: known = pool.apply_async(releases.known,(entry,None,host,builds),options).get(NET)
-            except TooSlow:
-                late.set()
-                names = releases.settled(entry,lists) if "built_from" in spec else []
-                if not names: raise
-                tell("GitHub answers slowly. This start goes by the releases that the shared list has settled")
-                known = releases.known(entry,None,host,builds,names=names,**options)
+        known = published(entry,host,builds,lists,a.dry_run,tell)
         early = isinstance(source,dict) and source.get("early")      # as run.py takes them
         known = [r for r in known if early or not r.early]
         if not known: raise ValueError(name+" has no releases")
-        line = lambda r: lists.get("releases",{}).get((engines.runtime_of(lists,name),r.name))
-        order_of = lambda r: line(r).get("order") if line(r) else r.order       # what a list says goes before the name
+        order_of = lambda r: release_order(lists,name,r)
         known.sort(key=lambda r: order_of(r) or [],reverse=True)
         if several:
             with ExitStack() as hold:
@@ -359,6 +432,7 @@ def discover(name,entry,last,orders,cutoff,args,lists,idle,a,host,waiting,builds
             for note in chosen.notes: tell(note)
             live = {key(r.name):r for r in known if r.there}
             if old and key(old) not in live:
+                if baseline: return waiting.append(dict(what=name,why=f"standard {old} has no live files"))
                 if not any(key(old)==key(r.name) for r in known): tell(f"{old} has no live files")
                 last = next((o for o in reversed(orders) if "again" not in o["cause"]
                              and key(o["cause"]["new"]) in live and status(o)=="done"),None)
@@ -372,7 +446,10 @@ def discover(name,entry,last,orders,cutoff,args,lists,idle,a,host,waiting,builds
         if wait.get("rank") and rank and wait["rank"]>rank and "again" not in wait and status(orders[-1])=="open":
             return idle.append(f"{name} {wait['new']} waits{extra}")
         if old and key(new)!=key(old):
-            prev = last["cause"]["rank"]
+            if baseline:
+                prev = order_of(known[keys.index(key(old))]) if key(old) in keys else list(place(lists,name,old))
+                if not (prev and rank): return idle.append(f"{name}: cannot tell which release is newer")
+            else: prev = last["cause"]["rank"]
             unknown = all(key(new) not in map(key,(o["cause"]["new"],o["cause"]["old"])) for o in orders)
             if not (rank>prev if rank is not None and prev is not None else unknown):
                 return idle.append(f"{name} {new} not newer than {old}{extra}")
@@ -381,56 +458,161 @@ def discover(name,entry,last,orders,cutoff,args,lists,idle,a,host,waiting,builds
             if skipped: extra += " skipping "+", ".join(skipped)
     else: new = " ".join(sorted({own_mark(engines.on(entry,host,b),host) for b in builds}))
     young,left = last and stamp(last["made"])>cutoff,[]
-    if young and key(new)==key(old):        # files that could not be had when its order was made
+    comparing = baseline and key(new)!=key(old)
+    if young and key(new)==key(last["cause"]["new"]) and (not comparing or key(old)==key(last["cause"]["old"])):
+        # Files that could not be had when its order was made.
         left = [k for k in last["cause"].get("without",[]) if k in lists["files"]]
         if not left: return idle.append(f"{name} {new[:19]}{extra}")
         old = last["cause"]["old"]
-    elif not source or not young: old = None
+    elif not comparing and (baseline or not source or not young): old = None
     if source and several and old:
         if key(old) not in live: old = None
         else:
             for note in live[key(old)].notes: tell(note)
     same = lambda c: "again" not in c and [key(c["new"]),key(c["old"]),c.get("only",[])]==[key(new),key(old),left]
-    if any(same(o["cause"]) and stamp(o["made"])>cutoff for o in orders): return idle.append(f"{name} {new}{extra}")
+    if any(same(o["cause"]) and (comparing or stamp(o["made"])>cutoff) for o in orders): return idle.append(f"{name} {new}{extra}")
     pick = (["--file",*left] if left else [])+(["--release",*filter(None,[old,new])] if source else [])
-    w,lost,said = planned([*args,"--runtime",name,*pick],lists,a,waiting,idle,say)
+    w,lost,said = planned([*args,"--runtime",name,*pick],lists,a,waiting,idle,say,baseline)
     if not w["rows"] or left and lost: return      # what was left out comes back whole, or waits
     if source: names = spelled(lists,name,[w]); new,old = (names.get(key(t),t) for t in (new,old))
     more = {k:v for k,v in (("only",left),("without",lost)) if v}
     return order(dict(runtime=name,new=new,rank=rank,old=old,**more),f"{name}: {old or 'alone'} -> {new}{extra}",w,said)
-def tick(a,ans,say,idle,moved,stack):
+def second(name,baseline,group,status,nights,lists):
+    # Repeat the saved plan, including files and settings that have since changed.
+    key = lambda t: one(lists,name,t)
+    repeated = set()
+    for o in reversed(group):
+        c = o["cause"]
+        if key(c["old"])!=key(baseline): continue
+        pair = key(c["new"]),tuple(c.get("only",[]))
+        if "again" in c:
+            repeated.add(pair)
+        elif pair not in repeated and status(o)!="open" and any(d["state"]=="done" for d in o["debt"].values()):
+            if nights[o["id"]] < (now()-timedelta(hours=12)).date():
+                return order(dict(c,again=[]),f"{name}: {baseline} -> {c['new']} for a second night",o["wanted"],[])
+
+def work(lists,host,a,orders,errors,machine=None):
+    """Keep one order across processors unless their standards differ."""
+    import engines, read_lists
+    runtimes = lists.get("runtimes",{})
+    active = lists.get("standards") or getattr(lists,"bad_standards",None)
+    if active:
+        import places, standard
+        lines = list(standard.history(lists))
+        errors.extend(error for _,_,error in lines if error)
+        if machine is None:
+            if a.on:
+                import iphone
+                here = iphone.phone(a.on,True)
+            else: here = places.Here()
+            try: machine = read_lists.machine_id(lists,here.facts().get("machine",host))
+            finally: here.release()
+        kind,day = read_lists.KINDS[host.split("-")[0]],standard.day(now())
+    for name in dict.fromkeys([*runtimes,*orders]):
+        group,e = orders[name],runtimes.get(name,{})
+        if not active or host not in e.get("programs",{}):
+            yield name,group,None,a.processor
+            continue
+        group = [o for o in group if o["wanted"]["machine"]==machine]
+        entry = engines.on(e,host)
+        spec = entry["programs"][host]
+        program = engines.counted_by(entry,spec) or engines.program_name(entry,spec["program"])
+        scopes = {}
+        processors = dict.fromkeys(p for p,b in engines.ways(e,host))
+        for cpu in processors:
+            try:
+                line = standard.for_place(lists,entry.get("runtime",name),machine,day,cpu,program,kind,lines)
+                scopes.setdefault(line and line.get("processor"),(line,[]))[1].append(cpu)
+            except ValueError: continue     # already reported with the line number
+        for line,cpus in scopes.values():
+            selected = [p for p in cpus if not a.processor or p in a.processor]
+            if not selected: continue
+            if line and (not a.runtime or name in a.runtime or group):
+                try: standard.check_release(lists,line,entry)
+                except Exception as exc:
+                    errors.append(str(exc))
+                    continue
+            relevant = [o for o in group if all(r["asked"]["processor"] in cpus for r in o["wanted"]["rows"]
+                                                if r["id"] not in o["wanted"]["base"])]
+            if line and "since" in line:   # a rollback starts a new comparison with the same releases
+                relevant = [o for o in relevant if standard.night(plan._made(o)).isoformat()>=line["since"]]
+            yield name,relevant,line,a.processor if len(cpus)==len(processors) else selected
+
+def tick(a,ans,say,idle,moved,stack,night=None):
     import read_lists, engines
     root,dry,errors,cutoff = a.results,a.dry_run,ans["errors"],now().timestamp()-28*86400
     store = root/"orders"
     arch = "arm64" if platform.machine().lower() in ("arm64","aarch64") else "x64"
     host = "android-arm64" if a.on else ("mac" if sys.platform=="darwin" else platform.system().lower())+"-"+arch
+    if a.on:
+        import iphone
+        if device := iphone.find(a.on):
+            host, a.on = iphone.PLATFORM, device
     on = ["--on",a.on] if a.on else []
-    args = on+[x for k in ("model","task","processor","fact") if getattr(a,k) for x in ["--"+k,*getattr(a,k)]]
     seats,times,orders,seen,fresh = {},defaultdict(list),defaultdict(list),set(),set()
+    dates,scores,latest,report,evenings = {},{},{},[],defaultdict(list)
+    def tries(o):      # several starts in one night are one try
+        return 2+len(evenings[o["id"]])-len(set(evenings[o["id"]]))
+    try:
+        lists = read_lists.read(); runtimes = lists.get("runtimes",{})
+        for fault in getattr(lists,"faults",[]):
+            if "nights.jsonl:" in fault or "every needs" in fault: raise ValueError(fault)
+            if "standards.jsonl:" in fault: errors.append(fault)
+    except Exception as exc: errors.append(str(exc)); return 2
+    listed = "nights" in lists and not (a.runtime or a.model or a.task or a.processor or a.fact)
+    if listed:
+        import nights, run
+        if not hasattr(a,"start"): a.start = now()
+        if a.end is None: a.end = a.start+timedelta(minutes=270)
+        device = iphone.phone(a.on,True) if a.on else run.Here()
+        try: facts = device.facts()
+        finally: device.release()
+        local,rules = nights.here(lists,facts,host)
+        def ours(doc): return doc["machine"]==local["id"] and doc.get("unit")==facts.get("unit")
+
     def scan(initial):
         for f in set(root.glob("*"))-seen:
             if f==store or not f.is_dir(): continue
             try:
                 seen.add(f); doc = read(f/"plan.json")
-                if doc.get("week") not in seats: continue
-                closed = checked(plan.state(f))["closed"]; seats[doc["week"]].append(f)
+                oid = doc.get("week")
+                if not (ours(doc) if listed else oid in seats): continue
+                sid = doc["sitting"]
+                scores[sid] = checked(plan.state(f))
+                evening = (plan._made(doc).astimezone()-timedelta(hours=12)).date()
+                if listed and initial:
+                    for r in doc["rows"]:
+                        if scores[sid]["groups"][r["group"]]["state"]!="whole": continue
+                        q = r["asked"]
+                        k = nights.key(lists,doc["machine"],q),q["runtime"]
+                        latest[k] = max(evening,latest.get(k,evening))
+                if a.end: durations(f,doc,times)
+                if oid not in seats: continue
+                evenings[oid].append(evening)
+                dates[oid] = max(evening,dates.get(oid,evening))
+                closed = scores[sid]["closed"]; seats[oid].append(f)
+                if night is not None and closed=="done": night["finished"].add(f)
                 if not initial: ans["measured"].append(doc["sitting"]); fresh.add(doc["week"])
                 elif not closed:
                     if dry:
                         temp = stack.enter_context(tempfile.TemporaryDirectory())
                         f = seats[doc["week"]][-1] = shutil.copytree(f,Path(temp)/f.name)
                     checked(plan.append(f,dict(what="closed",how="abandoned",at=now().isoformat())))
-                if a.end: durations(f,doc,times)
             except Exception as exc: errors.append(f"{f}: {exc}")
     def status(o):
         fs = seats[o["id"]]
-        if "debt" not in o: o["debt"] = checked(plan.owed(o["wanted"],fs))
+        if "debt" not in o: o["debt"] = checked(plan.owed(o["wanted"],fs,tries(o)))
         states = {v["state"] for v in o["debt"].values()}
         if states=={"done"}: return "done"
-        entry = o["wanted"]["lines"]["runtimes"].get(o["cause"]["runtime"], {})
-        if len(engines.packages(entry.get("programs",{}).get(host,{})))>1:
-            import releases
-            if why := releases.stopped(entry,o["cause"],host): o["stop"] = why
+        w,c = o["wanted"],o["cause"]
+        causes = {c["runtime"]:c}
+        if "row" in c and not c["old"]:
+            causes = {q["runtime"]:dict(old=None,new=q["release"]) for q in (r["asked"] for r in w["rows"])}
+        for name,cause in causes.items():
+            entry = w["lines"]["runtimes"].get(name,{})
+            if host=="ios-arm64" or len(engines.packages(entry.get("programs",{}).get(host,{})))>1:
+                import releases
+                if why := releases.stopped(entry,cause,host): o["stop"] = why
         if len(fs)>=6: o["stop"] = "6 sittings"
         if stamp(o["made"])<=cutoff: o["stop"] = "28 days old"
         return "open" if states & {"owed","busy"} and not o.get("stop") else "given_up"
@@ -442,7 +624,7 @@ def tick(a,ans,say,idle,moved,stack):
             doc = json.loads(json.dumps(w)); lost,lines = run.find_again(doc,lists),doc["lines"]
             with ExitStack() as hold:
                 if not dry: machine(hold,a.on)
-                for r in checked(plan.again(w,fs)).get("rows",[]):
+                for r in checked(plan.again(w,fs,tries(o))).get("rows",[]):
                     ask = r["asked"]
                     try:
                         here,build = lists["runtimes"].get(ask["runtime"]),ask["settings"].get("build")
@@ -457,17 +639,20 @@ def tick(a,ans,say,idle,moved,stack):
                             import releases
                             build_time(a,e,host,ask["release"])
                             releases.program_of(e,releases.fetch(e,ask["release"],host),host)
-                        if not dry: import fetch; fetch.fetch(dict(lines["files"][ask["file"]],mark=ask["file_mark"]))
+                        if not dry: import fetch; fetch.fetch(fetch.planned(lines["files"][ask["file"]],ask["file_mark"]))
                     except Exception as exc:
                         if HALT: raise KeyboardInterrupt
                         blocked[r["id"]] = str(exc)
-            if a.end: fit(w,fs,blocked,times,(a.end-now()).total_seconds())
+            if a.end:
+                window = (a.end-a.start).total_seconds() if "row" in o["cause"] else None
+                fit(w,fs,blocked,times,(a.end-now()).total_seconds(),window)
             o["cannot"] = blocked
-            job = checked(plan.again(w,fs,cannot=blocked))
+            job = checked(plan.again(w,fs,tries(o),blocked))
             if "rows" not in job: return
             if dry: say.append("would measure "+o["why"]+" if its files can be had"); return
             path = store/"run.part"; path.write_text(json.dumps(dict(job,week=o["id"])),encoding="utf8")
             left = (a.end-now()).total_seconds() if a.end else None
+            if listed: o["left"] = left
             try: call(HERE/"run.py","--plan",path,*on,"--into",root,timeout=left)
             finally: scan(False); del o["debt"]; path.unlink(missing_ok=True)
         except Exception as exc: errors.append(str(exc))
@@ -476,25 +661,50 @@ def tick(a,ans,say,idle,moved,stack):
         for p in store.glob("*.json"):
             try:
                 o = {k:v for k,v in read(p).items() if k in ("form","id","made","why","cause","wanted")}
+                if o["wanted"].get("platform",host)!=host: continue
+                if host=="ios-arm64" and o["wanted"]["unit"]!=iphone.unit(a.on): continue
+                if listed and not ours(o["wanted"]) or not listed and "row" in o["cause"]: continue
                 validate(o); seats[o["id"]] = []
                 orders[o["cause"]["runtime"]].append(o)
             except Exception as exc: errors.append(f"{p}: {exc}")
         scan(True)
     try:
-        lists = read_lists.read(); runtimes = lists.get("runtimes",{})
         for k,known in (("runtime",{*runtimes,*orders}),("model",lists.get("models")),("task",lists.get("tasks"))):
             bad = known and set(getattr(a,k) or [])-set(known)
             if bad: raise ValueError(f"unknown {k} {', '.join(sorted(bad))}")
     except Exception as exc: errors.append(str(exc)); return 2
     for group in orders.values(): group.sort(key=lambda o:stamp(o["made"]))
-    for o in sorted((g[-1] for g in orders.values()),key=lambda o:stamp(o["made"])): measure(o)
-    for name,e in runtimes.items():
+    jobs = list(work(lists,host,a,orders,errors,local["id"] if listed else None))
+    def start(o,opened=False):
+        if not opened:
+            if not dry:
+                p = store/(o["made"].replace(":","")+"-"+o["id"]+".json")
+                part = p.with_suffix(".part"); part.write_text(json.dumps(o),encoding="utf8")
+                part.replace(p)
+                if not listed: say.append(o["why"])
+                if night is not None: night["new"].append(o["why"])
+                orders[o["cause"]["runtime"]].append(o)
+            seats[o["id"]] = []
+        if listed: report.append(o)
+        measure(o)
+        if listed: return status(o)=="done"
+    if listed:
+        saved = store/("next-"+uuid.uuid5(uuid.NAMESPACE_OID,str((local["id"],facts.get("unit")))).hex)
+        try:
+            jobs = nights.follow(a,lists,facts,host,rules,jobs,orders,status,dates,latest,times,saved,start,ans,say)
+        except ValueError as exc: errors.append(str(exc)); return 2
+    else:
+        for o in sorted((g[-1] for _,g,_,_ in jobs if g),key=lambda o:stamp(o["made"])): measure(o)
+    for name,group,line,processors in ([] if listed else jobs):
+        e = runtimes.get(name,{})
         if (a.runtime and name not in a.runtime) or host not in e.get("programs",{}): continue
         try:
-            group,entry = orders[name],engines.on(e,host)
+            entry = engines.on(e,host)
+            options = argparse.Namespace(**{**vars(a),"processor":processors})
+            args = on+[x for k in ("model","task","processor","fact") if getattr(options,k) for x in ["--"+k,*getattr(options,k)]]
             told = [x.split("=",1)[1] for x in a.fact or [] if x.startswith("build=")]
             builds = {b for p,b in engines.ways(e,host)
-                      if (not a.processor or p in a.processor) and (not told or b in told)}
+                      if (not processors or p in processors) and (not told or b in told)}
             if not builds: continue
             if a.model and hasattr(lists,"files_for") and not any(lists.files_for(name,m) for m in a.model): continue
             if "built_from" in entry["programs"][host]:
@@ -503,29 +713,30 @@ def tick(a,ans,say,idle,moved,stack):
                 if why := releases.cannot_build(entry["programs"][host]):
                     ans["waiting"].append(dict(what=name,why=why))
                     continue
-            if group and seats[group[-1]["id"]] and status(group[-1])=="open": continue
+            baseline = line and line["release"]
+            if baseline and group and group[-1]["id"] in fresh: continue
+            if group and (baseline or seats[group[-1]["id"]]) and status(group[-1])=="open": continue
             last = next((o for o in reversed(group) if "again" not in o["cause"] and status(o)=="done"),None)
             pending = len(ans["waiting"])
-            o = discover(name,entry,last,group,cutoff,args,lists,idle,a,host,ans["waiting"],builds,status,say)
+            o = baseline and second(name,baseline,group,status,dates,lists)
+            if not o: o = discover(name,entry,last,group,cutoff,args,lists,idle,a,host,ans["waiting"],builds,status,say,baseline)
             if "built_from" in entry["programs"][host] and len(ans["waiting"])>pending: continue
             # a wish takes the place of no order that waits, and what this start measured is not in the page yet
             if not o and not (group and status(group[-1])=="open") and not any(x["id"] in fresh for x in group):
-                o = wished(name,entry,last,group,cutoff,a,on,lists,idle,say,ans["waiting"])
+                o = wished(name,entry,last,group,cutoff,options,on,lists,idle,say,ans["waiting"],baseline)
             if not o: continue
-            if len(engines.packages(entry["programs"][host]))>1:
+            if host=="ios-arm64" or len(engines.packages(entry["programs"][host]))>1:
                 import releases
                 if why := releases.stopped(entry,o["cause"],host):
                     idle.append(f"{name}: {why}")
                     continue
-            if not dry:
-                p = store/(o["made"].replace(":","")+"-"+o["id"]+".json")
-                part = p.with_suffix(".part"); part.write_text(json.dumps(o),encoding="utf8")
-                part.replace(p); say.append(o["why"])
-            group.append(o); seats[o["id"]] = []; measure(o)
+            start(o)
+            if not dry and group is not orders[name]: group.append(o)
         except Exception as exc: errors.append(str(exc) or name+" discovery timed out")
-    for name,group in orders.items():
-        if not group or stamp(group[-1]["made"])<cutoff: continue
-        o = group[-1]; ans["orders"][status(o)] += 1
+    if not listed: report = [g[-1] for _,g,_,_ in jobs if g and stamp(g[-1]["made"])>=cutoff]
+    for o in report:
+        name = o["why"] if listed else o["cause"]["runtime"]
+        ans["orders"][status(o)] += 1
         for g,d in o["debt"].items():
             if d["state"]=="done": continue
             w,c = o["wanted"],o.get("cannot",{})
@@ -534,7 +745,7 @@ def tick(a,ans,say,idle,moved,stack):
             lost = o.get("stop") or d["state"]=="given-up"
             if dry and not lost and not why: continue
             if "--again" in o.get("stop",""): continue      # said below
-            ans["given_up" if lost else "waiting"].append(dict(what=name+" "+o["cause"]["new"]+" "+g,
+            ans["given_up" if lost else "waiting"].append(dict(what=("failed " if listed and lost else "")+name+" "+o["cause"]["new"]+" "+g,
                                                             why=o.get("stop") or why or d["why"]))
     # A release that is given up is said once, with the way to have it back: the next order goes on without it.
     for name,e in runtimes.items():
@@ -543,22 +754,39 @@ def tick(a,ans,say,idle,moved,stack):
         try:
             for build in dict.fromkeys(b for _,b in engines.ways(e,host)):
                 for home,(tag,why) in releases.spent(engines.on(e,host,build),host).items():
-                    if not any(d["why"].endswith(why) for d in ans["given_up"]+ans["waiting"]): ans["given_up"].append(dict(what=f"{name} {tag}",why=why))
+                    if not any(why in d["why"] for d in ans["given_up"]+ans["waiting"]): ans["given_up"].append(dict(what=f"{name} {tag}",why=why))
                     if not dry: (home/"told").touch()
         except (OSError,ValueError) as exc: errors.append(f"{name}: {exc}")
-    if not dry:
-        try:
-            call(HERE/"make.py","--records",root,"--out",a.page)
-            if (a.page/"watch.json").exists():
-                w = read(a.page/"watch.json"); ans["moved"] = bool(w["new"])
-                for name,group in orders.items():
+    # Older orders can still have sittings waiting to be sent.
+    if night is not None and not dry:
+        night["ready"] = [(f,o) for group in orders.values() for o in group
+                          if status(o)!="open" for f in seats[o["id"]] if f in night["finished"]]
+    try:
+        if not dry: call(HERE/"make.py","--records",root,"--out",a.page)
+        if (a.page/"watch.json").exists():
+            w,view = read(a.page/"watch.json"),read(a.page/"view.json")
+            if not dry:
+                ans["moved"] = bool(w["new"])
+                for name,group,_,_ in jobs:
                     for n,o in enumerate(group):
-                        if o["id"] in fresh: moved.append(speed(name,o,any(seats[x["id"]] for x in group[:n]),w,
-                                                                read(a.page/"view.json"),lists,{read(f/"plan.json")["sitting"] for f in seats[o["id"]]}))
+                        if not listed and o["id"] in fresh: moved.append(speed(name,o,any(seats[x["id"]] for x in group[:n]),w,
+                                                                view,lists,{read(f/"plan.json")["sitting"] for f in seats[o["id"]]}))
                 moved += [sentence(w["changes"][n]) for n in w["new"]]
-        except Exception as exc: errors.append(str(exc))
+            for name,group,line,_ in jobs:
+                if not line or not group or a.runtime and name not in a.runtime: continue
+                import standard
+                try:
+                    for o in group: status(o)
+                    new,why = standard.judge(lists,line,group,scores,view,w,name)
+                    if new and not dry:
+                        if listed and read_lists.key_of("standards",line) not in lists.get("standards",{}):
+                            standard.add(lists,dict(line,release=new))
+                        else: standard.advance(lists,line,new,standard.day(now()))
+                    if why: moved.insert(0,why)
+                except Exception as exc: errors.append(str(exc))
+    except Exception as exc: errors.append(str(exc))
     return 1 if ans["waiting"] or ans["given_up"] else 10 if ans["measured"] and ans["moved"] else 0
-def main():
+def main(argv=None,night=None):
     parser = argparse.ArgumentParser(formatter_class=argparse.RawDescriptionHelpFormatter,description=ABOUT,epilog=ENDS)
     for key,hint,text in (("model","ID","only these models (default: all in the lists)"),
                           ("runtime","ID","only these runtimes (default: all in the lists)"),
@@ -574,11 +802,13 @@ def main():
         text += f" (default: mine/{key})"
         parser.add_argument("--"+key,type=Path,default="mine/"+key,metavar="FOLDER",help=text)
     parser.add_argument("--dry-run",action="store_true",help="say what would be measured and why, and measure nothing")
-    a = parser.parse_args()
+    a = parser.parse_args(argv)
     hm = r"(?:[01]\d|2[0-3]):[0-5]\d"
     if a.until and not re.fullmatch(hm,a.until): parser.error("expected HH:MM")
     if any(not re.fullmatch("[^=]+=.+",s) for s in a.fact or []): parser.error("expected NAME=VALUE")
-    a.end = datetime.combine(now().date(),datetime.strptime(a.until,"%H:%M").time()).astimezone() if a.until else None
+    a.start = now()
+    a.end = datetime.combine(a.start.date(),datetime.strptime(a.until,"%H:%M").time()).astimezone() if a.until else None
+    if night is not None: a.end = night["end"]
     if a.clock:
         if not re.fullmatch("(Sun|Mon|Tue|Wed|Thu|Fri|Sat) "+hm,a.clock): parser.error("bad clock")
         args = [s for s in sys.argv[1:] if s not in ("--clock",a.clock,"--clock="+a.clock)]
@@ -591,8 +821,10 @@ def main():
         try:
             if not a.dry_run: lock(stack,a.results/"orders/lock"); keep = True
             if sys.platform=="darwin": sp.Popen(["caffeinate","-i","-w",str(os.getpid())])
-            with redirect_stdout(io.StringIO()): code = tick(a,ans,say,idle,moved,stack)
-        except Busy as exc: say.append(str(exc))
+            with redirect_stdout(io.StringIO()): code = tick(a,ans,say,idle,moved,stack,night)
+        except Busy as exc:
+            if night is not None: night["busy"] = str(exc)
+            say.append(str(exc))
         except KeyboardInterrupt: errors.append("stopped")
         except Exception as exc: errors.append(str(exc))
         if (a.page/"index.html").exists(): ans["page"] = str(a.page); say.append("page "+str(a.page))
@@ -601,12 +833,16 @@ def main():
         while True:
             ans["errors"] = list(dict.fromkeys(errors))
             if errors and code!=2: code = 1
-            lines = list(dict.fromkeys(" ".join(x.splitlines()) for x in moved+ans["errors"]+debt+say))
+            lines = list(dict.fromkeys(" ".join(x.splitlines()) for x in getattr(a,"summary",[])+moved+ans["errors"]+debt+say))
             if len(lines)>12: lines[11:] = [f"{len(lines)-11} more"]
             lines.append(json.dumps(ans))
             if keep:
                 try:
                     with (a.results/"orders/answers.txt").open("a",encoding="utf8") as f: print(*lines,sep="\n",file=f)
                 except OSError as exc: errors.append(str(exc)); keep = False; continue
+            if night is not None: night["answer"] = ans
             print(*lines,sep="\n"); return code
-if __name__=="__main__": os.chdir(HERE.parent); sys.exit(main())
+if __name__=="__main__":
+    sys.modules["week"] = sys.modules[__name__]
+    os.chdir(HERE.parent)
+    sys.exit(main())

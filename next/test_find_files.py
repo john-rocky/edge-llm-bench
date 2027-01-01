@@ -339,6 +339,15 @@ class Files(unittest.TestCase):
             self.assertEqual(row["bytes"], sum(len(v) for n, v in files.items() if n.endswith(".safetensors")))
             self.assertEqual(row["mark"], "sha256:" + ff.mb.content_key(marked))
             self.assertTrue(row["from"].endswith("/"))
+        for name in ("metadata.json", "genai_config.json", "export.onnx"):
+            extra = self.folder / name
+            extra.write_bytes(b"{}")
+            with self.subTest(name):
+                local, _ = ff.describe(self.folder)
+                self.assertEqual(row["mark"], local["mark"])
+                self.assertEqual(local["mark"], fetch.mark_of(self.folder))
+                self.assertEqual(local["bytes"], fetch.size_of(self.folder))
+            extra.unlink()
         row, _ = ff.describe("hf:" + REPO, self.hub)
         self.assertEqual(row["also"], [f"rev:{REPO}@{REV}", "name:" + REPO + "/"])
         row, _ = ff.describe("hf:mlx-community/Qwen3-0.6B-4bit/", Hub(QWEN))

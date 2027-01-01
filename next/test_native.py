@@ -1,0 +1,307 @@
+"""Fixed counts with the package, server and console output in place of a model."""
+import contextlib
+from hashlib import sha256
+import io
+import json
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import MagicMock, Mock, patch
+
+import engines
+import llama_bench
+import places
+import run
+from programs import llama_server_replies as server
+
+HERE = Path(__file__).resolve().parent
+TASK = dict(family="native")
+CPU = (HERE / "testdata/litert-cpu.txt").read_bytes()
+ANDROID = (HERE / "testdata/native-litert.txt").read_bytes()
+
+
+def mode(name, platform, build=None):
+    entry = json.loads((HERE / f"lists/runtimes/{name}.json").read_text())
+    return engines.for_task(engines.on(entry, platform, build), TASK)
+
+
+def done(out, err=b""):
+    return places.Done(0, out, err, 0, [], 300, False, 120)
+
+
+def measure(entry, launch, replies=2, **kw):
+    return run.measure(entry, "cpu", launch, 256, [], False, answer=False, prompt_tokens=1024, replies=replies, **kw)
+
+
+class Native(unittest.TestCase):
+    def test_package(self):
+        entry = mode("litert-lm", "linux-x64")
+        command, _ = engines.command(entry, ".", dict(program=sys.executable, file="model", prompt_tokens=1024,
+            tokens=256, replies=2, cache="weights"), dict(threads=6, context=2048), "cpu")
+        package, output = MagicMock(), io.BytesIO()
+        engine = package.Benchmark.return_value.__enter__.return_value
+        engine.run.return_value = SimpleNamespace(last_prefill_token_count=1024, last_decode_token_count=256,
+            last_prefill_tokens_per_second=1000., last_decode_tokens_per_second=25.,
+            init_time_in_second=2., init_to_first_token_time_in_second=3.064)
+        with patch.dict(sys.modules, litert_lm=package), patch.object(sys, "argv", command[1:]), \
+                patch.object(sys, "stdout", SimpleNamespace(buffer=output)):
+            from programs import litert_lm_replies
+            with patch.object(litert_lm_replies, "litert_lm", package), \
+                    patch("time.perf_counter", side_effect=[2, 2, 13.264, 14, 25.264]):
+                litert_lm_replies.main()
+        self.assertEqual(package.Benchmark.call_count, 1)
+        self.assertEqual(engine.run.call_count, 2)
+        options = package.Benchmark.call_args.kwargs
+        self.assertEqual([options[k] for k in ("prefill_tokens", "decode_tokens", "max_num_tokens", "cache_dir")],
+                         [1024, 256, 2048, "weights"])
+        result = measure(entry, done(output.getvalue(), CPU))
+        self.assertIsNone(result["broken"])
+        first, later = result["passes"]
+        self.assertAlmostEqual(first["values"]["ttft_ms"]["v"], 1064)
+        self.assertAlmostEqual(first["values"]["prefill_tps"]["v"], 1024 / 1.064)
+        self.assertEqual(later["values"]["ttft_ms"]["how"], "estimate")
+        self.assertIsNone(result["reply"])
+
+    def test_server(self):
+        entry = mode("llama.cpp", "linux-x64")
+        command, _ = engines.command(entry, ".", dict(program="server", file="model", prompt_tokens=1024,
+            tokens=256, replies=2), dict(threads=8, context=2048), "cpu")
+        self.assertIn("--no-warmup", command)
+        self.assertNotIn("--prompt-file", command)
+        response = dict(prompt_n=1024, predicted_n=256, prompt_per_second=1024, predicted_per_second=32,
+                        prompt_ms=1000, cache_n=0)
+        def answer():
+            return SimpleNamespace(status=200, read=lambda: json.dumps(dict(timings=response)).encode())
+        out = io.BytesIO()
+        with patch.object(sys, "argv", command[1:]), patch.object(sys, "platform", "linux"), \
+                patch.object(sys, "stdout", SimpleNamespace(buffer=out)), patch.object(sys, "stderr", Mock()), \
+                patch.object(server.socket, "socket") as sock, patch.object(server, "ready"), \
+                patch.object(server.subprocess, "Popen"), patch.object(server.http.client, "HTTPConnection") as link:
+            sock.return_value.__enter__.return_value.getsockname.return_value = ("", 1)
+            link.return_value.getresponse.side_effect = answer
+            server.main()
+            method, endpoint, body, _ = link.return_value.request.call_args.args
+            self.assertEqual((method, endpoint), ("POST", "/completion"))
+            self.assertEqual(json.loads(body), dict(prompt=[1]*1024, temperature=0, ignore_eos=True, n_predict=256,
+                                                     cache_prompt=False, stream=False))
+            log = out.getvalue()
+            response["cache_n"] = 1
+            with self.assertRaisesRegex(SystemExit, "cache"): server.main()
+        cpu = b"load_tensors: CPU model buffer size = 850 MiB"
+        result = measure(entry, done(log, cpu))
+        self.assertIsNone(result["broken"])
+        self.assertEqual(result["passes"][1]["values"]["decode_tps"], dict(v=32, how="timed"))
+        self.assertTrue(measure(entry, done(log.replace(b"1024", b"1023"), cpu))["broken"])
+
+    def test_prompt_split(self):
+        entry = mode("mlx-swift", "mac-arm64")
+        facts = dict(prompt_tokens=1024, reply_tokens=256, prefill_tps=11700., decode_tps=388., ttft_ms=87.5, outside=dict(end_ms=750.))
+        def split(value):
+            log = "".join(f"<<< reply {n} >>>\n{json.dumps(dict(facts, prompt_split=value))}\n" for n in (1, 2))
+            return run.measure(entry, "gpu", done(log.encode(), b"device: Device(gpu, 0)\n"), 256, [], False,
+                               answer=False, prompt_tokens=1024, replies=2)
+        result = split("512+511+1")
+        self.assertIsNone(result["broken"])
+        self.assertEqual([p["prompt_split"] for p in result["passes"]], ["512+511+1"] * 2)
+        wrong = split("one step")
+        self.assertIsNone(wrong["broken"])
+        self.assertNotIn("prompt_split", wrong["passes"][0])
+
+    def test_mac_prompt(self):
+        with patch.object(sys, "platform", "darwin"), patch.object(server.http.client, "HTTPConnection") as link:
+            link.return_value.getresponse.return_value = io.BytesIO(b'{"data":[{"meta":{"n_vocab":32000}}]}')
+            self.assertEqual(server.native_body(1, 4, 256)["prompt"], [19700, 25679, 30444, 14747])
+
+    def test_phone_iterations(self):
+        entry = mode("litert-lm", "android-arm64")
+        command, _ = engines.command(entry, ".", dict(file="model", prompt_tokens=1024, tokens=256, replies=2),
+                                     dict(ynnpack="1", context=2048), "cpu")
+        self.assertIn("--enable_ynnpack=true", command)
+        self.assertIn("--benchmark_prefill_tokens=1024", command)
+        self.assertIn("--num_iterations=2", command)
+        self.assertNotIn("--use_session=false", command)
+        log = ANDROID
+        for launch in (done(log, CPU), done(b"", CPU+b"\n"+log)):
+            first, later = measure(entry, launch)["passes"]
+            self.assertTrue(first["counts"] and later["counts"])
+            self.assertEqual(later["values"]["decode_tps"]["how"], "estimate")
+            self.assertAlmostEqual(later["values"]["decode_tps"]["v"], 25)
+            self.assertEqual(later["role"], "later")
+        for bad in (log.replace(b"Turn 1:", b"Turn 2:"), log.replace(b"256 tokens", b"255 tokens"),
+                    log.split(b"I0000")[0], log.replace(b"Decode Turn 1:", b"Decode Turn 2:\n    Decode Turn 1:")):
+            self.assertTrue(measure(entry, done(bad, CPU))["broken"])
+
+    def test_two_streams(self):
+        entry = mode("litert-lm", "android-arm64")
+        one, two, tail = ANDROID.split(b"I0000")
+        early = b"I0000 00:00:1792000000.500000   20000 litert_lm_lib.cc:429] " + one
+        late, tail = b"I0000"+two, b"I0000"+tail
+        for out, err in ((late, early+tail), (late+tail, early), (early+tail, late)):
+            result = measure(entry, done(out, CPU+b"\n"+err))
+            self.assertIsNone(result["broken"])
+            for p, speed in zip(result["passes"],(20,25)):
+                self.assertAlmostEqual(speed,p["values"]["decode_tps"]["v"])
+        for ambiguous in (one,early.replace(b"1792000000",b"1792000016")):
+            self.assertTrue(measure(entry, done(late,CPU+b"\n"+ambiguous+tail))["broken"])
+
+    def test_split_turn(self):
+        entry = mode("litert-lm", "android-arm64")
+        one, rest = ANDROID.split(b"I0000", 1)
+        split = one.index(b"    Decode")
+        for out, err, n in ((one[:split], one[split:], 1), (one[split:], one[:split], 1),
+                            (one[:split] + b"I0000" + rest, one[split:], 2),
+                            (one[:split], one[split:] + b"I0000" + rest, 2)):
+            with self.subTest(n=n):
+                result = measure(entry, done(out, CPU+b"\n"+err), replies=n)
+                self.assertIsNone(result["broken"])
+                self.assertAlmostEqual(20, result["passes"][0]["values"]["decode_tps"]["v"])
+        with self.subTest("midnight"):
+            early = b"I1231 23:59:54.500000   20000 litert_lm_lib.cc:429] " + one
+            late = b"I0101 00:00:05.500000" + rest.split(b".500000",1)[1]
+            result = measure(entry, done(late, CPU+b"\n"+early))
+            self.assertAlmostEqual(20, result["passes"][0]["values"]["decode_tps"]["v"])
+
+    def test_split_turn_before_two_streams(self):
+        entry = mode("litert-lm", "android-arm64")
+        one, two, tail = ANDROID.split(b"I0000")
+        split = one.index(b"    Decode")
+        last = two.replace(b"1792000016", b"1792000028").replace(b"10.24s", b"8s").replace(b"25.00", b"32.00")
+        out = one[:split] + b"I0000" + last
+        err = one[split:] + b"I0000" + two + b"I0000" + tail
+        result = measure(entry, done(out, CPU+b"\n"+err), replies=3)
+        self.assertEqual([True]*3, [p["counts"] for p in result["passes"]])
+        for p, speed in zip(result["passes"], (20, 25, 32)):
+            self.assertAlmostEqual(speed, p["values"]["decode_tps"]["v"])
+
+    def test_bench(self):
+        for platform, build, repeats in (("android-arm64","snapdragon",2), ("windows-x64","cpu",4)):
+            entry = mode("llama.cpp", platform, build)
+            phone = repeats == 2
+            commands = llama_bench.commands(["llama-bench"], 1024, 256, repeats, phone)
+            self.assertEqual(commands[0][1:], ["-p","1024","-n","0","-r","1" if phone else "4"])
+            self.assertEqual(commands[1][1:], ["-p","0","-n","256","-d","1024","-r",str(repeats)])
+            def test(p, d, rates, **more):
+                row = dict(n_prompt=p, n_gen=d, n_depth=1024 if d else 0, n_threads=4, avg_ts=88, samples_ts=rates,
+                           devices="none" if phone else "auto", n_gpu_layers=0 if phone else -1, backends="CPU")
+                return done(b"FASTRPC_GET_DOMAINS[0]: ...\n"+json.dumps([dict(row, **more)], indent=2).encode())
+            prompt = test(1024, 0, [115,128,160,154][:int(commands[0][-1])])
+            def measured(**bad):
+                decode = test(0, 256, [9,12,10,11][:repeats], **bad)
+                return measure(entry, decode, repeats, tests=[prompt, decode])
+            record = measured()
+            self.assertEqual(record["context"], 1280)
+            passes = record["passes"]
+            self.assertEqual(passes[0]["role"], "after start-up")
+            self.assertNotIn("prefill_tps", passes[0]["values"])
+            self.assertEqual(passes[1]["values"]["prefill_tps"]["v"], 115)
+            self.assertIn("12.0" if phone else "11.0", run.speeds(dict(replies=repeats), [record], ""))
+            for bad in (dict(n_depth=0), dict(n_gen=255), dict(devices="CUDA0"), dict(samples_ts=[1]),
+                        dict(n_threads=12), dict(n_threads=None), dict(n_threads=True)):
+                self.assertTrue(measured(**bad)["broken"])
+            decode = test(0, 256, [10]*repeats)
+            self.assertIsNone(measure(entry,decode,repeats,tests=[prompt,decode],threads="4")["broken"])
+            self.assertTrue(measure(entry,decode,repeats,tests=[prompt,decode],threads=12)["broken"])
+
+    def test_windows_samples(self):
+        logs = HERE.parent / "scripts/testdata/windows-native"
+        pre, gen = [done((logs / f"llama-{phase}.console.txt").read_bytes()) for phase in ("prefill", "decode")]
+        prompt, threads = llama_bench.samples(pre, (1024, 0, 0), 5, "auto")
+        self.assertEqual((prompt[0],threads), (115.432,12))
+        decode, threads = llama_bench.samples(gen, (0, 256, 1024), 2, "auto")
+        self.assertEqual((decode[1],threads), (11.8195,4))
+        pair = llama_bench.together(pre._replace(gpu_others=20), gen._replace(gpu_others=0))
+        self.assertEqual(pair.gpu_others, 20)
+        self.assertIn(pre.out, pair.out)
+        self.assertIn(gen.out, pair.out)
+
+
+class LiteRT(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name)
+        self.book = run.read_lists.read(HERE/"lists")
+        self.book["files"] = {}
+        for key in ("one","two"):
+            path = self.home / key
+            path.write_bytes(key.encode())
+            self.book["files"][key] = dict(id=key,kind="litertlm",model="qwen3-0.6b",facts=dict(bits="4"),**{"from":str(path)})
+            self.book._locations["files",key] = "files.jsonl:1"
+
+    def run_cpu(self, start, *args, android=False, code=0):
+        host = Mock(platform="android-arm64" if android else "windows-x64")
+        host.facts.return_value = dict(machine="test",cores=4,system="Android 15" if android else "Windows 11")
+        host.state.return_value = {}
+        host.put.side_effect = lambda path: path
+        host.apart.side_effect = lambda path, program: path
+        host.start.side_effect = lambda argv, *rest: start(argv)
+        root = self.home/"results"
+        with patch.dict(os.environ,BENCH_CACHE=str(self.home/"cache")), \
+                patch.object(run,"Here",return_value=host), patch("iphone.phone",return_value=host), \
+                patch.object(places,"LOCKS",self.home/"locks"), patch.object(run.read_lists,"read",return_value=self.book), \
+                patch.object(run,"versions",return_value={"v0.21.0" if android else "0.21.0":None}), \
+                patch.multiple(run.releases,needed=lambda *a:{},fetch=lambda *a:self.home,mark=lambda *a:"sha256:"+"b"*64,
+                               program_of=lambda *a:self.home/("litert_lm_advanced_main" if android else "python")), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
+            status = run.main(["--into",str(root),"--runtime","litert-lm","--task","native-benchmark-1024x256",
+                               "--processor","cpu","--launches","1","--replies","2","--rest","0","--wait","0",
+                               *(["--on","fake"] if android else []),*args])
+        self.assertEqual(code,status,err.getvalue())
+        folder = max(root.iterdir(),key=lambda d:d.stat().st_mtime_ns)
+        self.plan = json.loads((folder/"plan.json").read_bytes())
+        return [json.loads(p.read_bytes()) for p in folder.glob("[0-9]*.json")]
+
+    def package(self, argv):
+        cache = Path(argv[argv.index("--cache-dir")+1])/"weights.xnnpack_cache"
+        if argv[argv.index("--tokens")+1] == "1":
+            cache.write_bytes(b"" if self.fault == "empty" else b"weights")
+            return done(b"",CPU)
+        log = f"XNNPack weight cache loaded from '{cache}'"
+        if self.fault == "changed": cache.write_bytes(b"rebuilt weights")
+        if self.fault == "built": log += "\nXNNPack weight cache: written to"
+        if self.fault == "silent": log = ""
+        if self.fault == "other": log = log.replace(cache.name,"other.xnnpack_cache")
+        if self.fault == "missing": cache.unlink()
+        row = dict(prompt_tokens=1024,reply_tokens=256,prefill_tps=1000,decode_tps=25,outside=dict(end_ms=11264))
+        return done("".join(f"<<< reply {i} >>>\n{json.dumps(row)}\n" for i in (1,2)).encode(),CPU+b"\n"+log.encode())
+
+    def test_weights(self):
+        for self.fault in ("","changed","built","silent","missing","empty","other"):
+            with self.subTest(self.fault):
+                record, = self.run_cpu(self.package,"--file","one",code=int(bool(self.fault)))
+                self.assertEqual([not self.fault]*2,[p["counts"] for p in record["passes"]])
+
+    def test_text_for_one_file(self):
+        self.book["files"]["two"]["facts"]["prompt"] = "text"
+        self.fault = ""
+        def start(argv):
+            if "--prompt-file" in argv:
+                self.assertEqual(run.native_text(1024),Path(argv[argv.index("--prompt-file")+1]).read_text())
+            return self.package(argv)
+        records = self.run_cpu(start,"--file","one","two")
+        expected = {key:"sha256:"+sha256(text.encode()).hexdigest() for key,text in [("one",""),("two",run.native_text(1024))]}
+        self.assertEqual(expected,{r["file"]["id"]:r["prompt_mark"] for r in records})
+        self.assertEqual(expected,{q["file"]:q["prompt_mark"] for q in (r["asked"] for r in self.plan["rows"])})
+        path = self.home/"plan.json"
+        path.write_text(json.dumps(self.plan))
+        again = self.run_cpu(start,"--plan",str(path))
+        self.assertEqual(expected,{r["file"]["id"]:r["prompt_mark"] for r in again})
+
+    def test_delegation(self):
+        fallback = b"WARNING: delegates/ynnpack/dispatch.cc:42: YNNPACK disabled\n"+CPU.splitlines()[1]
+        inner = CPU.replace(b"2 (decode)", b"31 (odml.rms_norm.impl_31)", 1)
+        for setting, log, code in (("1",CPU,0),("1",fallback,1),("0",fallback,0),("0",CPU,1),
+                                   ("1",inner,0),("0",inner,1),("1",CPU.replace(b"284",b"0"),1),
+                                   ("1",CPU.replace(b"1921",b"0"),1)):
+            with self.subTest(setting=setting, log=log):
+                record, = self.run_cpu(lambda argv: done(ANDROID,log),"--file","one","--fact","ynnpack="+setting,"rest=0",
+                                       android=True,code=code)
+                self.assertEqual("on" if log in (CPU,inner) else "off",record["settings"]["ynnpack"])
+                self.assertEqual([not code]*2,[p["counts"] for p in record["passes"]])
+
+
+if __name__ == "__main__":
+    unittest.main()

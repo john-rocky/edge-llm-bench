@@ -173,9 +173,10 @@ SOURCES = {"github": ("https://api.github.com/repos/{}/releases", github),
            "file": ("file:{}", github), "https": ("https:{}", github)}
 
 def describe(name, day=None, early=False):
-    base = re.split(r"rc|beta|dev|nightly|preview|alpha|(?<=\d)[ab](?=\d)", name, maxsplit=1, flags=re.I)[0]
+    version = name.partition("+")[0]
+    base = re.split(r"rc|beta|dev|nightly|preview|alpha|(?<=\d)[._-]?(?:pre|[abc])(?![a-z])", version, maxsplit=1, flags=re.I)[0]
     return Release(name, list(map(int, re.findall(r"\d+", base))) or None,
-                   day and day[:10], bool(early or base != name))
+                   day and day[:10], bool(early or base != version))
 
 def source(entry):
     value = entry["releases"]
@@ -314,6 +315,11 @@ def swift_sets(entry, platform, book=None, tell=None, errors=None, names=()):
     engine, other = sources
     now = time()
     saved = {v:line for (key,v),line in book.get("packages", {}).items() if key == entry["id"]}
+    if entry["programs"][platform]["built_from"].get("pinned"):
+        # A reviewed checkout and an independent dependency, with no companion
+        # manifest to search for a requirement on the engine.
+        return {v:describe(v.split("-g")[0], p["day"])._replace(name=v, pair=p, packages=p["packages"], state="pinned")
+                for v,p in sorted(saved.items(), key=lambda item:item[1]["day"], reverse=True)}
     names = set(map(release_text, names))
     if names and all(saved.get(v, {}).get("state") == "settled" and instant(saved[v]["settled_at"]) <= now for v in names):
         return {v:describe(v, saved[v]["published_at"][engine])._replace(
@@ -502,7 +508,8 @@ def available(entry, platform, book=None, dry=True, tell=report, into=None, agai
             if match := read_lists.package_release(book, record): r = r._replace(order=match["order"])
         why = r.why
         if r.there and not again: why = stopped(entry, dict(new=r.name, old=None), platform)
-        if r.state == "settled" and not why and "Package.resolved" not in r.pair and os.getenv("BENCH_SWIFT_RESOLVE") != "1":
+        if (r.state in ("settled", "pinned") and not why and platform != "ios-arm64"
+                and "Package.resolved" not in r.pair and os.getenv("BENCH_SWIFT_RESOLVE") != "1"):
             why = f"{r.name} of {r.day} waits for Package.resolved"
         choices[i] = r._replace(there=r.there and not why, why=why)
     return choices
@@ -603,6 +610,15 @@ def names_of(spec, name):
 def archives_of(entry, name, platform, build=None):
     return names_of(engines.on(entry, platform, build)["programs"][platform], name)
 
+def android_driver(spec):
+    """The GenAI AAR needs a second archive and a locally built executable."""
+    if spec.get("archive") == "onnxruntime-genai-android-{release}.aar":
+        if __package__:
+            from .programs import ortgenai_android
+        else:
+            from programs import ortgenai_android
+        return ortgenai_android
+
 def archives(spec, name, files):
     found = []
     for pattern in names_of(spec, name):
@@ -612,6 +628,8 @@ def archives(spec, name, files):
             why = "not there yet" if not matches else "matches more than one archive"
             raise ValueError(f"{name} archive {pattern} {why}. Found {', '.join(f[0] for f in files) or 'none'}")
         found += matches
+    if driver := android_driver(spec):
+        return driver.archives(found[0], spec["build"])
     return found
 
 def reserved(part):
@@ -741,7 +759,13 @@ def macos_target(path):
 
 def swift_installation(spec, folder):
     name = unquote(folder.parent.name[4:])
-    return resolved(folder, read_lists.read()["packages"][engines.packages(spec)[0], name])
+    # slot() uses the runtime id, which can differ from the Swift package identity.
+    runtime = (unquote(folder.parents[2].name.removeprefix("id-")) if spec["built_from"].get("pinned")
+               else engines.packages(spec)[0])
+    pair = read_lists.read()["packages"][runtime, name]
+    if is_app(spec):   # Xcode resolves the app's own dependency graph, with the same two commits
+        pair = {k:v for k,v in pair.items() if k != "Package.resolved"}
+    return resolved(folder, pair)
 
 def installed(spec, folder):
     """Read only the listed packages from this environment."""
@@ -762,9 +786,16 @@ def selection(entry, spec, name):
     return line["packages"], "pip==" + line["pip"]
 
 def holds(entry, spec, folder, name):
+    if driver := android_driver(spec):
+        return all((folder / part).is_file() for part in (spec["program"], *driver.LIBRARIES))
     names = engines.packages(spec)
     if "built_from" in spec:
         with suppress(OSError, ValueError, KeyError, TypeError):
+            if is_app(spec):
+                return (marked(folder, ".ready") and program(spec, folder).is_dir()
+                        and (folder / ".code").read_text() == source_mark(spec) + " " + name
+                        and (folder / ".files").read_text() == contents(folder)
+                        and (len(names) == 1 or swift_installation(spec, folder)[0][names[0]] == name))
             pair = read_lists.read()["packages"][entry["id"], name]
             return (marked(folder, ".ready") and program(spec, folder).is_file()
                     and (folder / ".code").read_text() == source_mark(spec)
@@ -789,6 +820,10 @@ def network_failure(said):
     return re.search(r"retrying|could not fetch|(?:HTTP|status(?: code)?|error|warning)\W{0,3}[45]\d\d\b|HTTP error|(?<![\w.:])[45]\d\d: [a-z]|"
                      r"\b[45]\d\d\W{1,3}(?:error|server|client|service|bad|gateway|internal|not found|forbidden|too many|unauthorized)|"
                      r"connection|timed? out|timeout|SSL|proxy|network|unreachable|name resolution", said, re.I)
+
+def is_here(entry, name, platform):
+    folder = slot(entry, name, platform) / "program"
+    return (folder / ".ready").is_file() and holds(entry, entry["programs"][platform], folder, name)
 
 def packaged(wanted, folder, home, end, pip=PIP):
     """Install the packages with the first Python that takes them."""
@@ -847,7 +882,15 @@ def code_of(spec):
     return folder
 
 
+def is_app(spec):
+    return spec.get("built_from", {}).get("folder") == "iphone"
+
+
 def cannot_build(spec):
+    if is_app(spec):
+        try: tools(spec)
+        except (OSError, ValueError) as why: return str(why)
+        return
     target = spec["built_from"]["macos"]
     system = platform.mac_ver()[0]
     if not system or engines.release_number(system) < engines.release_number(target):
@@ -881,7 +924,7 @@ def contents(folder):
 
 
 def source_mark(spec):
-    return " ".join((contents(code_of(spec)), spec["built_from"]["macos"], tools(spec)))
+    return " ".join((contents(code_of(spec)), spec["built_from"].get("macos", "ios"), tools(spec)))
 
 BUILD_TIME = 45 * 60
 NOT_BUILT = {}      # why, by folder: one start tries each release once, however many rows ask for it
@@ -910,6 +953,22 @@ def run_builder(args, output):
         raise
 
 def built(entry, spec, pair, home, folder):
+    if is_app(spec):
+        name = pair["release"]
+        stamp, log = source_mark(spec), single(home / "build.log")
+        wanted = f"{entry['id']} {name} for iPhone"
+        report(f"Building {wanted}. See {log}")
+        with log.open("wb") as stream:
+            code, _ = run_builder([sys.executable, "-I", "-B", code_of(spec) / "make.py", folder,
+                                   entry["id"], name, json.dumps(pair.get("commits", {}))], stream)
+        if code: build_error(log, wanted, code)
+        if not (program(spec, folder) / "BenchmarkAppDDP").is_file(): raise BadRelease("The build lacks the app")
+        if "commits" in pair:
+            resolved(folder, {k:v for k,v in pair.items() if k != "Package.resolved"})
+        if stamp != source_mark(spec): raise ValueError("The sources changed during the build. Try again.")
+        replace_note(folder / ".code", stamp + " " + name)
+        replace_note(folder / ".files", contents(folder))
+        return
     pin, log = folder / "Package.resolved", single(home / "build.log")
     wanted = " and ".join(f"{p} {v}" for p,v in pair["packages"].items())
     stamp = source_mark(spec)
@@ -943,7 +1002,10 @@ def install(entry, spec, name, home, files, stage, day=None, pair=None):
     folder = home / "program"
     if "archive" in spec:
         wanted, pin, sums = archives(spec, name, files), home / "sha256", []
+        if driver := android_driver(spec):
+            compiler = driver.compiler()
         package = wanted[0][0]
+        if is_app(spec) and not wanted[0][2]: raise BadRelease(f"No SHA-256 for {package}")
         for n, (part, url, digest, _) in enumerate(wanted):
             if not (url.startswith("https://") or url.startswith("file:") and source(entry)["from"].startswith("file:")):
                 raise ValueError("Use an HTTPS archive URL")
@@ -961,6 +1023,10 @@ def install(entry, spec, name, home, files, stage, day=None, pair=None):
             if n == 0:
                 fresh = own
                 continue
+            if driver:
+                driver.compile_driver(compiler, fresh, own, stage / "driver")
+                fresh = stage / "driver"
+                continue
             for path in own.iterdir():      # libraries stand beside the program
                 target = program(spec, fresh).parent / path.name
                 if target.exists(): raise BadRelease(f"{part} and {package} both hold {path.name}")
@@ -975,6 +1041,7 @@ def install(entry, spec, name, home, files, stage, day=None, pair=None):
         fresh = stage / "program"
         reserve(fresh)
         built(entry, spec, pair, home, fresh)
+        if "archive" in spec and not pin.exists(): replace_note(pin, actual)
         (fresh / ".installing").rename(fresh / ".ready")
         fresh.rename(folder)
         return
@@ -1055,8 +1122,10 @@ def needed(entry, name, platform):
         tip = f"Try --release {latest}" if latest else "Try another --runtime"
         what = f"{build} build" if (build := spec.get("build")) else "files"
         raise ValueError(f"{name} has no {what} for {platform}. {tip}.")
-    if "python" in spec:      # pip chooses the dependencies only during installation
+    if "python" in spec or is_app(spec) and "archive" not in spec:      # package manager chooses the dependencies only during installation
         return {home / p: (None, None) for p in engines.packages(spec)}
+    if driver := android_driver(spec):
+        driver.compiler()
     return {home / part: (url, size) for part, url, _, size in archives(spec, key, page[key][1])}
 
 def stopped(entry, cause, platform):
@@ -1105,7 +1174,7 @@ def fetch(entry, release, platform, again=False):
         raise ValueError(f"No program for {platform}. Choose from {', '.join(entry['programs'])}")
     spec = entry["programs"][platform]
     if "built_from" in spec:
-        if platform != platform_here(): raise ValueError(f"Build on {platform}")
+        if not is_app(spec) and platform != platform_here(): raise ValueError(f"Build on {platform}")
         if why := cannot_build(spec): raise ValueError(why)
     if "python" in spec and platform != platform_here():
         raise ValueError(f"A Python package is installed on the machine that runs it. Run this command on {platform}")
@@ -1133,13 +1202,14 @@ def fetch(entry, release, platform, again=False):
         if again: (folder / ".said").unlink(missing_ok=True)       # it may have broken since its first start
         if (folder / ".ready").is_file():
             if holds(entry, spec, folder, name): return folder
-            print(f"{set_aside(folder)} holds other packages than those of {name}. It is made anew.", file=sys.stderr)
+            why = "is incomplete" if android_driver(spec) else f"holds other packages than those of {name}"
+            print(f"{set_aside(folder)} {why}. It is made anew.", file=sys.stderr)
         page = {name: (release, [])} if several else page or catalog(entry, name)
         if not (key := spelled(name, page)): raise ValueError(f"No release named {name}")
         with tempfile.TemporaryDirectory(dir=home) as temp:
             if "built_from" in spec:
-                pair = read_lists.read()["packages"][entry["id"], key]
-                try: install(entry, spec, key, home, [], Path(temp), pair=pair)
+                pair = read_lists.read()["packages"][entry["id"], key] if several else dict(release=key)
+                try: install(entry, spec, key, home, page[key][1], Path(temp), pair=pair)
                 except (ValueError, OSError) as why:
                     NOT_BUILT[home] = why
                     raise
@@ -1177,6 +1247,7 @@ def checked_version(entry, spec, folder, name):
 def program_of(entry, folder, platform):
     spec = entry["programs"][platform]
     path = program(spec, folder)
+    if is_app(spec): return path
     if platform != platform_here():
         print(f"{path}:1: Check the version on {platform} itself", file=sys.stderr)
         return path

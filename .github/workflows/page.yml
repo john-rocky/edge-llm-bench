@@ -73,11 +73,11 @@ jobs:
           ref: ${{ inputs.commit || (github.event_name == 'workflow_dispatch' && github.ref) || 'refs/heads/main' }}
           persist-credentials: false
       # The rule gives every computer the same packages for a release. Without an answer the records of a new release wait a day.
-      - name: Settle the packages that a new release of MLX runs with
+      - name: Settle the packages that a new release runs with
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          for runtime in mlx mlx-swift; do
+          for runtime in mlx mlx-swift onnxruntime-genai onnxruntime-genai-ep-webgpu onnxruntime-genai-cuda onnxruntime-genai-directml; do
             python3 -B next/releases.py packages "$runtime" --into next/lists/packages.jsonl || echo "::warning::The packages of $runtime are settled tomorrow."
           done
       - name: Build and check the page

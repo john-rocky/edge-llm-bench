@@ -1,0 +1,433 @@
+"""Standards follow the completed comparisons, including the ones the page no longer shows."""
+import copy, json
+import os
+import shutil
+import unittest
+from argparse import Namespace
+from collections import defaultdict
+from datetime import datetime
+from unittest.mock import patch
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import add, read_lists, releases, standard, test_watch, test_week, watch, week
+
+HERE = Path(__file__).resolve().parent
+
+class History(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)/"lists"
+        self.root.mkdir()
+        self.mine = self.root.parent/"mine"
+        self.path = self.root/"standards.jsonl"
+        self.start = dict(runtime="rt",machine="kind:Mac",release="v1")
+        self.write("runtimes",dict(id="rt",label="Engine",kinds=["fruit"],runner="matrix",releases="github:test/rt"))
+        self.write("releases",*(dict(runtime="rt",release=str(n),order=[n]) for n in (1,2,3)))
+        self.write("machines",dict(id="desk",label="Desk",kind="Mac"))
+        self.write("processors",dict(id="gpu",label="GPU"))
+
+    def write(self,name,*lines):
+        (self.root/(name+".jsonl")).write_text("".join(json.dumps(r)+"\n" for r in lines))
+
+    def test_effective_line(self):
+        """These are the selections made by the original reader on the same files."""
+        base = self.start
+        exact = dict(base,machine="desk",release="v2")
+        gpu = dict(base,processor="gpu",release="v3")
+        move = dict(base,since="2027-01-03",release="v2")
+        back = dict(base,since="2027-01-04")
+        mine = dict(base,release="v3")
+        self.mine.mkdir()
+        for shared,personal,day,cpu,want in (
+                ([],[],1,"cpu",None),
+                ([base],[],1,"cpu",base),
+                ([base,exact],[],1,"cpu",exact),
+                ([base,move,back],[],2,"cpu",base),
+                ([base,move,back],[],3,"cpu",move),
+                ([base,move,back],[],4,"cpu",back),
+                ([base,gpu],[],1,"cpu",base),
+                ([base,gpu],[],1,"gpu",gpu),
+                ([base,move,exact],[mine],4,"cpu",mine)):
+            with self.subTest(want=want,day=day,cpu=cpu):
+                if shared: self.write("standards",*shared)
+                if personal: (self.mine/self.path.name).write_text(json.dumps(mine)+"\n")
+                book = read_lists.read(self.root,self.mine)
+                self.assertEqual(want,standard.for_place(book,"rt","desk",f"2027-01-0{day}",cpu))
+
+    def test_dates_and_places(self):
+        start = self.start
+        lines = [start,dict(start,release="v3",since="2027-01-04"),
+                 dict(start,machine="desk",release="v2"),dict(start,processor="gpu",release="v2"),
+                 dict(start,program="fruit",release="v3"),dict(start,since="2027-01-06")]
+        for line in lines: standard.add(read_lists.read(self.root),line)
+        book = read_lists.read(self.root)
+        self.assertEqual(lines,list(book["standards"].values()))
+        def get(day="2027-01-04",machine="other",**kw):
+            return standard.for_place(book,"rt",machine,day,kind="Mac",**kw)
+        self.assertEqual(start,get("2027-01-03"))
+        self.assertEqual(lines[1],get())
+        self.assertEqual(lines[2],get(machine="desk"))
+        self.assertEqual(lines[3],get(processor="gpu"))
+        self.assertEqual(lines[4],get(program="fruit"))
+        self.assertEqual(lines[5],get("2027-01-06"))
+        self.assertIsNone(standard.for_place(book,"rt","phone","2027-01-04",kind="iPhone"))
+        for hour,day in ((0,"2027-01-04"),(23,"2027-01-04")):
+            self.assertEqual(day,standard.day(datetime(2027,1,4,hour)))
+
+    def test_bad_line(self):
+        start = self.start
+        self.path.write_bytes(b"# keep me\r\n"+json.dumps(start).encode())
+        prefix = self.path.read_bytes()
+        new = dict(start,release="v2",since="2027-01-04")
+        standard.add(read_lists.read(self.root),new)
+        self.assertTrue(self.path.read_bytes().startswith(prefix+b"\n"))
+        before = self.path.read_bytes()
+        for change in (dict(runtime="other"),dict(machine="mac"),dict(machine="desk"),
+                       dict(since="2026-02-29"),dict(since=None),dict(release="v3"),dict(release=None),dict(out=True)):
+            with self.subTest(change=change),self.assertRaises(ValueError):
+                standard.add(read_lists.read(self.root),dict(new,**change))
+        with self.assertRaises(ValueError): standard.add(read_lists.read(self.root),start)
+        with self.assertRaises(ValueError): add.remove(Namespace(name="standards",id="rt"),self.root,read_lists.read(self.root))
+        self.assertEqual(before,self.path.read_bytes())
+        self.write("standards",start,new,dict(new,release="v3"))
+        book = read_lists.read(self.root)
+        self.assertFalse(book.faults)
+        with self.assertRaisesRegex(ValueError,"standards.jsonl:3: two standards"):
+            standard.for_place(book,"rt","desk","2027-01-05")
+
+    def test_shared_move_with_a_future_line(self):
+        later = dict(self.start,release="v3",since="2027-01-08")
+        self.write("standards",self.start,later)
+        book = read_lists.read(self.root,self.mine)
+        selected = standard.for_place(book,"rt","desk","2027-01-04")
+        standard.advance(book,selected,"v2","2027-01-04")
+        book = read_lists.read(self.root)
+        self.assertEqual([self.start,later,dict(self.start,release="v2",since="2027-01-04")],list(book["standards"].values()))
+        self.assertEqual(later,standard.for_place(book,"rt","desk","2027-01-08"))
+        self.assertFalse((self.mine/self.path.name).exists())
+
+    def test_publisher(self):
+        row = dict(self.start,release="v999")
+        with patch.object(releases,"named",return_value=None) as named:
+            with self.assertRaisesRegex(ValueError,"unknown release"):
+                standard.add(read_lists.read(self.root),row)
+            named.return_value = releases.describe("v999")
+            standard.add(read_lists.read(self.root),row)
+            self.assertEqual([row],list(read_lists.read(self.root)["standards"].values()))
+            self.assertEqual(2,named.call_count)
+
+    def test_personal_mac_and_append(self):
+        self.write("standards",self.start,dict(self.start,since="2027-01-02",release="v2"))
+        before = self.path.read_bytes()
+        with patch.dict(os.environ,BENCH_MINE=str(self.mine)),patch.object(read_lists,"_HERE",self.root.parent):
+            mine = dict(self.start,release="v3")
+            standard.add(read_lists.read(),mine)
+            book = read_lists.read()
+            chosen = standard.for_place(book,"rt","desk","2027-01-03")
+            self.assertEqual(mine,chosen)
+            standard.advance(book,chosen,"v2","2027-01-03")
+            self.assertEqual(before,self.path.read_bytes())
+            self.assertEqual([mine,dict(mine,release="v2",since="2027-01-03")],
+                             list(map(json.loads,(self.mine/self.path.name).read_bytes().splitlines())))
+            with self.assertRaisesRegex(ValueError,"changed"):
+                standard.advance(book,chosen,"v1","2027-01-04")
+
+    def test_scoped_jobs(self):
+        gpu = dict(self.start,processor="gpu",program="engine")
+        for bad in (False,True):
+            self.write("standards",gpu,*([gpu] if bad else []))
+            book = read_lists.read(self.root)
+            book["runtimes"]["rt"].update(programs={"mac-arm64":dict(program="engine")},processors=dict(cpu=[],gpu=[]))
+            args = Namespace(on=None,processor=None,runtime=None)
+            errors = []
+            with patch("places.Here.facts",return_value=dict(machine="desk")):
+                jobs = list(week.work(book,"mac-arm64",args,defaultdict(list),errors))
+            self.assertEqual(bad,bool(errors))
+            self.assertEqual([(None,["cpu"])] + ([] if bad else [(gpu,["gpu"])]),
+                             [(line,cpus) for _,_,line,cpus in jobs])
+
+class Verdict(unittest.TestCase):
+    def setUp(self):
+        self.rows,self.orders,self.scores = [],[],{}
+        self.book = dict(runtimes={"rt":{}},ways={},swings={"here":dict(use="place",measure=test_watch.SPEED,
+            task="long",machine="box",processor="gpu",runtime="rt",percent=5)},standards={})
+        for host in ("box","other"):
+            row = dict(runtime="rt",machine=host,release="v1")
+            self.book["standards"][read_lists.key_of("standards",row)] = row
+
+    def night(self,day,speed=100,new=2,host="box",turns=True):
+        sid = "set"+str(len(self.orders))
+        self.rows.extend([[1,100,dict(day=day,set=sid,guest=True)],[new,speed,dict(day=day,set=sid)]])
+        ask = dict(file="fruit",file_mark="X",processor="gpu",model="main",task="task",settings={})
+        wanted = dict(machine=host,base=[],rows=[dict(id=str(n),group="g",asked=dict(ask,release=f"v{n}")) for n in (1,new)])
+        order = dict(wanted=wanted,cause=dict(runtime="rt",old="v1",new=f"v{new}",rank=[new]),
+                     debt=dict(g=dict(state="done",by=sid)))
+        if not turns: self.rows[-2][2]["block"] = True
+        self.orders.append(order)
+        return order
+
+    def decide(self,host="box",again=False):
+        view = test_watch.fixture(self.rows,spread=None)
+        view["rows"][0]["machine"] = host
+        for n in view["numbers"].values():
+            n["values"] = {test_watch.SPEED:dict(v=n["watch"]["launches"][0]["values"][test_watch.SPEED])}
+        report = watch.watch(view,self.book)
+        if again: report["again"].append(dict(new=2,olds={test_watch.SPEED:1},row="main",runtime="rt"))
+        return standard.judge(self.book,standard.for_place(self.book,"rt",host,"2027-01-01"),self.orders,self.scores,view,report)
+
+    def test_two_nights_in_turns(self):
+        self.night(5)
+        self.assertIn("one more night",self.decide()[1])
+        self.night(5)
+        self.assertIsNone(self.decide()[0])
+        self.night(6)
+        self.assertEqual("v2",self.decide()[0])
+        self.assertIn("again",self.decide(again=True)[1])
+        self.night(7,turns=False)
+        self.assertIn("not in turns",self.decide()[1])
+
+    def test_pinned_dates(self):
+        self.book["releases"] = {("rt","v1"):dict(order=None)}
+        self.book["packages"] = {("rt",tag):dict(state="pinned",day=day)
+                                 for tag,day in (("v1","2026-10-07"),("v2","2026-10-08"))}
+        new = releases.describe("v2","2026-10-08")._replace(state="pinned")
+        rank = week.place(self.book,"rt","v2")
+        self.assertEqual(week.release_order(self.book,"rt",new),list(rank))
+        for day in (5,6): self.night(day)["cause"]["rank"] = list(rank)
+        self.assertEqual("v2",self.decide()[0])
+
+    def test_a_missing_memory_reading(self):
+        self.night(5)
+        self.night(6)
+        real = watch.watch
+        def report(view,book,call="small"):
+            found = real(view,book)
+            found["pairs"] += [dict(p,measure="memory_mb",in_turns=False,call=call) for p in found["pairs"]]
+            for n in view["numbers"].values(): n["values"]["memory_mb"] = dict(v=1)
+            return found
+        with patch.object(watch,"watch",report): self.assertEqual("v2",self.decide()[0])
+        with patch.object(watch,"watch",lambda *a: report(*a,call="slower")): self.assertIn("slower on main",self.decide()[1])
+        def memory(*a):
+            found = report(*a)
+            return dict(found,pairs=[p for p in found["pairs"] if p["measure"]=="memory_mb"])
+        with patch.object(watch,"watch",memory): self.assertIn("missing numbers on main",self.decide()[1])
+        # One column of the replies has speeds, the other only estimates: it cannot say "none slower".
+        fixture = test_watch.fixture
+        def columns(rows,**kw):
+            view = fixture(rows,**kw)
+            other = copy.deepcopy(view["rows"][0])
+            other.update(id="first",cells={"rt":dict(all=[i+50 for i in other["cells"]["rt"]["all"]],show={})})
+            view["rows"].append(other)
+            for i in list(view["numbers"]): view["numbers"][str(int(i)+50)] = copy.deepcopy(view["numbers"][i])
+            return view
+        def half(*a):
+            found = report(*a)
+            speeds = [p for p in found["pairs"] if p["measure"]!="memory_mb" and p["row"]=="main"]
+            return dict(found,pairs=speeds+[dict(p,row="first",old=p["old"]+50,new=p["new"]+50,measure="memory_mb",in_turns=False) for p in speeds])
+        with patch.object(test_watch,"fixture",columns), patch.object(watch,"watch",half):
+            self.assertRegex(self.decide()[1] or "","missing numbers .*first")
+
+    def test_two_dates_in_common(self):
+        def passed(day,mark):
+            o = self.night(day)
+            for r in o["wanted"]["rows"]: r["asked"]["file_mark"] = mark
+            for r in self.rows[-2:]: r[2]["file"] = mark
+        for day in (2,3): passed(day,"chat")
+        for day in (10,11): passed(day,"long")
+        self.assertIn("no night when all rows passed",self.decide()[1])
+        passed(11,"chat")
+        self.assertIsNone(self.decide()[0])
+        for mark in ("chat","long"): passed(12,mark)
+        self.assertEqual("v2",self.decide()[0])
+
+    def test_one_loss(self):
+        self.night(1,80)
+        self.night(2)
+        self.assertIn("slower on main",self.decide()[1])
+
+    def test_two_small_losses(self):
+        self.night(1,96)
+        self.night(2,96)
+        self.assertIn("slower on main",self.decide()[1])
+
+    def test_loss_against_the_standard_after_a_refusal(self):
+        self.night(1,80)
+        self.night(2,80)
+        self.night(3,96,new=3)
+        self.night(4,96,new=3)
+        self.assertIn("v3 on box: slower",self.decide()[1])
+
+    def test_no_new_number_on_second_night(self):
+        self.night(1)
+        self.night(2)
+        self.rows.pop()
+        self.assertIn("broken on main",self.decide()[1])
+
+    def test_broken_second_and_neither(self):
+        first = self.night(1)
+        second = self.night(2)
+        for o in (first,second):
+            row = o["wanted"]["rows"][0]
+            o["wanted"]["rows"].append(dict(row,id="other",group="h",asked=dict(row["asked"],model="pear")))
+            sid = o["debt"]["g"]["by"]
+            o["debt"]["h"] = dict(by=sid,state="given-up")
+            self.scores[sid] = dict(rows=dict(other=dict(state="short",good=0)))
+        self.assertEqual("v2",self.decide()[0])
+        self.scores[sid]["rows"]["other"].update(state="whole",good=3)
+        self.assertIn("broken on pear",self.decide()[1])
+
+    def test_newest_proved(self):
+        self.night(1)
+        self.night(2,new=3)
+        self.night(3)
+        self.assertEqual("v2",self.decide()[0])
+        self.night(4,new=3)
+        self.assertEqual("v3",self.decide()[0])
+        self.book["standards"]["rt","box","","",""]["release"] = "v4"
+        self.assertIsNone(self.decide()[0])
+
+    def test_machines(self):
+        for day in (1,2):
+            self.night(day)
+            self.night(day,80,host="other")
+        self.assertEqual("v2",self.decide()[0])
+        self.assertIn("slower",self.decide("other")[1])
+
+
+class Schedule(test_week.Garden):
+    def setUp(self):
+        super().setUp()
+        code = self.home/"next"
+        shutil.copy(HERE/"standard.py",code)
+        (code/"read_lists.py").rename(code/"garden.py")
+        shutil.copy(HERE/"read_lists.py",code)
+        shutil.copy(HERE/"fields.py",code)
+        (code/"page").mkdir()
+        shutil.copy(HERE/"page/contract.py",code/"page")
+        (code/"lists").mkdir()
+        (code/"lists/runtimes.jsonl").write_text('{"id":"pear","label":"Pear","runner":"matrix","kinds":["test"],"releases":"github:example/pear"}\n')
+        (code/"lists/machines.jsonl").write_text('{"id":"bench","label":"Bench"}\n')
+        self.history = code/"lists/standards.jsonl"
+        self.history.write_text('{"runtime":"pear","machine":"bench","release":"v1"}\n')
+        with (code/"read_lists.py").open("a") as f:
+            f.write("""
+import sys, places
+from garden import cfg, trace, read as garden
+places.Here.facts = lambda self: dict(machine="bench")
+original = read
+def read(*args, **kw):
+    book = garden()
+    if sys.argv[0].endswith("start.py"):
+        real = original(*args, **kw)
+        real.update(book)
+        return real
+    return book
+""")
+        # Give the sample speed its actual sitting and file, as make.py does.
+        make = test_week.MAKE.replace('changes=[dict(change, runtime="fig"), change]', 'changes=[]')
+        make = make.replace('runtime=name, release=tag.lstrip("v"), values=',
+                            'session="s000", file=dict(mark="sha256:fruit"), runtime=name, release=tag, values=')
+        (code/"make.py").write_text(make.replace('model="fruit%d" % n','model="fruit"'))
+        self.rules.update(groups=2,tags=["v2","v1"],turns=3,
+                          wishes=[["pear","v1","v2","0","bench","first",1,None]])
+
+    def test_no_match_uses_last_finished(self):
+        self.history.write_text('{"runtime":"pear","machine":"kind:iPhone","release":"v1"}\n')
+        self.go(wishes=[])
+        self.go(wishes=[],tags=["v3","v2","v1"])
+        self.assertEqual([None,"v2"],[o["cause"]["old"] for o in self.orders()])
+
+    def test_rollback_starts_over(self):
+        self.go()
+        self.now += 2*86400
+        with self.history.open("a") as f:
+            for day,tag in (("2026-11-02","v2"),("2026-11-03","v1")):
+                print(json.dumps(dict(runtime="pear",machine="bench",release=tag,since=day)),file=f)
+        self.go()
+        self.assertEqual(2,len(self.orders()))
+        self.assertNotIn("again",self.orders()[-1]["cause"])
+
+    def test_bad_standard_stops_one_engine(self):
+        with self.history.open("a") as f:
+            print(self.history.read_text().strip(),file=f)
+        self.go(names=["pear","nut"],code=1)
+        self.assertIn("two standards",self.msg)
+        self.assertEqual(["nut"],[o["cause"]["runtime"] for o in self.orders()])
+
+    def test_unknown_release(self):
+        self.go(names=["pear","nut"],unnamed=["1"],code=1)
+        self.assertIn("unknown release",self.msg)
+        self.assertEqual(["nut"],[o["cause"]["runtime"] for o in self.orders()])
+
+    def test_again_once_even_when_watch_asks(self):
+        self.go()
+        self.go()
+        self.assertEqual(1,len(self.orders()))
+        self.now += 86400
+        self.go()
+        a,b = self.orders()
+        self.assertIn("again",b["cause"])
+        self.assertEqual(a["wanted"],b["wanted"])
+        self.now += 86400
+        self.go()
+        self.assertEqual(2,len(self.orders()))
+
+    def test_interrupted_night(self):
+        self.go(kill=8,code=1)
+        self.now += 86400
+        self.go()
+        self.assertEqual(1,len(self.orders()))
+        self.assertEqual(2,len(test_week.read(self.seats()[-1]/"plan.json")["rows"]))
+        self.now += 86400
+        self.go()
+        self.assertEqual(2,len(self.orders()))
+        self.assertEqual(4,len(test_week.read(self.seats()[-1]/"plan.json")["rows"]))
+
+    def test_next_release_after_refusal(self):
+        self.rules.update(wishes=[],speeds=[["pear","v1","v2",100,80,"slower","rate"]])
+        self.go()
+        self.now += 86400
+        self.go()
+        self.assertIn("slower on fruit",self.msg)
+        self.go(tags=["v3","v2","v1"])
+        self.assertEqual(("v1","v3"),tuple(self.orders()[-1]["cause"][k] for k in ("old","new")))
+
+
+class Pipeline(unittest.TestCase):
+    def test_move_and_dry_run(self):
+        story = test_week.Story()
+        self.addCleanup(story.doCleanups)
+        story.setUp()
+        history = story.mine/"standards.jsonl"
+        story.release("v1")
+        story.release("v2")
+        kind = read_lists.KINDS[story.platform.split("-")[0]]
+        story.python("next/add.py","line","standards",json.dumps(dict(runtime="standin",machine="kind:"+kind,release="v1")))
+        before = history.read_bytes()
+        story.week()
+        self.assertIn("one more night",story.said)
+        view = test_week.read(story.tree/"mine/page/view.json")
+        book = read_lists.read(story.tree/"next/lists",story.mine)
+        self.assertEqual({"v1"},{standard.for_place(book,name,row["machine"],processor=row["processor"],kind=kind)["release"]
+                                 for row in view["rows"] for name,cell in row["cells"].items() if cell["all"]})
+        story.later(24)
+        story.release("v3")
+        shared = story.tree/"next/lists/standards.jsonl"
+        shared.write_text('{"runtime":"typo","machine":"kind:Mac","release":"v1"}\n')
+        story.week(code=1)
+        self.assertEqual(1,len(story.answer["errors"]))
+        self.assertIn("unknown runtime",story.said)
+        self.assertIn("v2 is the standard",story.said)
+        shared.write_text("")
+        self.assertIn("again",story.last)
+        self.assertTrue(history.read_bytes().startswith(before))
+        self.assertEqual("v2",json.loads(history.read_bytes().splitlines()[-1])["release"])
+        history.write_bytes(before)  # the same two sets before the move
+        story.week("--dry-run")
+        self.assertIn("v2 is the standard",story.said)
+        self.assertEqual(before,history.read_bytes())
+
+
+if __name__ == "__main__": unittest.main()

@@ -9,6 +9,7 @@
 {"id":"cooled","label":"Cooled","words":"after a rest to cool down","usual":false,"apart":true}
 {"id":"own_build","label":"Own build","words":"own build","usual":false,"apart":false}
 {"id":"prompt","label":"Prompt","words":"prompt: {value}","usual":"usual","apart":true}
+{"id":"ynnpack","label":"CPU kernels","words":{"0":"XNNPACK","1":"YNNPACK"},"usual":"usual","apart":true}
 {"id":"threads","label":"Threads","apart":false}
 {"id":"rest","label":"Seconds between two replies","apart":false}
 {"id":"draft_kind","label":"Kind of draft","apart":false}

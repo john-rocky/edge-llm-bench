@@ -1439,6 +1439,12 @@ jobs:
       - name: The new reader and the existing benchmark agree on reply times and missing replies.
         if: ${{ !cancelled() }}
         run: python next/tools/test_beside_today.py
+      - name: One command sets, shows and removes the nightly start with launchd, systemd, cron and the Windows task scheduler.
+        if: ${{ !cancelled() }}
+        run: python next/tools/test_clock.py
+      - name: A night updates the clone, measures, and sends only finished sittings that hold nothing private.
+        if: ${{ !cancelled() }}
+        run: python next/tools/test_night.py
       - name: The model file list covers the tracked machines and their supported formats.
         if: ${{ !cancelled() }}
         run: python next/tools/test_first_on.py
@@ -1448,4 +1454,32 @@ jobs:
       - name: The tool that lays the cautions for other sets of runs beside the public tables names each line that differs.
         if: ${{ !cancelled() }}
         run: python next/tools/test_set_lines.py
+      # end of the tests
+  new-table-selftest-3:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.11"
+      # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: Core AI bundles are built, launched and read back with their system release.
+        if: ${{ !cancelled() }}
+        run: python next/test_coreai.py
+      - name: The simulated iPhone builds, installs and measures the apps and reads the numbers back.
+        if: ${{ !cancelled() }}
+        run: python next/test_iphone.py
+      - name: The native benchmark tasks keep their fixed prompt and reply lengths.
+        if: ${{ !cancelled() }}
+        run: python next/test_native.py
+      - name: The nightly list measures the right rows, releases and order within its time.
+        if: ${{ !cancelled() }}
+        run: python next/test_nights.py
+      - name: ONNX Runtime programs, model folders and settings go through a measurement.
+        if: ${{ !cancelled() }}
+        run: python next/test_ortgenai.py
+      - name: The standard release moves only after two good nights.
+        if: ${{ !cancelled() }}
+        run: python next/test_standard.py
       # end of the tests

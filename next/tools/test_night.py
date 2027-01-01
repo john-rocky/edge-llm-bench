@@ -1,0 +1,448 @@
+"""Measure with the local MLX stand-ins, then read the result from a bare remote."""
+from contextlib import redirect_stdout, redirect_stderr
+from datetime import datetime, timedelta
+import io, json, os, shlex, shutil, subprocess as sp, sys, time, unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import night
+import test_source, test_week, week, places
+
+TOP = night.ROOT
+REF = "refs/heads/bench/daily"
+
+def git(*args,cwd=None):
+    return sp.check_output(["git",*args],cwd=cwd,stderr=sp.PIPE).decode().strip()
+
+
+class Rules(unittest.TestCase):
+    def test_as_in_scripts(self):
+        """The checks of scripts/ and these refuse the same things for as long as both are here."""
+        sys.path.append(str(TOP/"scripts"))
+        try: import dashboard_post, session_check
+        except ImportError as why: self.skipTest(str(why))
+        from next.tools import rules
+        for k in ("BIG_FILE_BYTES","WEIGHT_TRACE_EXT","BINARY_MAGIC","SECRET_RES"): self.assertEqual(getattr(session_check,k),getattr(rules,k))
+        self.assertEqual(dashboard_post.LOGCAT_FORMS,rules.LOGCAT_FORMS)
+        self.assertEqual(dashboard_post.app_forms(),rules.app_forms())
+        self.assertEqual(dashboard_post.name_forms("ann"),rules.name_forms("ann"))
+
+class Nights(unittest.TestCase):
+    def setUp(self):
+        lab = self.lab = test_source.Weeks()
+        self.addCleanup(lab.doCleanups)
+        lab.setUp()
+        self.root = lab.root
+        self.addCleanup(os.chdir,Path.cwd())
+        self.one,self.two,self.remote = (self.root/name for name in ("first clone","second","public.git"))
+        lab.stack.enter_context(patch.dict(os.environ, HOME=str(self.root),USERPROFILE=str(self.root),
+            GIT_AUTHOR_NAME="Bench",GIT_AUTHOR_EMAIL="bench@example.invalid",GIT_COMMITTER_NAME="Bench",
+            GIT_COMMITTER_EMAIL="bench@example.invalid",BENCH_SOURCE=str(TOP),GIT_CONFIG_NOSYSTEM="1",GIT_ALLOW_PROTOCOL="file"))
+        self.one.mkdir()
+        os.chdir(self.one)
+        git("init","-q","-b","local")
+        shutil.copy(TOP/".gitignore",".")
+        Path("notes").write_text("first")
+        git("add",".")
+        git("commit","-qm","first")
+        git("init","--bare","-q",self.remote)
+        git("remote","add","public",self.remote)
+        git("push","-q","-u","public","HEAD:"+REF)
+        git("clone","-q","-b","bench/daily",self.remote,self.two)
+        class Clock(datetime):
+            @classmethod
+            def now(cls,tz=None):
+                return cls.fromtimestamp(lab.clock().timestamp(),tz)
+        lab.stack.enter_context(patch.object(night,"datetime",Clock))
+
+    def fire(self,day="12-04",*extra,send=True,code=0,clone=None,at="03:00"):
+        clone = clone or self.one
+        os.chdir(clone)
+        self.lab.now = datetime.fromisoformat("2026-"+day+"T"+at+":00").astimezone().isoformat()
+        self.lab.root = clone/"mine"
+        args = ["--until","17:00",*(["--send"] if send else []),*extra,
+                "--","--model","qwen3-0.6b","--runtime","mlx","--task",test_source.CHAT]
+        with redirect_stdout(io.StringIO()) as out,redirect_stderr(out),patch.object(night,"ROOT",clone):
+            result = night.main(args)
+        self.log = clone/"mine/logs"/f"2026-{day}.log"
+        self.said = out.getvalue().strip()
+        self.assertEqual(code,result,self.said)
+        self.assertEqual(1,len(self.said.splitlines()),self.said)
+        return self.said
+
+    def public(self,*args):
+        return git(*args,cwd=self.remote)
+
+    def names(self):
+        return self.public("ls-tree","--name-only",REF,"--",night.RAW).splitlines()
+
+    def seats(self):
+        return sorted(p.parent for p in Path("mine/results").glob("*/plan.json"))
+
+    def test_bad_standard_stops_only_its_processor(self):
+        cpu = dict(runtime="mlx",machine="kind:Mac",processor="cpu",release="0.32.5")
+        (self.root/"standards.jsonl").write_text((json.dumps(cpu)+"\n")*2)
+        book = self.lab.read(TOP/"next/lists",self.root)
+        self.assertFalse(book.faults)
+        book.update({k:self.lab.book[k] for k in ("files","runtimes","packages")})
+        book["runtimes"]["mlx"]["processors"]["cpu"] = []
+        with patch("read_lists.read",return_value=book):
+            self.fire(send=False,code=1)
+        self.assertEqual(1,self.said.count("standards.jsonl:2: two standards"),self.said)
+        folder, = self.seats()
+        self.assertEqual({"gpu"},{r["asked"]["processor"] for r in week.read(folder/"plan.json")["rows"]})
+        self.assertEqual("done",week.plan.state(folder)["closed"])
+
+    def test_new_then_quiet_and_public_page(self):
+        self.fire()
+        self.assertIn("0.32.5",self.said)
+        folder, = self.seats()
+        name, = self.names()
+        self.assertEqual(night.RAW+"2026-12-04-week-"+week.read(folder/"plan.json")["machine"]+"-mlx-0.32.5",name)
+        self.assertEqual({p.name:p.read_bytes() for p in folder.iterdir()},
+                         {p.name:p.read_bytes() for p in Path(name).iterdir()})
+        before = self.public("rev-parse",REF)
+        self.fire("12-05")
+        self.assertIn("Measured none. Sent none",self.said)
+        self.assertEqual(before,self.public("rev-parse",REF))
+        self.assertEqual([folder],self.seats())
+        git("pull","--ff-only",cwd=self.two)
+        shutil.copytree(TOP/"next",self.two/"next",ignore=shutil.ignore_patterns("__pycache__"))
+        p = sp.run([sys.executable,"-B","next/make.py","--records","results/raw","--out","mine/page"],
+                   cwd=self.two,capture_output=True,env={k:v for k,v in os.environ.items() if k!="BENCH_MINE"},timeout=120)
+        self.assertEqual(0,p.returncode,p.stdout+p.stderr)
+        view = week.read(self.two/"mine/page/view.json")
+        self.assertTrue(any(row["model"]=="qwen3-0.6b" and "mlx" in row["cells"] for row in view["rows"]))
+        self.assertIn("0.32.5",[n["release"] for n in view["numbers"].values()])
+        self.assertIn(b"0.32.5",(self.two/"mine/page/index.html").read_bytes())
+
+    def rival(self,word):
+        (self.two/"notes").write_text(word)
+        git("commit","-qam",word,cwd=self.two)
+        git("push","-q",cwd=self.two)
+
+    def test_race_twice(self):
+        real,pushes = night.git,[]
+        def race(*args,**kw):
+            if args[0]=="push":
+                pushes.append(args)
+                if len(pushes)<=2: self.rival(f"edit {len(pushes)}")
+            return real(*args,**kw)
+        with patch.object(night,"git",race): self.fire()
+        self.assertEqual(3,len(pushes))
+        self.assertEqual("edit 2",self.public("show",REF+":notes"))
+        self.assertEqual("4",self.public("rev-list","--count",REF))
+        self.assertEqual(1,len(self.names()))
+
+    def test_push_stops_then_catches_up(self):
+        real,pushes = night.git,[]
+        def busy(*args,**kw):
+            if args[0]=="push":
+                pushes.append(args)
+                self.rival(f"edit {len(pushes)}")
+            return real(*args,**kw)
+        with patch.object(night,"git",busy): self.fire(code=1)
+        self.assertEqual(5,len(pushes))
+        self.assertFalse(self.names())
+        self.fire("12-24")
+        self.assertEqual(2,len(self.names()))
+        self.assertEqual("7",self.public("rev-list","--count",REF))
+        self.assertEqual("edit 5",Path("notes").read_text())
+
+    def test_no_network(self):
+        other = self.remote.rename(self.root/"unavailable")
+        self.assertIn("fetch",self.fire(code=1))
+        self.assertEqual(1,len(self.seats()))
+        other.rename(self.remote)
+        self.assertFalse(self.names())
+        self.fire("12-05")
+        self.assertIn("Measured none",self.said)
+        self.assertEqual(1,len(self.names()))
+
+    def test_no_send_then_two_releases_in_one_commit(self):
+        self.fire(send=False)
+        self.assertIn("--send",self.said)
+        self.assertFalse(self.names())
+        self.fire("12-24",send=False)
+        self.assertFalse(self.names())
+        self.fire("12-25")
+        self.assertEqual(["0.32.5","0.33.0"],[x.split("-")[-1] for x in self.names()])
+        self.assertEqual("2",self.public("rev-list","--count",REF))
+
+    def test_half_a_sitting(self):
+        # The second launch reaches the runner's time limit. Its finally block closes as stopped.
+        def cut(*args):
+            if self.lab.commands: raise RuntimeError("stopped at the time limit")
+            return self.lab.launch(*args)
+        with patch.object(places.Here,"start",side_effect=cut): self.fire()
+        first, = self.seats()
+        self.assertTrue((first/"0001.json").exists())
+        self.assertEqual("stopped",week.plan.state(first)["closed"])
+        self.assertIn("time limit",self.said)
+        self.assertFalse(self.names())
+        self.fire("12-05")
+        second = self.seats()[1]
+        name, = self.names()
+        self.assertEqual((second/"plan.json").read_bytes(),(Path(name)/"plan.json").read_bytes())
+        self.assertIn("12-05-week",name)
+        self.assertEqual("stopped",week.plan.state(first)["closed"])
+
+    def test_open_then_given_up(self):
+        def broken(*args): return self.lab.launch(*args)._replace(exit=1)
+        with patch.object(places.Here,"start",side_effect=broken):
+            self.fire(code=1)
+            self.assertEqual("done",week.plan.state(self.seats()[0])["closed"])
+            self.assertFalse(self.names())
+            self.fire("12-05",code=1)
+        self.assertEqual(2,len(self.names()))
+
+    def test_two_computers_in_one_minute(self):
+        # Pause one sender just before its push. Let the other finish in the meantime.
+        real,pushes = night.git,[]
+        def together(*args,**kw):
+            if args[0]=="push":
+                pushes.append(Path.cwd())
+                if len(pushes)==1:
+                    self.lab.facts.update(unit="9876543210")
+                    self.fire(clone=self.two)
+                    os.chdir(self.one)
+            return real(*args,**kw)
+        with patch.object(night,"git",together): self.fire()
+        self.assertEqual([self.one,self.two,self.one],pushes)
+        first,second = sorted(map(Path,self.names()))
+        self.assertEqual(str(first)+"-2",str(second))
+        self.assertEqual({"0123456789","9876543210"},{week.read(p/"plan.json")["unit"] for p in (first,second)})
+        self.fire("12-05")
+        self.assertEqual(2,len(self.names()))
+        self.assertEqual("3",self.public("rev-list","--count",REF))
+
+    def test_home_holds_whole_sitting(self):
+        self.fire(send=False)
+        folder, = self.seats()
+        record = folder/"0001.json"
+        record.write_text(json.dumps(dict(week.read(record),extra="/Users/somebody/private")))
+        before = record.read_bytes()
+        self.fire("12-24",code=1)
+        self.assertIn(folder.name,self.said)
+        self.assertIn("home folder",self.said)
+        self.assertNotIn("somebody",self.said)
+        self.assertEqual(before,record.read_bytes())
+        name, = self.names()
+        self.assertIn("0.33.0",name)
+
+    def test_python_in_a_dot_folder(self):
+        self.fire(send=False)
+        folder, = self.seats()
+        (folder/"0001.out.txt").write_text("""~/.local/bin/python3.11 next/programs/llama_server.py
+llama-server --host=127.0.0.1, loading model.local.gguf on Windows 10.0.26200.4351, adb server version (41), 12:30:59""")
+        self.fire("12-05")
+        self.assertEqual(1,len(self.names()))
+
+    def test_sent_once_and_only_when_closed(self):
+        self.fire(send=False)
+        folder, = self.seats()
+        log = folder/"events.jsonl"
+        whole = log.read_text()
+        publish = night.publish
+        def reopened(*args):
+            log.write_text("".join(s for s in whole.splitlines(True) if "closed" not in s))
+            return publish(*args)
+        with patch.object(night,"publish",side_effect=reopened): self.fire("12-05",code=1)
+        self.assertIn("still open",self.said)
+        self.assertFalse(self.names())
+        log.write_text(whole)
+        self.fire("12-06")
+        (folder/"0001.out.txt").write_text("another line")
+        self.fire("12-07",code=1)
+        self.assertIn("changed after it was sent",self.said)
+        self.assertEqual(1,len(self.names()))
+
+    def test_hook_that_changes_the_files(self):
+        self.fire(send=False)
+        hook = self.one/".git/hooks/pre-commit"
+        hook.parent.mkdir(exist_ok=True)
+        hook.write_text("#!/bin/sh\ngit ls-files results | head -1 | xargs git update-index --force-remove --\n")
+        hook.chmod(0o755)
+        self.fire("12-05",code=1)
+        self.assertIn("hook changed the files",self.said)
+        self.assertFalse(self.names())
+
+    def test_logs_and_links(self):
+        self.fire(send=False)
+        folder, = self.seats()
+        path = folder/"0001.out.txt"
+        for word,reason in (("hf_"+"s"*35,"token"),("S/N: 5","serial"),("name@example.com","private"),("desk-2.local","private"),("desk.lan:80","private"),
+                            ("bound to 192.168.1.20:8080","network"),("fe80::1c2f:9aff:fe3b:1","network"),("3c:22:fb:0a:9d:e1","network"),
+                            ("adb -s R5CX","private"),(night.platform.node().split(".")[0]+" ready","private"),
+                            ("C:\\Users\\somebody","home"),("-Users-"+night.getpass.getuser()+"-","private"),
+                            ("\0","binary")):
+            with self.subTest(reason=reason):
+                path.write_bytes(word.encode())
+                self.fire("12-05",code=1)
+                self.assertIn(reason,self.said)
+                self.assertFalse(self.names())
+        if os.name!="nt":
+            path.unlink()
+            path.symlink_to(self.one/"notes")
+            self.fire("12-05",code=1)
+            self.assertIn("link",self.said)
+            self.assertFalse(self.names())
+
+    def test_dirty_and_local_commit_stay_local(self):
+        Path("personal").write_text("never share")
+        git("add","personal")
+        git("commit","-qm","local")
+        Path("notes").write_text("mine")
+        git("add","notes")
+        Path("notes").write_text("more")
+        Path("untracked").touch()
+        before = git("rev-parse","HEAD"),git("write-tree"),git("status","--porcelain")
+        self.rival("someone else's work")
+        self.assertIn("Local changes",self.fire())
+        self.assertEqual(before,(git("rev-parse","HEAD"),git("write-tree"),git("status","--porcelain")))
+        self.assertEqual("more",Path("notes").read_text())
+        self.assertEqual("someone else's work",self.public("show",REF+":notes"))
+        self.assertNotIn("personal",self.public("ls-tree","--name-only",REF))
+        self.assertEqual(1,len(self.names()))
+
+    def test_wait_and_fast_forward(self):
+        self.rival("new")
+        code = 'from pathlib import Path; print("x"*10000); Path("mine/waited").write_bytes(Path("notes").read_bytes())'
+        cmd = [sys.executable,"-c",code]
+        self.fire("12-04","--wait-with",(sp.list2cmdline if os.name=="nt" else shlex.join)(cmd))
+        self.assertEqual("new",Path("mine/waited").read_text())
+        self.assertLess(self.log.stat().st_size,4096)
+        self.assertEqual(self.said,self.log.read_text().splitlines()[-1])
+        self.assertEqual(1,len(self.names()))
+        self.assertEqual(1,len(list(self.log.parent.iterdir())))
+
+    def test_wait_timeout(self):
+        cmd = [sys.executable,"-c","import time; time.sleep(20)"]
+        start = time.monotonic()
+        words = (sp.list2cmdline if os.name=="nt" else shlex.join)(cmd)
+        self.assertFalse(night.wait(words,self.lab.clock()+timedelta(seconds=.1)))
+        self.assertLess(time.monotonic()-start,5)
+        self.assertIn("Time ran out",self.fire("12-04","--until","00:01"))
+        self.assertFalse(self.seats())
+
+    def test_device_and_system_rules(self):
+        self.fire(send=False)
+        folder, = self.seats()
+        path = folder/"0001.json"
+        record = week.read(path)
+        for field,value,why in (("system","macOS 27.1 26A5000b","test system"),
+                                ("device","Pixel 9","device"),("machine","iPhone19,2","private machine")):
+            path.write_text(json.dumps(dict(record,**{field:value})))
+            self.fire("12-05",code=1)
+            self.assertIn(why,self.said)
+            self.assertFalse(self.names())
+
+    def test_other_folders_and_bad_options(self):
+        self.fire("12-04","--results","mine/other results", "--page","mine/page")
+        self.assertEqual(1,len(self.names()))
+        self.assertFalse(self.seats())
+        self.assertTrue(list(Path("mine/other results").glob("*/plan.json")))
+        self.fire("12-05","--bad-option",code=1)
+        self.assertIn("bad-option",self.log.read_text())
+
+    @unittest.skipIf(os.name=="nt","shell hook")
+    def test_hook_refuses_only_one(self):
+        self.fire(send=False)
+        hook = Path(".git/hooks/pre-commit")
+        hook.write_text('#!/bin/sh\n! git diff --cached --name-only | grep "12-04-week"\n')
+        hook.chmod(0o755)
+        self.fire("12-24",code=1)
+        self.assertIn("pre-commit",self.said)
+        name, = self.names()
+        self.assertIn("12-24-week",name)
+
+    def test_no_name_for_the_commit(self):
+        self.fire(send=False)
+        without = {k:v for k,v in os.environ.items() if not k.startswith(("GIT_AUTHOR","GIT_COMMITTER")) and k!="EMAIL"}
+        with patch.dict(os.environ,without,clear=True): self.fire("12-05",code=1)
+        self.assertIn("Check your Git name and email",self.said)
+        self.assertFalse(self.names())
+
+    def test_withdrawn_stays_away(self):
+        self.fire()
+        self.assertEqual(1,len(self.names()))
+        git("pull","-q",cwd=self.two)
+        git("rm","-qr","results",cwd=self.two)
+        git("commit","-qm","withdrawn",cwd=self.two)
+        git("push","-q",cwd=self.two)
+        self.fire("12-05")
+        self.assertFalse(self.names())
+
+    def test_one_log_and_one_try_a_night(self):
+        def broken(*args): return self.lab.launch(*args)._replace(exit=1)
+        with patch.object(places.Here,"start",side_effect=broken):
+            for at in ("02:00","03:10","04:20"): self.fire(send=False,code=1,at=at)
+        said = self.log.read_text()
+        for at in ("02:00","03:10","04:20"): self.assertEqual(1,said.count("Start 2026-12-04 "+at))
+        self.assertEqual(3,len(self.seats()))
+        self.fire("12-05")
+        self.assertEqual(4,len(self.seats()))
+        self.assertIn("Measured",self.said)
+        self.assertNotIn("Measured none",self.said)
+
+    def test_busy_keeps_the_files_and_the_log(self):
+        self.fire(send=False)
+        head,first = git("rev-parse","HEAD"),self.log.read_text()
+        (self.two/"notes").write_text("newer")
+        git("commit","-qam","newer",cwd=self.two)
+        git("push","-q",cwd=self.two)
+        with week.ExitStack() as stack:
+            week.lock(stack,self.one/"mine/orders/lock")
+            self.fire("12-04","--","--results","mine")
+        self.assertIn("Busy. Try tomorrow.",self.said)
+        self.assertEqual(head,git("rev-parse","HEAD"))
+        self.assertTrue(self.log.read_text().startswith(first))
+
+    def test_old_git_cut_reply_and_a_plain_computer_name(self):
+        self.fire(send=False)
+        folder, = self.seats()
+        (folder/"0001.out.txt").write_bytes("An answer on the studio 🎉".encode()[:-2])
+        (folder/".DS_Store").write_bytes(b"\0")
+        real = night.git
+        def old(*args,**kw):
+            if args[0]=="hook": raise AssertionError("no such command")
+            return "git version 2.34.1" if args[0]=="version" else real(*args,**kw)
+        with patch.object(night,"git",old),patch.object(night.platform,"node",lambda:"studio"):
+            hook = Path(".git/hooks/pre-commit")
+            hook.write_text("#!/bin/sh\nexit 0\n")
+            self.fire("12-05",code=1)
+            self.assertIn("2.36",self.said)
+            hook.unlink()
+            self.fire("12-06")
+        name, = self.names()
+        self.assertNotIn(".DS_Store",self.public("ls-tree","-r","--name-only",REF))
+        for word,plain in (("localhost",True),("runner",True),("llama",True),("annas-studio",False),("yamada",False)):
+            self.assertEqual(plain,night.common(word,places.SHARED),word)
+
+class Deadline(unittest.TestCase):
+    def test_runner_stops_and_recovers(self):
+        # Use the weekly test clock. It reaches the deadline as soon as the second launch stalls.
+        lab = test_week.Garden()
+        self.addCleanup(lab.doCleanups)
+        lab.setUp()
+        git("init","-q",cwd=lab.home)
+        tools = lab.home/"next/tools"
+        tools.mkdir()
+        shutil.copy(TOP/"next/tools/night.py",tools)
+        start = test_week.START.split("if sys.argv[1:]")[0]
+        (tools.parent/"start.py").write_text(start+'import runpy; runpy.run_path("next/tools/night.py",run_name="__main__")\n')
+        def fire(**options):
+            p = lab.start("--until","12:01",limit=.01,**options)
+            out,err = p.communicate(timeout=50)
+            self.assertEqual(0,p.returncode,out+err)
+            return out
+        lab.now += 59.5
+        self.assertIn("time limit",fire(delay=2))
+        self.assertIn("limit 0.5",lab.trace())
+        self.assertIsNone(week.plan.state(lab.seats()[0])["closed"])
+        lab.now += 86400-59.5
+        self.assertIn("Measured s001",fire())
+        self.assertEqual(["abandoned","done"],[week.plan.state(f)["closed"] for f in lab.seats()])
+        lab.engines_stopped()
+
+if __name__ == "__main__": unittest.main()

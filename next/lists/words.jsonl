@@ -1,5 +1,10 @@
 {"text": "with mlx-lm *", "place": "details"}
 {"text": "with mlx-swift-lm *", "place": "details"}
+{"text": "with swift-transformers *", "place": "details"}
+{"text": "with onnxruntime *", "place": "details"}
+{"text": "with onnxruntime-ep-webgpu *", "place": "details"}
+{"text": "with onnxruntime-gpu *", "place": "details"}
+{"text": "with onnxruntime-directml *", "place": "details"}
 {"text": "a newer one is not shown: *", "place": "details"}
 {"text": "a newer set of runs, of *", "place": "details"}
 {"text": "a faster one is not shown: {runtime} *", "place": "head", "holds": "always"}

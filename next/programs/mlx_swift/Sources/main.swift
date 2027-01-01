@@ -10,6 +10,7 @@ import Foundation
 import MLX
 import MLXLLM
 import MLXLMCommon
+import Synchronization
 import Tokenizers
 
 struct Wrong: Error, CustomStringConvertible {
@@ -97,6 +98,19 @@ func vocabulary(_ folder: URL) throws -> Int {
     return size
 }
 
+/// The lengths in which a model read its prompt, as the package tells them while it reads.
+final class Steps: Sendable {
+    private let told = Mutex((read: 0, lengths: [Int]()))
+    func add(_ read: Int) {
+        told.withLock { now in
+            guard read > now.read else { return }
+            now.lengths.append(read - now.read)
+            now.read = read
+        }
+    }
+    var lengths: [Int] { told.withLock { $0.lengths } }
+}
+
 func lengths(_ container: ModelContainer, _ folder: URL, prompt: Int, tokens: Int) async throws {
     let size = UInt64(try vocabulary(folder))
     // SplitMix64 with a fixed seed gives every computer the same tokens.
@@ -107,10 +121,12 @@ func lengths(_ container: ModelContainer, _ folder: URL, prompt: Int, tokens: In
         z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
         return Int32((z ^ (z >> 31)) % size)
     }
+    let steps = Steps()
     let (promptTime, replyTime, count, whole) = try await container.perform { context in
         let began = seconds()
-        // mlx-lm reads all but the last token first. A step below the prompt does the same here.
-        let parameters = GenerateParameters(maxTokens: tokens, temperature: 0, prefill: PrefillParameters(stepSize: min(1023, max(1, prompt - 1))))
+        // No step is given: each model reads in the step of its own class, 512 tokens for most.
+        let prefill = PrefillParameters(stepSize: nil, chunking: .balanced) { read, _ in steps.add(read) }
+        let parameters = GenerateParameters(maxTokens: tokens, temperature: 0, prefill: prefill)
         var iterator = try TokenIterator(input: LMInput(tokens: MLXArray(ids)), model: context.model, parameters: parameters)
         var start = seconds(), wait = 0.0, count = 0
         while iterator.next() != nil {
@@ -128,6 +144,8 @@ func lengths(_ container: ModelContainer, _ folder: URL, prompt: Int, tokens: In
     var facts = speeds(prompt: prompt, promptTime: promptTime, reply: count, replyTime: replyTime)
     facts["ttft_ms"] = 1000 * promptTime
     facts["outside"] = ["end_ms": 1000 * whole]
+    guard steps.lengths.reduce(0, +) == prompt else { throw Wrong(description: "mlx-swift-lm did not tell the steps of the whole prompt.") }
+    facts["prompt_split"] = steps.lengths.map(String.init).joined(separator: "+")
     try line(facts)
 }
 

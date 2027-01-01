@@ -4,7 +4,7 @@ Use one UTF-8 JSON object per line. Blank lines and lines starting with `#` are 
 Order is display order, and the page sets the first runtime beside each other one. Run `python3 next/read_lists.py check` to see which lines need attention.
 
 Put personal entries in `mine/lists` at the repository root or set `BENCH_MINE` to another folder.
-The same key replaces a whole entry in place, except in `packages.jsonl`, where the first set and pip version for a release are permanent. Use `{"id":"example-engine","out":true}` to hide an ordinary entry.
+Standards keep their history as described below. Otherwise the same key replaces a whole entry in place, except in `packages.jsonl`, where the first set and pip version for a release are permanent. Use `{"id":"example-engine","out":true}` to hide an ordinary entry.
 For a key with several fields, include them all. The table in `read_lists.py` gives the fields in key order.
 
 A missing list has no key in the result of `read()`. A bad field leaves out the whole entry, or only itself where the entry can stand without it, and
@@ -22,6 +22,11 @@ The first package in `built_from.packages` is the engine. A wait can become a pa
 Where several Macs share their records, one of them settles the exact packages of a new set: set `BENCH_SWIFT_RESOLVE=1` on it for the first fetch, and share its
 `mine/lists/packages.jsonl` with the records. The other Macs use the newest set with a saved `Package.resolved`.
 Builds must keep every pin's identity, location, revision and version.
+
+For a runner between tags, `built_from.pinned` takes the reviewed checkouts in
+`packages.jsonl` in descending commit-day order. See [Core AI](../programs/coreai/README.md).
+With `system_release`, the page combines a new record's release with its system version and build.
+The release to ask for on the command line is still the runner's.
 
 ## Models and files
 
@@ -72,6 +77,8 @@ each path and digest, join the lines with a newline and hash the UTF-8 bytes.
 Include all shards of a split GGUF.
 For MLX use top-level `*.safetensors` and any files in `model_bits.MLX_SIDE_FILES`.
 For Core AI and ONNX include every file below the folder, with `/` between path components.
+Where only a Core AI graph was read, `"mark_of":"main.mlirb"` identifies its digest in `mark`.
+The runner checks that graph and records the digest of the entire folder in the plan and result.
 Older records name an ONNX folder by the digest of its `model.onnx`, which stands in `also`.
 `bytes` counts the weights alone, without the JSON and text files beside them.
 
@@ -159,6 +166,25 @@ Use `["{python}","{programs}/ask.py","{program}"]` for a script in `next/program
 points to the folder copied there. The record names the script and keeps the engine's digest.
 Keep switches such as `"thinking":["--thinking","{value}"]` in `settings`.
 
+### ONNX Runtime GenAI
+
+Use `--runtime onnxruntime-genai` for CPU. For GPU, append `-ep-webgpu` on Apple Silicon,
+`-cuda` on Linux or Windows x64, or `-directml` on Windows x64. These programs share one
+runtime in the table. Each keeps its own package versions. The CUDA and DirectML programs
+try the listed WebGPU weights with the provider changed. Check device support with `--try`
+and a cached file. A mismatch with the model's reported device breaks the launch.
+
+The Python wrapper times prompt evaluation through the first token. Time to first token
+also includes applying the chat template, encoding and preparing the generator.
+Decode speed uses only the later generation steps. The count includes a final end token.
+
+On Android arm64, set `ANDROID_NDK_HOME` on the host for the first install. The release
+AAR needs the ONNX Runtime library from Maven and a build of `android/ortgenai/ortgenai_run.cpp`.
+Only the pair pinned in `android/engine-pins.json` for the listed build is eligible.
+The driver's `ttft_ms` runs from prompt evaluation through the first pick. Use it in
+`prefill_tps.per_ms` for prompt speed. The `sum` rule adds generator setup for time to
+first token and includes the later decode steps for total time.
+
 ## Machines
 
 `{"id":"desk","label":"Desk","launches":3,"replies":5}`
@@ -179,6 +205,15 @@ until now, put its line first and add `"behind":"desk-2"` with its id to the lin
 machine then stand folded behind those of the newer one, as soon as the newer one has results that are shown. Nothing is compared
 between the two. `"public":false` keeps a machine off the page until you take it away; a line `{"id":"inside","value":true}` in
 `options.jsonl` of your own lists shows it to you alone.
+
+## Nightly rows
+
+Each line of `nights.jsonl` needs an `id`, a `machine` (a name or `kind:Mac`, for example), a positive whole number of `days` and a `when` naming `model`, `processor`, `task` and `bits`.
+Use a name or list for each. The launch defaults below describe the optional `set` and other conditions.
+Without `runtime`, all runtimes that fit are measured. Overlapping rules share a sitting and take the shorter interval.
+Include a row with `"trial":true` for each runtime to compare new releases against the standard.
+A runtime can give `every` in days to space the starts of trials. By default every release can start one.
+Use the same ID in `mine/lists/nights.jsonl` to replace a rule. Adding a new model with files writes 28-day rules alongside it.
 
 ## Launch defaults
 
@@ -248,6 +283,19 @@ text for each value and `"*"` for the others: `{"first":"first reply","*":"{valu
 A number or a truth value equals its text.
 Try `python3 next/read_lists.py column bits=4 kv_cache=8bit`.
 
+## Measure fixed token counts
+
+```sh
+python3 next/run.py --model qwen3-0.6b --runtime llama.cpp litert-lm --processor cpu --task native-benchmark-1024x256 # network
+```
+
+These runs keep token counts and speeds without an answer. Use `--fact prompt=text` with LiteRT-LM
+to fill the input from the long text for that length. On an Android CPU, `--fact ynnpack=1` asks for
+YNNPACK and `--fact ynnpack=0` turns it off. Each choice gets its own column.
+On Windows and Android, llama-bench starts twice. It reads the prompt, then times generation
+with that many tokens already in context. Its first timed decode has no matching prompt speed.
+The later result uses the second decode on a phone and the median of decodes two through four on Windows.
+
 ## What the comparison reads
 
 `{"machine":"*","processor":"cpu","measure":"decode_tps","task":"*","percent":5,"least":0}`
@@ -257,6 +305,32 @@ Try `python3 next/read_lists.py column bits=4 kv_cache=8bit`.
 A line of `widths` says how far two numbers must be apart before one is called faster. Each of its four
 key fields takes an id or `*`, and `machine` also `kind:Android`.
 A line of `releases` gives a release its day, its place in the order or a label. `"order":null` says that it is no release.
+
+The shared `standards.jsonl` starts empty. Until a line fits, `week.py` compares with the last release it finished.
+On switching to this tool, give the standard you already use. From the repository root, for example,
+
+```sh
+python3 next/add.py line standards '{"runtime":"llama.cpp","machine":"kind:Mac","release":"b13683"}'
+```
+
+This starts your own history in `mine/lists` (or `BENCH_MINE`). Add `--shared` to start one in `next/lists`.
+The first line for each place in each file has no `since`. Use a machine id or a kind such as `kind:Mac`, `kind:Linux`,
+`kind:Windows`, `kind:Android` or `kind:iPhone`. Include `processor` or `program` only for a separate standard there.
+For example, MLX Swift can use `"runtime":"mlx","program":"mlx-swift"`.
+
+Keep every line. For each move, even a return to an earlier release, append a dated line with the same command.
+For example, the following line takes effect when January 4 begins on the computer that measures.
+
+`{"runtime":"llama.cpp","machine":"kind:Mac","release":"b13684","since":"2027-01-04"}`
+
+Your own history takes priority. Within a file, an exact machine wins over its kind, then more specific processor
+and program choices win. The latest effective day decides within a place. A place can move only once per day.
+After two good nights `week.py` appends to the file that supplied the standard; a dry run only says so. A night is good when
+every row that the standard could run passes, and the watch finds no slowdown and nothing to try again. Nights change at noon.
+Without a standard a release is also measured alone on first use and after 28 days. Start your own history before
+scheduling measurements if you only follow the repository. Adding a standard checks the release lists and asks
+the publisher if necessary. Page builds work offline.
+
 A line of `asides` names a reason why a number stands behind others.
 Its `id` is the word itself. One `*` in it stands for any text. `measures` keeps the word to some measures, and `"wrong":true`
 says that the value itself is wrong at these: it is shown with its word and compared with nothing. `also_at` shows the word at further measures,

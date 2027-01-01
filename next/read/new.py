@@ -81,9 +81,26 @@ def measures(p, launch=None, outside=None, defer=False):
     if hide:
         vals.pop('decode_tps', None)
 
+def system_release(a):
+    """Keep the plan's selectable package name in the record. The page compares
+    the package and the installed framework together, including OS build changes."""
+    tag, system = a.get('release'), a.get('system')
+    if not tag or not str(system).startswith("macOS "): return
+    a['release'] = f"{tag} + {system}"
+    runner = re.fullmatch(r'(\d+)\.(\d+)\.(\d+)(?:-(\d+)-g[a-f0-9]+)?', tag)
+    mac = re.fullmatch(r'macOS (\d+)\.(\d+)(?:\.(\d+))?(?: \((\d+)([A-Z])(\d+)\))?', system)
+    # Never order a commit by digits in its SHA. Unknown versions use the day.
+    a['order'] = None
+    if runner and mac:
+        a['order'] = [int(x) for x in runner.groups('0') + mac.groups('0')[:4]] + [ord(mac[5] or '@'), int(mac[6] or 0)]
+
+
 def enrich(a, lists, files):
     if type(a.get('context')) is float and a['context'].is_integer(): a['context'] = int(a['context'])
     rt, m, tag, ctx = (a.get(k) for k in ('runtime','machine','release','context'))
+    if any(x['id'] == rt and x.get('system_release') for x in rows(lists, 'runtimes') or ()):
+        system_release(a)
+        tag = a.get('release')
     known, c = a['known'], a['conditions']
     rel = next((x for x in rows(lists,'releases') if (x['runtime'],x['release']) == (rt,tag)), {})
     if match := read_lists.package_release(lists, a):
@@ -135,10 +152,11 @@ def split(a):
         if p.get('role') == 'after start-up run':
             p['role'] = 'after start-up'
     counted = [p.get('role') for p in ps if p.get('counts') is True]
-    first = next((p for p in ps if p.get('role') in ('first', 'after start-up') and p['values'] and p.get('reply_tokens')!=0), None)
-    c.setdefault('reply', 'after start-up' if 'after start-up run' in counted else next(iter(counted), 'later'))
+    first = next((p for p in ps if (p['counts'] or p.get('why') == 'Only the later replies count')
+                  and p.get('role') in ('first', 'after start-up') and p['values'] and p.get('reply_tokens')!=0), None)
+    if 'later' in counted: c['reply'] = 'later'
+    else: c.setdefault('reply', next(iter(counted), 'later'))
     if 'later' in counted and first:
-        c['reply'] = 'later'
         first.update(counts=False, why=first.get('why') or 'The later replies count here')
         cold = deepcopy(dict(a, id=a['id']+'#first', conditions=dict(c,reply=first['role'])))
         for original, p in zip(ps,cold['passes']):
@@ -172,9 +190,13 @@ def launches(objects, lists):
     return sorted(result,key=lambda a:a['id'])
 
 
+def swift_driver(a):
+    return a.get('program') == 'mlx-swift' or (a.get('runtime') == 'core-ai' and a.get('program') == 'replies')
+
+
 def prepare(a, rid, d, early, said, no_launch):
     a.update(deepcopy({k:v for k,v in d.items() if k not in ('form','id','source')}))
-    if a.get('program') == 'mlx-swift' and a.get('repeat'):
+    if swift_driver(a) and a.get('repeat'):
         a['command'] = a.pop('repeat')
     extract(a, FIELDS, a.setdefault('details',{}))
     if d.get('id',rid)!=rid: a['details']['id'] = d['id']
@@ -189,12 +211,13 @@ def prepare(a, rid, d, early, said, no_launch):
 
 
 def whole_native(a, lists):
-    """A native reply of MLX Swift counts when it has the length of its task."""
-    if a.get('program') != 'mlx-swift' or (a.get('way') or {}).get('runner') != 'next/run.py': return
+    """A native reply counts when it has the length of its task. A short first pass stays out of the separate first-reply result."""
+    if not swift_driver(a) and a.get('program') not in ('litert_lm_advanced_main', 'litert_lm_replies.py', 'llama_server_replies.py'): return
+    if (a.get('way') or {}).get('runner') != 'next/run.py': return
     task = next((t for t in rows(lists, 'tasks') if t['id']==a['task']), {})
     if task.get('family') != 'native': return
     for p in a['passes']:
-        if why := read_lists.engines.native_error(p, task['prompt_tokens'], task['tokens']):
+        if why := read_lists.engines.native_error(p, task['prompt_tokens'], task['tokens'], a.get('program') == 'litert_lm_advanced_main'):
             p.update(counts=False, why=why, values={})
 
 

@@ -6,13 +6,13 @@ from pathlib import Path
 from statistics import median
 from tempfile import TemporaryDirectory
 
-import add, engines, fetch, places, read_lists, releases
+import add, engines, fetch, llama_bench, places, read_lists, releases
 from places import Here, hold, no_places, outside, put_program, ready, save_record, with_home
 from plan import plan
 from replies import problem, remark
 
 ROOT = Path(__file__).resolve().parents[1]
-KINDS = {"mac": "Mac", "linux": "Linux", "windows": "Windows", "android": "Android", "ios": "iPhone"}
+KINDS = read_lists.KINDS
 BY_HAND = {"own_build", "cooled"}       # facts that no program is told; only the one who measures knows them
 WAIT, DOWNLOAD = 5, 100         # minutes and GB, where the command says nothing
 CHANGED = "The file changed while it was measured."
@@ -94,7 +94,7 @@ def explain(entry, done, values):
         for key, value in dict(numbers, **fields, reply=reply).items():
             if value and values.get(key) == value:
                 sources[key] = line.decode("utf-8", "replace")
-    keys = [key for key in entry["reads"] if key not in ("first_token", "outside")]
+    keys = [key for key in entry["reads"] if key not in ("first_token", "outside", "prompt_split")]
     laid = ["prefill_tps", "ttft_ms", "decode_tps"] if "first_token" in entry["reads"] else []
     for key in dict.fromkeys(keys + laid):
         value = values.get(key)
@@ -113,6 +113,7 @@ def explain(entry, done, values):
                   "Is this number in seconds?")
 
 def reply_roles(entry, replies):
+    if entry.get("llama_bench") and replies == 1: return ("later",)
     first = "after start-up" if entry.get("warm_up") else "first"
     return (first, "later") if replies > 1 and "replies" in entry else (first,)
 
@@ -144,13 +145,28 @@ def read_pass(entry, done, part, texts, n, replies, notes, trial):
     values = {k: dict(v, how="estimate") if isinstance(v, dict) else dict(v=v, how="outside" if k in clock else "timed") for k, v in numbers.items()}
     return dict(fields, values=values, reply=text if "reply" in entry["reads"] else None)
 
-def measure(entry, cpu, done, tokens, notes, trial, changed=False, question="", answer=True, replies=1, chat=None, rests=0, prompt_tokens=None):
+def measure(entry, cpu, done, tokens, notes, trial, changed=False, question="", answer=True, replies=1, chat=None, rests=0, prompt_tokens=None, tests=None, threads=None):
     notes = list(notes)
-    proof = engines.ran_on(entry, cpu, done.out, done.err)
     broken = None
-    if proof is None:
+    texts = (question,) if chat is None else (question, chat)
+    spec = next(iter(entry.get("programs", {}).values()), {})
+    driver = releases.android_driver(spec)
+    start = driver.report_start(done.out, question) if driver else 0
+    out = done.out[start:]
+    if tests:
+        proof, parts = True, []
+        try:
+            parts = llama_bench.passes(entry, cpu, tests, prompt_tokens, tokens, replies, threads)
+        except ValueError as error:
+            proof, broken = False, str(error)
+        if trial and parts: print(parts)
+    else:
+        parts = engines.parts(entry, out, done.err, *texts, replies=replies)
+        log, errors = engines.messages(entry, out, done.err, parts, *texts)
+        proof = engines.ran_on(entry, cpu, log, errors)
+    if proof is None and "ios-arm64" not in entry.get("programs", {}):   # The app's runtime label was checked on every pass.
         notes.append(f"processor not proven: the entry of {entry.get('id', 'the engine')} has no proof for {cpu}")
-    if proof is False:
+    if proof is False and not broken:
         broken = f"Asked for {cpu}; the program does not say that it ran there."
     elif done.ended - done.started < rests:
         broken = f"it did not rest: told to rest {rests:g} seconds in all between its replies, it ended after {done.ended - done.started:.3g} seconds"
@@ -161,18 +177,27 @@ def measure(entry, cpu, done, tokens, notes, trial, changed=False, question="", 
     if changed:
         broken = CHANGED
 
-    texts = (question,) if chat is None else (question, chat)
-    parts = engines.parts(entry, done.out, done.err, *texts)
-    if replies == 1 and not parts:       # no marker when the program was given no count
-        parts = [(0, done.out, done.err)]
+    markers = 0 if driver and replies == 1 else replies
+    if entry.get("benchmark_info") and len(parts) != replies:
+        broken = broken or "Wrong number of benchmark iterations or turns."
+    elif "reply" in entry["reads"] and len(parts) > markers:
+        broken = broken or "The program printed extra reply markers."
+    elif not tests and replies == 1 and not parts:       # no marker when the program was given no count
+        parts = [(0, out, done.err)]
+    if driver:
+        parts = [(start + offset, data, err) for offset, data, err in parts]
+        broken = broken or driver.mismatch(parts, spec["build"])
     first, passes = reply_roles(entry, replies)[0], []
     for n in range(1, replies + 1):
-        if n <= len(parts):
+        if tests and parts:
+            one, why = parts[n-1], None
+            if done.peak_mb: one["values"]["memory_mb"] = dict(v=done.peak_mb, how="timed")
+        elif n <= len(parts) and not tests:
             one = read_pass(entry, done, parts[n - 1], texts, n, replies, notes, trial)
             count = one.get("reply_tokens")
             why = problem(one["reply"], count) if answer and one["reply"] is not None else None
             if prompt_tokens is not None:
-                why = engines.native_error(one, prompt_tokens, tokens)
+                why = engines.native_error(one, prompt_tokens, tokens, entry.get("benchmark_info"))
             if replies > 1 and count is None and not why:
                 why = "The program gave no reply token count."
         else:
@@ -186,14 +211,13 @@ def measure(entry, cpu, done, tokens, notes, trial, changed=False, question="", 
             one["why"] = broken or why
         passes.append(one)
 
-    if "context_tokens" in entry["reads"] and "replies" in entry:
+    length = prompt_tokens + tokens if tests and proof else None
+    for one in passes:
+        length = one.pop("context_tokens", length)
+    if not tests and "context_tokens" in entry["reads"] and "replies" in entry:
         # The program may say how much it reserved before the first question.
         context = {"reads": {"context_tokens": entry["reads"]["context_tokens"]}}
-        length = engines.reads(context, done.out, done.err)[1].get("context_tokens")
-    else:
-        length = passes[0].get("context_tokens")
-    for one in passes:
-        one.pop("context_tokens", None)
+        length = engines.reads(context, log, errors)[1].get("context_tokens", length)
     if not any(p["counts"] for p in passes):
         broken = passes[0]["why"]
     reply = passes[0]["reply"] if replies > 1 else passes[0].pop("reply") or None
@@ -215,14 +239,28 @@ def for_one(words, rid, *without):
             kept.append(word)
     return add.join(kept)
 
+def tellers(entry, platform, builds):
+    """Local programs each report their own version. Downloads share a release list."""
+    listed = []
+    for build in builds:
+        engine = engines.on(entry, platform, build)
+        if "releases" in entry and engines.COMES.intersection(engine["programs"][platform]):
+            listed.append(build)
+        else:
+            yield (build,), {k: v for k, v in engine.items() if k != "releases"}
+    if listed:
+        yield tuple(listed), entry
+
 def versions(entry, a, where, platform, builds):
     source = entry.get("releases")
     spec = entry.get("programs", {}).get(platform, {})
     code = "built_from" in spec
+    if platform == "ios-arm64" and a.dry_run:
+        return dict.fromkeys(a.release or ["newest"])
     named = not code or a.runtime or a.trial
     if not named and not fetched(entry, platform):
         raise SelectionError(f"To build this program, name --runtime {entry['id']}")
-    if code and (why := releases.cannot_build(spec)): raise SelectionError(why)
+    if code and not (platform == "ios-arm64" and a.plan_only) and (why := releases.cannot_build(spec)): raise SelectionError(why)
     if source and (code or not a.dry_run) and len(engines.packages(spec)) > 1:
         names = a.release or ["newest"]
         install = named and "newest" in names and not (a.plan_only or a.dry_run) and bool(a.download)
@@ -408,7 +446,7 @@ def elsewhere(task):
 def unread(engine, task, numbers, replies):
     """Include the estimates and outside clocks that can count on every wanted pass."""
     reads = engine["reads"]
-    possible = {k for k in reads if not k.endswith("_tokens")} - {"reply", "first_token", "outside"} | {"memory_mb", "memory_steady_mb"}
+    possible = {k for k in reads if not k.endswith("_tokens")} - {"reply", "first_token", "outside", "prompt_split"} | {"memory_mb", "memory_steady_mb"}
     if "first_token" in reads:
         if {"prompt_tokens", "reply_tokens", "prefill_tps", "decode_tps"} <= reads.keys(): possible.add("ttft_ms")
         else: possible.difference_update(("prefill_tps", "decode_tps"))
@@ -502,7 +540,7 @@ def ready_plan(a, facts, platform, book):
             told(plan.append(a.again, dict(what="closed", at=now(), how="abandoned")))
         for q in (row["asked"] for row in doc["rows"]):
             # A file that could not be had was asked for by its name. Now it lies here, and the records tell its content.
-            q["file_mark"] = fetch.content_of(dict(doc["lines"]["files"][q["file"]], mark=q["file_mark"]))
+            q["file_mark"] = fetch.content_of(fetch.planned(doc["lines"]["files"][q["file"]], q["file_mark"]))
         # What an older sitting has says nothing about this request.
         pause = rest(platform, doc.get("rest", a.rest))
         folders = [folder for folder, one in sets_since(into, datetime.fromisoformat(doc["made"]))
@@ -581,13 +619,33 @@ def by_matrix(platform, entry, file, task, cpu):
     return (f"measured by ./bench matrix {platform.split('-')[0]} {entry['id']} {model} "
             f"{task}{' backend=' + word if word else ''} file={Path(file['from']).name}")
 
-def make_plan(a, facts, platform, book):
+def native_text(count):
+    # The engine tokenizes and cuts the shortest catalog text that covers this length.
+    sizes = [1024, 2048, 3072, 4096, 7168, 8192, 15360, 16384, 31744, 32768]
+    size = next((n for n in sizes if n >= count), sizes[-1])
+    text = (ROOT / f"prompts/text/long-context-{size}-gen256.txt").read_bytes().decode("utf-8")
+    return "\n".join([text] * math.ceil(2 * count / len(text.split())))
+
+
+def preview(**choices):
+    """Plan a selection from the lists without fetching or measuring."""
+    a = argparse.Namespace(dry_run=True, model=[], file=[], runtime=[], processor=[], fact=[], task=[], release=[],
+                           trial=None, machine=None, replies=None, launches=None, all_files=False, name=[], into=Path("mine/results"),
+                           wait=None, limit=None, rest=None, words=[], omitted=False)
+    vars(a).update(choices)
+    return a
+
+
+def machine_of(book, name):
+    name = read_lists.machine_id(book, name)
+    return book.get("machines", {}).get(name, dict(id=name))
+
+
+def make_plan(a, facts, platform, book, releases_here=None, machine=None):
     if a.wait is None: a.wait = WAIT
     entries = selection(a, book, platform)
-    machines, name = book.get("machines", {}), a.machine or facts.get("machine", platform)
-    if name not in machines:
-        name = next((k for k, m in machines.items() if name in m.get("also", [])), name)
-    machine = machines.get(name, dict(id=name))
+    machine = machine or machine_of(book, a.machine or facts.get("machine", platform))
+    name = machine["id"]
     lines = dict(machine=machine, facts=book.get("facts", {}), runtimes={}, files={}, tasks={})
     phone = platform.startswith(("android-", "ios-"))
     # On Linux a launch for the CPU is tied to these. An engine that counts by itself would see the whole computer.
@@ -622,7 +680,6 @@ def make_plan(a, facts, platform, book):
         if (task.get("family") == "native" and any(e.get("native") and platform in e["programs"] for e in entries)
                 and task.get("prompt_tokens") and (a.task or not a.trial)):
             tasks[key] = dict(task, text="", answer=False)
-            marks[key] = "sha256:" + sha256(b"").hexdigest()
         elif why := elsewhere(task):
             omitted.append(f"{where}: {key} is not measured here, {why}. {tip}")
         elif type(task.setdefault("tokens", 128)) is not int or task["tokens"] < 1:
@@ -649,6 +706,8 @@ def make_plan(a, facts, platform, book):
             f = book["files"][a.file[0]]
             raise SelectionError(f"{f['id']} belongs to {f['model']}, not {' or '.join(a.model)}. Remove --model")
         raise SelectionError(f"No files for {' or '.join(a.model) or 'any model'}. Try python3 next/add.py file PATH --model {a.model[0] if a.model else 'ID'}")
+    system = platform.split("-")[0]
+    limit = add.file_limits().get(system) if phone else None
     known = {(f["model"], f["kind"]) for f in choices if f.get("facts", {}).get("bits")}
     skipped, unused, other_kind, untold = [], {}, {}, {}
     requested = {k: v for k, v in given.items() if k != "build"}
@@ -656,7 +715,10 @@ def make_plan(a, facts, platform, book):
         rid = entry["id"]
         files = [f for f in choices if f["kind"] in entry["kinds"]]
         if not files:
-            other_kind[rid] = f"{rid} reads {', '.join(entry['kinds'])}, and {choices[0]['id']} is {choices[0]['kind']}. Try another --file"
+            if a.model and not a.file:
+                other_kind[rid] = f"{rid}: no file for {' or '.join(a.model)} in {', '.join(entry['kinds'])} format. Try another --model"
+            else:
+                other_kind[rid] = f"{rid} reads {', '.join(entry['kinds'])}, and {choices[0]['id']} is {choices[0]['kind']}. Try another --file"
             continue
         if "programs" in entry and platform not in entry["programs"]:
             skipped.append(f"{rid}: no program for {platform}, only for {', '.join(entry['programs'])}. Try another --runtime")
@@ -730,10 +792,13 @@ def make_plan(a, facts, platform, book):
             if not ways:
                 continue
         def proposal(engine, f, cpu, build, task, tag):
-            if task.get("family") == "native":
-                if not engine.get("native"): return
-                engine = dict(engine, run=engine["native"], settings={})
+            native = task.get("family") == "native" and isinstance(engine.get("native"), dict)
             defaults, count = engines.defaults(engine, machine, cpu, build, f["model"], tag), facts.get("cores", 1)
+            if engine.get("llama_bench"):
+                defaults.pop("rest", None)
+                if "context" in requested: raise SelectionError("llama-bench sets its own context. Remove --fact context.")
+            if native and "ynnpack" in requested and cpu != "cpu":
+                return
             if cpu == "cpu" and linux:
                 own = engines.words_of(given.get("before", defaults.get("before", shlex.join(machine.get("before") or []))))
                 if fewer := places.ties(own) and places.left_by(own) or tied:
@@ -753,8 +818,11 @@ def make_plan(a, facts, platform, book):
                 return
             # For an uncounted question, allow one token per two letters plus room for the form.
             need = task["tokens"] + (task.get("prompt_tokens") or len(task["text"]) // 2 + 64)
+            if native: need = max(2048, need)
             try:
                 cond, settings, chat = conditions(book, engine, machine, f, given_here, need, count, cpu, replies, defaults, tag, lacking)
+                if task.get("family") == "native" and cond.get("prompt") == "text" and settings.get("prompt") != "text":
+                    raise SelectionError(f"{rid} cannot use text for this task.")
             except SelectionError as error:
                 skipped.append(str(error))
                 a.omitted = a.omitted or tag is not ...
@@ -769,9 +837,19 @@ def make_plan(a, facts, platform, book):
         for f, (cpu, build), task in itertools.product(files, ways, tasks.values()):
             if f["id"] not in first.get(cpu, [f["id"]]):
                 continue
+            if hasattr(a, "when") and not engines.matches(a.when, dict(bits=f.get("facts", {}).get("bits"), build=build)):
+                continue
             engine = engines.on(entry, platform, build)
+            if task.get("family") == "native" and not engine.get("native"): continue
+            engine = engines.for_task(engine, task)
             if why := unread(engine, task["id"], task.get("numbers") or ["decode_tps"], replies if "replies" in engine else 1):
                 skipped.append(f"{book.where('runtimes', rid)}: {why}")
+                continue
+            if limit and (f.get("bytes") or 0) > limit:
+                why = f"{KINDS[system]} skips files larger than {limit} bytes."
+                if why not in skipped:
+                    skipped.append(why)
+                    if hasattr(a, "notice"): a.notice(why)
                 continue
             if proposal(engine, f, cpu, build, task, ...):
                 candidates.append((f, cpu, build, task))
@@ -782,18 +860,13 @@ def make_plan(a, facts, platform, book):
             candidates = [(smallest, *c[1:]) for c in candidates if c[0]["id"] == smallest["id"]]
         lines["runtimes"][rid] = entry
         builds = {build: {} for _, _, build, *_ in candidates}
-        # Outside dry runs, query each local build that has a version command, even alongside downloadable builds.
-        # The downloadable builds share a release list.
-        tellers = {}
-        for build in builds:
-            engine = engines.on(entry, platform, build)
-            if "releases" not in entry or not engines.COMES.intersection(engine["programs"][platform]):
-                tellers[build,] = {k: v for k, v in engine.items() if k != "releases"}
-        if listed := tuple(build for build in builds if (build,) not in tellers): tellers[listed] = entry
         tags, days[rid] = {}, {}
-        for some, teller in tellers.items():
+        for some, teller in tellers(entry, platform, builds):
             try:
-                found = versions(teller, a, book.where("runtimes", rid), platform, set(some))
+                if releases_here is None:
+                    found = versions(teller, a, book.where("runtimes", rid), platform, set(some))
+                else:
+                    found = releases_here.get((rid, some[0]), releases_here[rid])
             except (ValueError, OSError) as error:
                 here = ", ".join(fetched(teller, platform))
                 skipped.append(f"{rid}: {error}. " + (f"Here without the network, named with --release: {here}. " if here else "")
@@ -810,7 +883,7 @@ def make_plan(a, facts, platform, book):
                 # A program of one's own may have no release: its content tells it apart.
                 extra["program_mark"] = releases.mark(path, path.parent, True)
         for (f, cpu, build, task), tag in ((one, tag) for one in candidates for tag in tags.get(one[2], ())):
-            engine = engines.on(entry, platform, build)
+            engine = engines.for_task(engines.on(entry, platform, build), task)
             if not (pair := proposal(engine, f, cpu, build, task, tag)):
                 continue
             cond, settings = pair
@@ -821,15 +894,26 @@ def make_plan(a, facts, platform, book):
                 contents[f["id"]] = f.get("mark") if a.dry_run else fetch.content_of(f)
             if build is not None:       # which of a release's programs: the plan, the fetching and --again go by it
                 settings["build"] = build
+            mark = marks.get(task["id"])
+            if task.get("family") == "native":
+                # Rows of one task may ask for text or for the engine's own tokens.
+                if settings.get("prompt") == "text" and not task["text"]:
+                    task["text"] = native_text(task["prompt_tokens"])
+                text = task["text"] if settings.get("prompt") == "text" else ""
+                mark = "sha256:" + sha256(text.encode()).hexdigest()
             asked = dict(runtime=rid, release=tag, file=f["id"], file_mark=contents[f["id"]], model=f["model"],
-                         task=task["id"], prompt_mark=marks[task["id"]], tokens=task["tokens"],
+                         task=task["id"], prompt_mark=mark, tokens=task["tokens"],
                          processor=cpu, conditions=cond.copy(), settings=settings, **builds[build])
             # A first reply runs in turn with the first of a longer launch.
             key = json.dumps([f["model"], task["id"], cpu, read_lists.column_of(book, cond, rid, name).id])
-            if replies > 1 and "replies" in engine:
-                asked["replies"] = replies
+            count = replies
+            if (task.get("family") == "native" and isinstance(engine["native"], dict)
+                    and not (a.trial or a.replies or "replies" in machine or phone)):
+                count = 5 if engine.get("llama_bench") and cpu == "gpu" else 4
+            if count > 1 and "replies" in engine:
+                asked["replies"] = count
             else:
-                asked["conditions"]["reply"] = reply_roles(engine, replies)[0]
+                asked["conditions"]["reply"] = reply_roles(engine, count)[0]
             rows.append(dict(id=f"r{len(rows)+1}", asked=asked, group=groups.setdefault(key, f"g{len(groups)+1}"),
                              wants=dict(numbers=task.get("numbers") or ["decode_tps"], answer=task.get("answer", True) and "reply" in engine.get("reads", {"reply": 0})), launches=[]))
     if not rows:
@@ -861,6 +945,8 @@ def make_plan(a, facts, platform, book):
         if kind == "file" and a.model and of_it[0]["model"] not in a.model:
             return f"{key} is not measured: it belongs to {of_it[0]['model']}."
         read = any(f["kind"] in entry["kinds"] for entry in entries for f in of_it)
+        if kind == "model" and not read:
+            return f"{key} is not measured: no engine here reads it, no file in a supported format."
         return f"{key} is not measured: " + ("no combination matches the other options." if read else "no engine here reads it.")
     for tag in dict.fromkeys(a.release):
         if tag != "newest" and not any(releases.same(tag, row["asked"]["release"] or "") for row in rows):
@@ -934,10 +1020,15 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready):
     spec = entry["programs"][platform]
     native = task.get("family") == "native"
     if native:
-        reads = {k:v for k,v in entry["reads"].items() if k != "reply"}
-        entry = dict(entry, run=entry["native"], reads=reads, settings={})
+        if q["settings"].get("prompt") != "text":
+            task = dict(task, text="")
+        elif not task["text"]:
+            raise ValueError("This plan has no prompt text. Make a new plan")
+    entry = engines.for_task(entry, task)
+    bench = entry.get("llama_bench")
     own = not engines.COMES.intersection(spec)
     path = Path(spec["program"].replace("{release}", tag or "")).expanduser().absolute()
+    if bench and not own: path = path.with_name(bench["program"])
     folder, program = path.parent, path
     tokens = min(int(task.get("tokens", 128)), 16 if a.trial else math.inf)
     replies = q.get("replies", 1)
@@ -959,7 +1050,8 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready):
                 raise SelectionError(f"To build this program, name --runtime {rid}")
             folder = releases.fetch(entry, tag, platform)
             path = releases.program_of(entry, folder, platform)
-        program_mark = None if a.trial else releases.mark(path, folder, own)
+            if bench: path = path.with_name(bench["program"])
+        program_mark = None if a.trial and platform != "ios-arm64" else releases.mark(path, folder, own)
         if q.get("program_mark") and program_mark not in (None, q["program_mark"]):
             raise ValueError(f"{path} is not the program that this plan was made for. Make a new plan, without --plan and --again")
         local, info, draft, stamps = inputs
@@ -969,14 +1061,22 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready):
         if "chat_file" in questions:
             questions["chat_file"].write_bytes(chat.encode("utf-8"))
         prompt_mark = None if a.trial else fetch.mark_of(prompt_file)
-        paths = {k: place.put(p) for k, p in dict(local, **questions).items()}
-        folder, program = put_program(place, folder, path, a.on, own)
-        if a.on:
+        if platform == "ios-arm64":
+            paths = place.stage(path, local, prompt_file, program_mark)
+            program = path.name
+        else:
+            paths = {k: place.put(p) for k, p in dict(local, **questions).items()}
+            folder, program = put_program(place, folder, path, a.on, own)
+        if a.on and platform != "ios-arm64":
             paths.update({k: place.apart(paths[k], program) for k in local})
             if "{programs}" in str(entry):
                 paths["programs"] = place.put(engines.HERE / "programs")
     values = dict(paths, program=program, platform=platform, release=tag or "", tokens=tokens, replies=replies,
                   threads=q["settings"].get("threads", 1), prompt=task["text"], prompt_tokens=task.get("prompt_tokens"))
+    if "{cache}" in entry["run"]:
+        key = sha256(str((tag, q["file_mark"], settings.get("prompt"))).encode()).hexdigest()
+        values["cache"] = prompt_file.parent / key if cpu == "cpu" else ":nocache"
+        if not a.dry_run and cpu == "cpu": values["cache"].mkdir(exist_ok=True)
     if chat is not None:
         values["chat"] = chat
     first = engines.words_of(q["settings"]["before"]) if "before" in q["settings"] else lines["machine"].get("before") or []
@@ -984,41 +1084,81 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready):
     place.ahead = len(first) + next((n for n, word in enumerate(engines.arguments_for(entry, cpu)) if "{program}" in word or "{python}" in word), 0)
     command, env = engines.command(entry, folder, values, settings, cpu)
     command = first + command
+    if bench:
+        command, decode = llama_bench.commands(command, task["prompt_tokens"], tokens, replies, a.on)
     if a.dry_run or a.trial:
         print(json.dumps(command, ensure_ascii=False), flush=True)
+        if bench: print(json.dumps(decode, ensure_ascii=False), flush=True)
     if a.dry_run:
         return
     pauses = (replies - 1) * float(q["settings"].get("rest") or 0)
     limit = (doc["limit"] or 60 + info["bytes"] / 5e7 + replies * (2 * tokens + len(task["text"]) / 20)) + pauses
     before, notes = wait_for(place, a)
-    if engines.prepares(entry, cpu) and not a.trial:
+    def pair():
+        runs = [place.start(command, env, str(folder), limit)]
+        if not runs[0].exit and not runs[0].killed:
+            a.pause = doc["rest"]
+            _, extra = wait_for(place, a)
+            notes.extend(extra)
+            runs.append(place.start(decode, env, str(folder), limit))
+        return runs
+
+    weights = None
+    if bench and cpu == "gpu" and platform.startswith("windows-") and not a.trial:
+        def prepare_driver():
+            runs = pair()
+            if not runs[-1].exit and not runs[-1].killed:
+                llama_bench.passes(entry, cpu, runs, task["prompt_tokens"], tokens, replies, settings.get("threads"))
+            return runs[-1]
+        if get_ready(limit * 2, entry, prepare_driver):
+            before, notes = wait_for(place, a)
+        notes.append("The first pair of tests builds the driver cache and does not count.")
+    elif (engines.prepares(entry, cpu) or "cache" in values and cpu == "cpu") and not a.trial:
         once, around = engines.command(entry, folder, dict(values, tokens=1, replies=1), settings, cpu)
         if get_ready(limit - pauses, entry, lambda: place.start(first + once, around, str(folder), limit - pauses)):
             before, notes = wait_for(place, a)
-        notes.append("Before the first of these launches the program was started once with this file, for one token and without a clock. "
-                     "What it keeps on the disk was there.")
+        if rid == "litert-lm" and "cache" in values and cpu == "cpu" and platform.startswith("windows-"):
+            from scripts import cpu_weights
+            weights = cpu_weights.Launch(values["cache"])
+        notes.append("Before the first of these launches the program was started once with this file, for one token and without a clock.")
     start = now()
     begin(limit, pauses)
+    tests = None
     with sign_of_life():
-        done = place.start(command, env, str(folder), limit)
+        if bench:
+            tests = pair()
+            done = tests[0]
+            if len(tests) == 2:
+                done = llama_bench.together(*tests)
+                command = [*command, "&&", *decode]
+        else:
+            done = place.start(command, env, str(folder), limit)
     after = place.state()
-    if (said := read_lists.told_about_thinking(line, rid, entry.get("runtime"))) is not None and "thinking" not in q["conditions"]:
+    if not native and (said := read_lists.told_about_thinking(line, rid, entry.get("runtime"))) is not None and "thinking" not in q["conditions"]:
         notes.append(f'The list of models says "thinking": {json.dumps(said)}, and this program has no words for it.')
     if own and tag and "version" not in entry:
         notes.append(f"The release {tag} was given by hand. The entry of {rid} has no version to ask the program for.")
     record = measure(entry, cpu, done, tokens, notes, a.trial, changed=not fetch.same(stamps),
                      question=task["text"], chat=chat, answer=task.get("answer", True), replies=replies, rests=pauses,
-                     prompt_tokens=task["prompt_tokens"] if native else None)
+                     prompt_tokens=task["prompt_tokens"] if native else None, tests=tests, threads=settings.get("threads"))
     fixed = {k: v for k, v in {**entry.get("fixed", {}), **q["settings"]}.items() if k not in q["conditions"]}
+    failure = None
+    if weights and weights.state((done.out + b"\n" + done.err).decode(errors="replace")) != "loaded":
+        failure = "The program did not load an unchanged CPU weight cache."
+    if entry.get("benchmark_info") and "ynnpack" in settings:
+        took = re.search(rb"(?m)^(?:VERBOSE: |INFO: )?Replacing [1-9]\d*(?: out of [1-9]\d*)? node\(s\) with delegate "
+                         rb"\(YNNPackDelegate\) node, yielding [1-9]\d* partitions? for subgraph \d+\b", done.out + b"\n" + done.err)
+        fixed["ynnpack"] = "on" if took else "off"
+        if (settings["ynnpack"] == "1") != bool(took):
+            failure = "The CPU kernels did not match the YNNPACK setting."
+    if failure:
+        record["broken"] = record["broken"] or failure
+        for p in record["passes"]: p.update(counts=False, why=record["broken"])
     if q["conditions"]["draft"]:
         draft = dict(draft or {}, mode="on", **({"most": fixed.pop("draft_most")} if "draft_most" in fixed else {}))
     # How it was measured, in words that stay the same from release to release.
     told_length = asked_context(entry, settings)
-    name = path.name
-    for word in entry["run"]:
-        if word.startswith("{programs}/"):
-            name = Path(word).name
-            break
+    name = "llama-bench" if bench else engines.program_name(entry, path)
     packages = engines.packages(spec)
     counted = engines.counted_by(entry, spec) or name
     way = {"runner": "next/run.py", "program": name, "release file": "a path" if own else " + ".join(releases.names_of(spec, "{release}")) if "archive" in spec else "a package",
@@ -1037,20 +1177,25 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready):
     if done.clock_limit is not None:
         before["clock_limit"], lowest = done.clock_limit        # of the cores that the program could use. The wait looks at every group
         beside["during"] = {"clock_limit": lowest}
+    versions = tag or ""
+    if releases.android_driver(spec): versions += " " + spec["build"]
     record.update(start=start, state=dict(before=before, after=after, **beside), command=command,
                   model=q["model"], task=q["task"], prompt=task.get("version") or "original", prompt_mark=prompt_mark,
                   runtime=entry.get("runtime", rid), program=counted, program_mark=program_mark, builds=[program_mark], program_from="path" if own else "release",
-                  release=tag, order=list(map(int, re.findall(r"\d+", tag or ""))) or None,
+                  release=tag, order=list(map(int, re.findall(r"\d+", versions))) or None,
                   release_day=datetime.fromtimestamp(path.stat().st_mtime).date().isoformat() if own else doc["days"][rid].get(tag),
                   file=info, draft=draft if q["conditions"]["draft"] else None,
                   conditions=q["conditions"], settings=fixed, way=way,
                   asked_context=told_length, context=record["context"] or told_length)     # a program may reserve more than it is asked for
     if "built_from" in spec:
-        record["packages"], record["commits"] = releases.swift_installation(spec, folder)
-        record["MACOSX_DEPLOYMENT_TARGET"] = releases.macos_target(path)
+        if len(packages) > 1:
+            record["packages"], record["commits"] = releases.swift_installation(spec, folder)
+        if platform != "ios-arm64":
+            record["MACOSX_DEPLOYMENT_TARGET"] = releases.macos_target(path)
         repeat = ["python3", "next/run.py", "--runtime", rid, "--release", tag, "--file", q["file"],
                   "--task", q["task"], "--processor", cpu, "--replies", str(replies)]
         facts = [f"{k}={str(v).lower() if isinstance(v,bool) else v}" for k,v in q["settings"].items() if v is not None]
+        if platform == "ios-arm64": repeat += ["--on", "IPHONE"]
         if facts: repeat += ["--fact", *facts]
         record["repeat"] = repeat
     elif len(packages) > 1:
@@ -1082,7 +1227,7 @@ def again_line(book, row):
     row: the kind of its machine, its processor, model, task and conditions."""
     said = {k: v for k, v in row["conditions"].items() if (k, v) != ("context", "usual")}
     role = said.pop("reply", "later")
-    if row["kind"] == "iPhone" or elsewhere(book.get("tasks", {}).get(row["task"], {})):
+    if elsewhere(book.get("tasks", {}).get(row["task"], {})):
         return None
     asked = [engines.on(e, platform, build) for e in book.get("runtimes", {}).values() if e.get("run")
              for platform in e.get("programs", {}) if KINDS.get(platform.split("-")[0]) == row["kind"]
@@ -1097,7 +1242,7 @@ def again_line(book, row):
     if not able or None in said.values():
         return None
     facts = [f"{k}={str(said[k]).lower() if isinstance(said[k], bool) else said[k]}" for k in dict.fromkeys([*book.get("facts", {}), *sorted(said)]) if k in said]
-    args = ["--on", "SERIAL"] if row["kind"] == "Android" else []
+    args = ["--on", "SERIAL"] if row["kind"] == "Android" else ["--on", "IPHONE"] if row["kind"] == "iPhone" else []
     if len(able) < len({e["id"] for e in asked}):
         args.extend(["--runtime", *able])
     if role == "later" and book.get("machines", {}).get(row.get("machine"), {}).get("replies") == 1:
@@ -1183,7 +1328,7 @@ def execute(a, place, installed=None):
                 program = costs(releases.needed(entry, q["release"], place.platform), sizes, a.download)
                 if key not in files:
                     where = f"{lines['files_at'][key]}: {key}"
-                    file = dict(lines["files"][key], mark=q["file_mark"])
+                    file = fetch.planned(lines["files"][key], q["file_mark"])
                     missing.update(costs(fetch.needed(file, details), sizes, a.download))
                     files[key] = file
                 missing.update(program)
@@ -1225,6 +1370,9 @@ def execute(a, place, installed=None):
 
     def event(what, **fields):
         if persistent:
+            if place.platform == "ios-arm64" and fields.get("code") == "unavailable":
+                # Signing and device errors can name people. Only the terminal gets the details.
+                fields["why"] = "Could not start the iPhone run. See the message on the Mac."
             told(plan.append(folder, dict(what=what, at=now(), **no_places(fields, paths))))
 
     pause = doc["rest"] = rest(place.platform, doc.get("rest", a.rest))
@@ -1253,7 +1401,7 @@ def execute(a, place, installed=None):
                     say(prefix + "started, at most " + until(limit) + (f", including {pauses:g} seconds of rest between replies" if pauses else ""))
                 def get_ready(limit, entry, start):
                     """Once in a set for each file, program and way to run it. It is no launch: nothing of it is a number."""
-                    what = q["file"], q["runtime"], q["release"], q["processor"], json.dumps(q["settings"], sort_keys=True)
+                    what = q["file"], q["runtime"], q["release"], q["processor"], tuple(entry["run"]), json.dumps(q["settings"], sort_keys=True)
                     if new := what not in ready:
                         say(prefix + "gets ready once, at most " + until(limit))
                         began = now()
@@ -1287,7 +1435,7 @@ def execute(a, place, installed=None):
                 a.pause, state = pause, record["state"]
                 busy += any(state[k].get("others") for k in ("before", "after"))
                 places.forget(place, a.waited, state["after"])
-                if steady := next((p["values"]["memory_steady_mb"] for p in reversed(record["passes"]) if "memory_steady_mb" in p["values"]), None):
+                if done.samples and (steady := next((p["values"]["memory_steady_mb"] for p in reversed(record["passes"]) if "memory_steady_mb" in p["values"]), None)):
                     for one in record["passes"]: one["values"]["memory_steady_mb"] = steady
                 if done.cores: record["settings"]["cores"] = done.cores
                 if done.note: record["notes"].append(done.note)
@@ -1316,11 +1464,14 @@ def execute(a, place, installed=None):
                 event("ended", launch=key, exit=done.exit, how="broken" if record["broken"] else "ok", records=[path.name])
                 finished += 1
         how = "done"
+    except RuntimeError as error:
+        if not getattr(error, "retry", True): retry = ""
+        raise
     finally:
         fetch.allowance.reset(token)
         event("closed", how=how)
         if persistent and how == "stopped":
-            say(f"Stopped. {finished} of {len(todo)} launches are in {folder}. {retry}")
+            say(f"Stopped. {finished} of {len(todo)} launches are in {folder}. {retry}".rstrip())
     if not persistent:
         return code
     for column in {c.id: c for some in columns.values() for c in some if not c.listed}.values():
@@ -1383,13 +1534,14 @@ def main(argv=None):
         if a.into and not (a.again or a.dry_run) and a.into.exists() and not a.into.is_dir():
             raise SelectionError(f"--into {a.into} needs a folder. Check the path.")
         a.into = a.into or Path("mine/results")
-        if a.on and a.dry_run:
-            place.platform = "android-arm64"
+        if a.on:
+            import iphone
+            if a.dry_run:
+                place.platform = iphone.PLATFORM if iphone.looks_like_iphone(a.on) else "android-arm64"
         with releases.one_run(), hold(None if a.dry_run or a.plan_only else a.on or "here"):
             try:
                 if a.on and not a.dry_run:
-                    from phone import Phone
-                    place = Phone(a.on)
+                    place = iphone.phone(a.on, a.plan_only)
                 return execute(a, place)
             finally:
                 place.release()

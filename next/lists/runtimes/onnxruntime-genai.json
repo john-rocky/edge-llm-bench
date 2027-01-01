@@ -1,0 +1,74 @@
+{
+  "id": "onnxruntime-genai",
+  "label": "ONNX Runtime",
+  "also": {
+    "onnxruntime-genai-cpu": "cpu",
+    "onnxruntime-genai-webgpu": "gpu"
+  },
+  "counted_apart": ["onnxruntime-genai", "onnxruntime-genai-ep-webgpu", "onnxruntime-genai-cuda", "onnxruntime-genai-directml"],
+  "kinds": ["onnx"],
+  "releases": "pypi:onnxruntime-genai",
+  "programs": {
+    "linux-x64": {"python": ["onnxruntime-genai", "onnxruntime"], "program": "python"},
+    "linux-arm64": {"python": ["onnxruntime-genai", "onnxruntime"], "program": "python"},
+    "windows-x64": {"python": ["onnxruntime-genai", "onnxruntime"], "program": "python"},
+    "windows-arm64": {"python": ["onnxruntime-genai", "onnxruntime"], "program": "python"},
+    "mac-arm64": {"python": ["onnxruntime-genai", "onnxruntime"], "program": "python"},
+    "android-arm64": {
+      "releases": {"from": "github:microsoft/onnxruntime-genai", "names": "v([0-9.]+)"},
+      "build": "ort1.32.0",
+      "archive": "onnxruntime-genai-android-{release}.aar",
+      "program": "ortgenai_run",
+      "environment": {
+        "LD_LIBRARY_PATH": "{folder}",
+        "ORT_LIB_PATH": "{folder}/libonnxruntime.so",
+        "ORT_DISABLE_TELEMETRY": "1"
+      },
+      "processors": {"cpu": []},
+      "run": ["{program}", "-i", "{file}", "--prompt_file", "{prompt_file}", "-g", "{tokens}"],
+      "settings": {"context": ["-ml", "{value}"], "threads": ["--threads", "{value}"]},
+      "replies": {
+        "add": ["--passes", "{value}"],
+        "each": "^ORTGENAI_PASS pass=[0-9]+ ",
+        "anew": "ortgenai_run creates and destroys a generator and its KV cache for each pass."
+      },
+      "reads": {
+        "reply": "\\[OUTPUT BEGIN\\](.*)\\[OUTPUT END\\]",
+        "prompt_tokens": "^ORTGENAI prompt_tokens=(\\d+)",
+        "reply_tokens": "^ORTGENAI .* gen_tokens=(\\d+)",
+        "context_tokens": "^ORTGENAI .* max_length=(\\d+)",
+        "prefill_tps": {"per_ms": "^ORTGENAI .* ttft_ms=([0-9.]+)"},
+        "decode_tps": "^ORTGENAI .* decode_tps=([0-9.]+)",
+        "ttft_ms": {"sum": ["^ORTGENAI .* generator_ms=([0-9.]+)", "^ORTGENAI .* ttft_ms=([0-9.]+)"]},
+        "total_ms": {"sum": ["^ORTGENAI .* generator_ms=([0-9.]+)", "^ORTGENAI .* ttft_ms=([0-9.]+)", "^ORTGENAI .* decode_ms_total=([0-9.]+)"]},
+        "memory_mb": {"find": "^ORTGENAI .* peak_rss_kb=(\\d+)", "times": 0.0009765625}
+      }
+    }
+  },
+  "run": ["{program}", "{programs}/ortgenai_replies.py", "{file}", "--prompt-file", "{prompt_file}", "--tokens", "{tokens}"],
+  "processors": {
+    "cpu": {
+      "add": ["--provider", "cpu"],
+      "proof": "^\\[harness\\] model\\.device_type = CPU\\r?$",
+      "environment": {"ORT_DISABLE_TELEMETRY": "1"}
+    }
+  },
+  "settings": {"context": ["--context", "{value}"]},
+  "fixed": {"sampler": "greedy"},
+  "replies": {
+    "add": ["--replies", "{value}"],
+    "each": "^<<< reply \\d+ >>>$",
+    "anew": "Each question starts a new GenAI Generator with an empty KV cache."
+  },
+  "reads": {
+    "reply": "\\A(.*)\\n\\{\"prompt_tokens\": ",
+    "prompt_tokens": {"json": "prompt_tokens"},
+    "reply_tokens": {"json": "reply_tokens"},
+    "context_tokens": {"json": "context_tokens"},
+    "prefill_tps": {"json": "prefill_tps"},
+    "decode_tps": {"json": "decode_tps"},
+    "ttft_ms": {"json": "ttft_ms"},
+    "total_ms": {"json": "total_ms"},
+    "outside": {"json": "outside"}
+  }
+}

@@ -44,10 +44,30 @@ def turns(conversation):
         lib.litert_lm_benchmark_info_delete(info)
 
 
+def benchmark(a, backend, draft, question):
+    prompt = {"prompt": question} if question else {}
+    with litert_lm.Benchmark(a.file, backend=backend, max_num_tokens=a.context, cache_dir=a.cache_dir,
+                             prefill_tokens=a.prompt_tokens, decode_tokens=a.tokens, **draft, **prompt) as engine:
+        engine._get_or_create_engine()       # Entering a Benchmark leaves the model unloaded.
+        opened = time.perf_counter()
+        for n in range(1, a.replies + 1):
+            say(f"<<< reply {n} >>>\n")
+            asked = time.perf_counter()
+            info = engine.run()
+            elapsed = time.perf_counter() - asked
+            since = getattr(info, "init_to_first_token_time_in_second", None)
+            first = opened - info.init_time_in_second + since - asked if since and info.init_time_in_second else None
+            say(json.dumps(dict(prompt_tokens=info.last_prefill_token_count, reply_tokens=info.last_decode_token_count,
+                                prefill_tps=info.last_prefill_tokens_per_second, decode_tps=info.last_decode_tokens_per_second,
+                                first_s=first, ended_s=elapsed, outside=dict(end_ms=1000 * elapsed))) + "\n")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, allow_abbrev=False)
     parser.add_argument("file")
-    parser.add_argument("--prompt-file", required=True)
+    parser.add_argument("--prompt-file")
+    parser.add_argument("--prompt-tokens", type=int)
+    parser.add_argument("--cache-dir")
     parser.add_argument("--tokens", type=int, default=128)
     parser.add_argument("--replies", type=int, default=1)
     parser.add_argument("--backend", choices=("cpu", "gpu"), default="cpu")
@@ -56,14 +76,20 @@ def main():
     parser.add_argument("--draft", choices=("on", "off"), default="off", help="the draft model inside the file")
     parser.add_argument("--thinking", choices=("true", "false"))
     a = parser.parse_args()
-    with open(a.prompt_file, encoding="utf-8", newline="") as file:
-        question = file.read()
+    question = None
+    if a.prompt_file:
+        with open(a.prompt_file, encoding="utf-8", newline="") as file:
+            question = file.read()
+    elif not a.prompt_tokens:
+        parser.error("Give --prompt-file or --prompt-tokens")
     litert_lm.set_min_log_severity(litert_lm.LogSeverity.VERBOSE)       # says on which processor each part of the model runs
     backend = litert_lm.Backend.GPU() if a.backend == "gpu" else litert_lm.Backend.CPU(thread_count=a.threads)
     if hasattr(litert_lm, "SpeculativeDecodingConfig"):
         draft = {"speculative_decoding_config": litert_lm.SpeculativeDecodingConfig(mode=getattr(litert_lm.SpeculativeDecodingMode, a.draft.upper()))}
     else:       # until 0.18
         draft = {"enable_speculative_decoding": a.draft == "on"}
+    if a.prompt_tokens:
+        return benchmark(a, backend, draft, question)
     engine = litert_lm.Engine(a.file, backend=backend, max_num_tokens=a.context, cache_dir=":nocache", enable_benchmark=True, **draft)
     loaded = time.perf_counter()
     thinking = None if a.thinking is None else litert_lm.ThinkingConfig(enable_thinking=a.thinking == "true")

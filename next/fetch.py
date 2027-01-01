@@ -75,20 +75,34 @@ def _sum(path, known=None, info=None, expected=None):
 def _files(path):
     return [p for p in path.rglob('*') if p.is_file()] if path.is_dir() else [path]
 
+def folder_members(names):
+    """Relative names for the weight byte count and the additional files in the digest."""
+    weights = sorted(n for n in names if '/' not in n and n.endswith('.safetensors'))
+    core = 'metadata.json' in names and any(n.endswith('main.mlirb') for n in names)
+    onnx = 'genai_config.json' in names and any(n.endswith('.onnx') for n in names)
+    if weights and not (core or onnx):
+        return weights, [n for n in model_bits.MLX_SIDE_FILES if n in names]
+    words = ('.json', '.jinja', '.txt', '.md', '.model')
+    return [n for n in names if not n.endswith(words)], [n for n in names if n.endswith(words)]
+
 def _members(path):
     """The folder, the files with the weights, and the small files that the mark covers besides."""
     # The files are those of scripts/answer_check.py content_key, whose keys stand in the lists and records.
     if not path.is_dir():
         return path.parent, [path.parent / n for n in model_bits.shard_names(path.name, os.listdir(path.parent))], []
-    if weights := sorted(path.glob('*.safetensors')):
-        return path, weights, [path / n for n in model_bits.MLX_SIDE_FILES if (path / n).exists()]
-    files = _files(path)
-    words = [p for p in files if p.suffix in ('.json', '.jinja', '.txt', '.md', '.model')]
-    return path, [p for p in files if p not in words], words
+    files = {p.relative_to(path).as_posix(): p for p in _files(path)}
+    weights, beside = folder_members(files)
+    return path, [files[n] for n in weights], [files[n] for n in beside]
 
-def mark_of(path):
+def mark_of(path, wanted=None):
     home, weights, beside = _members(Path(path))
-    return 'sha256:' + model_bits.content_key({p.relative_to(home).as_posix(): _sum(p) for p in weights + beside})
+    def mark(files):
+        return 'sha256:' + model_bits.content_key({p.relative_to(home).as_posix(): _sum(p) for p in files})
+    actual = mark(weights + beside)
+    # Older pins covered every file in some MLX folders, including metadata.json.
+    if wanted and actual != wanted and Path(path).is_dir() and mark(_files(home)) == wanted:
+        return wanted
+    return actual
 
 def size_of(path):
     """The bytes of the weights, which the lists give as "bytes"."""
@@ -116,9 +130,9 @@ class _Redirect(HTTPRedirectHandler):
         return other
 
 def _room(path, size):
-    free = shutil.disk_usage(path.parent).free
-    if free < size + 5_000_000_000:
-        raise ValueError(f'{path} needs {size} bytes plus 5 GB, {free} bytes free. Run python3 next/fetch.py clean')
+    free, keep = shutil.disk_usage(path.parent).free, float(os.getenv('BENCH_KEEP_FREE') or 5)
+    if free < size + keep * 1e9:
+        raise ValueError(f'{path} needs {size} bytes plus {keep:g} GB, {free} bytes free. Run python3 next/fetch.py clean')
 
 allowance = ContextVar('download allowance', default=None)
 
@@ -350,6 +364,17 @@ def _slot(source, rev, mark=None):
     mark = '\0' + mark if mark and mark.startswith('sha256:') else ''
     return _root().resolve() / 'files' / (label[:100] + '-' + sha256((source+'\0'+rev+mark).encode()).hexdigest()[:16])
 
+def planned(entry, mark):
+    """Keep the original asset pin when a plan adds the digest of the entire folder."""
+    return dict(entry, folder_mark=mark) if entry.get('mark_of') else dict(entry, mark=mark)
+
+def whole_pin(entry):
+    """The digest to check against the entire download, distinct from a single asset pin."""
+    if entry.get('mark_of'):
+        whole = entry.get('folder_mark') or ''
+        return whole if whole.startswith('sha256:') else None
+    return pin(entry)
+
 def pin(entry):
     """The digest that the content must have. None: the mark says only where the file is, so what lies there is right."""
     source, rev, mark = entry['from'], entry.get('revision') or 'main', (entry.get('mark') or '').rstrip('/')
@@ -377,12 +402,13 @@ def _whole(path):
 
 def content_of(entry):
     """The digest of the content when a copy lies here, else the mark as it stands. Nothing is fetched."""
-    mark = pin(entry)
+    mark = whole_pin(entry)
+    fallback = 'name:' + entry['from'].removeprefix('hf:') if entry.get('mark_of') else entry.get('mark')
     try:
         path = None if mark else available(entry['from'], entry.get('revision') or 'main')
-        return mark_of(path) if path else mark or entry.get('mark')
+        return mark_of(path) if path else mark or fallback
     except (OSError, ValueError):
-        return entry.get('mark')
+        return fallback
 
 def available(source, rev="main", mark=None):
     path, _ = _locate({"from": source, "revision": rev, "mark": mark}, {})
@@ -392,7 +418,7 @@ def smallest(files, book):
     found = []
     for key, f in {f["id"]: f for f in files}.items():
         try:
-            paths = {k: available(v["from"], v.get("revision") or "main", v.get("mark")) for k, v in _entries(f).items()}
+            paths = {k: available(v["from"], v.get("revision") or "main", whole_pin(v)) for k, v in _entries(f).items()}
         except (ValueError, OSError) as error:
             print(f"{book.where('files', key)}: {key}: {error}", file=sys.stderr)
             continue
@@ -420,7 +446,7 @@ def _parts(name):
     return [f'{m[1]}{i:05d}{m[2]}' for i in range(1, int(m[3]) + 1)] if m else [name]
 
 def _locate(entry, info):
-    src, rev, mark = entry['from'], entry.get('revision') or 'main', pin(entry)
+    src, rev, mark = entry['from'], entry.get('revision') or 'main', whole_pin(entry)
     if not src.startswith(('https:', 'hf:')):
         return Path(src).expanduser(), None
     if src.startswith('hf:'):
@@ -431,7 +457,7 @@ def _locate(entry, info):
         info['commit'] = ref.read_text(encoding='utf-8').strip() if ref.exists() else rev
         path = home / 'snapshots' / info['commit'] / name
         # A snapshot can be incomplete or hold another revision of "main".
-        if path.exists() and _whole(path) and (not mark or mark_of(path) == mark):
+        if path.exists() and _whole(path) and (not mark or mark_of(path, mark) == mark):
             return path, None
         url = f'{HUB}/{org}/{model}/resolve/{quote(rev, safe="")}/{quote(name)}'
     else:
@@ -441,7 +467,7 @@ def _locate(entry, info):
         path = _slot(src, rev, key) / leaf
         if path.resolve() != path:
             raise ValueError('Unsafe cache path. Check BENCH_CACHE and the file name.')
-        if key != mark and path.exists() and _whole(path) and mark_of(path) == mark:
+        if key != mark and path.exists() and _whole(path) and mark_of(path, mark) == mark:
             return path, None
     return path, None if path.is_dir() and _whole(path) else url
 
@@ -494,8 +520,35 @@ def needed(entry, details):
         missing.update(left)
     return missing
 
+def check_main(path, expected):
+    """Today's lists pin one asset inside a bundle. Also hash the whole bundle for the new record."""
+    meta = json.loads((path / 'metadata.json').read_bytes())
+    assets = meta.get('assets') if isinstance(meta, dict) else None
+    main = assets.get('main') if isinstance(assets, dict) else None
+    if not isinstance(main, str) or not main or Path(main).is_absolute() or '..' in Path(main).parts:
+        raise ValueError(f'{path}/metadata.json needs a relative assets.main')
+    # See scripts/model_bits.py:1812-1828 for the PLE sidecar and the binary digest.
+    extra = meta.get('auxiliary_assets')
+    table = extra.get('per_layer_embeddings') if isinstance(extra, dict) else None
+    if table and (not isinstance(table, str) or Path(table).name != table or not (path / table).is_file()):
+        raise ValueError(f'{path} needs its per-layer embeddings')
+    asset = path / main
+    graph, digest = asset / 'main.mlirb', asset / 'main.hash'
+    if graph.is_file():
+        actual = _sum(graph)
+        if actual != expected:
+            raise ValueError(f'{asset} has main hash {actual}, expected {expected}')
+    elif asset.suffix != '.aimodelc':
+        raise ValueError(f'Missing {graph}')
+    # A staged AOT compile retains only the original source digest.
+    if digest.exists() or not graph.is_file():
+        with digest.open('rb') as stream:
+            if stream.read(33).hex() != expected:
+                raise ValueError(f'{digest} does not match {expected}')
+
+
 def _one(entry, told, details):
-    src, mark, size, info = entry['from'], pin(entry), entry.get('bytes'), {}
+    src, mark, size, info = entry['from'], whole_pin(entry), entry.get('bytes'), {}
     path, remote = _locate(entry, info)
     if remote:
         _untouched(path)
@@ -521,7 +574,9 @@ def _one(entry, told, details):
     # The size of several files counts the weights alone, so there the mark decides.
     if size is not None and not path.is_dir() and len(_parts(path.name)) == 1 and path.stat().st_size != size:
         raise ValueError(f'{path} has the wrong size. Check bytes in files.jsonl.')
-    actual = mark_of(path)
+    if entry.get('mark_of') == 'main.mlirb':
+        check_main(path, pin(entry)[7:])
+    actual = mark_of(path, mark)
     _check(path, actual, mark)
     if not mark:
         told(f'{src.split("?")[0]} {actual}')
@@ -540,7 +595,7 @@ def fetch(entry, told=print, *, details=None):
             if src.startswith(('https:', 'hf:')):
                 rev = item.get('revision') or 'main'
                 # A pinned request may reuse the copy fetched under the name alone.
-                for slot in dict.fromkeys((_slot(src, rev), _slot(src, rev, pin(item)))):
+                for slot in dict.fromkeys((_slot(src, rev), _slot(src, rev, whole_pin(item)))):
                     locks.enter_context(_lock(slot))
             result[k] = _one(item, told, details or {})
     return result
