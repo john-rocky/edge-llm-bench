@@ -1,6 +1,7 @@
 """Build two pages in turn and check what the next run and its reader get."""
 from contextlib import contextmanager, redirect_stderr, redirect_stdout
 import csv
+from datetime import datetime, timedelta, timezone
 from functools import partial
 from http.client import HTTPConnection, IncompleteRead
 from http.server import SimpleHTTPRequestHandler
@@ -80,9 +81,10 @@ def table(site, name):
         return list(csv.reader(stream, delimiter="\t"))
 
 
-def put(site, speed=100):
+def put(site, speed=100, at="2000-01-01T12:00:00Z", *, omissions=(REASON,), changes=(CHANGE,)):
     site.mkdir(exist_ok=True)
-    for name, data in zip(FILES, (view(1, "old", speed=speed), [], [], dict(contract=3, changes=[CHANGE]))):
+    page = dict(view(1, "old", speed=speed), made=dict(at=at), left_out=omissions)
+    for name, data in zip(FILES, (page, [], [], dict(contract=3, changes=changes))):
         (site / name).write_text(json.dumps(data), encoding="utf-8")
     (site / "index.html").write_bytes(b"page")
     mark(site)
@@ -93,10 +95,17 @@ def mark(site):
     (site / "files.json").write_text(json.dumps(morning.marks(files)), encoding="utf-8")
 
 
-def run_page(site, url=""):
+@contextmanager
+def at(when):
+    with patch.object(morning, "datetime", wraps=datetime, create=True) as clock:
+        clock.now.return_value = when
+        yield
+
+
+def run_page(site, url="", skip=False):
     output = io.StringIO()
     with redirect_stdout(output), redirect_stderr(output):
-        code = morning.main([str(site)] + (["--before", url] if url else []))
+        code = morning.main([str(site)] + (["--before", url] if url else []) + (["--skip-recent"] if skip else []))
     return code, output.getvalue()
 
 
@@ -109,6 +118,7 @@ class Morning(unittest.TestCase):
         self.site = self.root / "build" / "site"
         self.log = self.site.with_name("log.txt")
         self.before = []
+        self.now = datetime(2026, 6, 6, 0, 10).astimezone()
 
     def build(self, argv):
         """Stand in for make.py and record exactly what it was given."""
@@ -117,11 +127,13 @@ class Morning(unittest.TestCase):
         self.argv = argv
         site = Path(argv[argv.index("--out") + 1])
         self.before.append(make.earlier_watch(site, make.inspect_output(site)))
-        put(site, 121)
+        self.previous = (site / make.VIEW).read_bytes() if site.exists() else None
+        put(site, 121, self.now.isoformat())
         return 0
 
-    def run_page(self, url="", site=None, failed=False):
-        code, public = run_page(site or self.site, url)
+    def run_page(self, url="", site=None, failed=False, skip=False):
+        with at(self.now):
+            code, public = run_page(site or self.site, url, skip)
         self.assertEqual(code != 0, failed, public)
         self.assertNotRegex(public, r"reader|measurement|812|Traceback|/|again|Monday|121|100")
         self.assertEqual(len(public.splitlines()), 1)
@@ -200,6 +212,93 @@ class Morning(unittest.TestCase):
         self.assertIn("0 new omissions", public)
         self.assertEqual(table(self.site, "moved.tsv")[1][4:6], ["100", "121"])
 
+    def check_carried(self, page):
+        carried = self.site / "before"
+        self.assertEqual(self.previous, (page / make.VIEW).read_bytes())
+        self.assertEqual(set(p.name for p in carried.iterdir()), {*FILES, "files.json"})
+        for name in (*FILES, "files.json"):
+            self.assertEqual((carried / name).read_bytes(), (page / name).read_bytes(), name)
+
+    def test_second_build_of_a_day(self):
+        # Five minutes ago, written with an offset where it was still yesterday.
+        earlier = (self.now - timedelta(minutes=5)).astimezone(timezone(-timedelta(hours=12)))
+        put(self.old, 121, earlier.isoformat())
+        carried = self.old / "before"
+        put(carried, omissions=[], changes=[])
+        (carried / "index.html").unlink()
+        with patch.object(make, "main", self.build), patch.object(make, "not_to_publish", return_value=[]), serve(self.root) as url:
+            public = self.run_page(url)
+        self.assertEqual(self.before[0]["changes"], [])
+        self.assertIn("1 new omissions, 1 cells changed", public)
+        self.assertEqual(table(self.site, "left-out.tsv")[1][1], "1")
+        self.assertEqual(table(self.site, "moved.tsv")[1][4:6], ["100", "121"])
+        self.check_carried(carried)
+
+    def test_next_day_takes_the_page_that_is_out(self):
+        with patch.object(make, "main", self.build), patch.object(make, "not_to_publish", return_value=[]), serve(self.root) as url:
+            for gap in (1, 4):
+                with self.subTest(days=gap):
+                    self.site = self.root / str(gap) / "site"
+                    previous = self.now.replace(hour=23) - timedelta(days=gap)
+                    put(self.old, at=previous.isoformat())
+                    put(self.old / "before", 121, changes=[])
+                    public = self.run_page(url)
+                    self.assertIn("1 cells changed", public)
+                    self.assertEqual(self.before[-1]["changes"], [CHANGE])
+                    self.check_carried(self.old)
+            self.site = self.root / "failed" / "site"
+            with patch.object(make, "not_to_publish", return_value=[PRIVATE]):
+                self.run_page(url, failed=True)
+            self.assertFalse((self.site / "before").exists())
+
+    def test_nothing_to_do_after_a_recent_page(self):
+        recent = (self.now - timedelta(hours=11, minutes=59, seconds=59)).astimezone(timezone.utc)
+        put(self.old, at=recent.isoformat().replace("+00:00", "Z"))
+        with patch.object(make, "main", self.build), patch.object(make, "not_to_publish", return_value=[]), serve(self.root) as url:
+            self.assertIn("12 hours", self.run_page(url, skip=True))
+            self.assertFalse(self.site.exists())
+            self.assertFalse(self.site.with_name("lists").exists())
+            self.assertEqual(self.before, [])
+            (self.old / "inputs.json").unlink()
+            self.run_page(url, skip=True, failed=True)
+            for i, stamp in enumerate(((self.now - timedelta(hours=12)).isoformat(),
+                                       (self.now + timedelta(seconds=1)).isoformat(), "bad", None)):
+                with self.subTest(stamp=stamp):
+                    put(self.old, at=stamp)
+                    site = self.site.with_name(str(i))
+                    self.run_page(url, site, skip=True)
+                    self.assertTrue((site / "index.html").exists())
+
+    def test_carried_files_broken(self):
+        put(self.old, 121, self.now.isoformat())
+        carried = self.old / "before"
+        with patch.object(make, "main", self.build), patch.object(make, "not_to_publish", return_value=[]), serve(self.root) as url:
+            for case, reason in (("missing", "no carried page"), ("partial", "watch.json"), ("mixed", "one build"),
+                                 ("watch", "another form"), ("withheld", "another form"), ("today", "earlier day")):
+                with self.subTest(case):
+                    if case != "missing":
+                        put(carried)
+                    if case == "partial":
+                        (carried / "watch.json").unlink()
+                    if case == "mixed":
+                        (carried / "pairs.json").write_bytes(b"[] ")
+                    if case == "watch":
+                        (carried / "watch.json").write_bytes(b'{"contract":4,"changes":[]}')
+                        mark(carried)
+                    if case == "withheld":
+                        path = carried / "view.json"
+                        path.write_text(json.dumps(dict(json.loads(path.read_bytes()), withheld=[{}])), encoding="utf-8")
+                        mark(carried)
+                    if case == "today":
+                        put(carried, at=self.now.isoformat())
+                    site = self.site.with_name(case)
+                    public = self.run_page(url, site)
+                    self.assertIn("without a comparison", public)
+                    self.assertIn(reason, self.log.read_text(encoding="utf-8"))
+                    self.assertIsNone(self.before[-1])
+                    self.assertTrue((site / "index.html").exists())
+                    self.assertFalse((site / "before").exists())
+
     def test_tables(self):
         before = view(1, "old", up=100, down=100, near=100, gone=100, same=100, edge=0.57, tiny=1e-310)
         now = view(2, 'new\t"two"\nlines', up=121, down=79, near=119, same=100, edge=0.684, tiny=100)
@@ -217,9 +316,15 @@ class Morning(unittest.TestCase):
         text = (ROOT / ".github/workflows/page.yml").read_text(encoding="utf-8")
         build, publish = text.split("\n  publish:")
         self.assertEqual(build.split("  build:\n")[1].split("\n")[0], "    if: vars.PUBLISH_PAGE == 'on'")
-        self.assertNotIn("push:", text)
+        self.assertIn("  push:\n    branches: [main]\n    paths:\n      - 'results/raw/**'\n      - 'next/lists/**'", build)
+        self.assertEqual(re.findall(r'cron: "([^"]+)"', build), ["43 18 * * *", "43 0 * * *"])
+        self.assertIn("TZ: Asia/Tokyo", build)
+        self.assertIn("ref: ${{ inputs.commit || (github.event_name == 'workflow_dispatch' && github.ref) || 'refs/heads/main' }}", build)
+        self.assertIn("BEFORE: ${{ !inputs.first && steps.pages.outputs.url || '' }}", build)
+        self.assertIn("github.event_name == 'schedule' && '--skip-recent'", build)
+        self.assertNotIn("github.sha", build)
         for part in ("schedule:", "workflow_dispatch:",
-                     "concurrency:", "cancel-in-progress: false", "github.ref", "github.sha", "inputs.commit",
+                     "concurrency:\n  group: page\n  cancel-in-progress: false",
                      "contents: read", "pages: read", "GitHub Actions", "GITHUB_REPOSITORY", "html_url",
                      "morning.py", "--before", "always()", "name: lists", "log.txt", "page/lists", "upload-pages-artifact"):
             self.assertIn(part, build)
@@ -227,7 +332,10 @@ class Morning(unittest.TestCase):
         self.assertIn("steps.pages.outputs.url", build)
         self.assertIn("Settings > Pages > Source", build)
         self.assertIn("path: page/site", build)
-        self.assertNotIn("if:", build.split("page/lists")[-1])
+        self.assertIn('if [[ -d page/site ]]; then echo "built=true" >> "$GITHUB_OUTPUT"', build)
+        self.assertIn("built: ${{ steps.page.outputs.built }}", build)
+        self.assertIn("if: steps.page.outputs.built == 'true'", build.split("page/lists")[-1])
+        self.assertIn("if: needs.build.outputs.built == 'true'", publish)
         self.assertNotIn("continue-on-error", build)
         self.assertLess(build.index("morning.py"), build.index("upload-pages-artifact"))
         self.assertIn("needs: build", publish)
@@ -288,7 +396,8 @@ class Published(unittest.TestCase):
 
     def test_real_second(self):
         from next import watch
-        with serve(self.root) as url, patch.object(watch, "watch", wraps=watch.watch) as compare:
+        with at(datetime.now().astimezone() + timedelta(days=1)), serve(self.root) as url, \
+                patch.object(watch, "watch", wraps=watch.watch) as compare:
             code, public = self.real(self.site, url)
         self.assertEqual(code, 0)
         self.assertNotIn("Built", public)

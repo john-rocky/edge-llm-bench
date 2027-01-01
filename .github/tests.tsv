@@ -133,7 +133,7 @@ phone-nights-selftest	120	python scripts/test_beside_nights.py	a newer release t
 phone-nights-selftest	1	python scripts/test_beside_turns.py	which lists take a newer release's lines along when a week has not the time for all, and in which turn (made-up weeks; no phone)
 phone-repeats-selftest	429	python scripts/repeat_moved_selftest.py	what a new version changed is measured again on another night, and its first night (made-up phones; whole weeks)
 weekly-job-selftest	1	python scripts/test_cell_gate_fell.py	a reply that fell to a small share of what the file does on that phone (launches from the records)
-page-job-selftest	200	python next/tools/test_morning.py	The daily page publishes only checked builds, and compares each with the page that is out when that one has the same form.
+page-job-selftest	200	python next/tools/test_morning.py	The page publishes only checked builds and compares them with the last page of an earlier day when available.
 page-job-selftest	22	python scripts/page_job_selftest.py	page job (temp git repos, stub ssh and stub host; no device, no network)
 page-job-selftest	100	python scripts/page_night_selftest.py	earlier page job (local Git repos and a stub page host)
 page-job-selftest	12	python scripts/cloud_week_import_selftest.py	a weekly phone folder or archive into results/raw (test folders made from shipped records, temp git checkouts; no device, no network)

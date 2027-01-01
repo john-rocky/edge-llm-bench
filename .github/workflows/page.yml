@@ -1,36 +1,50 @@
 name: page
 
-# Every morning: build the page from the records, check it, compare it with the page that is out, publish it.
+# Build and check the page when records or lists change. Compare with the last page of an earlier day.
 # It does nothing until it is switched on, here or in a fork:
 #   1. Settings > Pages > Source: GitHub Actions
 #   2. gh variable set PUBLISH_PAGE --body on        (any other word switches it off, and the page that is out stays)
 # Now:             gh workflow run page.yml
 # An earlier page: gh workflow run page.yml -f commit=SHA
+#                  It stays until the next run, which the next set of records starts.
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'results/raw/**'
+      - 'next/lists/**'
   schedule:
-    - cron: "43 23 * * *"  # 08:43 in Japan, when the records of the night are in
+    # Fallback only. GitHub may start a scheduled run hours late.
+    - cron: "43 18 * * *"
+    - cron: "43 0 * * *"
   workflow_dispatch:
     inputs:
       commit:
         description: Commit to restore (leave blank for the selected branch or tag)
         type: string
       first:
-        description: Publish without a comparison with the page that is out
+        description: Publish without a comparison
         type: boolean
 
-# One at a time: a run compares with the page of the run before it.
+# GitHub keeps only the last waiting run. It checks out the tip of main when it
+# starts, so it gets the records from all the pushes that waited.
 concurrency:
   group: page
   cancel-in-progress: false
 
 permissions: {}
 
+env:
+  TZ: Asia/Tokyo
+
 jobs:
   build:
     if: vars.PUBLISH_PAGE == 'on'
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 300  # a row that fails a check has the page built and checked again, up to four times in all
+    outputs:
+      built: ${{ steps.page.outputs.built }}
     permissions:
       contents: read
       pages: read
@@ -56,7 +70,7 @@ jobs:
           echo "url=$url" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && (inputs.commit || github.sha) || github.ref }}
+          ref: ${{ inputs.commit || (github.event_name == 'workflow_dispatch' && github.ref) || 'refs/heads/main' }}
           persist-credentials: false
       # The rule gives every computer the same packages for a release. Without an answer the records of a new release wait a day.
       - name: Settle the packages that a new release of MLX runs with
@@ -67,11 +81,13 @@ jobs:
             python3 -B next/releases.py packages "$runtime" --into next/lists/packages.jsonl || echo "::warning::The packages of $runtime are settled tomorrow."
           done
       - name: Build and check the page
+        id: page
         env:
           BEFORE: ${{ !inputs.first && steps.pages.outputs.url || '' }}
         run: |
           mkdir page
-          python3 -B next/tools/morning.py page/site --before "$BEFORE" 2>>page/log.txt
+          python3 -B next/tools/morning.py page/site --before "$BEFORE" ${{ github.event_name == 'schedule' && '--skip-recent' || '' }} 2>>page/log.txt
+          if [[ -d page/site ]]; then echo "built=true" >> "$GITHUB_OUTPUT"; fi
       - name: Keep the build log and both tables
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
@@ -82,11 +98,13 @@ jobs:
             page/lists
           if-no-files-found: ignore
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf  # v5.0.1
+        if: steps.page.outputs.built == 'true'
         with:
           path: page/site
 
   publish:
     needs: build
+    if: needs.build.outputs.built == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

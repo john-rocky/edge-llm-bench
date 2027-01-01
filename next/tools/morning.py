@@ -1,4 +1,4 @@
-"""Build SITE for GitHub Pages, optionally comparing it with --before URL.
+"""Build SITE for GitHub Pages, using --before URL to find the last page of an earlier day.
 
 Beside SITE it writes log.txt, with everything the build says, and lists/ with left-out.tsv
 (counts by reason and new omissions) and moved.tsv (changes over 20 percent and numbers no
@@ -8,13 +8,13 @@ import argparse
 from collections import Counter
 from contextlib import redirect_stderr, redirect_stdout
 import csv
+from datetime import datetime, timedelta
 from fractions import Fraction
 import hashlib
 import json
 import math
 import os
 from pathlib import Path
-import shutil
 import sys
 import traceback
 import urllib.error
@@ -26,14 +26,17 @@ import make
 # make accepts watch.json alongside a complete group of these three files.
 TAKEN = make.VIEW, make.PAIRS, make.INPUTS, make.WATCH
 MARKS = "files.json"     # published beside them: the SHA-256 of each, so that files of two builds are not taken for one page
+CARRIED = "before"
 FORM = 3                 # of view.json and watch.json. Data of another form is not compared
 FAR = 20
 
 
-def fetch(address):
-    """The files of the page that is out, whole and of one build. None: there is no page at all yet."""
+def fetch(address, carried=False):
+    """Read one complete set of files. Only the page that is out has an index."""
     files, missing = {}, []
-    for name in ("", MARKS, *TAKEN):
+    if carried:
+        address = address.rstrip("/") + "/" + CARRIED
+    for name in ((MARKS, *TAKEN) if carried else ("", MARKS, *TAKEN)):
         try:
             with urllib.request.urlopen(address.rstrip("/") + "/" + name, timeout=60) as answer:
                 files[name] = answer.read()
@@ -44,11 +47,35 @@ def fetch(address):
     if not files:
         return None
     if missing:
-        raise FileNotFoundError(f"The page that is out has no {', '.join(missing)}.")
+        raise FileNotFoundError(f"Missing {', '.join(missing)}.")
     taken = {name: files[name] for name in TAKEN}
     if json.loads(files[MARKS]) != marks(taken):
-        raise ValueError("The files of the page that is out are not of one build.")
-    return taken
+        raise ValueError("The files are not of one build.")
+    return {**taken, MARKS: files[MARKS]}
+
+
+def made_at(files):
+    """Read the page's own time in this computer's time zone."""
+    try:
+        stamp = make.timestamp(json.loads(files[make.VIEW])["made"]["at"])
+        return datetime.fromisoformat(stamp.replace("Z", "+00:00")).astimezone()
+    except (KeyError, OSError, OverflowError, RecursionError, TypeError, ValueError):
+        return None
+
+
+def carried(address, today):
+    """A missing or broken copy costs us the comparison for today only."""
+    try:
+        files = fetch(address, carried=True)
+        if not files:
+            return None, "there is no carried page"
+        when = made_at(files)
+        if not when or when.date() >= today:
+            return None, "the carried page has no date from an earlier day"
+        return files, "the carried page has another form"
+    except Exception:
+        traceback.print_exc()
+        return None, "the carried page could not be read whole"
 
 
 def known(files):
@@ -57,12 +84,23 @@ def known(files):
         view, watch = json.loads(files[make.VIEW]), json.loads(files[make.WATCH])
         if not view["contract"] == watch["contract"] == FORM or not isinstance(watch["changes"], list):
             raise ValueError("Another form")
+        for name in (make.PAIRS, make.INPUTS):
+            if not isinstance(json.loads(files[name]), list):
+                raise ValueError(name)
+        # make reads these dates before it starts a build.
+        withheld = view.get("withheld", [])
+        if not isinstance(withheld, list):
+            raise ValueError("Expected a list of withheld rows")
+        for entry in withheld:
+            if not isinstance(entry["view"], str) or not isinstance(entry["row"], str):
+                raise ValueError("Expected a view and row")
+            datetime.strptime(entry["since"], "%Y-%m-%d")
         shown(view)
         left_out(view)
         for change in watch["changes"]:
             make.module("watch").signature(change)
         return view
-    except (ArithmeticError, AttributeError, KeyError, TypeError, ValueError):
+    except (ArithmeticError, AttributeError, KeyError, RecursionError, TypeError, ValueError):
         traceback.print_exc()
         return None
 
@@ -70,8 +108,8 @@ def known(files):
 def put(files, out):
     """Lay the files where the build looks for the page of the day before."""
     out.mkdir()
-    for name, data in files.items():
-        (out / name).write_bytes(data)
+    for name in TAKEN:
+        (out / name).write_bytes(files[name])
     # Fingerprints include local file identities. Never reuse a remote manifest.
     path = out / make.MANIFEST
     path.touch()
@@ -157,6 +195,7 @@ def lists(before, now, folder):
 
 
 def build(site, args):
+    now = datetime.now().astimezone()
     before, why = None, "Built without a comparison, as asked"
     if args.before:
         try:
@@ -165,12 +204,25 @@ def build(site, args):
             traceback.print_exc()
             return 1, ("The page that is out could not be read whole. It stays, and the next run tries once more. If that one says "
                        "the same, publish without a comparison: gh workflow run page.yml -f first=true, with this run's --ref and commit")
-        before = known(files) if files else None
-        why = "Built without a comparison: the page that is out has another form" if files else "Built as the first page"
-        if before:
-            put(files, site)
+        why = "Built as the first page"
+        if files:
+            when = made_at(files)
+            if args.skip_recent and when and timedelta(0) <= now - when < timedelta(hours=12):
+                return 0, "The page went out in the last 12 hours. Nothing to build."
+            reason = "the page that is out has another form"
+            if when and when.date() == now.date():
+                files, reason = carried(args.before, now.date())
+            elif not when or when > now:
+                files, reason = None, "the page that is out has no date from an earlier day"
+            before = known(files) if files else None
+            if before:
+                put(files, site)
+            else:
+                why = f"Built without a comparison because {reason}"
+                print(why)
     here = os.environ.get("GITHUB_REPOSITORY")      # the page's head names where its records are, a fork its own
-    code = make.main(["--records", str(args.records), "--out", str(site), *(["--made-source", here] if here else [])])
+    code = make.main(["--records", str(args.records), "--out", str(site), "--made-at", now.isoformat(timespec="seconds"),
+                      *(["--made-source", here] if here else [])])
     if code:
         print(f"The build ended with {code}.")
         return code, "The build failed, or a check held the page back"
@@ -182,6 +234,10 @@ def build(site, args):
             raise FileNotFoundError(name)
     (site / MARKS).write_text(json.dumps(marks({name: (site / name).read_bytes() for name in TAKEN})), encoding="utf-8")
     said = lists(before, json.loads((site / make.VIEW).read_bytes()), site.with_name("lists"))
+    if before:
+        (site / CARRIED).mkdir()
+        for name, data in files.items():
+            (site / CARRIED / name).write_bytes(data)
     return 0, said if before else f"{why}. {said}"
 
 
@@ -189,6 +245,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("site", type=Path)
     parser.add_argument("--before", metavar="URL")
+    parser.add_argument("--skip-recent", action="store_true", help="Do nothing if the page went out in the last 12 hours")
     parser.add_argument("--records", type=Path, default=make.RAW)
     args = parser.parse_args(argv)
     try:

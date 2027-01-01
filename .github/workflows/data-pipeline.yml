@@ -628,7 +628,7 @@ jobs:
       - name: the cloud week in the morning check (a folder and a local server for the bucket, a stand-in gcloud; no account, no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_week_news.py
-      - name: The daily page publishes only checked builds, and compares each with the page that is out when that one has the same form.
+      - name: The page publishes only checked builds and compares them with the last page of an earlier day when available.
         if: ${{ !cancelled() }}
         run: python next/tools/test_morning.py
       - name: page job (temp git repos, stub ssh and stub host; no device, no network)
