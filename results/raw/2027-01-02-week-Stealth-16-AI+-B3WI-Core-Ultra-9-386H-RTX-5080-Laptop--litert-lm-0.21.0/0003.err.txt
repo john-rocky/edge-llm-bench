@@ -1,0 +1,5 @@
+load_backend: loaded RPC backend from cache/releases/id-llama.cpp/windows-x64+cpu/tag-b13368/program/ggml-rpc.dll
+load_backend: loaded CPU backend from cache/releases/id-llama.cpp/windows-x64+cpu/tag-b13368/program/ggml-cpu-alderlake.dll
+
+load_backend: loaded RPC backend from cache/releases/id-llama.cpp/windows-x64+cpu/tag-b13368/program/ggml-rpc.dll
+load_backend: loaded CPU backend from cache/releases/id-llama.cpp/windows-x64+cpu/tag-b13368/program/ggml-cpu-alderlake.dll
