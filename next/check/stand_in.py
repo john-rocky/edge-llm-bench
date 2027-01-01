@@ -48,13 +48,15 @@ def produce(launches, lists, options=None, *, records=None):
 
 
 def add_rows(view, replay, page):
-    from .table import refused
+    from .table import refused, row_clock
     b = replay.book
     blocked = refused(replay,page.compares) if b.orders else {}
     docs = {}
     for coords,cells in b.rows.items():
         docs[coords] = row = dict(zip(AXES,coords),id=b.names[coords],cells={},
                                  day=replay.days.get(coords),coverage=replay.coverage.get(coords,{}))
+        if clock := row_clock(replay, coords):
+            row[clock] = True
         if b.orders:
             row["gap"] = page.gap.get(coords,{})
             for field, reasons in (("open",page.open),("undecided",page.undecided),("refused",blocked)):

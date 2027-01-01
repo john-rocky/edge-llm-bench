@@ -205,6 +205,10 @@ class Journal:
                 cells = [c for rt,c in row["cells"].items() if rt not in unlisted]
                 for mode in row.get("coverage", {}):
                     row["coverage"][mode] = [sum(bool(c.get("show", {}).get(mode)) for c in cells), sum(bool(c.get("all")) for c in cells)]
+        # The name of a prompt clock in a row head follows the readings that are left.
+        from .for_page import _clocks
+        for row in view.get("rows", ()):
+            _clocks(row, view["numbers"])
         for field in ("changes","unsettled"):
             if field in view:
                 view[field] = [c for c in view[field] if ("newest",c["row"]) not in self.rows

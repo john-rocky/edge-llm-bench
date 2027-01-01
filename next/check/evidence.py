@@ -23,6 +23,7 @@ MEASURES = LIMITS["measures"]
 EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 BASE = ("machine", "processor", "model", "task")
 AXES = BASE + ("condition", "runtime")
+PROMPT_MEASURES = ("ttft_ms", "prefill_tps")
 DEFAULT = {v: dict(id=v, label="Same day" if v == "day" else v.title(), pick="fastest" if v == "fastest" else "newest",
                    apart=["unit", "system"] if v == "day" else [], one_day=v == "day")
            for v in ("newest", "fastest", "day")}
@@ -175,8 +176,8 @@ def number_words(book,n):
     words = [n.apart, not n.tier[0] and "not a release", n.short, not n.tier[2] and "file not public",
              n.mixed, n.labels is not None and LABELLED,
              {None:"answers not checked", False:"answers failed the check"}.get(n.ok), n.uncompared and UNCOMPARED]
-    words.extend(book.measures[m]["label"]+": "+text for m,items in n.clocks.items() for text in items)
-    words.extend(book.measures[m]["label"]+": "+n.incomplete[m] for m in book.measures
+    words.extend(n.measure_label(book.measures[m])+": "+text for m,items in n.clocks.items() for text in items)
+    words.extend(n.measure_label(book.measures[m])+": "+n.incomplete[m] for m in book.measures
                  if m in n.incomplete and n.incomplete[m] != n.short)
     words.extend(n.companions)
     words.extend(book.aside_text(k) for k in n.asides)
@@ -230,10 +231,19 @@ class Number:
         self.empty = any(a.get("empty_context") for a in xs)
         self.repairs = {a["before_repair"] for a in xs if a.get("before_repair")}
         self.first = {k:v for a in xs for k,v in (a.get("first_token") or {}).items() if v}
+        prompts = [p for group in samples for p,_ in group if any(m in (p.get("values") or {}) for m in PROMPT_MEASURES)]
+        self.first_text = bool(prompts) and all(p.get("first_text") for p in prompts)
         self.bounds = defaultdict(list)
         self.reply = watch["reply_tokens"]
         self.ctx = x.get("context")
         self.describe(book, xs, samples, watch)
+        if self.first_text:
+            self.data["first_text"] = True
+
+    def measure_label(self, line):
+        if self.first_text and (label := line.get("first_text", {}).get("label")):
+            return label
+        return line["label"]
 
     def describe(self, book, xs, samples, watch):
         x = self.x

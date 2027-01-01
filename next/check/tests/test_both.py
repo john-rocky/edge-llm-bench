@@ -39,6 +39,37 @@ class BothPrograms(unittest.TestCase):
         sets = {i: n["session"] for i, n in made["numbers"].items()}
         return {m: sets[str(i)] for m, i in cells["reed"]["show"].get(view, {}).items()} if "reed" in cells else {}
 
+    def test_prompt_clocks_come_from_the_passes_and_picks(self):
+        self.lists["machines"]["tulip"]["complete"]["*"]["passes"] = 3
+        self.lists["measures"]["ttft_ms"].update(first_text=dict(label="Visible text"),
+                                                mixed_clocks=dict(label="Text or token"))
+        text = dict(sample(10, 100, ttft_ms=20), first_text=True)
+        token = sample(10, 100, prefill_tps=200)
+        a = run("a", passes=[text, text, sample(10, 100), dict(token, counts=False)])
+        old = run("old", release=0, passes=[token, token], apart="Set aside")
+        b = run("b", "ash", passes=[text, token])
+        for orders in (True, False):
+            for xs, flag in (([a, old], "first_text"), ([a, b], "mixed_clocks")):
+                options = dict(OPTIONS, orders=orders)
+                view, pairs, where = choose(deepcopy(xs), self.lists, options, dict(at="2026-03-01", source="records"))
+                inputs = stand_in.produce(xs, self.lists, options)[2]
+                def problems():
+                    return [e["text"] for e in table.faults(xs, self.lists, view, pairs, inputs, options, today=False)]
+                row, = view["rows"]
+                number = view["numbers"][str(where["a"][0])]
+                other = view["numbers"][str(where[xs[-1]["id"]][0])]
+                measure = next(m for m in view["measures"] if m["id"] == "ttft_ms")
+                self.assertIn("Visible text: 2 of 3 passes", number["words"])
+                self.assertEqual(problems(), [])
+                for target, key in ((row, flag), (number, "first_text"), (measure, flag)):
+                    value = target.pop(key)
+                    with self.subTest(orders=orders, flag=flag, key=key):
+                        self.assertIn("shows " + key, str(problems()))
+                    target[key] = value
+                with self.subTest(orders=orders, flag=flag, extra=True):
+                    other["first_text"] = True
+                    self.assertIn("shows first_text", str(problems()))
+
     def test_tables_drawn_by_lot(self):
         for seed in range(150):
             lot = random.Random(seed)

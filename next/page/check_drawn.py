@@ -637,13 +637,23 @@ class Catalogue:
             subset = parts if x == "*" else [(a, rows) for a, rows in parts if a[k] == x]
             yield from self.expand(prefix + (x,), subset)
 
+    def clock_field(self, rows):
+        """Details uses individual numbers. Headings use the prompt picks across all views."""
+        clocks = set()
+        for item in rows:
+            if "cells" not in item:
+                clocks.add(item.get("first_text") is True)
+                continue
+            picks = {str(ref) for cell in item["cells"].values() for shown in cell.get("show", {}).values()
+                     for m, ref in shown.items() if m in ("ttft_ms", "prefill_tps")}
+            clocks.update({self.view["numbers"][ref].get("first_text") is True for ref in picks} or {False})
+        if True in clocks:
+            return "first_text" if len(clocks) == 1 else "mixed_clocks"
+
     def clock_measures(self, rows):
-        clocks = {bool(row.get("first_text")) for row in rows}
-        if any(row.get("mixed_clocks") for row in rows):
-            clocks = {True, False}
-        if True not in clocks:
+        field = self.clock_field(rows)
+        if not field:
             return self.measures
-        field = "first_text" if clocks == {True} else "mixed_clocks"
         return {key: m | m.get(field, {}) for key, m in self.measures.items()}
 
     def clock_name(self, number):
@@ -5908,7 +5918,7 @@ def execute(args, report, cat, words, work, sample, browser):
     return texts
 
 
-def check(args, report):
+def page_data(args, report):
     index = args.dist / "index.html"
     doc = Document(index.read_text(encoding="utf-8"))
     raw = (args.dist / "view.json").read_bytes()
@@ -5924,9 +5934,19 @@ def check(args, report):
     # Keep the digits written in the file even when two speeds map to one JS number.
     cat = Catalogue(view, None if view.get("orders") else json.loads(raw, parse_float=Decimal)["numbers"])
     del raw
+    for row in view["rows"]:
+        clock = cat.clock_field([row])
+        flags = {k: row[k] for k in ("first_text", "mixed_clocks") if k in row}
+        for path, got, want in differences(flags, {clock: True} if clock else {}):
+            report.fault(path[0], got, want, row)
     if not cat.orders:
         plain_claims(report, cat)
     report.lines = len(view["rows"]) if cat.table_modes else 0
+    return index, cat, words
+
+
+def check(args, report):
+    index, cat, words = page_data(args, report)
     required = census(cat, words)
     required["interactions"].update(map(signature, interaction_states(cat)))
     work = list(jobs(cat))

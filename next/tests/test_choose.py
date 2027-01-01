@@ -386,6 +386,18 @@ class Choices(Table):
         self.assertEqual(self.words(runtime="ash"), ["1 of 2 passes"])
         self.assertEqual(self.pair()["why"], "too few runs")
 
+    def test_missing_pass_names_the_numbers_clock(self):
+        self.lists["machines"]["tulip"]["complete"] = {"iris": {"passes": 3}}
+        self.lists["measures"][FIRST]["first_text"] = {"label": "Visible text"}
+        self.lists["measures"][PROMPT]["first_text"] = {"about": "Up to visible text"}
+        def passes(text):
+            return [dict(sample(10, ttft_ms=20, prefill_tps=100), first_text=text) for _ in range(2)] + [sample(10)]
+        self.table(run("a", passes=passes(True)), run("b", "ash", passes=passes(False)))
+        for runtime, label in (("reed", "Visible text"), ("ash", "First token")):
+            words = self.shown(runtime=runtime)["words"]
+            self.assertIn(label + ": 2 of 3 passes", words)
+            self.assertIn("Prompt: 2 of 3 passes", words)
+
     def test_build_with_release(self):
         # Even a complete build loses to an incomplete numbered release.
         self.lists["machines"]["tulip"]["complete"]["*"]["launches"] = 2

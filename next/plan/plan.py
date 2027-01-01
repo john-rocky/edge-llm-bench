@@ -205,6 +205,12 @@ def _differences(rec, asked, entry):
         if not present or json.dumps(actual, sort_keys=True) != json.dumps(expected, sort_keys=True):
             yield f"the record says {key} {actual}, the plan {expected}"
 
+def valid_number(p, name):
+    values = p.get("values")
+    measure = values.get(name) if isinstance(values, dict) else None
+    value = measure.get("v") if isinstance(measure, dict) else None
+    return type(value) in (int, float) and 0 < value < math.inf
+
 def _passes(records, row, limit, ids, entry, says):
     slots, reasons, wants, missed = {}, [], row["wants"], False
     for rec, passes in records:
@@ -222,10 +228,7 @@ def _passes(records, row, limit, ids, entry, says):
             if position in slots: reasons.append("duplicate pass")
             if not key or ids[key] != 1: reasons.append("invalid or duplicate id")
             for name in wants["numbers"]:
-                values = p.get("values")
-                measure = values.get(name) if isinstance(values, dict) else None
-                value = measure.get("v") if isinstance(measure, dict) else None
-                if type(value) not in (int, float) or not 0 < value < math.inf:
+                if not valid_number(p, name):
                     reasons.append("missing or invalid " + name)
             said = p.get("reply") if own else rec.get("reply")
             if wants["answer"] and not _name(said): reasons.append("missing answer")

@@ -10,7 +10,7 @@ if not __package__:
 from . import plain, today as current
 from .column import read, lines, encode, unique, invalid
 from .compare import width
-from .evidence import Evidence, AXES, instant, local_time, ordered, PRIVATE
+from .evidence import Evidence, AXES, instant, local_time, ordered, PRIVATE, PROMPT_MEASURES
 from .plain import place
 from .rules import Replay
 from .page import Page, answers_text, orders
@@ -161,6 +161,15 @@ def beside_in(replay, page, row, rt):
     return result
 
 
+def row_clock(replay, key, absent=(), removed=()):
+    """Only prompt readings selected in a view contribute to the row heading."""
+    b = replay.book
+    clocks = {n.first_text for mode in b.views if (mode,b.names[key]) not in absent for rt in b.rows[key]
+              for m,n in replay.places[key,mode,rt].picks.items() if m in PROMPT_MEASURES and n.id not in removed}
+    if True in clocks:
+        return "mixed_clocks" if False in clocks else "first_text"
+
+
 class Audit:
     def __init__(self,b,view,errors,omitted=None):
         self.publishing = omitted is not None
@@ -213,6 +222,14 @@ class Audit:
         if not isinstance(view.get("notes",[]),list):
             self.errors.append(f"Page expected notes list, got {view['notes']}")
 
+    def catalog_fields(self, name, key):
+        fields = {"label","unit","kind","digits","better","link","about","listed","under","worse","improved"}
+        if name == "measures":
+            fields.update(("first_text", "mixed_clocks"))
+        if name == "views":
+            fields.update(self.b.lines(name).get(key,{}))
+        return fields
+
     def catalogs(self):
         self.page_metadata()
         b,view = self.b,self.view
@@ -228,10 +245,7 @@ class Audit:
                 # Standalone checks can also receive the full, unprojected list.
                 if k not in index or not self.publishing and line == index[k]:
                     continue
-                src = index[k]
-                fields = {"label","unit","kind","digits","better","link","about","listed","under","worse","improved"}
-                if name == "views":
-                    fields.update(b.lines(name).get(k,{}))
+                src, fields = index[k], self.catalog_fields(name, k)
                 if name == "runtimes" and k not in b.lines(name):
                     src = dict(src,listed=False)
                 if name == "machines" and "behind" in src:
@@ -356,7 +370,8 @@ class Audit:
         loc = self.at(n)
         fields = ("runtime","release","label","day","began","settings","program","unit","system","context","draft",
                   "conditions","purpose","prompt","command","session","known","runs","passes","records","packages",
-                  "source","notes","answers","words","labels","order","checked","asides","reply_tokens","uncoloured")
+                  "source","notes","answers","words","labels","order","checked","asides","reply_tokens","uncoloured",
+                  "first_text","mixed_clocks")
         for k in fields:
             self.check(loc,k,obj.get(k,ABSENT),n.data.get(k,ABSENT))
         if "context" in obj and type(obj["context"]) is not int:
@@ -642,6 +657,9 @@ class Audit:
             rid,actual = b.names[key],row.get("cells",{})
             if not row or self.placeholder(key):
                 continue
+            clock = row_clock(replay, key, self.absent, self.removed)
+            for flag in ("first_text", "mixed_clocks"):
+                self.check(place(rid), flag, row.get(flag, ABSENT), True if flag == clock else ABSENT)
             self.check(place(rid),"runtimes",sorted(actual),sorted(cells))
             if key in replay.days:
                 days = replay.days[key]

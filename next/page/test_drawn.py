@@ -1340,6 +1340,19 @@ def stalled_inspection(job):
 
 
 class PrintedTest(unittest.TestCase):
+    def test_heading_uses_shown_prompt_clocks(self):
+        for orders in (True, False):
+            view = dict(fixture(), orders=orders)
+            view["measures"].append(dict(id="ttft_ms", label="Token", digits=0,
+                                         first_text=dict(label="Text"), mixed_clocks=dict(label="Either")))
+            view["numbers"]["71"]["first_text"] = True
+            row = view["rows"][0]
+            row["cells"] = {"b": dict(all=[71, 41], show=dict(latest=dict(ttft_ms=71), fast=dict(rate=41)))}
+            cat = checker.Catalogue(view)
+            self.assertEqual(cat.clock_measures([row])["ttft_ms"]["label"], "Text")
+            row["cells"]["b"]["show"]["fast"]["prefill_tps"] = 41
+            self.assertEqual(cat.clock_measures([row])["ttft_ms"]["label"], "Either")
+
     def test_steps(self):
         measure = dict(id="rate", digits=[[99.95, 0], [9.995, 1], [0, 2]])
         cases = ((9.994, "9.99"), (9.995, "10.0"), (99.94, "99.9"),

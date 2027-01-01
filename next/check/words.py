@@ -79,7 +79,7 @@ def head_notes(book, n, mode):
                if "measures" in book.aside(w) and "decode_tps" not in (*book.aside(w)["measures"], *book.aside(w).get("also_at", ()))}
     found = set()
     for word in n.words:
-        owner = next((m for m,line in book.measures.items() if word.startswith(line["label"]+": ")), "decode_tps")
+        owner = next((m for m,line in book.measures.items() if word.startswith(n.measure_label(line)+": ")), "decode_tps")
         if word in skipped or owner != "decode_tps":
             continue
         text = word.removeprefix(book.measures[owner]["label"]+": ")

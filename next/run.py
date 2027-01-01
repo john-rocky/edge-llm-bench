@@ -1152,9 +1152,10 @@ def kept_files(before, after, log):
 
 def complete(record, task):
     """A single good reply can leave the launch unbroken even when another reply failed."""
-    needed = set(required_numbers(task))
-    return not record["broken"] and all(p["counts"] and needed <= p["values"].keys()
-                                        for p in record["passes"] if p.get("wanted", True))
+    needed = required_numbers(task)
+    return not record["broken"] and all(
+        p["counts"] is True and all(plan.valid_number(p, name) for name in needed)
+        for p in record["passes"] if p.get("wanted", True))
 
 
 def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready, left_out=None):

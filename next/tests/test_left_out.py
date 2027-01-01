@@ -99,6 +99,25 @@ class Omission(unittest.TestCase):
         self.assertEqual(set(self.view["withheld"][0]), {"view", "row", "since"})
         self.assertIn("9876543", self.report.read_text())
 
+    def test_the_clock_of_a_row_follows_the_numbers_that_stay(self):
+        """A row is named after the clocks of the numbers it shows. The one that a check leaves out names it no more, here and in the check."""
+        from types import SimpleNamespace as Some
+        from next.check import table
+        numbers = {1: dict(first_text=True), 2: {}, 3: dict(first_text=True)}
+        for gone, flags in (((), dict(mixed_clocks=True)), ((1, 3), {}), ((2,), dict(first_text=True)), ((1,), dict(mixed_clocks=True)), ((1, 2, 3), {})):
+            with self.subTest(gone=gone):
+                row = dict(id="r", mixed_clocks=True, cells={rt: dict(all=[i], show=dict(newest=dict(prefill_tps=i)))
+                                                             for rt, i in (("a", 1), ("b", 2), ("c", 3))})
+                view = dict(numbers={str(i): dict(n) for i, n in numbers.items()}, rows=[row])
+                journal = object.__new__(leave_out.Journal)
+                journal.numbers, journal.rows, journal.releases, journal.names = set(gone), {}, (), {}
+                journal.scrub(view)
+                self.assertEqual({k: v for k, v in row.items() if k.endswith(("text", "clocks"))}, flags)
+                replay = Some(book=Some(views=["newest"], rows={"k": "abc"}, names={"k": "r"}), places={
+                    ("k", "newest", rt): Some(picks=dict(prefill_tps=Some(id=i, first_text=bool(numbers[i])))) for rt, i in (("a", 1), ("b", 2), ("c", 3))})
+                self.assertEqual(table.row_clock(replay, "k", removed=set(gone)), next(iter(flags), None))
+                self.assertIsNone(table.row_clock(replay, "k", absent={("newest", "r")}))
+
     def test_written_files(self):
         self.build()
         before = files(self.out)

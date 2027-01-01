@@ -3001,6 +3001,23 @@ if os.path.exists(sys.argv[1]):
 
 
 class Reading(unittest.TestCase):
+    def test_complete_needs_each_requested_reading(self):
+        good = dict(counts=True, values=dict(decode_tps=dict(v=1)))
+        other = dict(counts=True, values={})
+        record = dict(broken=None, passes=[good, other])
+        for reading in (None, {}, dict(v=None), dict(v=0), dict(v=-1), dict(v=True),
+                        dict(v="3"), dict(v=float("nan")), dict(v=float("inf"))):
+            with self.subTest(reading=reading):
+                other["values"]["decode_tps"] = reading
+                self.assertFalse(run.complete(record, {}))
+        other["values"]["decode_tps"] = dict(v=0.5)
+        self.assertTrue(run.complete(record, {}))
+        task = dict(numbers=["decode_tps", "ttft_ms"])
+        good["values"]["ttft_ms"] = dict(v=4)
+        self.assertFalse(run.complete(record, task))
+        other["wanted"] = False
+        self.assertTrue(run.complete(record, task))
+
     def litert(self, words, out=None, proof=True):
         data = ENGINE.parents[1] / "testdata"
         entry = engines.on(load(ENGINE.parents[1] / "lists/runtimes/litert-lm.json"), "android-arm64")

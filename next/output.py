@@ -240,6 +240,11 @@ def written(n):
         return F.WRITTEN.format(floor(length + 0.5), asked)
 
 
+def measure_label(n, measure):
+    clock = measure.get("first_text", {}) if n.get("first_text") else {}
+    return clock.get("label") or measure["label"]
+
+
 def words(n, asides, measures, adjacent=False):
     if n["apart"]:
         yield -1, n["apart"]
@@ -256,21 +261,21 @@ def words(n, asides, measures, adjacent=False):
     if not n["checked"] or n["uncompared"]:
         yield 3, {None: "answers not checked", False: "answers failed the check"}.get(n["checked"], F.UNCOMPARED)
     for m, measure in measures.items():
-        how = n["values"].get(m, {}).get("how")
-        if how in ("estimate", "outside"):
+        prefix = "" if adjacent else measure_label(n, measure) + ": "
+        if (how := n["values"].get(m, {}).get("how")) in ("estimate", "outside"):
             text = estimate(n["values"][m], measure) if how == "estimate" else "another clock"
-            yield 4, text if adjacent else measure["label"] + ": " + text
+            yield 4, prefix + text
         if n["values"].get(m, {}).get("made"):
-            yield 4, F.MADE if adjacent else measure["label"] + ": " + F.MADE
+            yield 4, prefix + F.MADE
         if m == F.TOTAL and m in n["values"] and (length := written(n)):
-            yield 4, length if adjacent else measure["label"] + ": " + length
+            yield 4, prefix + length
         if m == F.TOTAL and n["ran_on"]:
-            yield 4, F.RAN_ON[n["ran_on"]] if adjacent else measure["label"] + ": " + F.RAN_ON[n["ran_on"]]
+            yield 4, prefix + F.RAN_ON[n["ran_on"]]
     for m, measure in measures.items():
         if m in n["values"]:
             warning = measurements.warning(n["values"][m], n["required"])
             if warning and warning != measurements.warning(n, n["required"]):
-                yield 6, warning if adjacent else measure["label"] + ": " + warning
+                yield 6, warning if adjacent else measure_label(n, measure) + ": " + warning
     for package, version in list(n["packages"].items())[1:]:
         yield PACKAGE, f"with {package} {version}"
     for spec in asides:
@@ -285,7 +290,7 @@ def words(n, asides, measures, adjacent=False):
 def noted(n, asides, measures, lines, v):
     """The words of a number that stand beside its reply speed at the head of the table. The first line of the list `words` that fits a word says
     whether it stands in Details only."""
-    others = tuple(line["label"] + ": " for m, line in measures.items() if m != F.SPEED)
+    others = tuple(measure_label(n, line) + ": " for m, line in measures.items() if m != F.SPEED)
     elsewhere = {a["label"] for a in asides if F.SPEED not in a.get("measures", (F.SPEED,)) and F.SPEED not in a.get("also_at", ())}
     own = measures[F.SPEED]["label"] + ": "
     def at_the_head(word):
