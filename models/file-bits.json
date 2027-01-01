@@ -1874,6 +1874,38 @@
   "embedding_length": 2048,
   "vocab_size": 65536
  },
+ "0f198f55456e215b6f344eeb411ae0d126a8db87e19ec88f634e2add6955f5f9": {
+  "read_from": "lmstudio-community/granite-4.1-3b-GGUF/granite-4.1-3b-Q8_0.gguf",
+  "format": "gguf",
+  "bpw": 8.5,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 3145728000,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 256901120,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   }
+  },
+  "embedding_length": 2560,
+  "vocab_size": 100352
+ },
  "10a4a58fd90010bccee13cd1d8f2091760942e4f40109958e9f9179c12efae9e": {
   "read_from": "LiquidAI/LFM2.5-1.2B-Instruct-MLX-8bit",
   "format": "mlx",
@@ -3644,6 +3676,47 @@
   },
   "model_type": "qwen3"
  },
+ "2768cad0cdd68ee7b596e632e138336b91ceb1a64663677c3b9c7ca951a24aef": {
+  "read_from": "litert-community/granite-4.1-3b/granite-4.1-3b_int8_gpu.litertlm",
+  "format": "litertlm",
+  "bpw": 8.011,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 3145728000,
+    "bpw": 8.01,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 256901120,
+    "bpw": 8.012,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 256901120,
+    "bpw": 8.012,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   }
+  }
+ },
  "27c82f261bdeec5f2d02277bf6e0a72c636bcd79a73ba369704687a63e15864e": {
   "read_from": "mlx-community/LFM2.5-1.2B-JP-4bit",
   "format": "mlx",
@@ -4340,6 +4413,39 @@
   },
   "embedding_length": 2048,
   "vocab_size": 65536
+ },
+ "2ebf09d6f4c865081998022e6752d564fc6c21c8017b5627079e254e0ed7b353": {
+  "read_from": "unsloth/granite-4.1-3b-GGUF/granite-4.1-3b-Q4_0.gguf",
+  "format": "gguf",
+  "bpw": 4.671,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 3145728000,
+    "bpw": 4.517,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 0.9667,
+     "Q4_1": 0.0333
+    }
+   },
+   "embedding": {
+    "weights": 256901120,
+    "bpw": 6.562,
+    "width": "6",
+    "widths": {
+     "6": 1.0
+    },
+    "forms": {
+     "Q6_K": 1.0
+    }
+   }
+  },
+  "embedding_length": 2560,
+  "vocab_size": 100352
  },
  "2faa985631539ea4007adfdfd73565bf99ee3c31b22f7b9fa9508ca1db993603": {
   "read_from": "lmstudio-community/gemma-4-12B-it-GGUF/gemma-4-12B-it-Q8_0.gguf",
@@ -7306,6 +7412,47 @@
     },
     "forms": {
      "INT4 block 128": 1.0
+    }
+   }
+  }
+ },
+ "48cf6df6547de8149b3b82a424bfcdd465e84854cac1b86208add2f6bdd6a045": {
+  "read_from": "litert-community/granite-4.1-3b/granite-4.1-3b_int4.litertlm",
+  "format": "litertlm",
+  "bpw": 4.747,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 3145728000,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 256901120,
+    "bpw": 8.012,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 256901120,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
     }
    }
   }
@@ -11198,6 +11345,38 @@
   "embedding_length": 2048,
   "vocab_size": 128000
  },
+ "69b3aef4cc576457417db283504dd67a721cdc3e3591538472011b3283ec725c": {
+  "read_from": "bartowski/ibm-granite_granite-4.1-3b-GGUF/ibm-granite_granite-4.1-3b-Q8_0.gguf",
+  "format": "gguf",
+  "bpw": 8.5,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 3145728000,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 256901120,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   }
+  },
+  "embedding_length": 2560,
+  "vocab_size": 100352
+ },
  "69ecf711c8b597570147bd3f4a9d9ba1f89ed096d33e4c90517cb806f00b0968": {
   "read_from": "mlx-community/Qwen3.5-0.8B-8bit",
   "format": "mlx",
@@ -13229,6 +13408,47 @@
   },
   "model_type": "granite"
  },
+ "800dfc33fa4ca0572b1aa29b34b53a1c474998b22c08d060a05a26a168e369c3": {
+  "read_from": "litert-community/granite-4.1-3b/granite-4.1-3b_int8.litertlm",
+  "format": "litertlm",
+  "bpw": 8.011,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 3145728000,
+    "bpw": 8.01,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 256901120,
+    "bpw": 8.012,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 256901120,
+    "bpw": 8.012,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   }
+  }
+ },
  "80230756a2911173fb5dbf5e6ceede4f85a0ef1c9791b6261a3ad9a2d4813028": {
   "read_from": "own-export/qwen3_1_7b_6bit_static.aimodel",
   "format": "coreai",
@@ -13390,6 +13610,38 @@
   },
   "embedding_length": 3136,
   "vocab_size": 131072
+ },
+ "82adafd4fbac04468c905e6d259a1bf051819804ed2c055c2831f1ef786af5a9": {
+  "read_from": "unsloth/granite-4.1-3b-GGUF/granite-4.1-3b-Q8_0.gguf",
+  "format": "gguf",
+  "bpw": 8.5,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 3145728000,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 256901120,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   }
+  },
+  "embedding_length": 2560,
+  "vocab_size": 100352
  },
  "82af51c80f8c2913430aa020f97bd3d4708c5fc49c5bfbff09ac012f3c2132d2": {
   "read_from": "ibm-granite/granite-4.2-8b-GGUF/granite-4.2-8b-Q4_0.gguf",
@@ -20270,6 +20522,38 @@
   "embedding_length": 3072,
   "vocab_size": 131072
  },
+ "c31f09b9fd19bc51440f100f54fe5ac3d5deb26ef79ec93c38e4a14873c42a80": {
+  "read_from": "ibm-granite/granite-4.1-3b-GGUF/granite-4.1-3b-Q8_0.gguf",
+  "format": "gguf",
+  "bpw": 8.5,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 3145728000,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 256901120,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   }
+  },
+  "embedding_length": 2560,
+  "vocab_size": 100352
+ },
  "c36d5e6be0d91124d8b995f5ad4e1ab0d307f6d95cdd08308820350dbd96ad15": {
   "read_from": "ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q8_0.gguf",
   "format": "gguf",
@@ -21298,6 +21582,41 @@
    }
   },
   "model_type": "gemma4"
+ },
+ "ccfd6ac2fc8bca6cb2fa1b8cb312aaa9200f13fe65b0cd745e8316e0093013fc": {
+  "read_from": "bartowski/ibm-granite_granite-4.1-3b-GGUF/ibm-granite_granite-4.1-3b-Q4_0.gguf",
+  "format": "gguf",
+  "bpw": 4.751,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 3145728000,
+    "bpw": 4.603,
+    "width": "mixed",
+    "widths": {
+     "4": 0.9583,
+     "6": 0.0417
+    },
+    "forms": {
+     "Q4_0": 0.925,
+     "Q6_K": 0.0417,
+     "Q4_1": 0.0333
+    }
+   },
+   "embedding": {
+    "weights": 256901120,
+    "bpw": 6.562,
+    "width": "6",
+    "widths": {
+     "6": 1.0
+    },
+    "forms": {
+     "Q6_K": 1.0
+    }
+   }
+  },
+  "embedding_length": 2560,
+  "vocab_size": 100352
  },
  "cd70221bebaee0503e0f6717e174250cd7825aa88438b3aabec9ad55731d9bb1": {
   "read_from": "unsloth/Qwen3.5-2B-GGUF/Qwen3.5-2B-Q4_0.gguf",
@@ -22548,6 +22867,38 @@
    }
   },
   "model_type": "llama"
+ },
+ "d7e739eb4572c43d20dd6536c12fa29e1fc81b8f48e64048265d558e0441cb0e": {
+  "read_from": "ibm-granite/granite-4.1-3b-GGUF/granite-4.1-3b-Q4_0.gguf",
+  "format": "gguf",
+  "bpw": 4.656,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 3145728000,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 256901120,
+    "bpw": 6.562,
+    "width": "6",
+    "widths": {
+     "6": 1.0
+    },
+    "forms": {
+     "Q6_K": 1.0
+    }
+   }
+  },
+  "embedding_length": 2560,
+  "vocab_size": 100352
  },
  "d8b96ea0746a26ff458e902341b144473761790c4fbdddea87f0a659f7ed425f": {
   "read_from": "mlx-community/Qwen3-4B-4bit",
@@ -24393,6 +24744,37 @@
   },
   "embedding_length": 2048,
   "vocab_size": 128000
+ },
+ "ecb66696a593ec9a4aef010896b305b94f38934c19ce2f1dc79cc9e78da44f3e": {
+  "read_from": "mlx-community/granite-4.1-3b-4bit",
+  "format": "mlx",
+  "bpw": 5.0,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 3145728000,
+    "bpw": 5.0,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "4-bit group 32": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 256901120,
+    "bpw": 5.0,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "4-bit group 32": 1.0
+    }
+   }
+  },
+  "model_type": "granite"
  },
  "ed0c92df29ea582624ab21680ee085acc462fe11b046a946c33cfdc5e0cabd2b": {
   "read_from": "litert-community/LFM2.5-2.6B/LFM2.5-2.6B_int4_v0200.litertlm",
@@ -26422,6 +26804,37 @@
   },
   "embedding_length": 2560,
   "vocab_size": 100352
+ },
+ "fbead520e182812c2e739d5b48c0230f02debff1010ecd0f1f744d84e7452b41": {
+  "read_from": "mlx-community/granite-4.1-3b-8bit",
+  "format": "mlx",
+  "bpw": 9.0,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 3145728000,
+    "bpw": 9.0,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 32": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 256901120,
+    "bpw": 9.0,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 32": 1.0
+    }
+   }
+  },
+  "model_type": "granite"
  },
  "fc1a6c38f4084d501f9a05f14c7576ef22378c0d3bf7b8ff72e9e67694cdd0b3": {
   "read_from": "litert-community/LFM3-VL-2B-LiteRT/LFM3-VL-2B_int4_ctx4096.litertlm",

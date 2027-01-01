@@ -219,6 +219,7 @@ ios llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf
 #   Gemma 4 12B: its files with the same bits are 6.9 GB; this run takes files of up to 3.4 GB
 #   Qwen3.6 27B: its files with the same bits are 29.5 GB; this run takes files of up to 3.4 GB
 #   Qwen3.6 35B A3B: its LiteRT-LM files passed the answer check, but none is at the bits of a set this run compares (w4, w4e8, w4h8, w8); the smallest is 36.4 GB, over the 3.4 GB of this run
+#   Granite 4.1 3B: the answer check of its LiteRT-LM files has not run yet
 #   Gemma 4 31B: the answer check of its LiteRT-LM files has not run yet; the smallest is 20.1 GB, over the 3.4 GB of this run
 #   NVIDIA Nemotron 3 Nano 4B: its files with the same bits are 4.2 GB; this run takes files of up to 3.4 GB; its LiteRT-LM file of 2.6 GB passed the answer check, but is at the bits of no set this run compares
 #   Gemma 4 E4B: its LiteRT-LM files passed the answer check, but none is at the bits of a set this run compares (w4, w4e8, w4h8, w8)

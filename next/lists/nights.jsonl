@@ -57,3 +57,8 @@
 {"id":"new-granite-4.2-30b-mac","machine":"kind:Mac","when":{"model":"granite-4.2-30b","processor":"gpu","task":["short-chat","long-context-1024-gen256","native-benchmark-1024x256"],"bits":["4","8"]},"days":28}
 {"id":"new-granite-4.2-30b-linux","machine":"kind:Linux","when":{"model":"granite-4.2-30b","processor":"cpu","task":["short-chat","long-context-1024-gen256","native-benchmark-1024x256"],"bits":["4","8"]},"days":28}
 {"id":"new-granite-4.2-30b-windows","machine":"kind:Windows","when":{"model":"granite-4.2-30b","processor":"gpu","task":["short-chat","long-context-1024-gen256","native-benchmark-1024x256"],"bits":["4","8"]},"days":28}
+{"id":"new-granite-4.1-3b-mac","machine":"kind:Mac","when":{"model":"granite-4.1-3b","processor":"gpu","task":["short-chat","long-context-1024-gen256","native-benchmark-1024x256"],"bits":["4","8"]},"days":28}
+{"id":"new-granite-4.1-3b-linux","machine":"kind:Linux","when":{"model":"granite-4.1-3b","processor":"cpu","task":["short-chat","long-context-1024-gen256","native-benchmark-1024x256"],"bits":["4","8"]},"days":28}
+{"id":"new-granite-4.1-3b-windows","machine":"kind:Windows","when":{"model":"granite-4.1-3b","processor":"gpu","task":["short-chat","long-context-1024-gen256","native-benchmark-1024x256"],"bits":["4","8"]},"days":28}
+{"id":"new-granite-4.1-3b-android","machine":"kind:Android","when":{"model":"granite-4.1-3b","processor":"cpu","task":["short-chat","long-context-1024-gen256","native-benchmark-1024x256"],"bits":["4","8"]},"days":28}
+{"id":"new-granite-4.1-3b-iphone","machine":"kind:iPhone","when":{"model":"granite-4.1-3b","processor":"gpu","task":["short-chat","long-context-1024-gen256","native-benchmark-1024x256"],"bits":["4"]},"days":28}

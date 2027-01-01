@@ -280,6 +280,8 @@ ios litert-lm litert-community/granite-4.0-micro/granite-4.0-micro_int8 native-b
 ios llama.cpp ibm-granite/granite-4.0-micro-GGUF/granite-4.0-micro-Q8_0 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
 ios mlx-swift mlx-community/granite-4.0-micro-8bit native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
 
+# --- Granite 4.1 3B w8: no rows, the answer check has not run yet: litert-lm, llama.cpp, mlx-swift
+
 # --- Granite 4.2 3B w4 ---
 #   litert-community/granite-4.2-3b/granite-4.2-3b_int4_light_v0200.litertlm revision d4f6ab3a3dc1 content 481ee564c024
 #   mlboydaisuke/edge-llm-bench-files/granite-4.2-3b/granite-4.2-3b-Q4_0-pure.gguf revision a35a44566df9 content bb7223e21abc

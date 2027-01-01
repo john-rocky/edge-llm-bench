@@ -606,6 +606,7 @@ mac llama.cpp bartowski/nvidia_NVIDIA-Nemotron-Nano-9B-v2-GGUF/nvidia_NVIDIA-Nem
 #   LFM2.5-8B-A1B: no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
 #   LFM2.5-1.2B-JP-202606: not chosen for the weekly run yet; give it a place with `week`
 #   Qwen3.6 35B A3B: its LiteRT-LM files passed the answer check, but none is at the bits of a set this run compares (w4, w4e8, w4h8, w8)
+#   Granite 4.1 3B: the answer check of its LiteRT-LM files has not run yet
 #   Gemma 4 31B: the answer check of its LiteRT-LM files has not run yet
 #   GLM-4.7-Flash: no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
 #   LFM2.5-1.2B-JP: not chosen for the weekly run yet; give it a place with `week`

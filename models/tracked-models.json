@@ -8737,6 +8737,237 @@
    ]
   },
   {
+   "id": "granite-4.1-3b",
+   "name": "Granite 4.1 3B",
+   "base": "ibm-granite/granite-4.1-3b",
+   "base_revision": "c0650403e44e78ec0262dab1c90914c65b196c4e",
+   "released": "2026-04-06",
+   "params_b": 3.4,
+   "experts": 0,
+   "why": [
+    "named"
+   ],
+   "added": "2027-01-01",
+   "licence": {
+    "tag": "apache-2.0",
+    "file": null,
+    "sha256": null,
+    "texts": {},
+    "read": "2027-01-01",
+    "declared": "2027-01-01",
+    "note": "apache-2.0 on the publisher's own card; no licence file in the repo",
+    "history": []
+   },
+   "thinking": null,
+   "files": [
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/granite-4.1-3b",
+     "file": "granite-4.1-3b_int4.litertlm",
+     "revision": "fb7ebc2a13ca8a8013bd0c7f2e009b01fc4e39b6",
+     "sha256": "48cf6df6547de8149b3b82a424bfcdd465e84854cac1b86208add2f6bdd6a045",
+     "shards": 1,
+     "bytes": 2191540224,
+     "set": "w4e8",
+     "answers": {}
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/granite-4.1-3b",
+     "file": "granite-4.1-3b_int8.litertlm",
+     "revision": "fb7ebc2a13ca8a8013bd0c7f2e009b01fc4e39b6",
+     "sha256": "800dfc33fa4ca0572b1aa29b34b53a1c474998b22c08d060a05a26a168e369c3",
+     "shards": 1,
+     "bytes": 3831840768,
+     "set": "w8",
+     "answers": {}
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/granite-4.1-3b",
+     "file": "granite-4.1-3b_int8_gpu.litertlm",
+     "revision": "fb7ebc2a13ca8a8013bd0c7f2e009b01fc4e39b6",
+     "sha256": "2768cad0cdd68ee7b596e632e138336b91ceb1a64663677c3b9c7ca951a24aef",
+     "shards": 1,
+     "bytes": 3833217024,
+     "set": "w8",
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "ibm-granite/granite-4.1-3b-GGUF",
+     "file": "granite-4.1-3b-Q4_0.gguf",
+     "revision": "ab4701481089b58a082ef63cc1cee738887293ff",
+     "sha256": "d7e739eb4572c43d20dd6536c12fa29e1fc81b8f48e64048265d558e0441cb0e",
+     "shards": 1,
+     "bytes": 1984608864,
+     "set": null,
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "ibm-granite/granite-4.1-3b-GGUF",
+     "file": "granite-4.1-3b-Q8_0.gguf",
+     "revision": "ab4701481089b58a082ef63cc1cee738887293ff",
+     "sha256": "c31f09b9fd19bc51440f100f54fe5ac3d5deb26ef79ec93c38e4a14873c42a80",
+     "shards": 1,
+     "bytes": 3619691104,
+     "set": "w8",
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "unsloth/granite-4.1-3b-GGUF",
+     "file": "granite-4.1-3b-Q4_0.gguf",
+     "revision": "5b88826e4b80789548180f8faab39c5cf68772c9",
+     "sha256": "2ebf09d6f4c865081998022e6752d564fc6c21c8017b5627079e254e0ed7b353",
+     "shards": 1,
+     "bytes": 1991163200,
+     "set": null,
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "unsloth/granite-4.1-3b-GGUF",
+     "file": "granite-4.1-3b-Q8_0.gguf",
+     "revision": "5b88826e4b80789548180f8faab39c5cf68772c9",
+     "sha256": "82adafd4fbac04468c905e6d259a1bf051819804ed2c055c2831f1ef786af5a9",
+     "shards": 1,
+     "bytes": 3619691840,
+     "set": "w8",
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/ibm-granite_granite-4.1-3b-GGUF",
+     "file": "ibm-granite_granite-4.1-3b-Q4_0.gguf",
+     "revision": "5be73162814b85640fef800a8759dd534038a782",
+     "sha256": "ccfd6ac2fc8bca6cb2fa1b8cb312aaa9200f13fe65b0cd745e8316e0093013fc",
+     "shards": 1,
+     "bytes": 2024954848,
+     "set": null,
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/ibm-granite_granite-4.1-3b-GGUF",
+     "file": "ibm-granite_granite-4.1-3b-Q8_0.gguf",
+     "revision": "5be73162814b85640fef800a8759dd534038a782",
+     "sha256": "69b3aef4cc576457417db283504dd67a721cdc3e3591538472011b3283ec725c",
+     "shards": 1,
+     "bytes": 3619691488,
+     "set": "w8",
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "lmstudio-community/granite-4.1-3b-GGUF",
+     "file": "granite-4.1-3b-Q8_0.gguf",
+     "revision": "71742618944f6c1d34c582d78917c0338bd4a8b3",
+     "sha256": "0f198f55456e215b6f344eeb411ae0d126a8db87e19ec88f634e2add6955f5f9",
+     "shards": 1,
+     "bytes": 3619691104,
+     "set": "w8",
+     "answers": {}
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlx-community/granite-4.1-3b-4bit",
+     "file": "",
+     "revision": "b1b476b5a17c46b7d6cd663b4a8ed44b66720aef",
+     "sha256": "ecb66696a593ec9a4aef010896b305b94f38934c19ce2f1dc79cc9e78da44f3e",
+     "shards": 1,
+     "bytes": 2127162429,
+     "set": "w4",
+     "model_type": "granite",
+     "answers": {}
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlx-community/granite-4.1-3b-8bit",
+     "file": "",
+     "revision": "38735bfdf1eb49543dd7316ec5574c269dafb8fd",
+     "sha256": "fbead520e182812c2e739d5b48c0230f02debff1010ecd0f1f744d84e7452b41",
+     "shards": 1,
+     "bytes": 3828477475,
+     "set": "w8",
+     "model_type": "granite",
+     "answers": {}
+    }
+   ],
+   "sets": {
+    "w4": {
+     "litert-lm": {
+      "missing": "no file with these bits in every group is in the model list"
+     },
+     "llama.cpp": {
+      "missing": "no file with these bits in every group is in the model list",
+      "other_files": [
+       "ibm-granite/granite-4.1-3b-GGUF/granite-4.1-3b-Q4_0.gguf (body 4, embedding 6)",
+       "unsloth/granite-4.1-3b-GGUF/granite-4.1-3b-Q4_0.gguf (body 4, embedding 6)",
+       "bartowski/ibm-granite_granite-4.1-3b-GGUF/ibm-granite_granite-4.1-3b-Q4_0.gguf (body mixed, embedding 6)"
+      ]
+     },
+     "mlx-swift": [
+      "mlx-community/granite-4.1-3b-4bit"
+     ]
+    },
+    "w8": {
+     "litert-lm": [
+      "litert-community/granite-4.1-3b/granite-4.1-3b_int8.litertlm",
+      "litert-community/granite-4.1-3b/granite-4.1-3b_int8_gpu.litertlm"
+     ],
+     "llama.cpp": [
+      "ibm-granite/granite-4.1-3b-GGUF/granite-4.1-3b-Q8_0.gguf",
+      "unsloth/granite-4.1-3b-GGUF/granite-4.1-3b-Q8_0.gguf",
+      "bartowski/ibm-granite_granite-4.1-3b-GGUF/ibm-granite_granite-4.1-3b-Q8_0.gguf",
+      "lmstudio-community/granite-4.1-3b-GGUF/granite-4.1-3b-Q8_0.gguf"
+     ],
+     "mlx-swift": [
+      "mlx-community/granite-4.1-3b-8bit"
+     ]
+    },
+    "w4e8": {
+     "litert-lm": [
+      "litert-community/granite-4.1-3b/granite-4.1-3b_int4.litertlm"
+     ],
+     "llama.cpp": {
+      "missing": "no file with these bits in every group is in the model list",
+      "other_files": [
+       "ibm-granite/granite-4.1-3b-GGUF/granite-4.1-3b-Q4_0.gguf (body 4, embedding 6)",
+       "unsloth/granite-4.1-3b-GGUF/granite-4.1-3b-Q4_0.gguf (body 4, embedding 6)",
+       "bartowski/ibm-granite_granite-4.1-3b-GGUF/ibm-granite_granite-4.1-3b-Q4_0.gguf (body mixed, embedding 6)"
+      ]
+     },
+     "mlx-swift": {
+      "missing": "no file with these bits in every group is in the model list"
+     }
+    },
+    "w4h8": {
+     "litert-lm": {
+      "missing": "no file with these bits in every group is in the model list"
+     },
+     "llama.cpp": {
+      "missing": "no file with these bits in every group is in the model list",
+      "other_files": [
+       "ibm-granite/granite-4.1-3b-GGUF/granite-4.1-3b-Q4_0.gguf (body 4, embedding 6)",
+       "unsloth/granite-4.1-3b-GGUF/granite-4.1-3b-Q4_0.gguf (body 4, embedding 6)",
+       "bartowski/ibm-granite_granite-4.1-3b-GGUF/ibm-granite_granite-4.1-3b-Q4_0.gguf (body mixed, embedding 6)"
+      ]
+     },
+     "mlx-swift": {
+      "missing": "no file with these bits in every group is in the model list"
+     }
+    }
+   },
+   "skip": {},
+   "weekly_round": false,
+   "unread": [],
+   "litert_repos": [
+    "litert-community/granite-4.1-3b"
+   ]
+  },
+  {
    "id": "granite-4.2-3b",
    "name": "Granite 4.2 3B",
    "base": "ibm-granite/granite-4.2-3b",
