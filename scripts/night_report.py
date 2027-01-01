@@ -1123,6 +1123,23 @@ def firings(schedule, only, since, now, seen, rows, posts, probes):
     return out
 
 
+def spares(schedule, only, since, now, seen, rows, posts, probes):
+    """["firing p1 04:00 (spare): ..."]: what became of the phone's one more start of a night (job.spare_times), which no plan
+    counts on: nobody is called when it does not come."""
+    out, minute, late = [], datetime.timedelta(minutes=1), datetime.timedelta(minutes=LATE_START_MIN)
+    mine = [c for c in seen if c.only == only]
+    for at in job.spare_times(schedule, only):
+        slots = {"slots": [{"at": at, "only": only}]}
+        for due in slot_times(slots, only, since, now - late):
+            run = next((c for c in mine if due - minute <= c.at <= due + late), None)
+            before = next((c for c in reversed(mine) if c.chosen and minute < due - c.at < datetime.timedelta(hours=12)
+                           and (at_work_until(c, now, rows, posts) > due or probes.running(c.chosen[0]))), None)
+            words = (f"came, {run.at:%H:%M}" if run else f"no start, the firing of {before.at:%H:%M} was still at work" if before
+                     else "no start, and no earlier firing was at work")
+            out.append(f"firing {only} {due:%H:%M} (spare): {words}")
+    return out
+
+
 def plists(probes, label, said, first=""):
     """(command, `said`, what follows) that puts a launchd agent in place: its file is there, or it is made first."""
     if probes.installed(label):
@@ -3260,6 +3277,7 @@ def build(schedule, now, probes, before=None, earlier=None):
         return sorted([f for f in fires[None] if f[0] < start[k]] + fires[k]) if k in start else fires[None]
     planned = week.planned(max(cut, monday), now)
     should = [f"firing {k or 'shared'} {due:%H:%M}: {what}, {words}" for k, got in fires.items() for due, what, words in got if due >= cut]
+    should += [said for k in start for said in spares(schedule, k, max(cut, start[k]), now, seen, lines, posts, probes)]
     should += [f"{k}: {', '.join(plan[k]['tags'][f] for f in files)}" for k, files in planned.items() if files]
     findings += timer_findings(schedule, probes) + without_records(week, monday) + each('"morning_asks" in ops/local-paths.json', programs, other=[])
     for k, got in fires.items():

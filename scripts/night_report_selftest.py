@@ -484,6 +484,14 @@ def firing_cases(nr):
        "a firing time that went by while the firing before was at work is not a missing one")
     w.choice(at(0, "05:11"), "p1")
     ok(any("05:30: absorbed" in x for x in w.facts(at(0))["should"]), "a choice made by hand in between does not hide the firing at work")
+    for hours, second, words in ((4, None, "no start, the firing of 02:00 was still at work"), (1, "04:00", "came, 04:00"), (1, None, "no start, and no earlier firing was at work")):
+        w = Week(nr, files=2, own=True, slots=("02:00", "05:30"), spare_at="04:00")
+        w.night(0, "r1", hours=hours, only="p1")
+        if second:
+            w.night(0, "r2", clock=second, hours=1, only="p1")
+        f = w.facts(at(0))
+        ok(f"firing p1 04:00 (spare): {words}" in f["should"] and not [x for x in f["findings"] if x.person and "04:00" in x.what],
+           f"the spare start of the night has its own line and calls nobody: {words}")
     w = Week(nr, files=2, slots=("02:00", "05:30"))
     w.night(0, verdict="TIMEOUT", words="x", hours=1.5)
     w.night(0, "r1", clock="05:30", hours=2)
