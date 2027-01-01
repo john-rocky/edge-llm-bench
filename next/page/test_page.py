@@ -898,7 +898,7 @@ class PlainTests(unittest.TestCase):
                 self.setUp()
                 self.speeds(a=100.0, z=97.0)
                 self.record("z")["uncoloured"] = [reason]
-                self.assertEqual(self.green(self.draw(colour=1)), [("z", "a", "decode_tps")])
+                self.assertEqual(self.green(self.draw(colour=1)), [] if reason == "unchecked" else [("z", "a", "decode_tps")])
                 self.record("z").pop("uncoloured")
                 self.record("a")["uncoloured"] = [reason]          # the fastest one: the line has no colour, and the slower one is not the best
                 self.assertEqual(self.green(self.draw(colour=1)), [])
@@ -906,6 +906,18 @@ class PlainTests(unittest.TestCase):
                 self.assertEqual(self.green(self.draw(colour=1)), [])
         self.record("a")["uncoloured"] = []
         self.assertEqual(len(self.green(self.draw(colour=1))), 2)
+
+    def test_a_row_waits_for_the_answers_of_its_fastest_files(self):
+        """An unchecked speed within 5% of the fastest keeps the whole row plain, even with a broken reply. Other reasons do so only for a leader."""
+        for other, reasons, lit in ((95.0, ["unchecked"], ""), (95.0, ["unchecked", "passes"], ""), (95.0, ["answers", "unchecked"], ""), (94.99, ["unchecked"], "a"),
+                                    (95.0, ["answers"], "a"), (95.0, ["passes"], "a"), (95.0, None, "az")):
+            with self.subTest(other=other, reasons=reasons):
+                self.speeds(a=100.0, z=other)
+                self.record("z")["uncoloured"] = reasons or []
+                self.assertEqual(self.green(self.draw(colour=1)), [("z", rt, "decode_tps") for rt in lit])
+        self.speeds(a=57.0, z=56.2)
+        self.record("z")["uncoloured"] = ["answers"]
+        self.assertEqual(self.green(self.draw(colour=1)), [("z", "a", "decode_tps")])
 
     def test_unchecked_stars(self):
         """The slower speed is always unchecked. Only the faster one can be green."""
@@ -920,12 +932,12 @@ class PlainTests(unittest.TestCase):
             (run("short", mark="twig", passes=two[:1]), ["unchecked", "passes"]),
             (run("estimate", mark="twig", passes=[sample(estimate(100, 99, 101))] * 2), ["unchecked", "estimate"]),
             (run("both", mark="twig", passes=[sample(estimate(100, 99, 101))]), ["unchecked", "passes", "estimate"]),
-            (run("broken", mark="twig", passes=two, asides=["it repeats"]), ["answers"]),
+            (run("broken", mark="twig", passes=two, asides=["it repeats"]), ["answers", "unchecked"]),
             (run("failed", mark="bark", passes=two), ["answers"]),
             (run("right", passes=two), None),
         ]
         for fast, reasons in cases:
-            slow = run("slow", "ash", mark="twig", passes=[sample(97)] * 2)
+            slow = run("slow", "ash", mark="twig", passes=[sample(94)] * 2)          # too slow to hold the row back
             view, _, where = choose([fast, slow], lists, dict(orders=False), dict(at="2026-03-01T00:00:00Z"))
             view["orders"] = False
             row, = view["rows"]

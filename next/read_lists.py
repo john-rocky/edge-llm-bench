@@ -77,6 +77,7 @@ _EXTRA = {
     "words": "about letter",
     "short_names": "program about",
     "forms": "times build about other name",
+    "answers": "text uncompared",
     "cautions": "unknown percent wide machine processor runtime task measure reply bytes about",
     "bounds": "low high times estimated settle with for takes about",
     "repairs": "about",
@@ -896,7 +897,7 @@ def answers(lists):
     if shipped not in [Path(f).resolve() for f in getattr(lists, "_folders", ())]:
         return rows
     own = {mark for mark in rows if shipped not in Path(lists.where("answers", mark).rpartition(":")[0]).resolve().parents}
-    return {**rows, **{mark: {**rows.get(mark, {}), **line} for mark, line in _counted_answers().items() if mark not in own}}
+    return {**rows, **{mark: line for mark, line in _counted_answers().items() if mark not in own}}
 
 
 def aside_of(lists, text):

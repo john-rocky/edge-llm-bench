@@ -541,17 +541,17 @@ function isBest(cell, measure, { mode, pair, state }) {
 }
 
 // The runtimes whose number is coloured in this line: with two numbers or more, the fastest one and those close behind it, from the numbers alone.
-// Any reason in `uncoloured` rules out green. Where such a number is fastest, the line has no green.
+// Any reason in `uncoloured` rules out green. Where such a number is fastest, or the answers behind one that close are not checked yet, the line has no green.
 function coloured(row, { view, state, mode, measures, runtimes }) {
   const measure = state.colour && measures.find(m => m.id === colour.measure);
   if (!measure) return new Set();
   const found = runtimes.map(({ id }) => ({ id, record: view.numbers[shown(lookup(row.cells, id), mode.id, measure.id)] })).filter(({ record }) => record)
-    .map(({ id, record }) => ({ id, value: record.values[measure.id].v, bare: Boolean(record.uncoloured?.length) }));
+    .map(({ id, record }) => ({ id, value: record.values[measure.id].v, why: record.uncoloured ?? [] }));
   const best = Math.max(...found.map(({ value }) => value));
-  if (found.length < 2 || found.some(({ value, bare }) => bare && value === best)) return new Set();
   // A number exactly at the edge is inside, whatever its last binary digit.
-  const near = ({ value, bare }) => !bare && 100 * (best - value) <= colour.within * best * (1 + 1e-12);
-  return new Set(found.filter(near).map(({ id }) => id));
+  const near = found.filter(({ value }) => 100 * (best - value) <= colour.within * best * (1 + 1e-12));
+  if (found.length < 2 || near.some(({ value, why }) => why.includes("unchecked") || why.length && value === best)) return new Set();
+  return new Set(near.filter(({ why }) => !why.length).map(({ id }) => id));
 }
 
 function colourChoice({ state, measures, words, view }) {

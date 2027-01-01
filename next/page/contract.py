@@ -600,8 +600,6 @@ class _Check:
         allowed = ("answers", "unchecked", "passes", "estimate")
         if not reasons or any(reason not in allowed for reason in reasons) or len(reasons) != len(set(reasons)):
             self.error(where, "expected answers, unchecked, passes or estimate, one at least and each once")
-        elif "answers" in reasons and "unchecked" in reasons:
-            self.error(where, "answers and unchecked cannot stand together")
 
     def number_refs(self, refs, where, newest_first=False):
         seen = set()

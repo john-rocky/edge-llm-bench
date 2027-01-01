@@ -4,7 +4,7 @@
   "green": "best, or too close to call",
   "colour": "Colour the fastest",
   "noColour": "Remove the colour",
-  "aboutColour": "Green marks the fastest Decode speed in a row, and any within 5% of it, if the answers of its file passed our check. If the fastest has not passed it, the row has no green.",
+  "aboutColour": "In a row with two or more Decode speeds, green marks the fastest and any within 5% of it before rounding. A speed with too few runs or passes, a broken reply, failed answers or an estimate stays plain; if it is the fastest, so does the row. The row also stays plain while the answers of a file this close are still to be checked.",
   "star": "measured with a caveat, see Details",
   "numbers": "numbers",
   "dark": "Dark",

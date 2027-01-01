@@ -7,7 +7,7 @@ from .limits import ahead, exact, label, multiplier, value_text
 from .compare import compare, width, needed, COST, HELP
 from .evidence import helper, LABELLED
 from .forms import untimed
-from .words import apart_from_numbers, collect, render, aside_texts
+from .words import UNCOMPARED, apart_from_numbers, collect, render, aside_texts
 from .rank import REPLY, holding, weak_reply
 
 FIELDS = {"day":"day", "unit":"unit", "system":"system build"}
@@ -245,7 +245,7 @@ def sections(replay, key, ref, mixed):
         collect(warnings, [
             not n.tier[0] and "not a release", n.short, not n.tier[2] and "file not public",
             n.mixed, n.labels is not None and LABELLED, n.ok is None and "answers not checked",
-            n.ok is False and "answers failed the check"], ms)
+            n.ok is False and "answers failed the check", n.uncompared and UNCOMPARED], ms)
         collect(releases, [
             newer and "older release", not view.get("one_day") and passed_over(pool,n,view,picks.values()),
             pool.newer_set(n),

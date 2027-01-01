@@ -49,23 +49,25 @@ To measure a model of your own and see it in the table, read [ADDING.md](ADDING.
   after a start each have a row of their own. A file that mixes widths belongs to the smallest width that
   holds at least a tenth of its weights. Widths up to 4 bits count as 4, those from 5 to 8 as 8. **Details** shows the mix.
 - **Newest** shows the newest release of each runtime that was measured on the line; where a newer one is left out, **Details** says why.
-  **Fastest decode** shows, for each runtime, the set of runs with the highest Decode speed, among its complete sets whose answers passed the
-  check and, unless its answers failed the check, the set that Newest shows. Apart from that set, one with a warning takes part only where nothing
+  **Fastest decode** shows, for each runtime, the set of runs with the highest Decode speed, among its complete sets whose answers were counted and
+  did not fail the check and, unless its answers failed the check, the set that Newest shows. A speed with too few runs or passes, or marked as wrong, comes last. Apart from that set, one with a warning takes part only where nothing
   better placed does. Where no release has a complete set, one with too few runs stands and says so. **Same day** shows the newest day
   on which at least two runtimes ran on one device.
 - **Total time** starts when the program asks the runtime for a reply and ends when the call returns. If no clock says when it returned, we add
   the engine’s own times for that pass up to the last token. Where our program stopped its clock and the engine wrote on, no whole time is shown,
   and the table says why.
 - **The page shows numbers and the conditions of each one.** It does not say which runtime is better. **Colour the fastest** is off when the page opens, unless the link has it on. It marks
-  in green, in the Decode columns alone, the highest number of a row and those within 5% of it before rounding. It looks at the numbers only: they can be from different
-  days, files or releases. A number is never green if the answers of its file have not been checked or failed the check, if it has a broken
-  reply or too few runs or passes, or if it is an estimate; if such a number is the highest, its row has no green. The answers of a file are checked apart
-  from the speed runs: green does not say that the replies of this row were right. A row that shows only one Decode speed has no
+  in green, in the Decode columns alone, the highest number of a row and those within 5% of it before rounding. For the 5% it looks at the numbers only: they can be from different
+  days, files or releases. The answers of a file are checked apart from the speed runs: its right answers to school maths questions are
+  counted. A file with fewer bits than the MLX file that it is held against can fail, when clearly fewer of its answers are right; `answers_list.py` has the whole
+  rule. The check is open as long as something that it needs, such as a count, is missing. While it is open for one of the
+  files behind these highest numbers, the row has no green. A number is never green if its file failed the check, if it has a broken reply or too few runs or passes, or if it is an estimate; if such a
+  number is the highest, its row has no green. Green does not say that the replies of this row were right. A row that shows only one Decode speed has no
   green either.
 - **A few words beside a number** say what to know about it, such as a day that differs, too few runs or an estimate. The number stays, for
   every runtime alike.
 - **Details** in a row opens the release, the file, the day, the settings, the command and the record of its numbers, as far as they were
-  recorded. It also says what does not stand beside a number: answers that nobody checked (while the colour is on, a Decode speed without that check has a *, unless a letter stands there already),
+  recorded. It also says what does not stand beside a number: answers that nobody checked, or that were counted and not compared yet (while the colour is on, such a Decode speed has a * or a letter),
   another program that ran at the same time.
 - **A row can be left out of a view.** A message in place of its numbers says when it was first left out. It returns when it passes the checks.
   A drawing error affects just that view. A disputed number disappears everywhere. A view can lose its total or list.

@@ -22,6 +22,7 @@
 {"text": "context *", "place": "details"}
 {"text": "{runtime}'s clock in the test app was wrong until *", "place": "head"}
 {"text": "answers not checked", "place": "details"}
+{"text": "answers counted, not compared yet", "place": "details"}
 {"text": "another day", "place": "details", "views": ["newest", "fastest"]}
 {"text": "another day (*)", "place": "details", "views": ["newest", "fastest"]}
 {"text": "another set of runs", "place": "head"}

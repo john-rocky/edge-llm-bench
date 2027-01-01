@@ -1375,14 +1375,15 @@ class PrintedTest(unittest.TestCase):
 
 
 class DecodeStars(unittest.TestCase):
-    def draw(self, colour, stars, number, *, note=None, caption=None):
-        """Bolt is a little slower and unchecked. Arc has the number under test."""
+    def draw(self, colour, stars, number, *, note=None, caption=None, bolt="9.4"):
+        """Bolt is slower and unchecked. Arc has the number under test."""
         view = plain_table()
         row = next(r for r in view["rows"] if r["id"] == "blocked")
         view["rows"] = [row]
         view["made"].pop("link")
         view["views"][0].pop("about")
         slower = dict(uncoloured=["unchecked"], words=["answers not checked"])
+        view["numbers"][str(row["cells"]["b"]["all"][0])]["values"]["decode_tps"]["v"] = float(bolt)
         for t, fields in (("b", slower), ("a", number)):
             speed = view["numbers"][str(row["cells"][t]["all"][0])]
             speed.pop("uncoloured", None)
@@ -1398,7 +1399,7 @@ class DecodeStars(unittest.TestCase):
         label = "measured with a caveat, see Details"
         star = f'<button data-star="blocked" aria-label="{label}">*</button>'
         headers = cells = said = ""
-        for t, name, speed in (("b", "Bolt", "9.9"), ("a", "Arc", "10.0")):
+        for t, name, speed in (("b", "Bolt", bolt), ("a", "Arc", "10.0")):
             ref = row["cells"][t]["all"][0]
             headers += (f'<th><button data-sort="{t}" data-by="decode_tps" aria-pressed="false" '
                         f'title="{name} · Sort by this column"><span class="rt"><span>{name}</span></span>'
@@ -1441,13 +1442,22 @@ class DecodeStars(unittest.TestCase):
                 ("unchecked", dict(uncoloured=["unchecked"]), "", "ba"),
                 ("few passes", dict(uncoloured=["unchecked", "passes"]), "a", "ba"),
                 ("estimate", dict(uncoloured=["unchecked", "estimate"]), "a", "ba"),
-                ("broken reply", dict(uncoloured=["answers"], words=["answers not checked"]), "a", "ba"),
+                ("broken reply", dict(uncoloured=["answers", "unchecked"], words=["answers not checked"]), "a", "ba"),
                 ("failed", dict(uncoloured=["answers"], checked=False), "a", "ba"),
                 ("right", dict(checked=True), "", "b")):
             for colour, stars in ((False, off), (True, on)):
                 with self.subTest(case=name, colour=colour):
                     report = self.draw(colour, stars, number)
                     self.assertEqual(report.count, 0, report.first)
+
+    def test_no_green_beside_answers_that_wait(self):
+        """The drawing has green at Arc. That is right only while Bolt is more than 5% slower."""
+        for bolt, faults in (("9.9", 1), ("9.5", 1), ("9.4", 0)):
+            with self.subTest(bolt=bolt):
+                report = self.draw(True, "b", dict(checked=True), bolt=bolt)
+                self.assertEqual(report.count > 0, bool(faults), report.first)
+                if faults:
+                    self.assertRegex("\n".join(report.first), "runtime=a .*green number saw")
 
     def test_extra_star_with_colour_off(self):
         off, on = [self.draw(colour, "b", dict(checked=True)) for colour in (False, True)]
@@ -2063,9 +2073,9 @@ class DrawnTest(unittest.TestCase):
             ("another measure", "measure.id === colour.measure && ctx.green", "ctx.green",
              on, "measure=wait .*" + re.escape(unexpected)),
             ("one number", "found.length < 2", "found.length < 1", on, "id=single .*" + re.escape(unexpected)),
-            ("excluded fastest", "bare && value === best", "false", on, "id=blocked .*" + re.escape(unexpected)),
-            ("excluded runner-up", "!bare && 100", "100", on, "id=excluded .*runtime=a .*" + re.escape(unexpected)),
-            ("missing winner", "!bare && 100", "value !== best && !bare && 100",
+            ("excluded fastest", "why.length && value === best", "false", on, "id=blocked .*" + re.escape(unexpected)),
+            ("excluded runner-up", "=> !why.length", "=> true", on, "id=excluded .*runtime=a .*" + re.escape(unexpected)),
+            ("missing winner", "near.filter(({ why }) => !why.length", "near.filter(({ value, why }) => value !== best && !why.length",
              on, "id=edge .*runtime=b .*" + missing),
             ("switch off", "state.colour && measures.find", "measures.find", off, "green without switch saw"),
             ("missing sentence", "${words.aboutColour}", "", on, "colour sentence saw"),
@@ -2077,6 +2087,14 @@ class DrawnTest(unittest.TestCase):
                 self.assertEqual(source.count(old), 1)
                 report = inspect(source.replace(old, new), state)
                 self.assertRegex("\n".join(report.first), diagnostic)
+        # The runner-up of this line, 2% behind, still waits for its answers.
+        slower = next(r for r in view["rows"] if r["id"] == "excluded")["cells"]["a"]["all"][0]
+        view["numbers"][str(slower)]["uncoloured"] = ["unchecked"]
+        checker.worker_init(checker.Catalogue(view), words)
+        self.assertEqual(inspect(source, on).count, 0)
+        old = 'why.includes("unchecked") || '
+        self.assertEqual(source.count(old), 1)
+        self.assertRegex("\n".join(inspect(source.replace(old, ""), on).first), "id=excluded .*runtime=b .*" + re.escape(unexpected))
 
     def test_plain_switch(self):
         view = plain_table()

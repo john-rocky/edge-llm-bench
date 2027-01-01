@@ -7,7 +7,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from next.check import stand_in, table as audit
-from next.fields import CIRCLES
+from next.fields import CIRCLES, UNCOMPARED
 from next.tests.test_choose import FIRST, LISTS, NEXT, PROMPT, REPLY, TOTAL, choose, estimate, read_lists, run, sample
 
 COMPARED = {"best", "best_in", "beside_in", "gap", "open", "undecided", "unordered", "refused"}
@@ -309,6 +309,7 @@ class NoOrders(Plain):
         two = [sample(40, 3000, 128)] * 2
         cases = [(run("fine", passes=two), None), (run("unchecked", mark="twig", passes=two), ["unchecked"]), (run("own", asides=["own build"], passes=two), None),
                  (run("failed", mark="bark", passes=two), ["answers"]), (run("repeats", asides=["it repeats"], passes=two), ["answers"]),
+                 (run("repeats, unchecked", mark="twig", asides=["it repeats"], passes=two), ["answers", "unchecked"]),
                  (run("short", passes=two[:1]), ["passes"]), (run("speed on one pass", passes=[two[0], sample(None, 3000, 128)]), ["passes"]),
                  (run("time on one pass", passes=[two[0], sample(40, None, 128)]), None),
                  (run("guess", passes=[sample(estimate(40, 39, 41), 3000, 128)] * 2), ["estimate"]),
@@ -319,6 +320,22 @@ class NoOrders(Plain):
             with self.subTest(x["id"]):
                 self.assertEqual(self.marks(x), wanted)
                 self.assertIsNone(self.marks(x, orders=True))
+
+    def test_a_count_that_nothing_was_compared_with(self):
+        """Its text stays, and it passes wherever a number is chosen. Only the colour waits, as for answers that nobody counted."""
+        mark = run("a")["file"]["mark"]
+        line = self.lists["answers"][mark]
+        for more, wanted in ({}, None), (dict(uncompared=True), ["unchecked"]), (dict(uncompared=True, ok=False), ["answers"]):
+            with self.subTest(more=more):
+                self.lists["answers"][mark] = dict(line, ok=True, text="268 of 300 right") | more
+                view, _, where = self.table([run("a")])
+                n = view["numbers"][str(where["a"][0])]
+                self.assertEqual((n.get("uncoloured"), n["answers"], n["checked"]), (wanted, "268 of 300 right", more.get("ok", True)))
+                self.assertEqual(UNCOMPARED in n.get("words", []), wanted == ["unchecked"])
+                self.assertNotIn("uncompared", n)
+        self.lists["answers"][mark] = dict(line, ok=True, uncompared=True)
+        view, _, where = self.table([run("a", asides=["it repeats"])], orders=True)
+        self.assertNotIn("uncoloured", view["numbers"][str(where["a"][0])])
 
     def test_a_whole_time_says_the_length_of_another_reply(self):
         """128 tokens are asked for: a tenth more or less is not another length."""

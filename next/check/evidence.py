@@ -15,7 +15,7 @@ from .identity import Files
 from .limits import digit_steps
 from .readings import positive, present, printed, readings, summarize
 from . import cautions, own, sets
-from .words import CIRCLES, another_length, clock_words, uncoloured, unfinished
+from .words import CIRCLES, UNCOMPARED, another_length, clock_words, uncoloured, unfinished
 
 LIMITS = json.loads((Path(__file__).resolve().parents[1] / "lists/launch_limits.json").read_text(encoding="utf-8"))
 START = LIMITS["start"]
@@ -174,7 +174,7 @@ def helper(draft):
 def number_words(book,n):
     words = [n.apart, not n.tier[0] and "not a release", n.short, not n.tier[2] and "file not public",
              n.mixed, n.labels is not None and LABELLED,
-             {None:"answers not checked", False:"answers failed the check"}.get(n.ok)]
+             {None:"answers not checked", False:"answers failed the check"}.get(n.ok), n.uncompared and UNCOMPARED]
     words.extend(book.measures[m]["label"]+": "+text for m,items in n.clocks.items() for text in items)
     words.extend(book.measures[m]["label"]+": "+n.incomplete[m] for m in book.measures
                  if m in n.incomplete and n.incomplete[m] != n.short)
@@ -251,6 +251,7 @@ class Number:
         self.tier = (self.release[0], not self.short, x["file"].get("public") is not False)
         answer = book.lines("answers").get(self.mark, {})
         self.ok = answer.get("ok")
+        self.uncompared = self.ok is True and answer.get("uncompared") is True
         known = {}
         for a in xs:
             for k,v in (a.get("known") or {}).items():

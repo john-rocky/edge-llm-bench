@@ -3,6 +3,7 @@ import re
 
 
 CIRCLES = "the reply went round in circles"
+UNCOMPARED = "answers counted, not compared yet"
 
 
 def uncoloured(book, n):
@@ -13,7 +14,7 @@ def uncoloured(book, n):
     reasons = []
     if n.ok is False or any(book.aside(w).get("spoiled") is True for w in n.asides):
         reasons.append("answers")
-    elif n.ok is None:
+    if n.ok is None or n.ok and n.uncompared:
         reasons.append("unchecked")
     if "decode_tps" in n.incomplete:
         reasons.append("passes")

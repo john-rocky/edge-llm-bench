@@ -1570,6 +1570,7 @@ class AnswerList(unittest.TestCase):
                 patch.object(answers_list.board, "mixture_of_experts", return_value=False), patch.object(answers.right_answers, "counted", return_value=counts):
             self.renew([], self.path)
         rows = self.read()
+        self.shas = {name: sha[name] for name in scores}
         return {name: rows["sha256:" + sha[name]]["ok"] for name in scores}
 
     bits = {"light": 4.1, "heavy": 8.4, "mlx-w4e8": 5.0, "mlx-w4": 4.5, "mlx-w8": 8.6, "mlx-other": 4.2}
@@ -1605,6 +1606,24 @@ class AnswerList(unittest.TestCase):
         self.assertEqual(faults(), [])
         next(iter(view["numbers"].values()))["checked"] = True
         self.assertIn("checked", " ".join(faults()))
+
+    def test_a_count_says_when_nothing_was_there_to_compare(self):
+        alone = lambda *given: {name for name, sha in self.shas.items() if self.read()["sha256:" + sha].get("uncompared")} if self.made_up(*given) else None
+        self.assertEqual(alone({"light": 232}), {"light"})
+        self.assertEqual(alone({"light": 232, "mlx-other": 230}), {"light"})       # a file of another model
+        self.assertEqual(alone({"light": 232, "mlx-w4": 230}), set())
+        self.assertEqual(alone({"light": 232, "heavy": 240, "mlx-w8": 266}), {"light"})         # the 8-bit file of MLX is no match for a 4-bit file
+        self.assertEqual(alone({"mlx-w4": 230}), set())        # the files of MLX are what the others are compared with
+
+    def test_a_comparison_made_since_ends_the_wait(self):
+        """An older list still says of every file that nothing was there to compare."""
+        from next import answers_list, read_lists
+        lists, now = read_lists.read(), {mark: json.loads(line) for mark, line in answers_list.counted_lines()}
+        for line in lists["answers"].values():
+            line["uncompared"] = True
+        answers = read_lists.answers(lists)
+        self.assertEqual({mark: answers[mark] for mark in now}, now)
+        self.assertTrue(any("uncompared" not in line for line in now.values()))
 
     def test_a_users_own_line_lies_over_the_counts(self):
         from next import read_lists

@@ -35,7 +35,7 @@ def label_of(n, names):
 def display(n, names):
     label = label_of(n, names)
     hidden = ("history_rep", "required", "first_id", "known", "id", "condition", "machine", "processor",
-              "model", "task", "start", "order", "complete", "told", "counted_by", "apart", "ran_on", "asked")
+              "model", "task", "start", "order", "complete", "told", "counted_by", "apart", "ran_on", "asked", "uncompared")
     result = {k: v for k, v in n.items() if k not in hidden and v not in (None, {}, [], "")}
     if n["words"]: result["words"] = [word for _, word in n["words"]]
     result["order"] = n["order"]
@@ -69,12 +69,12 @@ def told_of(n):
 
 
 def uncoloured(n, asides):
-    """Why a reply speed has no colour. A broken reply counts even when nobody checked the answers."""
+    """Why a reply speed has no colour. A broken reply rules it out too, whether the answers were checked or not. A count that could not be compared yet is no check."""
     speed = n["values"].get(F.SPEED)
     if not speed:
         return []
     spoiled = any(w.get("spoiled") for w in asides)
-    why = dict(answers=n["checked"] is False or spoiled, unchecked=n["checked"] is None and not spoiled,
+    why = dict(answers=n["checked"] is False or spoiled, unchecked=n["checked"] is None or n["checked"] and n["uncompared"],
                passes=measurements.warning(speed, n["required"]), estimate=speed["how"] == "estimate")
     return [reason for reason, holds in why.items() if holds]
 
@@ -251,8 +251,8 @@ def words(n, asides, measures, adjacent=False):
         yield 2.5, mix
     if n.get("labels"):
         yield 2.6, F.TOLD_WIDTH
-    if not n["checked"]:
-        yield 3, "answers not checked" if n["checked"] is None else "answers failed the check"
+    if not n["checked"] or n["uncompared"]:
+        yield 3, {None: "answers not checked", False: "answers failed the check"}.get(n["checked"], F.UNCOMPARED)
     for m, measure in measures.items():
         how = n["values"].get(m, {}).get("how")
         if how in ("estimate", "outside"):

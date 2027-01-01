@@ -53,7 +53,10 @@ def counted_lines():
         lighter = mlx and step and step < .99 * mlx[0] and (size != 8 or model_bits.differences(entry, mlx[3]))     # as board._lighter_file() has it
         failed = lighter and board.fewer_right(record, mlx[2]).startswith(board.FEWER_RIGHT)
         right = record["right"][:maths.COUNT].count("1")
-        yield mark, json.dumps(dict(mark=mark, ok=not failed, text=f"{right} of {maths.COUNT} right")).encode("utf-8")
+        line = dict(mark=mark, ok=not failed, text=f"{right} of {maths.COUNT} right")
+        if record["runtime"] != "mlx-swift" and not (step and (model, size) in lightest):       # no MLX file of its size counted, or no known width
+            line["uncompared"] = True
+        yield mark, json.dumps(line).encode("utf-8")
 
 
 def main(argv=None, path=HERE / "lists/answers.jsonl"):

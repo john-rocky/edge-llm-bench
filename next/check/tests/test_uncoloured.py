@@ -9,6 +9,7 @@ from next.check.tests.test_v10 import aside
 
 
 CIRCLES = "the reply went round in circles"
+UNCOMPARED = "answers counted, not compared yet"
 
 
 class Uncoloured(Witness):
@@ -104,14 +105,25 @@ class Uncoloured(Witness):
                 self.spoil(lambda d: obj(d).update(uncoloured=["answers", *extra]),
                            "answers, unchecked, passes, estimate")
 
-    def test_broken_reply_takes_precedence_over_unchecked(self):
+    def test_a_count_that_nothing_was_compared_with(self):
+        line = next(a for a in self.data["answers"] if a["mark"] == "name:1")
+        line.update(uncompared=True)
+        self.good(launch(1), launch(2, rt=2, mark=2))
+        self.reasons(["unchecked"])
+        self.reasons(None, 2)
+        self.assertIn(UNCOMPARED, obj(self.docs)["words"])
+        self.spoil(lambda d: obj(d)["words"].remove(UNCOMPARED), "shows words")
+        self.good(launch(1, asides=["lost text"]))
+        self.reasons(["answers", "unchecked"])
+
+    def test_broken_reply_of_a_file_that_nobody_checked(self):
         self.good(launch(1, mark=5, asides=["lost text"]), launch(2, mark=9, rt=2), launch(3, rt=3))
-        self.reasons(["answers"])
+        self.reasons(["answers", "unchecked"])
         self.reasons(["answers"], 2)
         self.reasons(None, 3)
         self.assertIn("answers not checked", obj(self.docs)["words"])
         self.spoil(lambda d: obj(d).update(uncoloured=["unchecked"]), "shows uncoloured")
-        self.spoil(lambda d: obj(d)["uncoloured"].append("unchecked"), "shows uncoloured")
+        self.spoil(lambda d: obj(d, 2)["uncoloured"].append("unchecked"), "shows uncoloured")
 
     def test_day_file_build_and_wrong_clock(self):
         for change in (dict(day=2), dict(mark=2), dict(rel=None),

@@ -1739,8 +1739,9 @@ def outcomes(report, words, cat):
 PLAIN_WORDS = dict(
     colour="Colour the fastest", noColour="Remove the colour", runtimeChoice="Runtimes",
     unusual="not one of the usual ones", sortHere="Sort by this column", reset="Restore list order",
-    aboutColour="Green marks the fastest Decode speed in a row, and any within 5% of it, if the answers of its "
-                "file passed our check. If the fastest has not passed it, the row has no green.")
+    aboutColour="In a row with two or more Decode speeds, green marks the fastest and any within 5% of it before rounding. A speed with"
+                " too few runs or passes, a broken reply, failed answers or an estimate stays plain; if it is the fastest, so does the"
+                " row. The row also stays plain while the answers of a file this close are still to be checked.")
 
 
 def plain_controls(report, doc, words, switches, available, on):
@@ -2442,7 +2443,7 @@ def plain_claims(report, cat):
 
 def green_runtimes(cat, row, mode, runtimes):
     """Compare exact decimal speeds before rounding or excluding any records."""
-    speeds, excluded = {}, set()
+    speeds, excluded, waiting = {}, set(), set()
     for t in runtimes:
         ref = shown(row, t, mode, DECODE)
         if ref is not None:
@@ -2450,12 +2451,16 @@ def green_runtimes(cat, row, mode, runtimes):
             speeds[t] = cat.speeds[str(ref)]
             if record.get("uncoloured"):
                 excluded.add(t)
+            if "unchecked" in (record.get("uncoloured") or ()):
+                waiting.add(t)
     if len(speeds) < 2:
         return set()
     fastest = max(speeds.values())
     if any(speeds[t] == fastest for t in excluded):
         return set()
     threshold = fastest * Fraction(19, 20)
+    if any(speeds[t] >= threshold for t in waiting):
+        return set()
     return {t for t, speed in speeds.items() if t not in excluded and speed >= threshold}
 
 
