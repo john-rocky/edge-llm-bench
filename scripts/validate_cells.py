@@ -56,7 +56,7 @@ EXECUTORCH_TASKS = {"short-chat", "long-context-1024-gen256"}
 BUDGET_FILE = Path(ROOT, "prompts/text/budgets.tsv")
 TEXT_BUDGETS = {
     task: int(budget)
-    for task, budget in (line.split() for line in BUDGET_FILE.read_text().splitlines()
+    for task, budget in (line.split() for line in BUDGET_FILE.read_text(encoding="utf-8").splitlines()
                          if line.strip() and not line.startswith("#"))
 } if BUDGET_FILE.exists() else {}
 MLXLM_TASKS = {task for task in TEXT_BUDGETS if task == "short-chat" or re.fullmatch(r"long-context-\d+-gen256", task)}

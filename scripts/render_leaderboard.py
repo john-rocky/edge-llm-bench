@@ -4087,7 +4087,7 @@ def load(name):
     path = os.path.join(SUMMARY, name)
     if not os.path.exists(path):
         return []
-    with open(path) as fh:
+    with open(path, encoding="utf-8") as fh:
         return in_cells(csv.DictReader(fh))
 
 

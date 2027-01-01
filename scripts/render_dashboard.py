@@ -386,7 +386,7 @@ def load_admission(raw_dirs=None):
     for rdir in roots:
         for f in glob.glob(os.path.join(rdir, "**", "SESSION.json"), recursive=True):
             try:
-                with open(f) as stream:
+                with open(f, encoding="utf-8") as stream:
                     d = json.load(stream)
             except (OSError, ValueError):
                 continue

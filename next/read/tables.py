@@ -24,7 +24,7 @@ def usual(lists, fact, runtime, machine, default=None):
 
 @lru_cache(maxsize=1)
 def history():
-    return json.loads((Path(__file__).with_name('history.json')).read_text())
+    return json.loads((Path(__file__).with_name('history.json')).read_text(encoding='utf-8'))
 
 
 class History:

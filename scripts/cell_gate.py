@@ -115,11 +115,11 @@ def load_records(jsonl, files):
     which its reply may lie."""
     recs = []
     if jsonl:
-        with open(jsonl) as fh:
+        with open(jsonl, encoding="utf-8") as fh:
             recs = [dict(json.loads(ln), readFrom=jsonl) for ln in fh if ln.strip()]
     else:
         for f in files:
-            with open(f) as fh:
+            with open(f, encoding="utf-8") as fh:
                 recs.append(dict(json.load(fh), readFrom=f))
     recs.sort(key=lambda d: d.get("timestamp") or "")
     return recs

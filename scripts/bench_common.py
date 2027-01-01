@@ -388,7 +388,7 @@ def cores_beside(platform, place, read=""):
 
 def _load_json(path):
     try:
-        with open(path) as fh:
+        with open(path, encoding="utf-8") as fh:
             return _json.load(fh)
     except (OSError, ValueError):
         return {}

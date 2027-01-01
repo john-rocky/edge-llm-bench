@@ -181,7 +181,7 @@ class Config(Exception):
 
 def load_definitions(path):
     try:
-        with open(path) as fh:
+        with open(path, encoding="utf-8") as fh:
             d = json.load(fh)
     except (OSError, ValueError) as e:
         raise Config(f"definitions unreadable: {path}: {e}")

@@ -87,8 +87,28 @@ def cli():
     ok(verdict(low, []) == "OK", "an empty history: nothing to compare, OK")
 
 
+def utf8():
+    """Windows reads text in the code page of its language unless the program names one: records and lists are UTF-8."""
+    code = ("import csv, sys; import bench_common, cell_gate, render_leaderboard\n"
+            "one, table = sys.argv[1:]\n"
+            "said = [bench_common._load_json(one)['reply']] + [r['reply'] for r in cell_gate.load_records(one, []) + cell_gate.load_records(None, [one])]\n"
+            "assert said == ['\\u2014 \\u6771'] * 3, said\n"
+            "assert render_leaderboard.load(table)[0]['device'] == '\\u2014 \\u6771'\n")
+    with tempfile.TemporaryDirectory() as d:
+        one, rows = os.path.join(d, "one.json"), os.path.join(d, "rows.csv")
+        with open(one, "w", encoding="utf-8") as fh:
+            fh.write(json.dumps({"reply": "\u2014 \u6771"}, ensure_ascii=False))
+        with open(rows, "w", encoding="utf-8") as fh:
+            fh.write("device\n\u2014 \u6771\n")
+        # LC_ALL=C without UTF-8 mode stands in for such a Windows: ASCII alone is read there
+        env = dict(os.environ, PYTHONPATH=HERE, LC_ALL="C", PYTHONCOERCECLOCALE="0", PYTHONUTF8="0")
+        run = subprocess.run([sys.executable, "-c", code, one, rows], capture_output=True, text=True, env=env)
+    ok(run.returncode == 0, "records and tables are read as UTF-8 whatever the computer's language " + run.stderr[-300:])
+
+
 if __name__ == "__main__":
     table()
     cli()
+    utf8()
     print(f"{len(BAD)} failed" if BAD else "all passed")
     sys.exit(1 if BAD else 0)

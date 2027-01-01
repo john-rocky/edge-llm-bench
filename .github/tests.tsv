@@ -251,6 +251,7 @@ weekly-job-selftest	1	python scripts/test_widths.py	counting widths and comparin
 apple-driver-selftest	30	python scripts/test_mac_weight_cache.py	the weekly Mac runner builds LiteRT-LM's weight cache once a row, keeps it through the row and takes it away
 macos-selftest	10	bash scripts/test_coreai_export.sh	Core AI's forced task takes the exports that the catalog names, and no other model (Swift compiler; no engine, no model)
 new-table-selftest-1	4	python next/check/tests/test_both.py	The two programs agree on small tables drawn by lot, and on the cases that such tables brought up.
+new-table-selftest-1	5	python next/tests/test_utf8.py	The builder names the encoding of every file that it reads, so a Windows in any language builds the same page.
 new-table-selftest-1	5	python next/check/tests/test_clocks.py	The order of two replies accounts for time measured outside the engine.
 new-table-selftest-1	1	python next/check/tests/test_digits.py	Numbers and comparisons use the precision chosen for each measurement.
 new-table-selftest-1	3	python next/check/tests/test_end_log.py	The checker notices a whole reply time that does not say whether it was timed, added up or left out because the engine wrote on.

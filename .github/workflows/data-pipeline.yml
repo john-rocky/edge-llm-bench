@@ -1125,6 +1125,9 @@ jobs:
       - name: The two programs agree on small tables drawn by lot, and on the cases that such tables brought up.
         if: ${{ !cancelled() }}
         run: python next/check/tests/test_both.py
+      - name: The builder names the encoding of every file that it reads, so a Windows in any language builds the same page.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_utf8.py
       - name: The order of two replies accounts for time measured outside the engine.
         if: ${{ !cancelled() }}
         run: python next/check/tests/test_clocks.py

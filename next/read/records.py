@@ -244,7 +244,7 @@ def records(root, inputs, outside=lambda path: None):
             seen[ref] = entry
             if campaign not in sessions: sessions[campaign] = session_info(root / campaign)
             yield path, d, entry, campaign, sessions[campaign]
-RULES = dict(line.split('\t') for line in Path(__file__).with_name('known.tsv').read_text().splitlines()[1:])
+RULES = dict(line.split('\t') for line in Path(__file__).with_name('known.tsv').read_text(encoding='utf-8').splitlines()[1:])
 ALIASES = {'cpuThreads':'threads','intraOpThreads':'threads','-t':'threads','--cpu_threads':'threads',
            'thread_count':'threads','-tb':'threadsPrompt','-ngl':'nGpuLayers','-ub':'ubatch','-fa':'flashAttn',
            'cache_prompt':'promptCache','prefill_step_size':'prefillStepSize','nativeSampler':'sampler',
