@@ -23,6 +23,7 @@ def night(when):
 
 
 APART = timedelta(hours=6)      # two good runs of a comparison begin at least this far apart, whatever the date
+ENOUGH = 4                      # so many good runs decide, also when no two of them agree
 
 
 def check_release(lists, row, entry=None, *, offline=False):
@@ -297,12 +298,13 @@ def check(lists,scores,view,watch):
 
 def wrong_answer(group,scores):
     """A new miss beside whole replies of the older release calls for a person, also when another build or file failed that night."""
-    import nights
     for o in group:
         w,c = o["wanted"],o["cause"]
         ran = {d["by"] for d in o["debt"].values() if d["state"]=="done"}
         ran |= {s for s,v in scores.items() if v.get("week") and v["week"]==o.get("id")}
         for rows in (scores.get(s,{}).get("rows",{}) for s in sorted(ran)):
+            if not any(r.get("missed") for r in rows.values()): continue
+            import nights
             cells = defaultdict(lambda:defaultdict(list))
             for r in w["rows"]:
                 if r["id"] in w["base"]: continue
@@ -428,7 +430,7 @@ def comparison(lists,name,old,new,group,scores,view,watch,required=(),past=(),si
         newest = max(runs)
         before = [t for t in runs if newest-t>=APART]
         if not before: continue
-        if agree(runs[max(before)],runs[newest]): passed.add(key)
+        if len(runs)>=ENOUGH or agree(runs[max(before)],runs[newest]): passed.add(key)
         else: latest[key] = latest[key][0],f"two runs that do not agree on {' '.join(key[0][1:4])} {key[1]}"
     for o in group: o["passed"] = bool(needed[id(o)]) and needed[id(o)]<=passed
     for k in losses.keys()-{key[-1] for key in columns}-{None}: return 0,"slower on "+losses[k][1]

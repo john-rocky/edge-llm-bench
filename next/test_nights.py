@@ -92,8 +92,6 @@ class Night(unittest.TestCase):
         self.night(4)
         self.assertFalse(self.answer["waiting"])
 
-    def test_loss_in_the_other_kind_of_run(self):
-        self.book["nights"]["test"] = rule(runtime="mlx")
     def slower_python(self,release):
         launch = run.launch
         def slow(place,doc,q,*args):

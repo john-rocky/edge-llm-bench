@@ -240,6 +240,17 @@ class Verdict(unittest.TestCase):
         self.night(7,112)
         self.assertEqual("v2",self.decide()[0])
         self.night(8,140)
+        self.assertEqual("v2",self.decide()[0])
+
+    def test_four_good_runs_decide(self):
+        for day,speed in ((5,130),(6,110),(7,150)): self.night(day,speed)
+        self.assertIsNone(self.decide()[0])
+        self.night(8,125)
+        self.assertEqual("v2",self.decide()[0])
+        # A slowdown starts the count again.
+        self.night(9,80)
+        self.night(10,130)
+        self.night(11,110)
         self.assertIsNone(self.decide()[0])
 
     def test_width_of_this_place(self):
@@ -265,6 +276,15 @@ class Verdict(unittest.TestCase):
         self.assertIn("again",self.decide(again=True)[1])
         self.night(7,turns=False)
         self.assertIn("not in turns",self.decide()[1])
+
+    def test_a_doubt_stays_with_its_run(self):
+        """The page asks no longer once the older release was measured again. The doubtful run is still no good run."""
+        for day in (5,6): self.night(day)
+        for score in self.scores.values(): score["checks"] = {}
+        self.assertIsNone(self.decide(again=True)[0])
+        self.assertIsNone(self.decide()[0])
+        self.night(7)
+        self.assertEqual("v2",self.decide()[0])
 
     def test_loss_of_another_processor(self):
         self.night(5,80)
