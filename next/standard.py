@@ -281,7 +281,8 @@ def outcome(lists,machines,row,p,a,b,changes,again):
     if m in SPEEDS:
         x,y = Fraction(str(x)),Fraction(str(y))
         if x-y>margin(lists,machines,row,m,y): return "slower"
-    if p["new"] in again: return "watch asks again"
+    # The page also asks for another run after a fall from one day to the next. Runs in turns on that day already answered that.
+    if p["new"] in again and p["call"]=="open": return "watch asks again"
     if any(n.get("checked") is False for n in (a,b)): return "broken"
 
 

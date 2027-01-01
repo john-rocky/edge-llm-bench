@@ -188,7 +188,10 @@ class Verdict(unittest.TestCase):
         for n in view["numbers"].values():
             n["values"] = {test_watch.SPEED:dict(v=n["watch"]["launches"][0]["values"][test_watch.SPEED])}
         report = watch.watch(view,self.book)
-        if again: report["again"].append(dict(new=2,olds={test_watch.SPEED:1},row="main",runtime="rt"))
+        if again:
+            report["again"].append(dict(new=2,olds={test_watch.SPEED:1},row="main",runtime="rt"))
+            for p in report["pairs"]:
+                if p["new"]==2 and again!="only from day to day": p["call"] = "open"
         return standard.judge(self.book,standard.for_place(self.book,"rt",host,"2027-01-01"),self.orders,self.scores,view,report,**kw)
 
     def test_builds_to_choose_from(self):
@@ -286,6 +289,13 @@ class Verdict(unittest.TestCase):
         self.night(7)
         self.assertEqual("v2",self.decide()[0])
 
+    def test_a_slower_day_of_the_machine(self):
+        """The older release was faster on another day. In turns with it on the same day the newer one kept up, so the run is good."""
+        for day in (5,6): self.night(day)
+        self.assertIsNone(self.decide(again=True)[0])
+        for score in self.scores.values(): score["checks"] = {}
+        self.assertEqual("v2",self.decide(again="only from day to day")[0])
+
     def test_a_prompt_too_short_for_a_speed(self):
         """Reading 19 tokens takes longer in some runs, with either release. The replies decide there. The same loss on a long prompt counts."""
         words = read_lists.read(HERE/"lists")["asides"][standard.SHORT]
@@ -302,7 +312,10 @@ class Verdict(unittest.TestCase):
                     n.update(values={test_watch.SPEED:dict(v=100),test_watch.PROMPT:dict(v=speed)},asides=[standard.SHORT]*short)
                 report = watch.watch(view,self.book)
                 self.assertIn(test_watch.PROMPT,{p["measure"] for p in report["pairs"]})
-                if asked: report["again"].append(dict(new=2,olds={test_watch.PROMPT:1},row="main",runtime="rt"))
+                if asked:
+                    report["again"].append(dict(new=2,olds={test_watch.PROMPT:1},row="main",runtime="rt"))
+                    for p in report["pairs"]:
+                        if p["new"]==2 and p["measure"]==test_watch.PROMPT: p["call"] = "open"
                 new,why = standard.judge(self.book,line,self.orders,self.scores,view,report)
                 self.assertEqual(winner,new)
                 self.assertIn(word or "",why or "")
