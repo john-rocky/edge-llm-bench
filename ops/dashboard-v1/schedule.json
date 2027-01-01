@@ -1462,7 +1462,6 @@
         "disk_gib": 20
       },
       "_answers_doc": "Count right answers after the week's list. With free_mornings on the clock also enters one shared row when no list or release is due. It gives way to a measurement. hours limits the row and max_gb limits each model file.",
-      "answers": {"hours": 8, "max_gb": 4, "free_mornings": true},
       "expected_hours": 1.75
     }
   }
