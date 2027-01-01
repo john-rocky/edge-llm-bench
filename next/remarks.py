@@ -1,11 +1,15 @@
 """The marks of a view, and what stands beside its numbers: their own words and what a mark has to say of the others."""
 from collections import defaultdict
+from datetime import date
 import re
 from importlib import import_module
+from urllib.parse import unquote, urlsplit
 
 prefix = __package__ + "." if __package__ else ""
 F = import_module(prefix + "fields")
+measurements = import_module(prefix + "measurements")
 output = import_module(prefix + "output")
+for_page = import_module(prefix + "for_page")
 scoring = import_module(prefix + "scoring")
 cautions = import_module(prefix + "cautions")
 selection = import_module(prefix + "selection")
@@ -38,7 +42,7 @@ def beside(table, pick, pool, selected, spec, choice):
             if other:
                 words[12, other[1]] = [other[0]]
         else:
-            if table.orders or spec["pick"] != "fastest":       # that another number is faster is said by an order alone
+            if table.orders or spec["pick"] != "fastest":       # in Fastest, that another number is faster is said by an order alone
                 add(8, choice.passed_over(n, spec, pool, pick.values()))
             add(8.5, choice.newer_one(n, spec["id"], pool))
         for i, f in enumerate(F.DIFFERENCES, 15):
@@ -85,11 +89,64 @@ def untimed(table, pick, timed, known):
     return list(notes.values())
 
 
-def labels(table, words, pick, timed, known):
+def file_name(file):
+    link = urlsplit(file.get("link") or "")
+    parts = link.path.removeprefix("/").split("/")
+    if link.scheme == "https" and link.netloc == "huggingface.co" and all(parts):
+        if len(parts) >= 5 and parts[2] == "blob":
+            return unquote(parts[-1])
+        if len(parts) == 4 and parts[2] == "tree":
+            return unquote("/".join(parts[:2]))
+    return file.get("name")
+
+
+def written_releases(table):
+    """Let the page give releases their short names on a copy, leaving the numbers as they are."""
+    numbers = {i: dict(n, release=n["release"] or "not told", label=output.label_of(n, table.release_names))
+               for i, n in table.view["numbers"].items()}
+    for_page._short_names(dict(rows=table.view["rows"], numbers=numbers), table.lists.get("short_names", {}).values())
+    return {n["id"]: n.get("label") or re.sub(r"[0-9a-fA-F]{20,}", lambda m: m[0][:9], n["release"]) for n in numbers.values()}
+
+
+def faster(table, shown, fast, known, names):
+    """Where Fastest decode shows a higher speed with another file or program, say which."""
+    if not shown or not fast or shown is fast:
+        return
+    speed = fast["values"][F.SPEED]
+    if "answers" in fast["uncoloured"] or speed["how"] != "timed":
+        return
+    if scoring.exact(speed["v"]) <= scoring.percent(CLEAR) * scoring.exact(shown["values"][F.SPEED]["v"]):
+        return
+    mark, other = shown["file"]["mark"], fast["file"]["mark"]
+    file, same_name = file_name(fast["file"]), file_name(fast["file"]) == file_name(shown["file"])
+    # A file known only by its name or its revision may be the other one of that name.
+    unsure = same_name and (mark.startswith(F.WEAK_MARKS) or other.startswith(F.WEAK_MARKS))
+    different = other != mark and other not in known.get(mark, ()) and not unsure
+    program = shown["counted_by"] != fast["counted_by"]
+    if not different and not program:
+        return
+
+    name, parts = names[fast["id"]], []
+    if program or name != names[shown["id"]]:
+        parts.append(table.catalog["runtime"][fast["runtime"]]["label"] + " " + name)
+    if different:
+        parts.append(f"another file named {file}" if file and same_name else file or "another file")
+    measure = dict(digits=for_page.DIGITS) | table.catalog["measure"][F.SPEED]
+    value = output.formatted(output.rounded(speed["v"]), measure)
+    text = f"decoded faster in another set of runs: {value} {measure['unit']} with {' and '.join(parts)}"
+    day = date.fromisoformat(fast.get("began") or fast["day"])
+    month = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()[day.month - 1]
+    short = dict(fast, runs=speed["runs"], passes=speed["passes"])          # counted for this speed alone
+    short["complete"] = not measurements.warning(short, short["required"])
+    ground = "; ".join((f"{name} on {month} {day.day}, {day.year}", *output.state(short),
+                        *[F.UNCOMPARED] * fast["uncompared"]))
+    return dict(text=text, measure=F.SPEED, ground=ground)
+
+
+def labels(table, words, pick, notes):
     asides = table.words(*pick.values())
     def part(group):
         return output.labels(group, pick, asides, table.catalog["measure"])
-    notes = [] if table.orders else untimed(table, pick, timed, known)
     if not notes:
         return part(words)
     before = {k: ms for k, ms in words.items() if k[0] < FORM}
@@ -99,19 +156,27 @@ def labels(table, words, pick, timed, known):
 
 def finish(table):
     """The last words of every cell, those of the lengths, and all of them in their order."""
-    timed, known = defaultdict(set), marks_of(table.lists)
+    numbers = table.view["numbers"]
     if not table.orders:
-        for n in table.view["numbers"].values():
+        timed, known, names = defaultdict(set), marks_of(table.lists), written_releases(table)
+        for n in numbers.values():
             timed[here(n)].add(n["file"]["mark"])
     for row in table.view["rows"]:
         for c in row["cells"].values():
+            i = c["show"].get("fastest", {}).get(F.SPEED)
+            fastest = numbers[str(i)] if i else None
             for v, words in c["beside"].items():
-                pick = {m: table.view["numbers"][str(i)] for m, i in c["show"][v].items()}
+                pick = {m: numbers[str(i)] for m, i in c["show"][v].items()}
                 for m, n in pick.items():
                     for reason in sorted(table.effects[v].get(n["id"], ())):
                         if reason != F.UNRECORDED:
                             words[19, reason].append(m)
-                c["beside"][v] = labels(table, words, pick, timed, known)
+                notes = []
+                if not table.orders:
+                    if note := faster(table, pick.get(F.SPEED), fastest, known, names):
+                        notes.append(note)
+                    notes.extend(untimed(table, pick, timed, known))
+                c["beside"][v] = labels(table, words, pick, notes)
         name_the_next(table, row)
 
 

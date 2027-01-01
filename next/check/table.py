@@ -88,8 +88,7 @@ def measures_changed(got, want):
             return "/".join(sorted(changed))
     return "/".join(want) or "*"
 
-def file_fields(n, links, published):
-    # Evidence groups launches in chronological order. A newer launch may lack a link.
+def file_fields(n, published):
     expected = dict(n.data["file"])
     # The public page drops provenance and uses absence for public=true.
     if published:
@@ -97,10 +96,6 @@ def file_fields(n, links, published):
             expected.pop(field,None)
         if expected.get("public") is True:
             del expected["public"]
-    for lid in reversed(n.ids):
-        if links.get(lid):
-            expected["link"] = links[lid]
-            break
     return expected
 
 
@@ -289,10 +284,9 @@ class Audit:
             else:
                 self.check(loc,"watch."+k,got,want)
 
-    def records(self,inputs,launches):
-        links = {x["id"]:(x.get("file") or {}).get("link") for x in launches}
+    def records(self,inputs):
         targets, named, reasons = self.record_targets(inputs)
-        self.check_numbers(targets, links)
+        self.check_numbers(targets)
         self.check_destinations(inputs, named, reasons)
         self.kept_beside()
         self.left_out()
@@ -328,7 +322,7 @@ class Audit:
                     targets[b.support[x["id"]]].add(i)
         return targets, named, reasons
 
-    def check_numbers(self, targets, links):
+    def check_numbers(self, targets):
         b = self.b
         hints = {vote.get("id"):int(k) for k,obj in self.view["numbers"].items()
                  for vote in obj.get("watch",{}).get("launches",[])}
@@ -355,10 +349,10 @@ class Audit:
             if obj is None:
                 self.errors.append(f"{self.at(n)} is missing for launch {n.ids[0]}, expected {n.values}")
                 continue
-            self.check_number(n, obj, links, watched)
+            self.check_number(n, obj, watched)
         self.errors.locate()
 
-    def check_number(self, n, obj, links, watched):
+    def check_number(self, n, obj, watched):
         loc = self.at(n)
         fields = ("runtime","release","label","day","began","settings","program","unit","system","context","draft",
                   "conditions","purpose","prompt","command","session","known","runs","passes","records","packages",
@@ -375,7 +369,7 @@ class Audit:
             if k in obj:
                 self.check(loc,k,obj[k],n.x.get(k,ABSENT))
         file = obj.get("file") or {}
-        expected = file_fields(n,links,"launches" not in obj)
+        expected = file_fields(n,"launches" not in obj)
         for k in sorted(file.keys() | expected.keys()):
             self.check(loc,"file "+k,file.get(k,ABSENT),expected.get(k,ABSENT))
         vals = obj.get("values") or {}
@@ -898,7 +892,7 @@ def faults(launches,lists,view,pairs,inputs,options=None,*,where=None,records=No
                                       audit.sources,exclusions,row_of,omitted,affected,(options or {}).get("session_roots"))
         audit.catalogs()
         audit.map_rows()
-        audit.records(inputs,xs)
+        audit.records(inputs)
         if where is not None:
             audit.destinations(where)
         if records is not None:

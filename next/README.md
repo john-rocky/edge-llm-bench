@@ -65,7 +65,9 @@ To measure a model of your own and see it in the table, read [ADDING.md](ADDING.
   number is the highest, its row has no green. Green does not say that the replies of this row were right. A row that shows only one Decode speed has no
   green either.
 - **A few words beside a number** say what to know about it, such as a day that differs, too few runs or an estimate. The number stays, for
-  every runtime alike.
+  every runtime alike. In **Newest** and **Same day**, a letter beside the Decode speed tells you when **Fastest decode** has
+  a timed speed of the same runtime on that row that is more than 5% higher, with another file or program whose answers did not fail the
+  check. The note below the table gives that speed and names what changed; **Details** adds the release, the day and what the faster runs lack.
 - **Details** in a row opens the release, the file, the day, the settings, the command and the record of its numbers, as far as they were
   recorded. It also says what does not stand beside a number: answers that nobody checked, or that were counted and not compared yet (while the colour is on, such a Decode speed has a * or a letter),
   another program that ran at the same time.

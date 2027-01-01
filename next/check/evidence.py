@@ -292,6 +292,11 @@ class Number:
         # Older launches may have a start without supplying a reader date.
         self.data["began"] = next((a["began"] for a in xs if a.get("began")), None)
         self.data["file"] = {k:v for k,v in dict(x["file"], mark=self.mark).items() if present(v)}
+        # A newer launch may lack a link. Use the last one recorded in the set.
+        for a in reversed(xs):
+            if a["file"].get("link"):
+                self.data["file"]["link"] = a["file"]["link"]
+                break
         label = book.short_name(self.rt,x)
         if label:
             self.data["label"] = label

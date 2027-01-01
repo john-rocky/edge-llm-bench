@@ -112,6 +112,15 @@ def disambiguate(group):
                 n["label"] = f"{n['release']} {build(n)}"
 
 
+def label_releases(numbers, names, groups):
+    for n in numbers:
+        name = release_name(n,names)
+        if name is not None:
+            n["label"] = name
+    for group in groups:
+        disambiguate(group)
+
+
 def expected_table(seen, lists):
     expected = deepcopy(seen)
     notes = [{k:n[k] for k in ("title","text","link","table") if k in n}
@@ -125,10 +134,6 @@ def expected_table(seen, lists):
     rules = list(word_rules(entries("words", lists.get("words", {})), seen["runtimes"]))
     names = list(entries("short_names", lists.get("short_names", {})))
     numbers = expected.get("numbers", {})
-    for n in numbers.values():
-        name = release_name(n,names)
-        if name is not None:
-            n["label"] = name
     groups = defaultdict(list)
     for row in expected["rows"]:
         for rt,cell in row["cells"].items():
@@ -138,8 +143,7 @@ def expected_table(seen, lists):
                 for view, words in by_view.items():
                     by_view[view] = [with_labels(placed_word(rules,view,w),rt,row["cells"],view,expected)
                                      for w in words]
-    for group in groups.values():
-        disambiguate(group)
+    label_releases(numbers.values(), names, groups.values())
     return expected
 
 

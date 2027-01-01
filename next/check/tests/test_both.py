@@ -57,6 +57,16 @@ class BothPrograms(unittest.TestCase):
             with self.subTest(seed=seed):
                 self.shown(xs)
 
+    def test_ground_counts_only_passes_with_the_faster_reply_speed(self):
+        xs = [run("a", mark="stem", passes=[sample(80, tokens=128), sample(tokens=128, prefill_tps=800)]),
+              run("b", release=2, hour=2, passes=[sample(40, tokens=128), sample(tokens=128, prefill_tps=500)])]
+        for need in (2, 3):
+            with self.subTest(passes=need):
+                self.lists["machines"]["tulip"]["complete"]["*"]["passes"] = need
+                self.shown(xs)
+                beside = self.made["rows"][0]["cells"]["reed"]["beside"]["newest"]
+                self.assertEqual(beside[-1]["ground"], f"r1 on Feb 1, 2026; 1 of {need} passes")
+
     def test_a_set_that_the_other_program_puts_behind_leaves_its_place_to_the_next(self):
         self.two_programs()
         fast, next_one = (dict(ttft_ms=t, prefill_tps=p) for t, p in ((50, 900), (60, 800)))

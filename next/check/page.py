@@ -6,7 +6,7 @@ from fractions import Fraction
 from .limits import ahead, exact, label, multiplier, value_text
 from .compare import compare, width, needed, COST, HELP
 from .evidence import helper, LABELLED
-from .forms import untimed
+from .forms import burden, faster_set, release_names, untimed
 from .words import UNCOMPARED, apart_from_numbers, collect, render, aside_texts
 from .rank import REPLY, holding, same_program, weak_reply
 
@@ -88,12 +88,6 @@ def apart_text(replay, row, mode, m):
     if min(values)*multiplier(5) < max(values) <= min(values)*multiplier(wide):
         return (f"numbers up to {wide:g} % apart count as about the same here: "
                 "the same file moves this much from launch to launch on this kind of device")
-
-
-def burden(z, m):
-    """A number that is not shown carries its own reservations into the sentence that names it."""
-    return [text for text,holds in (("not a release",not z.tier[0]),
-             (z.short or z.incomplete.get(m), m in z.incomplete or z.short), ("answers not checked",z.ok is None)) if holds]
 
 
 def unseen_text(replay, key, m, z):
@@ -273,7 +267,7 @@ def sections(replay, key, ref, mixed):
     return [render(b, picks, part) for part in (warnings, releases, details, lengths, widths)]
 
 
-def annotations(replay, key, ref, mixed, notes):
+def annotations(replay, key, ref, mixed, notes, names):
     b = replay.book
     row, mode, rt = key
     picks = replay.places[key].picks
@@ -286,6 +280,8 @@ def annotations(replay, key, ref, mixed, notes):
         if n and m in n.incomplete and n.incomplete[m] != n.short:
             short.append(dict(measure=m,text=n.incomplete[m]))
         if not b.orders:
+            if m == REPLY and n and (word := faster_set(replay, key, n, names)):
+                turned.append(word)
             turned.extend(word.copy() for word in notes.get((n,m), ()))
             continue
         for outside in (False,True):
@@ -441,6 +437,7 @@ def row_reasons(replay):
 class Page:
     def __init__(self, replay):
         b, notes = replay.book, untimed(replay)
+        names = release_names(b) if not b.orders and "fastest" in b.views else {}
         self.compares = [dict(id="all",label="All runtimes")]
         self.best_in = defaultdict(dict)
         self.beside = {}
@@ -465,7 +462,7 @@ class Page:
                 mixed = len({n.ctx for n in shown}) > 1
                 for rt in cells:
                     key = row,mode,rt
-                    self.beside[key] = annotations(replay,key,ref,mixed,notes)
+                    self.beside[key] = annotations(replay,key,ref,mixed,notes,names)
                 if b.orders:
                     self.add_marks(replay, row, mode, cells)
 

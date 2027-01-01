@@ -1512,31 +1512,34 @@ class DrawnGround(unittest.TestCase):
     second = "on the laptop it was up to 1.06 times as fast"
 
     def setUp(self):
+        self.draw([self.text] * 3, self.text, self.text)
+
+    def draw(self, texts, title, caption):
         view = plain_table()
         view["made"].pop("link")
         view["views"][0].pop("about")
         rows = {r["id"]: r for r in view["rows"]}
         view["rows"] = []
         body = ""
-        for rid, speed, ground in (("single", "10.0", self.first), ("blocked", "9.9", self.second),
-                                   ("tied", "10.0", None)):
+        lines = (("single", "10.0", self.first), ("blocked", "9.9", self.second), ("tied", "10.0", None))
+        for text, (rid, speed, ground) in zip(texts, lines):
             row = rows[rid]
             view["rows"].append(row)
             cell = row["cells"]["b"]
             row["cells"] = {"b": cell}
             ref, = cell["all"]
-            word = dict(text=self.text, head=True, letter=True, measure="decode_tps")
+            word = dict(text=text, head=True, letter=True, measure="decode_tps")
             if ground:
                 word["ground"] = ground
             cell["beside"] = {"latest": [word]}
-            detail = self.text + (f" ({ground})" if ground else "")
+            detail = text + (f" ({ground})" if ground else "")
             body += f"""
                 <tr data-line="{rid}"><th scope="row"><div>
                 <strong data-model title="{rid.title()}">{rid.title()}</strong>
                 <span title="Quantized">Quantized</span><small>Dec 27</small>
                 <button data-open="{rid}" aria-expanded="true">Hide</button></div></th>
                 <td data-row="{rid}" data-runtime="b" data-measure="decode_tps" data-number="{ref}"
-                title="v1 · Dec 27 · {self.text}"><div><span class="n"><b class="v">{speed}</b></span>
+                title="v1 · Dec 27 · {text}"><div><span class="n"><b class="v">{speed}</b></span>
                 <span class="m"><sup>a</sup></span></div></td></tr>
                 <tr data-details="{rid}"><td colspan="2">About the numbers shown
                 <ul><li data-about="{rid} b">Bolt: {detail}</li></ul>
@@ -1553,7 +1556,7 @@ class DrawnGround(unittest.TestCase):
             <tr><th><button data-sort="b" data-by="decode_tps" aria-pressed="false"
             title="Bolt · Sort by this column"><span class="rt"><span>Bolt</span></span></button>
             <small>v1</small></th></tr></thead><tbody>{body}</tbody></table>
-            <div data-said><p data-mark="a" title="{self.text}"><sup>a</sup> {self.text}</p></div><footer></footer>"""
+            <div data-said><p data-mark="a" title="{title}"><sup>a</sup> {caption}</p></div><footer></footer>"""
 
     def check(self, before="", after="", fault=None, row=None):
         page = self.page.replace(before, after, 1)
@@ -1569,6 +1572,14 @@ class DrawnGround(unittest.TestCase):
 
     def test_one_letter_and_line_for_three_rows(self):
         self.check()
+
+    def test_other_rows_speed_below_table(self):
+        prefix = "decoded faster in another set of runs: "
+        texts = [prefix + "15.0 tokens/s with one", prefix + "12.0 tokens/s with two"]
+        self.draw(texts, " · ".join(texts),
+                  prefix + "Single Quantized 15.0 tokens/s with one, Blocked Quantized 12.0 tokens/s with two")
+        self.check()
+        self.check("Blocked Quantized 12.0", "Blocked Quantized 15.0", "data-mark text")
 
     def test_missing_ground(self):
         self.check(f" ({self.first})", "", "about words and reasons", "single")

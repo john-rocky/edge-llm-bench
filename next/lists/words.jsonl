@@ -203,6 +203,7 @@
 {"text": "*% * bit", "place": "head", "letter": true}
 {"text": "bits as labelled, not read from the file", "place": "head", "letter": true}
 {"text": "{runtime}: bits as labelled, not read from the file", "place": "head", "letter": true}
+{"text": "decoded faster in another set of runs: *", "place": "head", "letter": true}
 {"text": "another public file may decode faster and was not timed in this task: *", "place": "head", "letter": true}
 {"text": "{runtime}: the reply is in Chinese, to an English question", "place": "head"}
 {"text": "{runtime}: the reply is in Portuguese, to an English question", "place": "head"}
