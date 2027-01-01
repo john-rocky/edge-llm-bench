@@ -171,18 +171,45 @@ every engine alike. Runs that are in no number (`firstEver`, a run that ended ba
 |---|---|---|---|
 | `file-unknown` | the model file's sha256 | `models/file-bits.json`, `models/tracked-models.json`, `models/ortgenai-recipes.json`, and earlier sittings: the same file name had other bytes | the Hub replaced the file: read it with `scripts/model_files.py`; else push the right file and retake the row |
 | `file-name` | the file's name | the file the sha256 belongs to; the path the engine printed when it opened the file | retake the row with the file it names |
-| `file-label` | the bits in the label (INT4, INT8, Q4, Q8) | the width most of the file's body has, `models/file-bits.json` | correct the label in the cells file |
+| `file-label` | the body's width, e.g. `Q4`, `body 16-bit`, `mlx-affine-4bit` or `fp16`, and explicit MLX embedding or ONNX mixed widths | the shares of weights at each width in `models/file-bits.json` | check the file and its label in the phone catalog or Mac recipe and retake the row |
 | `engine-file` | the release it is stamped with | the sha256 of that release's tools in `android/engine-pins.json`; on Apple the version in the archive's name | put the pinned build back and retake the row |
 | `engine-log` | the same | the build llama.cpp prints; the folder a side build was started from | as above |
 | `engine-place` | GPU or CPU, by the row's name | the backend the engine printed, how many graph nodes or layers the GPU took | retake the row |
 | `speed-log` | prompt and reply speed | the speeds the engine printed | the runner read the log wrongly: repair the parser |
 | `speed-time` | the same | the tokens, the first token's time, the clock of the whole run, and what the device's memory can deliver | look for another unit (seconds, milliseconds a token) |
+| `speed-clock` | Mac and iPhone prompt and reply speeds | the median time ratio for each clock below | check the log for seconds versus milliseconds, keep the row back and measure it again |
 | `two-clocks` | prompt and reply speed by the engine's own clock | the runner's clock beside them, over a cell's later passes: 0.8 to 1.25 times | find which of the two clocks starts or stops at the wrong place; until then the row has no speed |
 | `memory-size` | the memory a run held | the memory the device has | look for another unit (KB, bytes) |
 | `prompt-cut` | the prompt speed, from an engine that prints no token count | the launch's clock: too short to have read the whole prompt | check the prompt file on the device |
 | `reply-count` | how many tokens were made, and with it the reply speed | the letters of the stored reply (a Mac or iPhone record must have one; it holds the first 200 letters, a Linux record holds all of it) | read the log's end; a row whose count is wrong has no reply speed |
 | `reply-cut` | that the reply is whole | its last line: a reply below its budget that ends in the middle of a sentence. Where llama.cpp's server or ONNX Runtime says that the model ended it (`stopReason` "stop"), it is whole. LiteRT-LM and ExecuTorch do not say it: there an item of a list without full stops, a heading, a table row, an emoji or a script that is not Latin may end a reply too | read the log's end |
 | `changed-midway` | one engine and one file a row. Where the session's list (`SITTING.cells` or `list.cells`) says `forms=`: two engines in turns, or two files, not both (a note in the `--json` file names them) | the launches in their order | the launches are no repeats of one number: retake the row |
+
+For `speed-clock`, calculate `expected = promptTokenCount / promptTokensPerSecond + generatedTokenCount / decodeTokensPerSecond`
+in seconds per run. Use `prefillTokensPerSecond` when it names the prompt speed. The report gives the median of
+`clock / expected`. Allow 0.1 seconds per run for generation alone (limit 2) and 0.5 seconds for limits 6 and 13.
+Hold if the median of `(clock - allowance) / expected` exceeds the limit. Take separate medians for each clock and limit in the row.
+
+* **2** for generation alone, including cold runs. Prefer `totalGenerationTimeSeconds` over a process clock.
+  Use `wallSeconds` for generation, including LiteRT-LM native runs stamped `+litert-one-engine`.
+  MLX-LM's Mac runner starts `launchWallSeconds` after loading.
+* **6** for `launchWallSeconds`, `elapsedSeconds` or a LiteRT-LM native `wallSeconds` that includes engine creation.
+  Subtract the measured load first. The largest stored median after subtraction was 5.402.
+  Skip a launch if the load cannot be separated or the process clock covers several passes.
+* **13** for the old LiteRT-LM app's `totalGenerationTimeSeconds` when the engine kept generating after the
+  counted reply ended (plain `2026-07-30-protocol-r4` or `+litert-cap-drain`). That median reached 12.01.
+
+Skip endurance sessions with several turns and image or audio tasks. A missing clock is reported as unknown even
+when the first token was timed. One suspect row waits for a person. The whole sitting stays back if its admission
+depends on that row or if timing findings together affect at least three distinct rows and at least a third of the
+measured rows. Both counts exclude the anchor. Check the log's units and where the clock started and stopped before
+releasing a row. In a comparison a file with a `speed-clock` finding loses its place in the order on every task.
+A `speed-time` finding still holds the whole sitting. The morning report gives the details of both timing checks.
+
+For `file-label`, check the bytes against `models/extra-catalog.json` or `ModelCatalog.swift` on the phone, or the Mac
+recipe and config. Read the main width regardless of case. Compare an explicit MLX `embedding 8-bit` with the
+embedding weights and the second width in ONNX `int4 + int8 mixed` with the second largest share of body weights.
+Ask about each part only when every file known under that name lists it and agrees on its width.
 
 How far a true record strays was read on every stored record from 2026-11-23 to 2026-12-23 (277 sittings; Android, Mac and
 iPhone); the limits stand at the top of the module. A question whose second source is missing (the Mac and iPhone records name

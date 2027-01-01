@@ -36,7 +36,9 @@ WITHHELD_HEAD = "# Measured in this run and not in this folder's data, one per l
 UNSTEADY = ("launches-apart", "cell-moved")
 REPEAT = ("prefill-drop", "failures", "partial", "flagged") + UNSTEADY
 MODEL_FILE = ("file-unknown", "file-name", "file-label")
-PERSON = MODEL_FILE + ("text-fail", "reply-empty", "reply-loop", "reply-off-task", "prompt-tokens", "prompt-newtag", "gen-budget",
+RECORD_REVIEW = MODEL_FILE + ("speed-clock",)
+RECORD_DETAILS = RECORD_REVIEW + ("speed-time",)     # the morning report gives their numbers; speed-time still holds the whole sitting
+PERSON = RECORD_REVIEW + ("text-fail", "reply-empty", "reply-loop", "reply-off-task", "prompt-tokens", "prompt-newtag", "gen-budget",
           "invalid-decode", "model-sha-source", "flagged-text", "engine-stamp", "reply-cut", "reply-count", "new-form", "row-unknown")
 # of these, what one row's replies say. It is no word about the speed of the machine, on which a run's admission rests.
 # A token count that does not fit its reply (reply-count) is one: the decode speed comes from it
@@ -53,10 +55,11 @@ WORDS = {"prefill-drop": "prompt speed far below its last run", "failures": "a r
          "engine-stamp": "the recorded engine build differs from the named build", "new-form": "written in a way that no run before it was", "row-unknown": "does not say which row it belongs to", "left-out": "left out part way through the run",
          "release-down": "its release failed on other rows of this run"}
 # the rules of a record that does not agree with its log, its file or its clock (scripts/record_truth.py)
-TRUTH = MODEL_FILE + ("engine-file", "engine-log", "engine-place", "speed-log", "speed-time", "memory-size",
+TRUTH = RECORD_REVIEW + ("engine-file", "engine-log", "engine-place", "speed-log", "speed-time", "memory-size",
          "prompt-cut", "two-clocks", "changed-midway")
 WORDS.update(dict.fromkeys(TRUTH, "its record does not agree with its log or its file"))
-WORDS.update({"file-unknown": "the model file has different bytes under the same name",
+WORDS.update({"speed-clock": "the recorded speeds do not fit the run",
+              "file-unknown": "the model file has different bytes under the same name",
               "file-name": "the model file does not match the name in the row",
               "file-label": "the model file does not match the quantization label in the row"})
 # a run of a release beside the pinned one that gave nothing to read. TOGETHER rows of one release with one of these, or a
@@ -72,8 +75,7 @@ AGREE_PCT = 10.0
 # this many rows of one build falling in one run are the build or the device, not the rows. A build with the wrong GPU
 # accelerator linked in reads the same wrong numbers the next time, so a second measurement would only agree with the first
 TOGETHER = 3
-# unsteady rows (UNSTEADY) are the device only when they are one in SHARE of what was measured too: every other row passed the same check, and
-# three of fifty say nothing about it
+# Hold the device for timing findings only when they affect at least one in SHARE measured rows.
 SHARE = 3
 # rows a device measures again before its weekly runs, at most: they are the sitting's first run, and a first run
 # that cannot end by release_by cancels the sitting (dashboard_job.py TooLate)
@@ -377,7 +379,7 @@ def plan(results, dirs):
             if not groups:
                 whole.append(f"{d.name}: {f['rule']} names no row")
                 continue
-            if rule in UNSTEADY:
+            if rule in UNSTEADY or rule == "speed-clock":
                 unsteady.update(groups)
             if rule == "failures" and set(groups) == {d.anchor_group()} and d.anchor_stands():
                 stands.append(d.anchor_stands())
@@ -401,6 +403,7 @@ def plan(results, dirs):
                         row.builds.add(build)
                         fell[(g[0], build)].add(g)
     measured = {g for d in dirs.values() for g in d.groups} - anchors
+    unsteady -= anchors
     if len(unsteady) >= TOGETHER and len(unsteady) * SHARE >= len(measured):
         whole.append(f"Timing changed on {len(unsteady)} rows of {len(measured)}. Hold the whole sitting and check the device.")
     for (arm, build), groups in sorted(fell.items()):
@@ -865,7 +868,7 @@ def listing(top, now=None):
                 nxt, step, back = "a person closes it, or has it measured by hand" if person else nxt, back, ""
         why = e["why"]
         details = e.get("details", ())
-        if e["kind"] == "row" and set(e.get("rules", ())) & set(MODEL_FILE):
+        if e["kind"] == "row" and set(e.get("rules", ())) & set(RECORD_DETAILS):
             details = [t for s in e["sittings"] for t in s.get("details", ())]
         if details:
             why += ": " + "; ".join(dict.fromkeys(details))
@@ -889,6 +892,8 @@ def release_findings(top, now=None, cut=None):
     out = []
     for (device, name, tag), es in runs.items():
         _, n, why = release_words(es)[0]
+        details = [t for e in es if set(e.get("rules", ())) & set(RECORD_DETAILS) for t in e["sittings"][-1].get("details", ())]
+        why += ": " + "; ".join(dict.fromkeys(details)) if details else ""
         rows = ", ".join(group_text(e["group"][:3]) for e in es) if n < TOGETHER else f"{n} lines"
         out.append({"id": es[0]["id"], "device": device, "what": f"{tag} beside the pinned version, {rows} of {name}", "why": why,
                     "since": es[0].get("settled") or es[0]["since"],

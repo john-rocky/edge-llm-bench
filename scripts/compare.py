@@ -2463,7 +2463,7 @@ def phone_clocks(records, arms, doubted):
 # These checks concern the engine, file or clock behind every task. A short prompt, a cut reply, the order
 # of launches or a change from an earlier speed says something about that task alone.
 FILE_RULES = {"file-unknown", "file-name", "file-label", "engine-file", "engine-log", "engine-place",
-              "speed-log", "speed-time", "two-clocks", "changed-midway"}
+              "speed-log", "speed-time", "speed-clock", "two-clocks", "changed-midway"}
 
 
 def order_doubts(local, shared, arms):

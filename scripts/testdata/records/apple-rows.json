@@ -1,0 +1,28 @@
+{
+  "iphone-litert": {
+    "device": {"modelIdentifier": "iPhone19,2"},
+    "runtime": "litert-lm", "task": "long-context-1024-gen256",
+    "model": {"id": "litert-community/Qwen3-4B", "primaryFile": "Qwen3-4B.litertlm"},
+    "metrics": {"promptTokenCount": 1355, "promptTokensPerSecond": 1000, "generatedTokenCount": 256,
+                "decodeTokensPerSecond": 40, "firstTokenLatencyMS": 1444, "totalGenerationTimeSeconds": 7.76}
+  },
+  "iphone-mlx": {
+    "device": {"modelIdentifier": "iPhone19,2"},
+    "runtime": "mlx-swift", "task": "long-context-1024-gen256",
+    "model": {"id": "Qwen/Qwen3-1.7B-MLX-4bit", "quantization": "body 4-bit group 128; embedding 4-bit group 128"},
+    "metrics": {"promptTokenCount": 1355, "promptTokensPerSecond": 1000, "generatedTokenCount": 256,
+                "decodeTokensPerSecond": 40, "firstTokenLatencyMS": 1360, "totalGenerationTimeSeconds": 7.77,
+                "promptTokensPerSecondWallClock": 995, "decodeTokensPerSecondWallClock": 40, "coldRun": false}
+  },
+  "mac-mlx": {
+    "device": {"modelIdentifier": "Mac16,5"},
+    "runtime": "mlx-swift", "task": "native-benchmark-1024x256",
+    "model": {"id": "mlx-community/Qwen3-1.7B-4bit", "quantization": "4bit"}
+  },
+  "iphone-onnx": {
+    "device": {"modelIdentifier": "iPhone19,2"},
+    "runtime": "onnxruntime-genai-cpu", "task": "long-context-1024-gen256",
+    "model": {"id": "onnx-community/Qwen3-0.6B-ONNX", "quantization": "int4 + int8 mixed MatMulNBits (92 int4 / 105 int8 of 197)",
+              "primaryFile": "onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128/genai_config.json"}
+  }
+}

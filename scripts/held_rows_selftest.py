@@ -430,10 +430,18 @@ def plan_cases():
         ok(not p.whole and {r.group for r in p.rows} == {A, B}, f"{rule} twice on one row and once on another holds two rows")
         p = plan(*(finding(rule, d, g) for g in (A, B, G1)))
         ok(not p.rows and any("3 rows" in why and "device" in why for why in p.whole), f"{rule} on three rows across runtimes holds the sitting")
+    ok(plan(finding("speed-time", d, A)).whole, "the original speed-time rule still holds the whole sitting")
+    p = plan(finding("speed-clock", d, *d.groups))
+    ok(any("6 rows of 6" in why for why in p.whole), "the timing count excludes the anchor on both sides")
+    p = plan(finding("speed-clock", d, A), finding("speed-clock", d, B), finding("cell-moved", d, B))
+    ok(not p.whole and len(p.rows) == 2, "two timing rules on the same row count it once")
+    p = plan(finding("speed-clock", d, A, new), finding("cell-moved", d, G1))
+    ok(p.whole and not p.rows, "both rows of one clock finding, including the release, count with other timing findings")
     for n, whole in ((3, False), (4, True)):      # of twelve measured rows
-        wide = made("wide", {held.row_group("llama.cpp", f"fake/r{i}", "short-chat"): 50 for i in range(12)})
-        p = plan(*(finding("launches-apart", wide, g) for g in sorted(wide.groups)[:n]), d=wide)
-        ok(bool(p.whole) is whole and len(p.rows) == (0 if whole else n), f"{n} unsteady rows of twelve: {'the whole sitting' if whole else 'those rows'}")
+        wide = made("wide", {held.row_group("mlx-swift", f"fake/r{i}", "short-chat"): 50 for i in range(12)}, platform="mac")
+        for rule in ("launches-apart", "speed-clock"):
+            p = plan(*(finding(rule, wide, g) for g in sorted(wide.groups)[:n]), d=wide)
+            ok(bool(p.whole) is whole and len(p.rows) == (0 if whole else n), f"{n} {rule} rows of twelve: {'the whole sitting' if whole else 'those rows'}")
     other = made("d2", {A: 60, G1: 100})
     first = {"name": d.name, "findings": [finding("launches-apart", d, A), finding("cell-moved", d, new)]}
     last = {"name": other.name, "findings": [finding("cell-moved", other, A)]}
@@ -453,12 +461,30 @@ def plan_cases():
     p = plan(finding("prefill-drop", d, A))
     ok(not p.whole and [r.group for r in p.rows] == [A] and p.rows[0].partners == {new} and len(p.rows[0].files["d1"]) == 2,
        "a pinned row held: the release measured beside it stays too, nothing else")
-    for rule in held.MODEL_FILE:
+    for rule in (*held.MODEL_FILE, "speed-clock"):
         p = plan(finding(rule, d, A))
         ok(not p.whole and [r.group for r in p.rows] == [A] and p.rows[0].partners == {new} and not p.rows[0].repeat,
            f"{rule} holds its row and the release measured beside it for a decision")
         ok(plan(finding(rule, d)).whole and plan(finding(rule, d, anchor)).whole,
            f"{rule} holds the sitting when it names no row or the admission row")
+    import night_report
+    from unittest.mock import patch
+    words = "the runs took 10.01 times as long as their speeds imply (wallSeconds median, limit 2 plus 0.1 s)"
+    p = plan(finding("speed-clock", d, A, detail=words))
+    with tempfile.TemporaryDirectory() as top:
+        now = datetime.datetime.now()
+        entry = held.row_entry(p.rows[0], {d.name: d}, sum, now, bool)
+        held.save(top, [entry])
+        listed, _ = night_report.held_list(now, top)
+        ok(len(listed) == 1 and words in listed[0]["why"] and "--let-out" in listed[0]["step"] and "--keep-back" in listed[0]["then"],
+           "the morning report gives the clock ratio and limit beside the decision")
+        dp = night_report.dashboard_post
+        with patch.object(dp, "rev", side_effect=lambda top, path: version if path == "HEAD:scripts/record_truth.py" else "same"):
+            for rule in ("speed-clock", "speed-time"):
+                version = "old"
+                before = dp.looked_mark(top, {"rules": [rule]})
+                version = "new"
+                ok(before != dp.looked_mark(top, {"rules": [rule]}), f"a change of {rule} asks for another look")
     # a doubt about one reply: its row alone, also where the row is the anchor's and where the run has none
     for row in (A, anchor):
         p = plan(finding("reply-cut", d, row))
@@ -888,7 +914,38 @@ def post_cases(tmp):
        "kept back: closed for good, no commit, no longer listed")
 
 
+def speed_time_case(tmp):
+    import night_report
+    b = Bench(tmp, "speed-time")
+    dirs = sitting(b.top, "2026-11-01", rows=(A, B))
+    app = os.path.join(b.top, dirs[1], "app-path-android")
+    path = next(os.path.join(app, f) for f in os.listdir(app) if "_fake_ma_" in f and f.endswith(".json"))
+    with open(path) as fh:
+        rec = json.load(fh)
+    rec["conditions"]["elapsedSeconds"] = 0.1
+    write(path, json.dumps(rec))
+    code, _ = b.post(dirs)
+    listed, _ = night_report.held_list(datetime.datetime.now(), b.top)
+    ok(code == 1 and len(listed) == 1 and listed[0]["kind"] == "sitting" and "speed-time" in listed[0]["why"]
+       and "take 3.9 s, but the whole run took 0.1 s" in listed[0]["why"],
+       "a speed-time hold keeps the sitting and gives both times in the morning")
+    for cut, person, what in (((A,), True, "a row held with its pinned one"), ((), False, "a finding about a release")):
+        b = Bench(tmp, "speed-time-" + ("paired" if person else "beside"))
+        dirs = sitting(b.top, "2026-11-01", rows=(A, B), speeds={(A, NEW): 100.0}, cut=cut)
+        app = os.path.join(b.top, dirs[1], "app-path-android")
+        path = next(os.path.join(app, f) for f in sorted(os.listdir(app)) if "_fake_ma_" in f and "__beside" in f and f.endswith(".json"))
+        with open(path) as fh:
+            rec = json.load(fh)
+        rec["conditions"]["elapsedSeconds"] = 0.1
+        write(path, json.dumps(rec))
+        b.post(dirs)
+        listed, _ = night_report.held_list(datetime.datetime.now(), b.top)
+        ok(len(listed) == 1 and listed[0]["person"] == person and "take 3.9 s, but the whole run took 0.1 s" in listed[0]["why"],
+           f"the morning gives both times of a speed-time hold: {what}")
+
+
 def whole_cases(tmp):
+    speed_time_case(tmp)
     print("--- the post: a whole sitting that is held, and what lets it go")
     b = Bench(tmp, "whole")
     b.post(sitting(b.top, "2026-11-01"))

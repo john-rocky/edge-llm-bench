@@ -18,6 +18,8 @@ the same temporary directory. The programs under test always come from the worki
   only a header. The schedule includes an ordinary run and two alternating sampler lines.
   The sample keeps public organization and campaign names. Keep references on
   both sides of a lookup in sync when changing a sample.
+* `apple-rows.json` has small examples for the clocks and file labels in `test_record_truth.py`.
+  The MLX and ONNX names refer to the sample file table and recipe.
 * Paths below `records/` mirror the temporary checkout. Read a compressed file with `gzip -cd`.
   `captures.json.gz` maps paths below `results/raw/` to arrays of records. Each becomes one
   JSON object per line, including the single-object files.

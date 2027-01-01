@@ -1264,6 +1264,8 @@ class CompareTest(unittest.TestCase):
                                firstStepAtMostMS=1000 / rate, harnessStamp="r4+litert-one-engine")
                 if task == text:
                     metrics.update(promptTokensPerSecondWallClock=9.9 * rate, decodeTokensPerSecondWallClock=rate)
+                    if fault == "slow generation" and engine == "litert-lm":
+                        metrics["totalGenerationTimeSeconds"] = 10 * (102.4 + 256) / rate
                 else:
                     metrics["wallSeconds"] = 1024 / (10 * rate) + 256 / rate + .004
                 metrics["timeToFirstTokenMS"] = 1000 * (102.4 / rate + 1 / rate)
@@ -1314,6 +1316,7 @@ class CompareTest(unittest.TestCase):
             "error exit": (2, False, False),
             "unchecked reply": (2, False, False),
             "clock doubt": (2, False, False),
+            "slow generation": (2, False, False),
             "busy machine": (2, False, False),
             "rough spread": (0, False, True),
         }

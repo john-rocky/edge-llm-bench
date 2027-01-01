@@ -125,7 +125,7 @@ WEIGHT_TRACE_EXT = (".litertlm", ".gguf", ".pte", ".onnx", ".onnx.data", ".safet
                     ".perfetto-trace", ".trace", ".perf.data", ".xnnpack_cache",
                     ".so", ".dylib", ".a", ".apk", ".aar", ".ipa")
 BINARY_MAGIC = (b"\x7fELF", b"\xcf\xfa\xed\xfe", b"\xce\xfa\xed\xfe", b"\xca\xfe\xba\xbe")
-# credentials (memory: xctrace bundles, ps eww and crash dumps carry ANTHROPIC_API_KEY; c32f470)
+# credentials
 SECRET_RES = [
     ("anthropic key", re.compile(r"sk-ant-[A-Za-z0-9_-]{20,}")),
     ("anthropic key variable", re.compile(r"ANTHROPIC_API_KEY\s*[=:]\s*[\"']?[A-Za-z0-9_-]{8,}")),

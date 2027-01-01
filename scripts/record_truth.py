@@ -48,6 +48,12 @@ FIRST_TOKEN = (0.5, 2.0)    # the first token's time over the prompt's tokens / 
 LONG_PROMPT = 128
 CLOCK_SLACK = (1.02, 1.0)   # the launch's own clock: 2 % and one second
 RUN_SLACK = (1.05, 0.0)     # the Mac and iPhone runners' clock starts with the prompt and stops with the last token (up to 1.007)
+# Mac and iPhone: median of clock seconds / seconds at the two speeds, over each stored row.
+RUN_SECONDS = 0.1           # fixed overhead for generation alone
+FIXED_SECONDS = 0.5         # clocks that include setup or draining the stream
+RUN_TIMES = 2.0             # generation alone: up to 1.0775
+LAUNCH_TIMES = 6.0          # process clock less measured load: up to 5.4021
+DRAIN_TIMES = 13.0          # old app clock including uncounted output after the cap: up to 12.0095
 TWO_CLOCKS = (0.8, 1.25)    # the engine's speed over the runner's own for one cell, median of the later passes (0.90 to 1.17)
 GPU_SHARE = 0.9             # of a GPU row's graph nodes, how many the GPU has to hold
 LETTERS_A_TOKEN = 2.0       # a reply of N tokens in Latin letters has at least twice as many letters; in other scripts 0.5
@@ -103,7 +109,7 @@ class Run:
 
     @property
     def speeds(self):
-        return self.number("promptTokensPerSecond"), self.number("decodeTokensPerSecond")
+        return self.number("promptTokensPerSecond", "prefillTokensPerSecond"), self.number("decodeTokensPerSecond")
 
 
 def _json(rel):
@@ -183,16 +189,47 @@ def file_name(run):
     return f"sha256 {run.model['sha256'][:12]} is {names}, the row names {'/'.join(run.file)}"
 
 
+def file_width(shas, part, rank=0):
+    """Width by share of weights, only if every candidate names it and agrees."""
+    found = set()
+    for sha in shas:
+        bits = (known_files().get(sha) or {}).get("bits") or {}
+        widths = bits.get("groups", {}).get(part, {}).get("widths") or {}
+        if len(widths) <= rank: return None
+        found.add(sorted(widths, key=widths.get, reverse=True)[rank])
+    return next(iter(found)) if len(found) == 1 else None
+
+
 def file_label(run):
-    """The bits in the row's label are the bits most of the file's body has (Q4_K_M: 4, with some layers wider)."""
+    """Check the main body width (Q4_K_M: 4) and explicit claims about other widths."""
     # a Mac or iPhone record without a sha256: what every file the lists know under its name has
-    shas = [run.model["sha256"]] if run.model.get("sha256") else files_by_name().get(run.file, ())
-    label = re.match(r"(?:INT|Q|IQ)(\d)(?!\d)", str(run.model.get("quantization") or ""))
-    widths = [((known_files().get(sha) or {}).get("bits") or {}).get("groups", {}).get("body", {}).get("widths") for sha in shas]
-    width = {max(w, key=w.get) for w in widths if w}
-    if not label or len(width) != 1 or not all(widths): return None
-    return "" if label.group(1) in width else (f"the label says {run.model['quantization'][:40]!r}, "
-                                               f"most weights of the file have {min(width)} bits")
+    repo, name = run.file
+    text = str(run.model.get("quantization") or "")
+    if run.runtime.startswith("onnxruntime-genai"):
+        # The app names the config inside the recipe folder.
+        if name == "genai_config.json":
+            name = os.path.basename(os.path.dirname(run.model.get("file") or run.model.get("primaryFile"))).lower()
+    if run.runtime == "mlx-lm" and name == run.model.get("hfRevision"):
+        name = ""     # a snapshot of the whole repository
+    named = files_by_name().get((repo, name), set())
+    shas = {run.model["sha256"]} if run.model.get("sha256") else named
+    label = re.match(r"(?:body +)?(?:INT|Q|IQ|FP|BF)(\d+)", text, re.I)
+    if not label:
+        label = re.match(r"(?:body +|mlx-affine-)?(\d+)[ -]?bits?\b", text, re.I)
+    width = file_width(shas, "body") if label else None
+    if width and label.group(1) != width:
+        return f"the label says {text[:40]!r}, most weights of the file have {width} bits"
+    if run.runtime.startswith("mlx") and (embedding := re.search(r"\bembedding +(\d+)[ -]?bits?\b", text, re.I)):
+        bits = file_width(shas | named, "embedding")
+        if not bits: return None
+        if embedding.group(1) != bits:
+            return f"the label says embedding {embedding.group(1)}-bit, the file's embedding has {bits} bits"
+    if run.runtime.startswith("onnxruntime-genai") and (mixed := re.match(r"(?:body +)?int\d+\s*\+\s*int(\d+)\b", text, re.I)):
+        bits = file_width(shas | named, "body", 1)
+        if not bits: return None
+        if mixed.group(1) != bits:
+            return f"the label says {mixed.group()!r}, the second width of the file's body is {bits} bits"
+    return "" if width else None
 
 
 # ---------------------------------------------------------------- the engine
@@ -342,7 +379,7 @@ def speed_time(run):
     """Tokens, speeds and clocks of one run fit each other."""
     prompt, reply = run.speeds
     tokens, made = run.number("promptTokenCount"), run.number("generatedTokenCount")
-    for name in ("promptTokensPerSecond", "decodeTokensPerSecond", "firstTokenLatencyMS"):
+    for name in ("promptTokensPerSecond", "prefillTokensPerSecond", "decodeTokensPerSecond", "firstTokenLatencyMS"):
         if isinstance(run.metrics.get(name), str): return f"{name} is the text {run.metrics[name]!r}, no number: no reader counts this run"
     if any(v is not None and v <= 0 for v in (prompt, reply)): return f"a speed of {min(v for v in (prompt, reply) if v is not None):g} tokens a second"
     asked = False
@@ -369,6 +406,65 @@ def speed_time(run):
         if used["pct"] > MEMORY_CEILING:
             return f"{reply:g} tokens a second would read {used['pct'] / 100:.1f} times what this device's memory can deliver"
     return "" if asked else None
+
+
+def speed_clock(run):
+    """Clock name, comparable seconds and limit. None if setup cannot be separated from the answer."""
+    task = str(run.record.get("task") or "")
+    # An endurance rate is a median across turns. Image and audio preprocessing have no token rate.
+    if task.startswith(("endurance", "vl-", "asr-", "tts-")) or run.record.get("endurance"):
+        return None
+    stamp = str(run.metrics.get("harnessStamp") or run.record.get("harnessStamp") or "")
+    generation = run.number("totalGenerationTimeSeconds")
+    if generation is not None:
+        # Before the engine cap the app counted a limited reply, then drained the stream to the context bound.
+        drain = run.engine == "litert-lm" and (stamp == "2026-07-30-protocol-r4" or "+litert-cap-drain" in stamp)
+        return "totalGenerationTimeSeconds", generation, DRAIN_TIMES if drain else RUN_TIMES
+    wall = run.number("wallSeconds")
+    if wall is not None:
+        # The old LiteRT benchmark() built an engine on every pass, including warm passes.
+        if run.engine != "litert-lm" or not task.startswith("native-benchmark-") or prompt_clock.ONE_ENGINE in stamp:
+            return "wallSeconds", wall, RUN_TIMES
+        name = "wallSeconds"
+    elif (wall := run.number("launchWallSeconds")) is not None:
+        name = "launchWallSeconds"
+        if "+passes" in stamp:                 # executorch_mac.py repeats one process clock on every pass
+            return None
+        if stamp.startswith("mlx-lm-mac-"):     # mlxlm_mac.py starts the pass timer after loading
+            return name, wall, RUN_TIMES
+    elif (wall := run.number("elapsedSeconds")) is not None:
+        name = "elapsedSeconds"
+    else:
+        return None
+    load = run.number("loadTimeSeconds", "loadSeconds", "modelLoadSeconds")
+    # Old benchmark() can count initialization twice. Subtracting it gives a lower bound at best.
+    if load is not None and 0 <= load < wall:
+        return name, wall - load, LAUNCH_TIMES
+    return None
+
+
+def too_long(runs, unasked=None):
+    """Compare like clocks within a row. One slow pass need not condemn the other passes."""
+    groups = collections.defaultdict(list)
+    for run in runs:
+        if run.platform not in ("mac", "ios"): continue
+        prompt, reply = run.speeds
+        tokens, made = run.number("promptTokenCount"), run.number("generatedTokenCount")
+        clock = speed_clock(run)
+        if not clock or not all(v and v > 0 for v in (prompt, reply, tokens, made, clock[1])):
+            if unasked is not None and prompt and reply:
+                unasked["speed-clock", run.platform, run.runtime] += 1
+            continue
+        name, wall, limit = clock
+        groups[name, limit].append((wall, tokens / prompt + made / reply))
+    if not groups: return None
+    doubts = []
+    for (name, limit), times in sorted(groups.items()):
+        fixed = RUN_SECONDS if limit == RUN_TIMES else FIXED_SECONDS
+        if statistics.median((wall - fixed) / need for wall, need in times) > limit:
+            ratio = statistics.median(wall / need for wall, need in times)
+            doubts.append(f"the runs took {ratio:.2f} times as long as their speeds imply ({name} median, limit {limit:g} plus {fixed:g} s)")
+    return "; ".join(doubts)
 
 
 def memory_size(run):
@@ -469,7 +565,7 @@ QUESTIONS = (("file-unknown", file_known), ("file-name", file_name), ("file-labe
              ("engine-file", engine_file), ("engine-log", engine_log), ("engine-place", engine_place),
              ("speed-log", speed_log), ("speed-time", speed_time), ("memory-size", memory_size), ("prompt-cut", prompt_whole),
              ("reply-count", reply_counted), ("reply-cut", reply_ended))
-RULES = tuple(name for name, _ in QUESTIONS) + ("two-clocks", "changed-midway")
+RULES = tuple(name for name, _ in QUESTIONS) + ("speed-clock", "two-clocks", "changed-midway")
 
 
 def two_clocks(runs):
@@ -548,7 +644,7 @@ def forms_in_turns(runs):
 
 
 def doubts(cells):
-    """{cell: [Run]} of one sitting -> ([(rule, words, the runs of the row it is about)], {(rule, runtime): runs it could not be asked of})."""
+    """{cell: [Run]} of one sitting -> ([(rule, words, the runs of the row it is about)], {(rule, platform, runtime): runs it could not be asked of})."""
     found, unasked = [], collections.Counter()
     for cell, runs in cells.items():
         for rule, ask in QUESTIONS:
@@ -559,5 +655,7 @@ def doubts(cells):
                 elif said: words[said] += 1
             for text, n in list(words.items())[:1]:
                 found.append((rule, f"{cell}: {sum(words.values())} of {len(runs)} runs: {text}", runs))
+        if text := too_long(runs, unasked):
+            found.append(("speed-clock", f"{cell}: {text}", runs))
         found += [("two-clocks", f"{cell}: {text}", runs) for text in two_clocks(runs)]
     return found + [("changed-midway", text, rs) for text, rs in turns_midway([r for runs in cells.values() for r in runs])], unasked

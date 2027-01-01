@@ -11,6 +11,7 @@ import json
 import pathlib
 import sys
 import unittest
+from unittest.mock import patch
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -24,6 +25,7 @@ REPLY = "1. **Voice commands**: The phone hears you without a network. It answer
 OTHER = "0" * 64     # the sha256 of no file
 INT8 = next(k for k in truth.known_files() if k.startswith("c5f39b419192"))     # Qwen3-0.6B.litertlm, 8 bits
 DIR = "/data/local/tmp/llmbench"
+APPLE = json.loads((ROOT / "scripts/testdata/records/apple-rows.json").read_text())
 
 
 def litert(place="gpu"):
@@ -83,6 +85,13 @@ def asked(record, log, reply=REPLY, floor=1355):
 
 def doubts(*args, **kw):
     return {rule for rule, words in asked(*args, **kw).items() if words}
+
+
+def timed(runtime="litert-lm-cpu", task="short-chat", **values):
+    """Five seconds at the recorded speeds, before setup."""
+    metrics = dict(promptTokenCount=128, promptTokensPerSecond=128, generatedTokenCount=32, decodeTokensPerSecond=8, coldRun=True)
+    metrics.update(values)
+    return truth.Run("mac.jsonl", dict(device={"modelIdentifier": "Mac16,5"}, task=task, runtime=runtime, metrics=metrics))
 
 
 class RecordTruth(unittest.TestCase):
@@ -158,6 +167,154 @@ class RecordTruth(unittest.TestCase):
 
     def test_the_label_names_other_bits(self):
         self.planted(litert(), "file-label", lambda r: r["model"].update(quantization="INT8 (dynamic_wi8_afp32)"))
+
+    def test_apple_file_labels(self):
+        for key in ("iphone-mlx", "mac-mlx", "iphone-onnx"):
+            with self.subTest(key=key):
+                record = APPLE[key]
+                wrong = record["model"]["quantization"].replace("4", "8", 1)
+                self.planted((record, None), "file-label", lambda r: r["model"].update(quantization=wrong))
+                self.assertEqual(truth.file_label(truth.Run(key, record)), "")
+
+    def test_whole_width_of_the_body(self):
+        for label in ("body 16-bit", "BoDy 16Bit", "int16", "Fp16", "BF16", "mLx-Affine-16Bit-g64", "q16", "16BIT"):
+            with self.subTest(label=label):
+                self.planted((APPLE["iphone-mlx"], None), "file-label", lambda r: r["model"].update(quantization=label))
+        for label in ("Int16 + int8 mixed", "fp16"):
+            self.planted((APPLE["iphone-onnx"], None), "file-label", lambda r: r["model"].update(quantization=label))
+
+    def test_component_widths(self):
+        for key, wrong in (("iphone-mlx", "BODY 4-BIT; Embedding 16-bit"), ("iphone-onnx", "int4 + INT4 mixed")):
+            with self.subTest(key=key):
+                self.planted((APPLE[key], None), "file-label", lambda r: r["model"].update(quantization=wrong))
+
+    def test_component_needs_agreement(self):
+        for key, wrong, part, bits in (("iphone-mlx", "body 4-bit; embedding 8-bit", "embedding", "4"),
+                                       ("iphone-onnx", "int4 + int4 mixed", "body", "8")):
+            run = truth.Run("model", copy.deepcopy(APPLE[key]))
+            run.model["quantization"] = wrong
+            if part == "body":
+                run.model["primaryFile"] = os.path.dirname(run.model["primaryFile"])
+            groups = {"body": {"widths": {"4": 1.0}}}
+            with self.subTest(key=key), patch.dict(truth.files_by_name(), {run.file: truth.files_by_name()[run.file] | {OTHER}}), \
+                    patch.dict(truth.known_files(), {OTHER: {"bits": {"groups": groups}}}):
+                self.assertIsNone(truth.file_label(run))
+                for other in ("6", bits):
+                    groups[part] = {"widths": {"4": 0.7, other: 0.3} if part == "body" else {other: 1.0}}
+                    self.assertEqual(bool(truth.file_label(run)), other == bits)
+
+    def test_mlx_snapshot_and_unknown_bits(self):
+        record = copy.deepcopy(APPLE["iphone-mlx"])
+        model = record["model"]
+        record["runtime"] = "mlx-lm"
+        model.update(file=model["id"] + "/rev", hfRevision="rev", quantization="mlx-affine-4bit-g64-+30-layer-overrides")
+        self.assertEqual(truth.file_label(truth.Run("model", record)), "")
+        model["quantization"] = "mlx-affine-8bit-g64"
+        self.assertTrue(truth.file_label(truth.Run("model", record)))
+        model["sha256"] = OTHER
+        self.assertIsNone(truth.file_label(truth.Run("model", record)))
+        unknown = copy.deepcopy(APPLE["iphone-onnx"])
+        unknown["model"]["primaryFile"] = "unknown/genai_config.json"
+        self.assertIsNone(truth.file_label(truth.Run("model", unknown)))
+
+    def test_iphone_speeds_ten_times_too_high(self):
+        for key in ("iphone-litert", "iphone-mlx"):
+            with self.subTest(key=key):
+                record = APPLE[key]
+                sound = [truth.Run(key, record, reply=REPLY) for _ in range(3)]
+                # One slow launch does not condemn a row.
+                late = copy.deepcopy(record)
+                late["metrics"]["totalGenerationTimeSeconds"] *= 100
+                sound.append(truth.Run(key, late, reply=REPLY))
+                fast = copy.deepcopy(record)
+                for name in ("promptTokensPerSecond", "decodeTokensPerSecond",
+                             "promptTokensPerSecondWallClock", "decodeTokensPerSecondWallClock"):
+                    if name in fast["metrics"]: fast["metrics"][name] *= 10
+                fast["metrics"]["firstTokenLatencyMS"] /= 10
+                planted = [truth.Run(key, fast, reply=REPLY) for _ in range(3)]
+                found, _ = truth.doubts({"sound": sound, "fast": planted})
+                self.assertEqual([(rule, runs) for rule, _, runs in found], [("speed-clock", planted)])
+                self.assertIn("10.0", found[0][1])
+                self.assertIn("times as long", found[0][1])
+                self.assertIn("limit 2 plus 0.1 s", found[0][1])
+
+    def test_clock_allowances(self):
+        # Five seconds of work. MLX-LM starts after loading, and the old app drained even warm passes.
+        for run, clock, boundary in (
+                (timed("mlx-lm", harnessStamp="mlx-lm-mac-v2-first-text", modelLoadSeconds=120,
+                       promptTokensPerSecond=None, prefillTokensPerSecond=128), "launchWallSeconds", 10.1),
+                (timed("executorch-mlx", loadTimeSeconds=0), "launchWallSeconds", 30.5),
+                (timed(harnessStamp="2026-07-30-protocol-r4+litert-cap-drain", coldRun=False), "totalGenerationTimeSeconds", 65.5)):
+            with self.subTest(runtime=run.runtime):
+                run.metrics[clock] = boundary
+                self.assertEqual(truth.too_long([run]), "")
+                run.metrics[clock] += 0.01
+                self.assertTrue(truth.too_long([run]))
+
+    def test_clock_scope(self):
+        # Even a cold pass can have a generation-only clock.
+        for run in (timed(totalGenerationTimeSeconds=15),
+                    timed(task="native-benchmark-128x32", wallSeconds=15, loadTimeSeconds=120,
+                          harnessStamp="r4+litert-one-engine"),
+                    timed("onnxruntime-genai-cpu", totalGenerationTimeSeconds=15, elapsedSeconds=135, loadTimeSeconds=120)):
+            self.assertIn("limit 2", truth.too_long([run]) or "")
+        self.assertFalse(truth.too_long([timed("onnxruntime-genai-cpu", totalGenerationTimeSeconds=5,
+                                              elapsedSeconds=125, loadTimeSeconds=120)]))
+        for runtime, clock in (("onnxruntime-genai-cpu", "elapsedSeconds"), ("executorch-mlx", "launchWallSeconds")):
+            self.assertIsNone(truth.too_long([timed(runtime, **{clock: 125})]))
+            self.assertEqual(truth.too_long([timed(runtime, loadTimeSeconds=120, **{clock: 125})]), "")
+            self.assertTrue(truth.too_long([timed(runtime, loadTimeSeconds=120, **{clock: 170})]))
+
+    def test_what_the_older_clocks_include(self):
+        # Without the one-engine stamp even a warm native pass built a new engine.
+        run = timed(task="native-benchmark-128x32", coldRun=False, wallSeconds=125)
+        self.assertIsNone(truth.too_long([run]))
+        run.metrics["loadTimeSeconds"] = 120
+        self.assertEqual(truth.too_long([run]), "")
+        run.metrics["wallSeconds"] = 170
+        self.assertIn("limit 6", truth.too_long([run]))
+        # Before the engine cap, the app kept draining tokens after it stopped counting.
+        run = timed(totalGenerationTimeSeconds=60, harnessStamp="2026-07-30-protocol-r4")
+        self.assertEqual(truth.too_long([run]), "")
+        run.metrics["harnessStamp"] += "+litert-cap-engine-kvfilter-off"
+        self.assertIn("limit 2", truth.too_long([run]))
+
+    def test_mixed_clocks(self):
+        slow = timed(totalGenerationTimeSeconds=15)
+        wall = timed(wallSeconds=5, harnessStamp="r4+litert-one-engine")
+        for runs in ([slow, wall, wall], [wall, wall, slow]):
+            self.assertIn("limit 2", truth.too_long(runs) or "")
+        launch = timed(launchWallSeconds=170, loadTimeSeconds=120)
+        fast = timed(totalGenerationTimeSeconds=5)
+        self.assertTrue(truth.too_long([fast, fast, launch]))
+
+    def test_short_reply_has_fixed_overhead(self):
+        for overhead, held in ((0.06, False), (0.3555, True)):
+            run = timed("mlx-swift", promptTokenCount=19, promptTokensPerSecond=2000, generatedTokenCount=3,
+                        decodeTokensPerSecond=100, totalGenerationTimeSeconds=0.0395 + overhead)
+            self.assertEqual(bool(truth.too_long([run] * 3)), held)
+
+    def test_clock_must_time_one_text_answer(self):
+        for task in ("endurance-chat-30m", "vl-describe-catcouch-gen64", "asr-rtf-librispeech-82s", "tts-rtf-libri1272-2sent"):
+            with self.subTest(task=task):
+                run = timed(task=task, promptTokenCount=384, promptTokensPerSecond=1000, generatedTokenCount=384,
+                            decodeTokensPerSecond=40, totalGenerationTimeSeconds=166.784)
+                self.assertIsNone(truth.too_long([run]))
+        # The whole process time is copied into every record of a multi-pass launch.
+        launch = timed("executorch-mlx", launchWallSeconds=45, loadTimeSeconds=5, harnessStamp="executorch-mac-v1+passes")
+        self.assertIsNone(truth.too_long([launch] * 8))
+
+    def test_missing_clock_even_when_first_token_is_known(self):
+        record = copy.deepcopy(APPLE["iphone-mlx"])
+        metrics = record["metrics"]
+        metrics["generationWallSeconds"] = metrics.pop("totalGenerationTimeSeconds")
+        phone = truth.Run("ios.json", record)
+        mac = timed("litert-lm-npu", firstTokenLatencyMS=1000)
+        found, unknown = truth.doubts({"phone": [phone], "mac": [mac], "android": [truth.Run("a", *litert())]})
+        self.assertNotIn("speed-clock", [rule for rule, _, _ in found])
+        self.assertEqual({key[1:]: n for key, n in unknown.items() if key[0] == "speed-clock"},
+                         {("ios", "mlx-swift"): 1, ("mac", "litert-lm-npu"): 1})
+        self.assertEqual(unknown["speed-time", "ios", "mlx-swift"], 0)
 
     def test_another_engine_under_the_stamp(self):
         old = PINS["litert-lm"]["v0.19.0-pregpu"]["litert_lm_advanced_main_sha256"]
@@ -258,6 +415,13 @@ class RecordTruth(unittest.TestCase):
         """The runner's clock runs from the prompt to the last token: a tenth is more than it strays, a second is far too much."""
         self.planted(iphone(), "speed-time", lambda r: r["metrics"].update(decodeTokensPerSecond=121.0, totalGenerationTimeSeconds=2.2))
         self.planted(iphone(), "speed-time", lambda r: r["metrics"].update(totalGenerationTimeSeconds=2.3))
+
+    def test_mlx_prefill_must_fit_the_run(self):
+        run = timed("mlx-lm", "native-benchmark-128x32", wallSeconds=5, firstTokenLatencyMS=1000)
+        run.metrics["prefillTokensPerSecond"] = run.metrics.pop("promptTokensPerSecond")
+        self.assertEqual(truth.speed_time(run), "")
+        run.metrics.update(prefillTokensPerSecond=16, firstTokenLatencyMS=8000)
+        self.assertIn("whole run", truth.speed_time(run) or "")
 
     def test_the_label_of_a_file_known_by_its_name_only(self):
         asked = 0
