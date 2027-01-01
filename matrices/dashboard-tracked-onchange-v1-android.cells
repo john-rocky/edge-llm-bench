@@ -193,6 +193,13 @@ android litert-lm litert-community/granite-4.0-micro long-context-1024-gen256 ba
 android litert-lm litert-community/granite-4.0-micro long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=granite-4.0-micro_int8.litertlm context-tokens=2048 exclude-on=pixel11pro,pixel8a:file-over-this-device-limit-models-tracked-models-json
 android llama.cpp ibm-granite/granite-4.0-micro-GGUF long-context-1024-gen256 cooldown=300 file=granite-4.0-micro-Q8_0.gguf context-tokens=2048 exclude-on=pixel11pro,pixel8a:file-over-this-device-limit-models-tracked-models-json
 
+# --- Granite 4.2 3B w4 ---
+#   litert-community/granite-4.2-3b/granite-4.2-3b_int4_light_v0200.litertlm revision d4f6ab3a3dc1 content 481ee564c024
+#   mlboydaisuke/edge-llm-bench-files/granite-4.2-3b/granite-4.2-3b-Q4_0-pure.gguf revision a35a44566df9 content bb7223e21abc
+android litert-lm litert-community/granite-4.2-3b long-context-1024-gen256 backend=cpu cooldown=300 file=granite-4.2-3b_int4_light_v0200.litertlm context-tokens=2048
+android litert-lm litert-community/granite-4.2-3b long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=granite-4.2-3b_int4_light_v0200.litertlm context-tokens=2048
+android llama.cpp mlboydaisuke/edge-llm-bench-files long-context-1024-gen256 cooldown=300 file=granite-4.2-3b/granite-4.2-3b-Q4_0-pure.gguf context-tokens=2048
+
 # --- Granite 4.2 3B w8 ---
 #   litert-community/granite-4.2-3b/granite-4.2-3b_int8.litertlm revision d4f6ab3a3dc1 content 032169e7ae7a
 #   ibm-granite/granite-4.2-3b-GGUF/granite-4.2-3b-Q8_0.gguf revision c40945d71cd9 content fbe986738041
@@ -202,7 +209,7 @@ android llama.cpp ibm-granite/granite-4.2-3b-GGUF long-context-1024-gen256 coold
 
 # --- Granite 4.2 3B w4e8 ---
 #   litert-community/granite-4.2-3b/granite-4.2-3b_int4.litertlm revision d4f6ab3a3dc1 content 91fd94b7b837
-#   mlboydaisuke/edge-llm-bench-files/granite-4.2-3b/granite-4.2-3b-Q4_0-emb-Q8_0.gguf revision 45b309d2f434 content df8f4559d7a5
+#   mlboydaisuke/edge-llm-bench-files/granite-4.2-3b/granite-4.2-3b-Q4_0-emb-Q8_0.gguf revision a35a44566df9 content df8f4559d7a5
 android litert-lm litert-community/granite-4.2-3b long-context-1024-gen256 backend=cpu cooldown=300 file=granite-4.2-3b_int4.litertlm context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
 android litert-lm litert-community/granite-4.2-3b long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=granite-4.2-3b_int4.litertlm context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
 android llama.cpp mlboydaisuke/edge-llm-bench-files long-context-1024-gen256 cooldown=300 file=granite-4.2-3b/granite-4.2-3b-Q4_0-emb-Q8_0.gguf context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json

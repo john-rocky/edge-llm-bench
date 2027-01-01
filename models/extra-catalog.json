@@ -280,6 +280,18 @@
    "parameterCountB": 3.4
   },
   {
+   "id": "litert-community/granite-4.2-3b/granite-4.2-3b_int4_light_v0200",
+   "displayName": "Granite 4.2 3B (w4)",
+   "quantization": "body INT4 per channel; embedding INT4 block 32; head INT4 block 32",
+   "hfRepoId": "litert-community/granite-4.2-3b",
+   "hfFilePatterns": [
+    "granite-4.2-3b_int4_light_v0200.litertlm"
+   ],
+   "primaryFile": "granite-4.2-3b_int4_light_v0200.litertlm",
+   "onDiskSizeMB": 1871,
+   "parameterCountB": 3.66
+  },
+  {
    "id": "litert-community/granite-4.2-3b/granite-4.2-3b_int8_mac_gpu_v0200",
    "displayName": "Granite 4.2 3B (w8)",
    "quantization": "body INT8 per channel; embedding INT8 per channel; head INT8 per channel",
@@ -561,15 +573,15 @@
    "onDiskSizeMB": 2149
   },
   {
-   "id": "mlboydaisuke/K2-Horizon-7B-LiteRT/K2-Horizon-7B_int8",
-   "displayName": "K2 Horizon 7B (w8)",
-   "quantization": "body INT8 per channel; embedding INT8 per channel; head INT8 per channel",
-   "hfRepoId": "mlboydaisuke/K2-Horizon-7B-LiteRT",
+   "id": "litert-community/K2-Horizon-7B/K2-Horizon-7B_int4_light",
+   "displayName": "K2 Horizon 7B (w4)",
+   "quantization": "body INT4 block 128; embedding INT4 block 32; head INT4 block 32",
+   "hfRepoId": "litert-community/K2-Horizon-7B",
    "hfFilePatterns": [
-    "K2-Horizon-7B_int8.litertlm"
+    "K2-Horizon-7B_int4_light.litertlm"
    ],
-   "primaryFile": "K2-Horizon-7B_int8.litertlm",
-   "onDiskSizeMB": 9074,
+   "primaryFile": "K2-Horizon-7B_int4_light.litertlm",
+   "onDiskSizeMB": 4744,
    "parameterCountB": 9.0
   },
   {
@@ -1232,6 +1244,18 @@
    "parameterCountB": 3.4
   },
   {
+   "id": "mlboydaisuke/edge-llm-bench-files/granite-4.2-3b/granite-4.2-3b-Q4_0-pure.gguf",
+   "displayName": "Granite 4.2 3B (w4)",
+   "quantization": "body Q4_0; embedding Q4_0; head Q4_0",
+   "hfRepoId": "mlboydaisuke/edge-llm-bench-files",
+   "hfFilePatterns": [
+    "granite-4.2-3b/granite-4.2-3b-Q4_0-pure.gguf"
+   ],
+   "primaryFile": "granite-4.2-3b/granite-4.2-3b-Q4_0-pure.gguf",
+   "onDiskSizeMB": 2063,
+   "parameterCountB": 3.66
+  },
+  {
    "id": "ibm-granite/granite-4.2-3b-GGUF/granite-4.2-3b-Q8_0",
    "displayName": "Granite 4.2 3B (w8)",
    "quantization": "body Q8_0; embedding Q8_0; head Q8_0",
@@ -1527,15 +1551,15 @@
    "parameterCountB": 26.39
   },
   {
-   "id": "IFM/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q8_0",
-   "displayName": "K2 Horizon 7B (w8)",
-   "quantization": "body Q8_0; embedding Q8_0; head Q8_0",
-   "hfRepoId": "IFM/K2-Horizon-7B-GGUF",
+   "id": "mlboydaisuke/edge-llm-bench-files/K2-Horizon-7B/K2-Horizon-7B-Q4_0-pure.gguf",
+   "displayName": "K2 Horizon 7B (w4)",
+   "quantization": "body Q4_0; embedding Q4_0; head Q4_0",
+   "hfRepoId": "mlboydaisuke/edge-llm-bench-files",
    "hfFilePatterns": [
-    "K2-Horizon-7B-Q8_0.gguf"
+    "K2-Horizon-7B/K2-Horizon-7B-Q4_0-pure.gguf"
    ],
-   "primaryFile": "K2-Horizon-7B-Q8_0.gguf",
-   "onDiskSizeMB": 9574,
+   "primaryFile": "K2-Horizon-7B/K2-Horizon-7B-Q4_0-pure.gguf",
+   "onDiskSizeMB": 5075,
    "parameterCountB": 9.0
   },
   {
@@ -1968,6 +1992,18 @@
    "primaryFile": "",
    "onDiskSizeMB": 3616,
    "parameterCountB": 3.4
+  },
+  {
+   "id": "mlboydaisuke/granite-4.2-3b-MLX-w4",
+   "displayName": "Granite 4.2 3B (w4)",
+   "quantization": "body 4-bit group 32; embedding 4-bit group 32; head 4-bit group 32",
+   "hfRepoId": "mlboydaisuke/granite-4.2-3b-MLX-w4",
+   "hfFilePatterns": [
+    "*"
+   ],
+   "primaryFile": "",
+   "onDiskSizeMB": 2288,
+   "parameterCountB": 3.66
   },
   {
    "id": "mlboydaisuke/granite-4.2-3b-MLX-w8",

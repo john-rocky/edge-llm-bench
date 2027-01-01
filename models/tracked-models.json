@@ -8904,7 +8904,7 @@
      "runtime": "llama.cpp",
      "repo": "mlboydaisuke/edge-llm-bench-files",
      "file": "granite-4.2-3b/granite-4.2-3b-Q4_0-emb-Q8_0.gguf",
-     "revision": "45b309d2f434ade9397d65c4d84748e203b63fd6",
+     "revision": "a35a44566df94c3443d3df3ca7173acdd2a15513",
      "sha256": "df8f4559d7a5f12f2b26d50f777d10d8914efd428131e8755a9276a191279ec9",
      "shards": 1,
      "bytes": 2191337664,
@@ -9021,6 +9021,47 @@
        "record": "results/answer-check/2026-12-31/litert-lm__litert-community_granite-4.2-3b_granite-4.2-3b_int4_light_v0200.litertlm__cpu__2026-12-31T042112.632718.json"
       }
      }
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "mlboydaisuke/edge-llm-bench-files",
+     "file": "granite-4.2-3b/granite-4.2-3b-Q4_0-pure.gguf",
+     "revision": "a35a44566df94c3443d3df3ca7173acdd2a15513",
+     "sha256": "bb7223e21abcd1dfdd59e775ab6daafeb6b5b62f259c801cfb8c73fb5c6aee93",
+     "shards": 1,
+     "bytes": 2062887104,
+     "set": "w4",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "on": "Linux x86_64",
+       "date": "2027-01-01",
+       "record": "results/answer-check/2027-01-01/llama.cpp__mlboydaisuke_edge-llm-bench-files_granite-4.2-3b_granite-4.2-3b-Q4_0-pure.gguf__cpu.json"
+      }
+     }
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlboydaisuke/granite-4.2-3b-MLX-w4",
+     "file": "",
+     "revision": "d8d573699c91c08f988b6b187a1f22ba726d4422",
+     "sha256": "29a30f39b8dff798aa52b219b614a2b9b696542b31ccfd8d639263ba4d12b9ca",
+     "shards": 1,
+     "bytes": 2287726664,
+     "set": "w4",
+     "model_type": "granite",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "on": "Linux x86_64",
+       "date": "2027-01-01",
+       "record": "results/answer-check/2027-01-01/mlx-swift__mlboydaisuke_granite-4.2-3b-MLX-w4__cpu.json"
+      }
+     }
     }
    ],
    "sets": {
@@ -9028,16 +9069,12 @@
      "litert-lm": [
       "litert-community/granite-4.2-3b/granite-4.2-3b_int4_light_v0200.litertlm"
      ],
-     "llama.cpp": {
-      "missing": "no file with these bits in every group is in the model list",
-      "other_files": [
-       "ibm-granite/granite-4.2-3b-GGUF/granite-4.2-3b-Q4_0.gguf (body 4, embedding 4, head 6)",
-       "bartowski/granite-4.2-3b-GGUF/granite-4.2-3b-Q4_0.gguf (body mixed, embedding 4, head 6)"
-      ]
-     },
-     "mlx-swift": {
-      "missing": "no file with these bits in every group is in the model list"
-     }
+     "llama.cpp": [
+      "mlboydaisuke/edge-llm-bench-files/granite-4.2-3b/granite-4.2-3b-Q4_0-pure.gguf"
+     ],
+     "mlx-swift": [
+      "mlboydaisuke/granite-4.2-3b-MLX-w4"
+     ]
     },
     "w8": {
      "litert-lm": [
@@ -13815,6 +13852,26 @@
     },
     {
      "runtime": "llama.cpp",
+     "repo": "mlboydaisuke/edge-llm-bench-files",
+     "file": "K2-Horizon-7B/K2-Horizon-7B-Q4_0-pure.gguf",
+     "revision": "a35a44566df94c3443d3df3ca7173acdd2a15513",
+     "sha256": "f56c19676b9d8127ae535f3ad9861ef8bbe15cce4200023d6e36fa72b310c342",
+     "shards": 1,
+     "bytes": 5074535040,
+     "set": "w4",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "on": "Linux x86_64",
+       "date": "2027-01-01",
+       "record": "results/answer-check/2027-01-01/llama.cpp__mlboydaisuke_edge-llm-bench-files_K2-Horizon-7B_K2-Horizon-7B-Q4_0-pure.gguf__cpu.json"
+      }
+     }
+    },
+    {
+     "runtime": "llama.cpp",
      "repo": "IFM/K2-Horizon-7B-GGUF",
      "file": "K2-Horizon-7B-Q4_K_M.gguf",
      "revision": "e8af51bf1a8cd34d52cd3c824301cfcb8565324b",
@@ -13847,13 +13904,9 @@
      "litert-lm": [
       "litert-community/K2-Horizon-7B/K2-Horizon-7B_int4_light.litertlm"
      ],
-     "llama.cpp": {
-      "missing": "no file with these bits in every group is in the model list",
-      "other_files": [
-       "bartowski/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q4_0.gguf (body mixed, embedding 4, head 6)",
-       "IFM/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q4_K_M.gguf (body mixed, embedding 4, head 6)"
-      ]
-     },
+     "llama.cpp": [
+      "mlboydaisuke/edge-llm-bench-files/K2-Horizon-7B/K2-Horizon-7B-Q4_0-pure.gguf"
+     ],
      "mlx-swift": {
       "missing": "no file with these bits in every group is in the model list",
       "other_files": [

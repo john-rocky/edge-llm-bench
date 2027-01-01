@@ -3687,6 +3687,48 @@
   },
   "embedding_length": 2560
  },
+ "29a30f39b8dff798aa52b219b614a2b9b696542b31ccfd8d639263ba4d12b9ca": {
+  "read_from": "mlboydaisuke/granite-4.2-3b-MLX-w4",
+  "format": "mlx",
+  "bpw": 5.0,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 3145728000,
+    "bpw": 5.0,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "4-bit group 32": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 256901120,
+    "bpw": 5.0,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "4-bit group 32": 1.0
+    }
+   },
+   "head": {
+    "weights": 256901120,
+    "bpw": 5.0,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "4-bit group 32": 1.0
+    }
+   }
+  },
+  "model_type": "granite"
+ },
  "29a9ca7269b37dd83ce6244d11f2f90a17a432a29ce096b51c4049fe0ca9adf4": {
   "read_from": "lmstudio-community/Ministral-3-3B-Instruct-2512-GGUF/Ministral-3-3B-Instruct-2512-Q8_0.gguf",
   "format": "gguf",
@@ -19166,6 +19208,49 @@
    }
   }
  },
+ "bb7223e21abcd1dfdd59e775ab6daafeb6b5b62f259c801cfb8c73fb5c6aee93": {
+  "read_from": "mlboydaisuke/edge-llm-bench-files/granite-4.2-3b/granite-4.2-3b-Q4_0-pure.gguf",
+  "format": "gguf",
+  "bpw": 4.5,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 3145728000,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 256901120,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 1.0
+    }
+   },
+   "head": {
+    "weights": 256901120,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 1.0
+    }
+   }
+  },
+  "embedding_length": 2560,
+  "vocab_size": 100352
+ },
  "bc57de096ec30e45773aa86103f35a8a32cea01f2193a53a3c636d618e4434e9": {
   "read_from": "bartowski/Qwen_Qwen3.6-35B-A3B-GGUF/Qwen_Qwen3.6-35B-A3B-Q8_0.gguf",
   "format": "gguf",
@@ -25004,6 +25089,48 @@
   },
   "embedding_length": 2560,
   "vocab_size": 100352
+ },
+ "f56c19676b9d8127ae535f3ad9861ef8bbe15cce4200023d6e36fa72b310c342": {
+  "read_from": "mlboydaisuke/edge-llm-bench-files/K2-Horizon-7B/K2-Horizon-7B-Q4_0-pure.gguf",
+  "format": "gguf",
+  "bpw": 4.5,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 6945767424,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 1026555904,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 1.0
+    }
+   },
+   "head": {
+    "weights": 1026555904,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 1.0
+    }
+   }
+  },
+  "embedding_length": 4096
  },
  "f5a2fd2d73d43070c9c88c204ea7c196d8e9110092521320ddf7a80b7b673fe5": {
   "read_from": "bartowski/zai-org_GLM-4.7-Flash-GGUF/zai-org_GLM-4.7-Flash-Q8_0.gguf",

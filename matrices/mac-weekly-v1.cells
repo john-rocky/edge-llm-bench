@@ -263,18 +263,18 @@ mac litert-lm litert-community/Ternary-Bonsai-2-2B/Ternary-Bonsai-2-2B_int4 shor
 mac llama.cpp prism-ml/Ternary-Bonsai-2-2B-gguf native-benchmark-1024x256 exclude=no-file-with-the-same-bits-is-in-the-model-list context-tokens=2048
 mac mlx-swift prism-ml/Ternary-Bonsai-2-2B-gguf native-benchmark-1024x256 exclude=no-file-with-the-same-bits-is-in-the-model-list context-tokens=2048
 
-# --- K2 Horizon 7B w8 ---
-# From a Mac with 16 GB, 18.6 GB of files:
-#   mlboydaisuke/K2-Horizon-7B-LiteRT/K2-Horizon-7B_int8.litertlm revision eafae83a9130
-#   IFM/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q8_0.gguf revision e8af51bf1a8c
-#   Missing MLX: the pinned MLX has no code for k2_horizon which is the type of mlx-community/K2-Horizon-7B-8bit
-mac litert-lm mlboydaisuke/K2-Horizon-7B-LiteRT/K2-Horizon-7B_int8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
-mac llama.cpp IFM/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
-mac llama.cpp IFM/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q8_0 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac litert-lm mlboydaisuke/K2-Horizon-7B-LiteRT/K2-Horizon-7B_int8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac litert-lm mlboydaisuke/K2-Horizon-7B-LiteRT/K2-Horizon-7B_int8 short-chat runs=4 cooldown=60 context-tokens=2048
-mac llama.cpp IFM/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q8_0 short-chat runs=4 cooldown=60 context-tokens=2048
-mac mlx-swift IFM/K2-Horizon-7B native-benchmark-1024x256 exclude=the-pinned-MLX-has-no-code-for-k2-horizon-which-is-the-type-of-mlx-community-K2-Horizon-7B-8bit context-tokens=2048
+# --- K2 Horizon 7B w4 ---
+# From a Mac with 8 GB, 9.8 GB of files:
+#   litert-community/K2-Horizon-7B/K2-Horizon-7B_int4_light.litertlm revision dfcbe024b953
+#   mlboydaisuke/edge-llm-bench-files/K2-Horizon-7B/K2-Horizon-7B-Q4_0-pure.gguf revision a35a44566df9
+#   Missing MLX: no file with the same bits is in the model list
+mac litert-lm litert-community/K2-Horizon-7B/K2-Horizon-7B_int4_light native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/K2-Horizon-7B/K2-Horizon-7B-Q4_0-pure.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/K2-Horizon-7B/K2-Horizon-7B-Q4_0-pure.gguf long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/K2-Horizon-7B/K2-Horizon-7B_int4_light long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/K2-Horizon-7B/K2-Horizon-7B_int4_light short-chat runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/K2-Horizon-7B/K2-Horizon-7B-Q4_0-pure.gguf short-chat runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift IFM/K2-Horizon-7B native-benchmark-1024x256 exclude=no-file-with-the-same-bits-is-in-the-model-list context-tokens=2048
 
 # --- Ornith-1.5-9B (Q4_K_M) w8 ---
 # From a Mac with 16 GB, 28.5 GB of files:
@@ -291,20 +291,20 @@ mac mlx-swift ornith-ai/Ornith-1.5-9B-MLX-8bit short-chat runs=4 cooldown=60 con
 mac litert-lm litert-community/Ornith-1.5-9B/Ornith-1.5-9B_int8_gpu_composite_v0200 short-chat runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp ornith-ai/Ornith-1.5-9B-GGUF/Ornith-1.5-9B-Q8_0 short-chat runs=4 cooldown=60 context-tokens=2048
 
-# --- Granite 4.2 3B w4e8 ---
-# From a Mac with 8 GB, 6.8 GB of files:
-#   litert-community/granite-4.2-3b/granite-4.2-3b_int4_gpu_composite_v0200.litertlm revision d4f6ab3a3dc1
-#   mlboydaisuke/edge-llm-bench-files/granite-4.2-3b/granite-4.2-3b-Q4_0-emb-Q8_0.gguf revision 45b309d2f434
-#   mlboydaisuke/granite-4.2-3b-MLX-w4e8 revision f82f108aad08
-mac litert-lm litert-community/granite-4.2-3b/granite-4.2-3b_int4_gpu_composite_v0200 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
-mac llama.cpp mlboydaisuke/edge-llm-bench-files/granite-4.2-3b/granite-4.2-3b-Q4_0-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
-mac mlx-swift mlboydaisuke/granite-4.2-3b-MLX-w4e8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
-mac llama.cpp mlboydaisuke/edge-llm-bench-files/granite-4.2-3b/granite-4.2-3b-Q4_0-emb-Q8_0.gguf long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac mlx-swift mlboydaisuke/granite-4.2-3b-MLX-w4e8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac litert-lm litert-community/granite-4.2-3b/granite-4.2-3b_int4_gpu_composite_v0200 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac mlx-swift mlboydaisuke/granite-4.2-3b-MLX-w4e8 short-chat runs=4 cooldown=60 context-tokens=2048
-mac litert-lm litert-community/granite-4.2-3b/granite-4.2-3b_int4_gpu_composite_v0200 short-chat runs=4 cooldown=60 context-tokens=2048
-mac llama.cpp mlboydaisuke/edge-llm-bench-files/granite-4.2-3b/granite-4.2-3b-Q4_0-emb-Q8_0.gguf short-chat runs=4 cooldown=60 context-tokens=2048
+# --- Granite 4.2 3B w4 ---
+# From a Mac with 8 GB, 6.2 GB of files:
+#   litert-community/granite-4.2-3b/granite-4.2-3b_int4_light_v0200.litertlm revision d4f6ab3a3dc1
+#   mlboydaisuke/edge-llm-bench-files/granite-4.2-3b/granite-4.2-3b-Q4_0-pure.gguf revision a35a44566df9
+#   mlboydaisuke/granite-4.2-3b-MLX-w4 revision d8d573699c91
+mac litert-lm litert-community/granite-4.2-3b/granite-4.2-3b_int4_light_v0200 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/granite-4.2-3b/granite-4.2-3b-Q4_0-pure.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlboydaisuke/granite-4.2-3b-MLX-w4 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/granite-4.2-3b/granite-4.2-3b-Q4_0-pure.gguf long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlboydaisuke/granite-4.2-3b-MLX-w4 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/granite-4.2-3b/granite-4.2-3b_int4_light_v0200 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlboydaisuke/granite-4.2-3b-MLX-w4 short-chat runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/granite-4.2-3b/granite-4.2-3b_int4_light_v0200 short-chat runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/granite-4.2-3b/granite-4.2-3b-Q4_0-pure.gguf short-chat runs=4 cooldown=60 context-tokens=2048
 
 # --- Granite 4.2 8B w4e8 ---
 # From a Mac with 16 GB, 16.0 GB of files:

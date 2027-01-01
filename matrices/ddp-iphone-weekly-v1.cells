@@ -64,13 +64,13 @@ ios litert-lm litert-community/Ternary-Bonsai-2-2B/Ternary-Bonsai-2-2B_int4 nati
 ios llama.cpp prism-ml/Ternary-Bonsai-2-2B-gguf native-benchmark-1024x256 exclude=no-file-with-the-same-bits-is-in-the-model-list context-tokens=2048 turns=ternary-bonsai-2-2b-ggu
 ios mlx-swift prism-ml/Ternary-Bonsai-2-2B-gguf native-benchmark-1024x256 exclude=no-file-with-the-same-bits-is-in-the-model-list context-tokens=2048 turns=ternary-bonsai-2-2b-ggu
 
-# --- Granite 4.2 3B w4e8
-ios litert-lm litert-community/granite-4.2-3b short-chat runs=4 context-tokens=2048 turns=granite-4.2-3b
-ios litert-lm litert-community/granite-4.2-3b native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=granite-4.2-3b
-ios mlx-swift mlboydaisuke/granite-4.2-3b-MLX-w4e8 short-chat runs=4 context-tokens=2048 turns=granite-4.2-3b
-ios mlx-swift mlboydaisuke/granite-4.2-3b-MLX-w4e8 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=granite-4.2-3b
-ios llama.cpp mlboydaisuke/edge-llm-bench-files/granite-4.2-3b/granite-4.2-3b-Q4_0-emb-Q8_0.gguf short-chat runs=4 context-tokens=2048 turns=granite-4.2-3b
-ios llama.cpp mlboydaisuke/edge-llm-bench-files/granite-4.2-3b/granite-4.2-3b-Q4_0-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=granite-4.2-3b
+# --- Granite 4.2 3B w4
+ios litert-lm litert-community/granite-4.2-3b/granite-4.2-3b_int4_light_v0200 short-chat runs=4 context-tokens=2048 turns=granite-4.2-3b
+ios litert-lm litert-community/granite-4.2-3b/granite-4.2-3b_int4_light_v0200 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=granite-4.2-3b
+ios mlx-swift mlboydaisuke/granite-4.2-3b-MLX-w4 short-chat runs=4 context-tokens=2048 turns=granite-4.2-3b
+ios mlx-swift mlboydaisuke/granite-4.2-3b-MLX-w4 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=granite-4.2-3b
+ios llama.cpp mlboydaisuke/edge-llm-bench-files/granite-4.2-3b/granite-4.2-3b-Q4_0-pure.gguf short-chat runs=4 context-tokens=2048 turns=granite-4.2-3b
+ios llama.cpp mlboydaisuke/edge-llm-bench-files/granite-4.2-3b/granite-4.2-3b-Q4_0-pure.gguf native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=granite-4.2-3b
 
 # --- LFM2.5-2.6B w4h8
 ios litert-lm litert-community/LFM2.5-2.6B short-chat runs=4 context-tokens=2048 turns=lfm2.5-2.6b
@@ -200,7 +200,7 @@ ios llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf
 #   Xiaomi-OCR-0 (text only): not chosen for the weekly run yet; give it a place with `week`
 #   Bonsai 2 9B (Q2_0): none of its LiteRT-LM files belongs to a set this run compares (w4, w4e8, w4h8, w8), so an answer check alone does not bring it in; the smallest is 4.3 GB, over the 3.4 GB of this run
 #   MiMo-V2.6-Distill-Qwen-9B (Q4_K_M): no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
-#   K2 Horizon 7B: its files with the same bits are 4.7 GB; this run takes files of up to 3.4 GB
+#   K2 Horizon 7B: its files with the same bits are 5.1 GB; this run takes files of up to 3.4 GB
 #   Ornith-1.5-9B (Q4_K_M): its files with the same bits are 6.1 GB; this run takes files of up to 3.4 GB
 #   Ling 3.0 Tiny: no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
 #   Granite 4.2 8B: its files with the same bits are 5.7 GB; this run takes files of up to 3.4 GB

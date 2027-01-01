@@ -132,10 +132,10 @@
    "sha256": "67806e5f77ccd051a6405ff78d780d1a4dffa3768f8148870c7a603573bc978d",
    "revision": "cca7f1c6c40a98b68901b36242ce2264d7a7d847"
   },
-  "granite-4.2-3b/granite-4.2-3b-Q4_0-emb-Q8_0.gguf": {
-   "bytes": 2191337664,
-   "sha256": "df8f4559d7a5f12f2b26d50f777d10d8914efd428131e8755a9276a191279ec9",
-   "revision": "45b309d2f434ade9397d65c4d84748e203b63fd6"
+  "granite-4.2-3b/granite-4.2-3b-Q4_0-pure.gguf": {
+   "bytes": 2062887104,
+   "sha256": "bb7223e21abcd1dfdd59e775ab6daafeb6b5b62f259c801cfb8c73fb5c6aee93",
+   "revision": "a35a44566df94c3443d3df3ca7173acdd2a15513"
   },
   "LFM2.5-2.6B/LFM2.5-2.6B-Q4_0-head-emb-Q8_0.gguf": {
    "bytes": 1657383296,
@@ -229,9 +229,9 @@
   }
  },
  "litert-community/granite-4.2-3b": {
-  "granite-4.2-3b_int4.litertlm": {
-   "bytes": 2190819328,
-   "sha256": "91fd94b7b837364511aca2e701a6adfc1b955c681a4cee9e9b22d9342d7990d0",
+  "granite-4.2-3b_int4_light_v0200.litertlm": {
+   "bytes": 1871085568,
+   "sha256": "481ee564c0249db7dc84f06db87fb435564e9f4b9ef52388615848c8fff4829e",
    "revision": "d4f6ab3a3dc16ade7a67d6375cc0eae5c808cfd4"
   }
  },
