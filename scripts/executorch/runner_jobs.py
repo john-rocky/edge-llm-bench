@@ -26,12 +26,20 @@ mlx_check = "The unpacked llama_main generated text from a short prompt with the
 pass_checks = {"et_llama_passes": " In one process, et_llama_passes generated two readable texts within the requested 128-token limit.",
                "et_gemma4_passes": " et_gemma4_passes ran with --help."}
 
-def run(*args):
-    return subprocess.check_output(args, text=True, stderr=subprocess.STDOUT)
+def run(*args, model_dir=None):
+    child = rr.git_env()
+    if model_dir:
+        child["ET_MODEL_DIR"] = str(model_dir)
+    return subprocess.check_output(args, env=child, text=True, stderr=subprocess.STDOUT)
+
+def gh(args, **options):
+    return subprocess.check_output(["gh", "api", *args], env=rr.gh_env(), **options)
 
 def get(*args, raw=False):
     def read():
-        text = subprocess.check_output(["gh", "api", *args], text=True, stderr=subprocess.PIPE, timeout=30)
+        # At most twelve job lists in look, each with up to three tries.
+        timeout = 4 if "/jobs?" in args[-1] else 30
+        text = gh(args, text=True, stderr=subprocess.PIPE, timeout=timeout)
         return text if raw else json.loads(text)
     return rr.github_read(read)
 
@@ -96,47 +104,78 @@ def package(artifacts, label, rev, runs, attempt=None):
             require(len(matches) == 1, f"Two artifacts for {label} in run {source}, attempt {key}")
             return matches[0]
 
-def attempts(label, rev, runs, artifacts):
-    # Successful scheduled checks normally have no build. Include expired packages,
-    # failed publications without artifacts and all attempts of reruns.
-    sources = {(a.get("workflow_run") or {}).get("id") for a in artifacts if a["name"].startswith(label+"-"+rev+"-")}
-    for number in sorted(runs, reverse=True):
-        run = runs[number]
-        if (run.get("conclusion") == "success" and run["event"] == "schedule"
-                and run.get("run_attempt", 1) == 1 and number not in sources):
+def recent(history):
+    # The last scheduled look lists the runs that still matter. Re-read their
+    # actual jobs, and any reruns, even when the artifacts have disappeared.
+    selected, previous = {}, None
+    for run in sorted(history, key=lambda r: r["id"], reverse=True):
+        number = run["id"]
+        if run["head_branch"] != "main" or run["event"] not in ("schedule", "workflow_dispatch"):
             continue
+        if run.get("run_attempt", 1) == 1 and (run.get("conclusion") == "skipped"
+                or previous is not None and number not in previous):
+            continue
+        if len(selected) == 12:
+            return selected, run["created_at"]
+        selected[number] = run
+        if previous is None and run["event"] == "schedule" and run.get("run_attempt", 1) == 1:
+            for job in jobs(number):
+                if job["name"] == "look" and job["conclusion"] == "success":
+                    for step in job.get("steps", []):
+                        match = re.fullmatch(r"Previous builds((?: [0-9]+)*) end", step["name"])
+                        if match and step["conclusion"] == "success":
+                            previous = set(map(int, match[1].split()))
+    return selected, None
+
+def attempts(label, runs, keep):
+    for number in sorted(runs, reverse=True):
         for (key, attempt), result in sorted(builds(number).items(), reverse=True):
             if key != label or result not in ("failure", "timed_out", "success"):
                 continue
-            completed = next(j.get("completed_at") for j in jobs(number)
-                             if j["name"] == "build "+label and j["run_attempt"] == attempt)
-            yield result, completed, run["event"]
+            keep.add(number)
+            rows = [j for j in jobs(number) if j.get("run_attempt") == attempt]
+            completed = next(j.get("completed_at") for j in rows if j["name"] == "build "+label)
+            tried = any(j["name"] == "publish "+label and j["conclusion"] in ("success", "failure", "timed_out")
+                        for j in rows)
+            yield result, completed or runs[number]["created_at"], tried, runs[number]["event"]
 
-def schedule(label, rev, runs, artifacts, red):
+def schedule(label, rev, runs, artifacts, red, keep, incomplete):
     auto = env.get("PUBLISH_RUNNERS", "").lower() == "yes"
     waiting = package(artifacts, label, rev, runs)
     if waiting:
         download(waiting["workflow_run"]["id"], waiting["name"])
     hours = age(waiting["created_at"]) if waiting else 0
-    passed, overdue = False, hours >= 24
-    if auto or not waiting:
-        for count, (result, completed, event) in enumerate(attempts(label, rev, runs, artifacts), 1):
-            if result == "success":
-                if auto and count >= 3:  # Two newer builds have already tried to replace this one.
-                    red.append(label+" is still unpublished after two retries")
-                    return False
-                passed = True
-                if completed and age(completed) >= 24:
-                    overdue = True
-                if not auto or event == "workflow_dispatch":
-                    break
-            elif count == 2 and not passed:
-                red.append(label+" failed twice")
+    passed, overdue, tried = False, hours >= 24, False
+    for count, (result, completed, attempted, event) in enumerate(attempts(label, runs, keep), 1):
+        if result == "success":
+            passed = True
+            if age(completed) >= 24:
+                overdue = True
+            if not attempted:
+                # An early deletion can leave a younger replacement. Keep the original wait.
+                if not auto and not overdue and count < 3 and event != "workflow_dispatch":
+                    continue
+                break
+            tried = True
+            if not auto:
+                break
+            if count >= 3:
+                red.append(label+" is still unpublished after two retries")
                 return False
+            if event == "workflow_dispatch":
+                break
+        elif count == 2 and not passed:
+            red.append(label+" failed twice")
+            return False
+    else:
+        if incomplete:
+            red.append(label+" needs a review of older runs")
+            return False
     if overdue:
         red.append(label+" has waited over a day for publication")
-    # Checks are eight hours apart. Order a fresh build within a day.
-    return not waiting or auto and hours >= 16
+    if not auto:
+        return not waiting and not (overdue and passed and not tried)
+    return not tried or not waiting or hours >= 16
 
 def look():
     require(env["GITHUB_REF"] == "refs/heads/main", "Run on main")
@@ -151,21 +190,24 @@ def look():
     todo = [(label, tag, host) for tag in tags if not wanted or tag == wanted for host in matrix
             if host != "mlx" or tag == first
             if (label := rr.release_label(tag, host == "android", host == "mlx")) not in published]
+    keep, cutoff = set(), None
     if todo and not wanted:
         since = min(tags[tag] for _, tag, _ in todo)[:10]
         history = pages(api+"actions/workflows/"+workflow+"/runs", "workflow_runs", "&branch=main&created=%3E%3D"+since)
+        history, cutoff = recent(r for r in history if str(r["id"]) != env["GITHUB_RUN_ID"] or r.get("run_attempt", 1) > 1)
         artifacts = pages(api+"actions/artifacts", "artifacts")
     resolve = cache(rr.resolve_tag)
     for label, tag, host in todo:
         rev = resolve(tag)
         if not wanted:
-            runs = {r["id"]: r for r in history if r["head_branch"] == "main"
-                    and r["event"] in ("schedule", "workflow_dispatch") and r["created_at"] >= tags[tag]}
-            if not schedule(label, rev, runs, artifacts, red):
+            runs = {i: r for i, r in history.items() if r["created_at"] >= tags[tag]}
+            if not schedule(label, rev, runs, artifacts, red, keep, cutoff and cutoff >= tags[tag]):
                 continue
         matrix[host].append(dict(label=label, rev=rev))
     for host, entries in matrix.items():
         output(host, json.dumps(entries))
+    if not wanted and not cutoff:
+        output("previous", " ".join(map(str, sorted(keep))) or "0")
     output("red", ", ".join(red))
     if red:
         summary(", ".join(red)+". To build it anew, start this workflow by hand with its tag.")
@@ -220,7 +262,7 @@ def two_passes(root, program, export=model):
     prompt = Path("android/bench/testdata/executorch/short-chat.qwen3-chat.txt")
     p = subprocess.run([program, "--model_path", root/(export+".pte"), "--tokenizer_path", root/(export+".tokenizer.json"),
                         "--prompt_file", prompt, "--temperature", "0", "--max_new_tokens", "128", "--passes", "2", "--rest", "1"],
-                       text=True, errors="replace", stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=900)
+                       env=rr.git_env(), text=True, errors="replace", stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=900)
     with open(root/"job"/(program.name+".log"), "x", opener=rr.open_log) as log:
         log.write(scrub(p.stdout+"\n===== stderr =====\n"+p.stderr))
     # The parser counts decode steps. Prefill already produced the first token of each reply.
@@ -235,15 +277,14 @@ def smoke(root, folder, mlx=False):
     for name in (("et_llama_passes",) if mlx else ("gemma4_e2e_runner", *rr.PASSES)):
         if not mlx and name in rr.PASSES and not (folder/name).exists():
             continue
-        help_run = subprocess.run([folder/name, "--help"], text=True,
+        help_run = subprocess.run([folder/name, "--help"], env=rr.git_env(), text=True,
                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=60)
         # gflags can exit 1 after printing the options.
         text = help_run.stdout
         require(help_run.returncode == 0 or (help_run.returncode == 1 and "Flags from " in text
                 and "-model_path" in text), f"{name} --help failed\n"+text)
-        if name in rr.PASSES:
-            for flag in rr.executorch_flags(name):
-                require(re.search(rf"(?m)^\s*--?{flag}\b", text), f"{name} --help lacks --{flag}")
+        for flag in rr.executorch_flags(name):
+            require(re.search(rf"(?m)^\s*--?{re.escape(flag)}(?=\s|=|$)", text), f"{name} --help lacks --{flag}")
     try:
         run(sys.executable, here/"smoke_mac.py", "--llama-main", folder/"llama_main", "--pte", root/(export+".pte"),
             "--tokenizer", root/(export+".tokenizer.json"), "--prompts-dir", "android/bench/testdata/executorch",
@@ -259,14 +300,29 @@ def smoke(root, folder, mlx=False):
     if mlx or (folder/"et_llama_passes").exists():
         two_passes(root, folder/"et_llama_passes", export)
 
-def check(folder, tag, android, rev, temp, mlx=False):
+def check(folder, tag, android, rev, temp, mlx, data):
+    import release_manifest
+    from next import releases
     name = rr.stem(tag, android, mlx)
-    new, runners = rr.unpack_runners(folder/(name+".tar.gz"), temp/"new", android, mlx)
+    records = temp/rr.release_label(tag, android, mlx)
+    records.mkdir()
+    new, runners = rr.unpack_runners(folder/(name+".tar.gz"), records/name, android, mlx, data.get)
     version, commit, info = rr.package_info(new, runners, android, mlx)
     require((version, commit) == (tag, rev), "Wrong packaged source")
     require(info.get("bench_commit") == env["GITHUB_SHA"], "Wrong benchmark commit")
     if android:
-        rr.unpack_symbols(folder/(name+"-symbols.tar.gz"), temp/"symbols", new, runners)
+        rr.unpack_symbols(folder/(name+"-symbols.tar.gz"), temp/"symbols", new, runners, data.get)
+    assets = rr.asset_paths(folder, tag, android, mlx)
+    try:
+        entry = release_manifest.derive(dict(tag_name=records.name), [dict(name=p.name) for p in assets])
+        release_manifest.add_executorch_records(entry, records)
+        require(entry["engines"]["executorch"]["commit"] == rev, "Wrong indexed commit")
+        if not mlx:
+            spec = rr.read_json(rr.RUNTIME)["programs"]["android-arm64" if android else "mac-arm64"]
+            releases.archives(spec, tag, [(p.name,) for p in assets])
+            require(spec["program"] in runners, "Missing benchmark program")
+    except ValueError as error:
+        raise rr.common.ReleaseError(str(error)) from error
     return new, info["runners"]
 
 def combined(hashes):
@@ -334,15 +390,18 @@ def build():
         if mlx:
             run("xcrun", "-sdk", "macosx", "metal", "--version")
         if not android:
-            env["ET_MODEL_DIR"] = str(temp)
-            run(sys.executable, here/"fetch_models.py", mlx_model if mlx else model)
+            run(sys.executable, here/"fetch_models.py", mlx_model if mlx else model, model_dir=temp)
     run(sys.executable, here/"release_runners.py", tag, "--root", root, "--build-only", "--before", previous,
         *(["--ndk", home] if home else ["--backend", "mlx"] if mlx else []))
     folder = root/rr.package_dir(tag, android, mlx)
-    new, runners = check(folder, tag, android, rev, temp, mlx)
-    assets, notes = rr.asset_paths(folder, tag, android, mlx), folder/"release.md"
+    assets, notes = rr.asset_paths(folder, tag, android, mlx) + [folder/rr.SOURCES], folder/"release.md"
+    rr.check_path(root, folder/rr.SOURCES)
     rr.check_path(root, notes)
-    checked, original = [sha(p) for p in assets], notes.read_bytes()
+    data = {p: p.read_bytes() for p in assets}
+    checked, original = [hashlib.sha256(data[p]).hexdigest() for p in assets], notes.read_bytes()
+    new, runners = check(folder, tag, android, rev, temp, mlx, data)
+    rr.check_flags(new, runners)
+    del data
     if android:
         stubs(home, new, runners)
     else:
@@ -381,26 +440,30 @@ def receive(artifact, temp, files):
         def fetch():
             out.seek(0)
             out.truncate()
-            subprocess.run(["gh", "api", api+f"actions/artifacts/{int(artifact['id'])}/zip"], stdout=out, check=True, timeout=120)
+            subprocess.run(["gh", "api", api+f"actions/artifacts/{int(artifact['id'])}/zip"], env=rr.gh_env(),
+                           stdout=out, check=True, timeout=120)
         rr.github_read(fetch)
-    require(artifact["digest"] == "sha256:"+sha(path), "Wrong Actions artifact digest")
-    with zipfile.ZipFile(path) as archive:
+    raw = path.read_bytes()
+    require(artifact["digest"] == "sha256:"+hashlib.sha256(raw).hexdigest(), "Wrong Actions artifact digest")
+    data = {}
+    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
         members = archive.infolist()
         require(sorted(m.orig_filename for m in members) == sorted(p.name for p in files), "Wrong artifact files")
         for m in members:
             require(stat.S_IFMT(m.external_attr >> 16) in (0, stat.S_IFREG), "Linked or special artifact member")
-            with archive.open(m) as source, (temp/m.filename).open("xb") as out:
-                shutil.copyfileobj(source, out)
-    require(artifact["name"].endswith("-"+fingerprint(files)), "Files changed since the build checks")
+            data[temp/m.filename] = archive.read(m)
+    digest = combined(hashlib.sha256(data[p]).hexdigest() for p in files)
+    require(artifact["name"].endswith("-"+digest), "Files changed since the build checks")
+    return data
 
 
 def request(path, method="GET", **fields):
     if method == "GET":
         return get(api+path, "--method", method)
-    args = ["gh", "api", api+path, "--method", method]
+    args = [api+path, "--method", method]
     if fields:
         args += ["--input", "-"]
-    result = subprocess.check_output(args, input=json.dumps(fields) if fields else None, text=True)
+    result = gh(args, input=json.dumps(fields) if fields else None, text=True)
     return json.loads(result) if result else None
 
 
@@ -478,9 +541,9 @@ def check_source(tag, rev, head):
     require(request(f"compare/{head}...main")["status"] in ("identical", "ahead"), "Run commit is off main")
 
 
-def release(label, tag, rev, head, assets, notes):
+def release(label, tag, rev, head, assets, notes, data):
     # Workflow concurrency serializes runs. Address one draft by ID, never clobber by name.
-    files = {p.name: [p.stat().st_size, "sha256:"+sha(p)] for p in assets}
+    files = {p.name: [len(data[p]), "sha256:"+hashlib.sha256(data[p]).hexdigest()] for p in assets}
     body = draft_body(label, head, files, notes, env["GITHUB_RUN_ID"])
     fields = dict(tag_name=label, name=label, target_commitish=head, body=body, draft=True,
                   prerelease=False, make_latest="false")
@@ -500,7 +563,7 @@ def release(label, tag, rev, head, assets, notes):
         if expected is not None and draft["body"] != expected:
             return
         rows = draft["assets"]
-        if uploads(rows) != uploads(pages(api+path+"/assets")) or any(a["id"] in removed for a in rows):
+        if uploads(rows) != uploads(pages(api+path+"/assets")):
             return
         if sent <= {a["name"] for a in rows if a["state"] == "uploaded" and a.get("digest")}:
             return draft
@@ -512,30 +575,32 @@ def release(label, tag, rev, head, assets, notes):
         number = destination()
     expected = None
     if number is None:
+        # A draft can be missing from the list even after a restart. Only the first
+        # publisher can create this ref. Keep it even if the draft reply is lost.
+        ref = "refs/runner-releases/"+label
+        reservation = write(request, "git/refs", "POST", ref=ref, sha=head)
+        require(reservation and reservation["ref"] == ref and reservation["object"]["sha"] == head,
+                f"Draft creation already reserved or unconfirmed. Check {ref} and the releases for {label}")
         created = write(request, "releases", "POST", **fields)
         number = created["id"] if created else wait(destination, "Draft creation unconfirmed")
         expected = body
     path = f"releases/{int(number)}"
-    sent, removed = set(), set()
-    # At most one removal and upload per file, one change of build, then publication.
-    for _ in range(2*len(files)+2):
+    sent = set()
+    for _ in range(len(files)+2):
         draft = wait(read, "Draft changed or missing an upload")
         expected = draft["body"]
         before, present = owned(draft, label, files.keys())
         rr.check_tag(label, repo)
-        # A rebuild may have different bytes. Remove only verified old uploads or our empty
-        # interrupted uploads, leaving the old record in place until the last removal succeeds.
-        stale = next((a for n, a in present.items() if before[n] != files[n] or a["state"] == "starter"), None)
-        if stale:
-            write(request, f"releases/assets/{int(stale['id'])}", "DELETE")
-            removed.add(stale["id"])
-        elif draft["body"] != body:
+        # A copied draft body cannot prove who uploaded an old file.
+        require(all(before[n] == files[n] and a["state"] == "uploaded" for n, a in present.items()),
+                f"Check old or incomplete uploads on draft {number}")
+        if draft["body"] != body:
             write(request, path, "PATCH", **fields)
             expected = body
         elif present.keys() != files.keys():
             p = next(p for p in assets if p.name not in present)
-            write(run, "gh", "api", f"https://uploads.github.com/{api}{path}/assets?name={p.name}",
-                  "--method", "POST", "-H", "Content-Type: application/octet-stream", "--input", p)
+            write(gh, [f"https://uploads.github.com/{api}{path}/assets?name={p.name}",
+                  "--method", "POST", "-H", "Content-Type: application/octet-stream", "--input", "-"], input=data[p])
             sent.add(p.name)
         else:
             check_source(tag, rev, head)
@@ -559,7 +624,7 @@ def release(label, tag, rev, head, assets, notes):
 
 def mlx_licences(commit):
     # Read the kernel sources at the submodule commit without unpacking them on the publisher.
-    archive = rr.github_read(subprocess.check_output, ["gh", "api", f"repos/ml-explore/mlx/tarball/{commit}"], timeout=60)
+    archive = rr.github_read(gh, [f"repos/ml-explore/mlx/tarball/{commit}"], timeout=60)
     with tarfile.open(fileobj=io.BytesIO(archive), mode="r:gz") as tar:
         for member in tar:
             name = rr.pack.MLX+"/"+member.name.partition("/")[2]
@@ -571,10 +636,10 @@ def mlx_licences(commit):
                     yield name, text.strip()
 
 
-def check_macos(path):
+def check_macos(path, major=14):
     """Read the minimum version directly from a thin arm64 executable on Linux."""
     data = path.read_bytes()
-    error = f"Expected an arm64 Mach-O for macOS 14.0 in {path.name}"
+    error = f"Expected an arm64 Mach-O for macOS {major}.0 in {path.name}"
     require(len(data) >= 32 and struct.unpack_from("<II4xI", data) == (0xfeedfacf, 0x100000c, 2), error)
     count, size = struct.unpack_from("<II", data, 16)
     pos, end, versions = 32, 32+size, []
@@ -582,6 +647,7 @@ def check_macos(path):
     for _ in range(count):
         require(pos+8 <= end, error)
         cmd, size = struct.unpack_from("<II", data, pos)
+        require(cmd != 0xd, error)  # LC_ID_DYLIB
         require(size >= 8 and size % 8 == 0 and pos+size <= end, error)
         if cmd == 0x32:  # LC_BUILD_VERSION
             require(size >= 24, error)
@@ -592,7 +658,7 @@ def check_macos(path):
             require(size == 16, error)
             versions.append(struct.unpack_from("<I", data, pos+8)[0])
         pos += size
-    require(pos == end and versions == [14 << 16], error)
+    require(pos == end and versions == [major << 16], error)
 
 
 def publish():
@@ -601,7 +667,8 @@ def publish():
     host, tag, mlx = target()
     android = host == "android"
     require(env["GITHUB_REF"] == "refs/heads/main" and rr.common.COMMIT.fullmatch(head)
-            and rr.pack.git(rr.TOP, "rev-parse", "HEAD") == head, "Use this run's checkout of main")
+            and rr.common.run(rr.common.git(rr.TOP, "rev-parse", "HEAD"), capture=True, env=rr.git_env()).strip() == head,
+            "Use this run's checkout of main")
     def conclusion():
         jobs.cache_clear()
         builds.cache_clear()
@@ -616,16 +683,24 @@ def publish():
         if found and found.get("digest"):
             return found
     artifact = wait(current, f"Missing artifact or digest for {label} in this attempt. {retry}")
+    # The upload step names the files the package step checked, including the final notes.
+    builds_here = [j for j in jobs(number) if j["name"] == "build "+label and j["run_attempt"] == attempt]
+    steps = [(s["name"], s.get("conclusion")) for j in builds_here for s in j.get("steps", [])
+             if s.get("name", "").startswith(("Package and check", "Upload "))]
+    require(len(builds_here) == 1 and steps == [("Package and check", "success"), ("Upload "+artifact["name"], "success")],
+            f"No successful package and upload for {artifact['name']}. {retry}")
     require(artifact["workflow_run"]["head_sha"] == head and artifact["workflow_run"]["head_branch"] == "main",
             f"Missing artifact for {label} in this run")
     with TemporaryDirectory(dir=env["RUNNER_TEMP"]) as tmp:
         folder = Path(tmp)
         assets, notes = rr.asset_paths(folder, tag, android, mlx), folder/"release.md"
-        receive(artifact, folder, [*assets, notes])
-        new, runners = check(folder, tag, android, rev, folder, mlx)
-        if mlx:
+        sources = folder/rr.SOURCES
+        data = receive(artifact, folder, [*assets, sources, notes])
+        new, runners = check(folder, tag, android, rev, folder, mlx, data)
+        if not android:
             for name in runners:
-                check_macos(new/name)
+                check_macos(new/name, 14 if mlx else 27)
+        rr.check_flags(new, runners)
         if missing(tag, runners):
             download(number, artifact["name"])
             return
@@ -633,17 +708,28 @@ def publish():
         def source(name):
             return get(upstream+f"contents/{name}?ref={rev}", "-H", "Accept: application/vnd.github.raw+json", raw=True)
         eigen = get(upstream+f"contents/{rr.pack.EIGEN}?ref={rev}")["sha"]
-        terms = [(n, source(n).strip()) for n in ("LICENSE", rr.LLAMA_LICENCE)]
+        terms = json.loads(data[sources])
+        for name in ("LICENSE", rr.LLAMA_LICENCE):
+            require(terms.get(name) == source(name).strip(), f"Wrong source licence {name}")
         mlx_commit = None
         if mlx:
             mlx_commit = get(upstream+f"contents/{rr.pack.MLX}?ref={rev}")["sha"]
             require(mlx_commit == rr.read_json(new/rr.INFO)["mlx_commit"], "Wrong MLX commit")
-            terms.extend(mlx_licences(mlx_commit))
+            upstream_terms = dict(mlx_licences(mlx_commit))
+            rr.pack.check_mlx_texts(upstream_terms, (new/"THIRD_PARTY_LICENSES.txt").read_text(), require)
+            for name, text in upstream_terms.items():
+                require(terms.get(name) == text, f"Wrong source licence {name}")
         rr.check_licences(new, tag, rev, eigen, terms, rr.TOP, mlx_commit)
-        body = lines(notes.read_text())
-        require(evidence(android, runners, mlx) in body and body.endswith(rr.hashes(assets, (new/rr.SUMS).read_text())+"```\n"),
+        body = lines(data[notes].decode())
+        heading = rr.HEADING.format(tag=tag, commit=rev, host=host, backend="MLX" if mlx else "XNNPACK")
+        hashes = rr.hashes(assets, (new/rr.SUMS).read_text(), data.get)
+        rows = body.splitlines()
+        require(body.startswith(heading+"\n") and body.count("Source at ") == 1 and rr.SOURCE.format(head=head) in rows
+                and re.findall(r"(?m)^MLX (\w+)\.", body) == ([mlx_commit] if mlx else [])
+                and evidence(android, runners, mlx) in rows and body.endswith("```\n"+hashes+"```\n")
+                and re.findall(r"(?m)^[0-9a-fA-F]{64} .*", body) == hashes.splitlines(),
                 "Release notes disagree with the checks or hashes")
-        release(label, tag, rev, head, assets, body)
+        release(label, tag, rev, head, assets, body, data)
 
 
 if __name__ == "__main__":

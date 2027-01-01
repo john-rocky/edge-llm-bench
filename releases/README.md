@@ -30,21 +30,26 @@ digests; `scripts/pin_bump.py` writes the whole move.
 ## Release the ExecuTorch programs
 
 [ExecuTorch programs](../.github/workflows/runner-releases.yml) builds and checks
-packages on `main`. Each job needs the repository variable `BUILD_RUNNERS=yes`
-(any case of `yes`), even for a run started by hand. Leave `PUBLISH_RUNNERS`
-unset to stop at the checked packages. Set it to `yes` as well to publish them.
+packages on `main`. All jobs need the repository variable `BUILD_RUNNERS=yes`,
+even on manual runs. That switch enables release checks, builds, artifact
+uploads and the daily verdict. `PUBLISH_RUNNERS=yes` alone starts no jobs.
+Set both to `yes` to publish successful builds automatically. Either switch
+accepts any case of `yes`.
 Only the three publishing jobs can write to the repository. Each runs on a
 separate machine and never starts any of the downloaded programs.
 
 At 02:23, 10:23 and 18:23 UTC, `look` checks stable ExecuTorch releases from the
 last 60 days. It skips published platforms. With `PUBLISH_RUNNERS` unset, a
-checked package for the same tag, platform and upstream commit waits while its
-artifact is available. The summary gives the `gh run download` command.
-With both switches on, the first check after 16 hours orders a fresh build
-if the package is still unpublished. A missing artifact can be rebuilt sooner.
+checked package waits for publication. The summary gives the `gh run download`
+command while the artifact is available. Losing a day-old artifact does not
+restart the wait. Turning on publishing orders a fresh build even if earlier
+builds succeeded. After a publication attempt the first check after 16 hours
+orders another build if needed. A missing artifact can be rebuilt sooner.
 
-Two failed builds or two unsuccessful retries after a checked build pause that
-platform for the tag. At 02:23 the workflow fails for a pause or a successful
+Two failed builds or two unsuccessful retries after a publication attempt pause
+that platform for the tag. Each scheduled `look` records the earlier build run IDs
+in a step name. If twelve job lists leave the history undecided, the package
+waits for review. At 02:23 the workflow fails for a pause or a successful
 build still unpublished after a day. To retry even during a wait or pause,
 start a new run on `main` with the upstream tag, for example `v1.7.0`.
 
@@ -67,8 +72,8 @@ The MLX job does the same with an MLX export of that model.
 Both Gemma programs run with `--help` only. Android jobs check
 imports against the API 23 NDK stubs. No phone runs these programs in this job.
 
-A package can publish once its platform's builds in the run have finished. Every pass program
-of the package must be present. If one is missing from an XNNPACK package, the
+Each platform's publishing jobs wait for its whole build matrix to succeed.
+Every pass program of the package must be present. If one is missing from an XNNPACK package, the
 summary and `release.md` name it and scheduled benchmark runs that need it wait.
 An MLX build stops instead. Of two missing MLX packages the older one comes first.
 Fix the build and start a new run, or download the package for a manual review.
@@ -79,7 +84,10 @@ the files, hashes, source commits and licences again, including the Llama 2
 agreement and attribution. It uploads the archives and their checksum files to
 a draft, then checks every name, size and digest on GitHub before publishing.
 It leaves the repository's latest release unchanged. After a stop it can resume
-its own unedited draft. If a tag, another draft or a release already exists,
+its own unedited draft with matching uploads. It reserves draft creation once
+per label with a Git ref under `refs/runner-releases/`. If creation is uncertain,
+or an upload is incomplete or differs from a rebuild, it stops for review and
+leaves every asset in place. If a tag, another draft or a release already exists,
 inspect it on GitHub before taking any action.
 
 For a local build, sign in with `gh` and run from the root of a clean checkout.

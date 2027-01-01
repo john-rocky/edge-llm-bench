@@ -44,6 +44,10 @@ DEP_HASHES = {name: hashlib.sha256(body.encode()).hexdigest() for name, body in 
 MULTI = "et_llama_passes"
 PASSES = {"et_llama_passes": LLAMA, "et_gemma4_passes": GEMMA}
 PASS_FLAGS = "model_path tokenizer_path max_new_tokens temperature cpu_threads passes rest"
+FLAGS = {LLAMA: "model_path tokenizer_path prompt max_new_tokens prompt_file temperature cpu_threads",
+         GEMMA: "model_path tokenizer_path prompt max_new_tokens temperature cpu_threads",
+         "et_native_bench": "model_path tokenizer_path prefill_tokens decode_tokens cpu_threads",
+         MULTI: PASS_FLAGS+" prompt_file", "et_gemma4_passes": PASS_FLAGS+" prompt"}
 MODELS = "examples/models"
 INPUTS = ["llama/main.cpp", "gemma4/e2e_runner.cpp", "gemma4/runner/gemma4_runner.cpp"]
 
@@ -148,7 +152,8 @@ def cmake_mlx(src, made):
     fallback = str(lib/"mlx/backend/metal/kernels")
     if r'-UMETAL_PATH -DMETAL_PATH=\"/dev/null/mlx.metallib\"' in os.environ["CXXFLAGS"] and os.environ["FAILURE"] != "path":
         fallback = "/dev/null/mlx.metallib"
-    write(llama/LLAMA, LLAMA+" MLXBackend model_path tokenizer_path prompt max_new_tokens "+fallback, True)
+    flags = "model_path tokenizer_path prompt max_new_tokens" if os.environ["FAILURE"] == "old options" else FLAGS[LLAMA]
+    write(llama/LLAMA, f"{LLAMA} MLXBackend {flags} {fallback}", True)
     for path in (lib/"mlx/backend/metal/kernels", made/"lib", llama):
         write(path/SHADERS, "MTLB" if os.environ["FAILURE"] == "tiny" else METAL_DATA)
 
@@ -167,8 +172,7 @@ def cmake(root, android, tag, argv):
             project = "llama_runner" if PASSES[name] == LLAMA else GEMMA
             glue = root/"bench/android/executorch"
             assert f"-DCMAKE_PROJECT_{project}_INCLUDE={glue}/passes.cmake" in (root.parent/"calls").read_text()
-            prompt = "prompt_file" if PASSES[name] == LLAMA else "prompt"
-            write(directory/name, f"{name} {PASS_FLAGS} {prompt}" + (" MLXBackend" if mlx else ""), True)
+            write(directory/name, f"{name} {FLAGS[name]}" + (" MLXBackend" if mlx else ""), True)
             obj = directory/"CMakeFiles"/(name+".dir")
             other = os.environ["FAILURE"].endswith("-"+name) and os.environ["FAILURE"].split("-")[0]
             made_for_make(directory, name, " -flto" if other == "options" else "", " -lother" if other == "link" else "")
@@ -209,11 +213,15 @@ def cmake(root, android, tag, argv):
     inputs += [p for p in src.rglob("*") if p.suffix in (".c", ".cpp", ".h")]
     write(made/"all.d", "a.o: " + " ".join(map(str, inputs)))
     if android:
+        if os.environ["FAILURE"] == "escaped":
+            write(src/"third-party/pocketfft/a #$.h")
+            write(made/"escape.d", f"a\\ b.o: \\\n {src}/third-party/pocketfft/a\\ \\#$$.h\n")
         for i in range(500):
             write(made/f"{i}.d", "b.o: " + str(inputs[0]))
     for name in old["runners"]:
         folder = made/MODELS/("llama" if name == LLAMA else name if android else "gemma4")
-        write(folder/name, name+" model_path tokenizer_path prompt max_new_tokens new", True)
+        flags = "model_path tokenizer_path prompt max_new_tokens" if tag == OLD or os.environ["FAILURE"] == "old options" else FLAGS[name]
+        write(folder/name, f"{name} {flags} new", True)
         made_for_make(folder, name)
 
 
@@ -269,7 +277,7 @@ def fake_git(argv, root, tag, failure):
             assert argv[3] == "update"
             mark.touch()
     elif cmd == "ls-files":
-        for path in where.rglob("*"):
+        for path in sorted(where.rglob("*")):  # Git lists them in order on every system.
             if path.is_file() and "cmake-out" not in str(path.relative_to(where)):
                 print(path.relative_to(where), end="\0")
     elif cmd == "show":
@@ -333,6 +341,11 @@ def fake(tool, argv):
                 method(Path(argv[3]), *argv[4:])
         else:
             assert argv[0] == "-"
+            if len(argv) == 23:  # Fix the host and time in Android BUILD_INFO.json.
+                sys.argv = argv
+                with patch("platform.platform", return_value="Linux"), patch("time.strftime", return_value="2026-01-01T00:00:00+0000"):
+                    exec(sys.stdin.read(), {})
+                return
             os.execv(sys.executable, [sys.executable, *argv])
     elif tool == "pip":
         return int(failure == "fallback" and "cpu" in argv[-1] and "--pre" not in argv)
@@ -385,15 +398,23 @@ def fake(tool, argv):
             raise AssertionError(argv)
     elif tool == "otool":
         print(argv[-1]+":")
-        if "-l" in argv:
-            version = "14.0" if os.getenv("ET_BACKEND") == "mlx" else "27.0"
+        if "-hv" in argv:
+            print("Mach header\n magic cputype cpusubtype caps filetype ncmds sizeofcmds flags")
+            kind = "DYLIB" if failure == "library file" and "new" in Path(argv[-1]).read_text() else "EXECUTE"
+            print("MH_MAGIC_64 ARM64 ALL 0x00", kind, "1 24 PIE")
+        elif "-l" in argv:
+            version = "14.0" if "MLXBackend" in Path(argv[-1]).read_text() else "27.0"
             print("Load command 1\ncmd LC_BUILD_VERSION\nplatform macos\nminos", version)
+            if failure == "install name":
+                print("Load command 2\ncmd LC_ID_DYLIB\nname /usr/lib/libSystem.B.dylib (offset 24)")
         else:
             print("/usr/lib/libSystem.B.dylib (compatibility version 1.0)")
             if failure == "dylib" and "new" in Path(argv[-1]).read_text():
                 print("/usr/lib/libOther.dylib (compatibility version 2.0)")
             if failure == "framework" and "new" in Path(argv[-1]).read_text():
                 print("/System/Library/Frameworks/IOSurface.framework/Versions/A/IOSurface (compatibility version 1.0)")
+            if failure == "unknown framework":
+                print("/System/Library/Frameworks/Fictional.framework/Versions/A/Fictional (compatibility version 1.0)")
             if failure == "gone" and "new" not in Path(argv[-1]).read_text():
                 print("/System/Library/Frameworks/CoreML.framework/Versions/A/CoreML (compatibility version 1.0)")
     elif tool == "lipo":
@@ -807,7 +828,7 @@ class Releases(unittest.TestCase):
         self.assertIn(BENCH, notes)
         self.assertIn((TOP/"LICENSE").read_text().strip(), (unpacked/"THIRD_PARTY_LICENSES.txt").read_text())
         for name in original(android)["runners"]:
-            self.assertEqual((unpacked/name).read_text(), name+" model_path tokenizer_path prompt max_new_tokens new")
+            self.assertEqual((unpacked/name).read_text(), f"{name} {FLAGS[name]} new")
         for name in PASSES:
             if name == failure:
                 self.assertIn(name, out)
@@ -857,6 +878,24 @@ class Releases(unittest.TestCase):
                         pack.same_options(work, program, GEMMA)
             pack.same_options(work, program, GEMMA)
 
+    def test_make_paths(self):
+        self.invoke("--before", make_previous(self.base, True), failure="escaped")
+        work = self.base/"build here"
+        for name in (LLAMA, MULTI):
+            made_for_make(work, name)
+            folder = work/"CMakeFiles"/(name+".dir")
+            obj = "main.cpp.o" if name == LLAMA else f"my\\ dir/a\\#b$$/{name}.cpp.o"
+            flags = folder/"flags.make"
+            write(flags, flags.read_text()+f"# Custom flags: {obj}_FLAGS = -O2\n")
+        pack.same_options(work, MULTI, LLAMA)
+        for name in (LLAMA, MULTI):
+            link = work/"CMakeFiles"/(name+".dir")/"link.txt"
+            write(link, shlex.join(str(work/w) if w.endswith(".o") else w for w in shlex.split(link.read_text())))
+        pack.same_options(work, MULTI, LLAMA)
+        write(link, link.read_text()+" /other/CMakeFiles/llama_main.dir/main.cpp.o")
+        with self.assertRaisesRegex(SystemExit, "other"):
+            pack.same_options(work, MULTI, LLAMA)
+
     def test_pass_built_with_other_options(self):
         for android in (True, False):
             for name in PASSES:
@@ -867,6 +906,21 @@ class Releases(unittest.TestCase):
                         self.assertIn(f"{name} is not built like {PASSES[name]}", out)
                         self.assertIn(word, out)
                         self.root.rename(self.base/f"{what}{name}-{android}")
+
+    def test_original_packages(self):
+        # The previous fixtures lack required options. Packing still produces the same bytes before the check stops.
+        for android, mlx, expected in (
+                (True, False, ["7dc7d1ac33a536b55fb5d683b4fa14ce3d6c1ef9f8d3d83aade1d43cc2117b82",
+                               "1fa0bbd389b13f28bc71ead8744a432255a4aebe3270fdd82f06edf51618fd02"]),
+                (False, False, ["706d61ea190e2c7f4982bd37f014bc13f0a72579de6098a3cea74b8e5a11814b"]),
+                (False, True, ["d8e517b68b0f733356106e7bf1750c05adc54c0bb60c819939a8641ad24e7744"])):
+            with self.subTest(android=android, mlx=mlx):
+                self.env.update(HOST="android" if android else "macos", JOBS="3")
+                args = ["--backend", "mlx"] if mlx else ["--before", make_previous(self.base, android)]
+                self.assertIn("options:", self.invoke(*args, failure="old options", code=1))
+                folder = self.root/rr.package_dir(TAG, android, mlx)
+                self.assertEqual([sha(p) for p in sorted(folder.glob("*.tar.gz"))], expected)
+                self.root.rename(self.base/folder.name)
 
     def test_android_targets(self):
         self.package_build(True)
@@ -884,6 +938,14 @@ class Releases(unittest.TestCase):
         old = make_previous(self.base, False)
         self.draft(self.invoke("--before", old, failure="framework"), False)
         self.assertIn("match v1.6.0, except that `llama_main` also uses IOSurface and `gemma4_e2e_runner` also uses IOSurface from macOS. Build", Path(str(self.archive)+"-mac", "release.md").read_text())
+
+    def test_frameworks_of_v170(self):
+        # What otool -L lists for the v1.7.0 programs built on a Mac.
+        folder = "/System/Library/Frameworks/"
+        for names in ("Accelerate CoreML CoreVideo IOSurface", "IOKit Metal QuartzCore"):
+            paths = [f"{folder}{n}.framework/Versions/A/{n}" for n in ("CoreFoundation", *names.split())]
+            paths.append(folder+"Foundation.framework/Versions/C/Foundation")
+            self.assertEqual(rr.new_frameworks([], paths), sorted(paths))
 
     def test_mlx_patch_recovery(self):
         src = self.root/"src/executorch"
@@ -953,6 +1015,7 @@ class Releases(unittest.TestCase):
         out = Path(str(self.archive)+"-mac-mlx")
         archive = out/(name+".tar.gz")
         self.assertIn("gh release create macos-executorch-"+TAG+"-mlx ", self.invoke("--backend", "mlx"))
+        self.assertIn("Check macOS frameworks", self.invoke("--backend", "mlx", failure="unknown framework", code=1))
         self.assertEqual(set(out.iterdir()), {archive, Path(str(archive)+".sha256"), out/"release.md"})
         calls = self.calls.read_text()
         for arg in ("--preset mlx-release", "--target install -j3", "-DEXECUTORCH_BUILD_MLX=ON",
@@ -1010,6 +1073,10 @@ class Releases(unittest.TestCase):
         folder, names = rr.unpack_runners(out/f"executorch-{OLD}-macos-arm64-mlx.tar.gz", self.base/"unpacked", False, True)
         self.assertEqual(names, {LLAMA, MULTI})
         self.assertEqual(rr.read_json(folder/INFO)["bench_commit"], BENCH)
+        texts = rr.read_json(out/rr.SOURCES)
+        self.assertEqual(texts["extras/NOTICE.md"], "Terms of an extra library")
+        self.assertNotIn("extras/docs/home/license.md", texts)
+        self.assertEqual(texts[pack.MLX_KERNELS+"steel/example.metal"], KERNELS["steel/example.metal"])
         self.assertIn("environment.lock.json", (out/"release.md").read_text())
 
     def test_mlx_build_checks(self):
@@ -1055,6 +1122,8 @@ class Releases(unittest.TestCase):
         self.assertIn("Xcode 27.0", Path(str(self.archive)+"-mac", "release.md").read_text())
         for failure in ("dylib", "gone"):
             self.assertIn("needed libraries changed", self.invoke("--before", old, failure=failure, code=1))
+        for failure in ("library file", "install name"):
+            self.assertIn("Mach-O executable", self.invoke("--before", old, failure=failure, code=1))
         self.assertNotIn("gh release create", self.calls.read_text())
         info = rr.read_json(old/INFO)
         info["cmake_cache"]["cmake-out/CMakeCache.txt"]["EXECUTORCH_ENABLE_LOGGING"] = "ON"
@@ -1072,7 +1141,7 @@ class Checks(unittest.TestCase):
         self.old = make_previous(self.base, True)
         self.new = self.base/rr.stem(TAG, True)
         shutil.copytree(self.old, self.new)
-        self.args = SimpleNamespace(ndk=self.base/"ndk", root=self.base/"work", tag=TAG, private_word=["farmA"])
+        self.args = SimpleNamespace(ndk=self.base/"ndk", root=self.base/"work", tag=TAG, private_word=["farmA"], build_only=False)
         self.src = self.args.root/"src/executorch"
         self.data = rr.read_json(self.new/INFO)
         self.data["requested_tag"] = TAG
@@ -1081,7 +1150,7 @@ class Checks(unittest.TestCase):
         for n, r in self.data["runners"].items():
             r.update(requested_tag=TAG, observed=TAG, commit=REV)
             self.bins[n] = self.new/n
-            write(self.bins[n], n+" model_path tokenizer_path prompt max_new_tokens", True)
+            write(self.bins[n], n+" "+FLAGS[n], True)
         write(self.src/"LICENSE", "required terms")
         write(self.src/"examples/models/llama/LICENSE", TERMS)
         write(self.new/"NOTICE.txt", pack.notice(TAG, REV, BENCH))
@@ -1139,6 +1208,9 @@ class Checks(unittest.TestCase):
             self.check()
 
     def test_licence(self):
+        self.args.build_only = True
+        self.check()
+        self.assertEqual(rr.read_json(self.base/"out"/rr.SOURCES), {"LICENSE": "required terms", rr.LLAMA_LICENCE: TERMS})
         write(self.new/"THIRD_PARTY_LICENSES.txt", "required terms\n"+TERMS.replace("Middle clause", ""))
         with self.assertRaisesRegex(rr.common.ReleaseError, "Missing licence examples/models/llama"):
             self.check()
@@ -1150,7 +1222,8 @@ class Checks(unittest.TestCase):
         folder = "/System/Library/Frameworks/"
         new = folder+"IOSurface.framework/Versions/A/IOSurface"
         self.assertEqual(rr.new_frameworks([], [new, new]), [new])
-        for path in (folder+"libOther.dylib", new.replace("Frameworks/", "PrivateFrameworks/"), "@rpath/IOSurface",
+        for path in (new.replace("IOSurface", "Fictional"), new.replace("/A/", "/Z/"),
+                     folder+"libOther.dylib", new.replace("Frameworks/", "PrivateFrameworks/"), "@rpath/IOSurface",
                      folder+"../IOSurface.framework/Versions/A/IOSurface", folder+"IOSurface.framework/Versions/A/Other"):
             self.assertFalse(rr.new_frameworks([], [path]), path)
 
@@ -1172,6 +1245,17 @@ class Checks(unittest.TestCase):
         write(self.new/GEMMA, "abc\0"+str(self.args.root)+"/a.cpp", True)
         with self.assertRaisesRegex(rr.common.ReleaseError, "Local path"):
             self.check()
+
+    def test_binary_keys(self):
+        data = b"\xff\0ghp_\0github_pat_\0AKIA\0hf_\0" + b"ghp_"+b"x"*35+b"\0"
+        data += b"hf_"+b"A"*33+b"\0AKIA"+b"B"*15+b"\0github_pat_"+b"C"*81+b"\0"
+        rr.public(GEMMA, data, self.args, binary=True)
+        for key in (b"ghp_"+b"a"*36, b"github_pat_"+b"b"*82, b"AKIA"+b"B"*16, b"hf_"+b"z"*34,
+                    b"AIza"+b"c"*35, b"-----BEGIN OPENSSH PRIVATE KEY-----", b"ya29."+b"e"*80,
+                    b"sk-ant-api03-"+b"d"*95, b"ANTHROPIC_API_KEY="+b"x"*90, b"xoxb-"+b"5"*40):
+            self.bins[GEMMA].write_bytes(data+b"prefix"+key+b"suffix\x80")
+            with self.subTest(prefix=key[:5]), self.assertRaisesRegex(rr.common.ReleaseError, "Possible .* in "+GEMMA):
+                self.check()
 
     def test_binary_private_word(self):
         data = b"\xff\0xy\0"
@@ -1201,6 +1285,25 @@ class Checks(unittest.TestCase):
         self.data["runners"][GEMMA]["commit"] = REV
         write(self.new/LLAMA, "model_path tokenizer_path prompt", True)
         with self.assertRaisesRegex(rr.common.ReleaseError, "max_new_tokens"):
+            self.check()
+
+    def test_launch_options(self):
+        self.check()
+        for name, path in self.bins.items():
+            good = path.read_text()
+            for flag in FLAGS[name].split():
+                write(path, " ".join("missing_"+w if w == flag else w for w in good.split()))
+                with self.subTest(name=name, flag=flag), self.assertRaisesRegex(rr.common.ReleaseError, flag):
+                    self.check()
+            write(path, good)
+
+    def test_runtime_changes(self):
+        runtime = rr.read_json(rr.RUNTIME)
+        runtime["run"].append("--another_option=value")
+        runtime["settings"]["more"] = ["--another_setting", "{value}"]
+        path = self.base/"runtime.json"
+        write(path, json.dumps(runtime))
+        with patch.object(rr, "RUNTIME", path), self.assertRaisesRegex(rr.common.ReleaseError, "another_option.*another_setting"):
             self.check()
 
     def test_pass_checks(self):

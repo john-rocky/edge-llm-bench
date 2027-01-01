@@ -4,6 +4,7 @@ import argparse
 from contextlib import contextmanager, redirect_stdout
 import getpass
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -20,7 +21,7 @@ from tempfile import TemporaryDirectory, mkdtemp
 
 sys.dont_write_bytecode = True
 TOP = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(TOP/"android/scripts"), str(TOP/"scripts")]
+sys.path[:0] = [str(TOP/"android/scripts"), str(TOP/"scripts"), str(TOP)]
 import release_litert_lm_android as common
 from release_litert_lm_android import require, sha256_file as sha
 from release_manifest import EXECUTORCH_TAG, LICENCE_FILES, VERSION, read_json, write_json
@@ -32,6 +33,8 @@ REMOTE = pack.SOURCE_URL + ".git"
 MODULES = ["third-party/" + n for n in "flatbuffers flatcc gflags json pocketfft ao".split()] + [
     pack.EIGEN, "backends/xnnpack/third-party", "backends/vulkan/third-party"]
 INFO, SUMS = "BUILD_INFO.json", "SHA256SUMS"
+SOURCES = "source-licences.json"
+RUNTIME = TOP/"next/lists/runtimes/executorch.json"
 LLAMA_LICENCE = "examples/models/llama/LICENSE"
 PASSES = {"et_llama_passes": "llama_main", "et_gemma4_passes": "gemma4_e2e_runner"}     # ours: the maker's program beside it
 TOOLS = (
@@ -50,19 +53,43 @@ ENV = frozenset("""
 GH_NAMES = frozenset("""GH_TOKEN GITHUB_TOKEN GH_CONFIG_DIR XDG_CONFIG_HOME DBUS_SESSION_BUS_ADDRESS
     GH_PROMPT_DISABLED GH_NO_UPDATE_NOTIFIER""".split())
 
+# Binary data has no word boundaries. Look for complete token formats, not short examples or variable names.
+BINARY_KEYS = re.compile(
+    rb"gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{82}|hf_[A-Za-z0-9]{34}|AKIA[A-Z0-9]{16}"
+    rb"|AIza[\w-]{35}|ya29\.[\w-]{40}|xox[baprs]-[A-Za-z0-9-]{30}|sk-ant-[\w-]{80}"
+    rb"|ANTHROPIC_API_KEY\s*[=:]\s*['\"]?[\w-]{80}|-----BEGIN [A-Z ]*PRIVATE KEY-----")
+
 
 def executorch_programs(android):
     return set(PASSES.values()) | ({"et_native_bench"} if android else set())
 
 
 def executorch_flags(name):
-    flags = ["model_path", "tokenizer_path", "max_new_tokens", "prompt_file" if name == "et_llama_passes" else "prompt"]
-    return flags + (["temperature", "cpu_threads", "passes", "rest"] if name in PASSES else [])
+    runtime = read_json(RUNTIME)
+    if any(spec["program"] == name for spec in runtime["programs"].values()):
+        args = runtime["run"] + [word for setting in runtime["settings"].values() for word in setting]
+        args.append("--prompt")  # The example in the release notes uses this too.
+    else:
+        # Ask the phone benchmark for a command without starting the program.
+        from android.bench import run_cell
+        model = "gemma-4-E2B-it.pte" if PASSES.get(name, name) == "gemma4_e2e_runner" else "Qwen3-0.6B.pte"
+        task = "native-benchmark-1024x256" if name == "et_native_bench" else "short-chat"
+        plan = run_cell.settings("android", run_cell, "executorch", "xnnpack", model, task, "prompt", 128, None, 2048,
+                                 two_pass=name in PASSES)
+        require(Path(plan.command[1]).name == name, f"Check the benchmark command for {name}")
+        args = plan.args
+    return [word[2:].partition("=")[0] for word in args if word.startswith("--")]
 
 
 def missing_flags(name, data):
     # A gflags name is a string of its own. The file name also contains "passes".
-    return [f for f in executorch_flags(name) if not re.search(rb"\b"+f.encode()+rb"(?=[\0\s=]|$)", data)]
+    return [f for f in executorch_flags(name) if not re.search(rb"\b"+re.escape(f.encode())+rb"(?=[\0\s=]|$)", data)]
+
+
+def check_flags(folder, runners):
+    for name in runners:
+        absent = missing_flags(name, (folder/name).read_bytes())
+        require(not absent, f"Check {name} options: {absent}")
 
 
 def stage_flags(name, stage, flags):
@@ -123,8 +150,16 @@ def github_read(read, *args, **kwargs):
             time.sleep(delay)
 
 
+def git_env():
+    return {k: v for k, v in os.environ.items() if k in ENV}
+
+
+def gh_env(source=os.environ):
+    return {k: v for k, v in source.items() if k in ENV or k in GH_NAMES}
+
+
 def resolve_tag(tag):
-    return github_read(common.resolve_tag, tag, REMOTE)
+    return github_read(common.resolve_tag, tag, REMOTE, env=git_env())
 
 
 def clone(args):
@@ -371,9 +406,10 @@ def previous(root, tag, host, before, mlx=False):
         return choices[0]
     dest = root/"before"
     if not dest.exists():
+        env = gh_env(common.GH_ENV)
         tags = github_read(common.run, ["gh", "api", "--paginate", f"repos/{common.REPO}/releases", "--jq",
                            ".[] | select(.draft == false and .prerelease == false) | .tag_name"],
-                           capture=True, env=common.GH_ENV).splitlines()
+                           capture=True, env=env).splitlines()
         older = [m[2] for t in tags if (m := EXECUTORCH_TAG.fullmatch(t)) and (m[1], bool(m[3])) == (host, mlx)
                  and number(m[2]) < number(tag)]
         if mlx and not older:
@@ -384,7 +420,7 @@ def previous(root, tag, host, before, mlx=False):
         def download():
             with TemporaryDirectory(dir=root) as tmp:
                 run(["gh", "release", "download", release_label(old, android, mlx), "--repo", common.REPO, "--dir", tmp,
-                     "--pattern", name, "--pattern", name+".sha256"], common.GH_ENV)
+                     "--pattern", name, "--pattern", name+".sha256"], env)
                 checksum(Path(tmp)/name)
                 Path(tmp).rename(dest)
         github_read(download)
@@ -396,21 +432,25 @@ def number(tag):
     return tuple(map(int, tag[1:].split(".")))
 
 
-def checksum(path):
-    sums = common.checksums(Path(str(path)+".sha256").read_text(), {path.name})
-    require(sha(path) == sums[path.name], f"Wrong SHA-256 for {path.name}")
+def checksum(path, read=Path.read_bytes):
+    text = read(Path(str(path)+".sha256")).decode()
+    sums = common.checksums(text, {path.name})
+    require(text.splitlines() == [sums[path.name]+"  "+path.name], f"Invalid SHA256 line for {path.name}")
+    data = read(path)
+    require(hashlib.sha256(data).hexdigest() == sums[path.name], f"Wrong SHA-256 for {path.name}")
+    return data
 
 
-def unpack(path, dest, expected, optional=()):
-    if path.is_dir():
+def unpack(path, dest, expected, optional=(), read=None):
+    if read is None and path.is_dir():
         require(expected <= {p.name for p in path.iterdir()} <= expected.union(optional) and all(p.is_file() and not p.is_symlink()
                 for p in path.iterdir()), f"Unexpected runner set or file type in {path}")
         return path
-    checksum(path)
+    data = checksum(path, read or Path.read_bytes)
     top = path.name.removesuffix(".tar.gz")
     missing = {f"{top}/{n}" for n in expected.union(optional)} | {top}
     dest.mkdir()
-    with tarfile.open(path, "r:gz") as archive:
+    with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as archive:
         for m in archive:
             require(m.name in missing, f"Unexpected or duplicate member {m.name}")
             missing.remove(m.name)
@@ -430,14 +470,14 @@ def contents(runners, mlx):
     return {INFO, SUMS, *LICENCE_FILES, *runners} | ({METALLIB} if mlx else set())
 
 
-def unpack_runners(path, dest, android, mlx=False):
+def unpack_runners(path, dest, android, mlx=False, read=None):
     runners = MLX_PROGRAMS if mlx else executorch_programs(android)
-    folder = unpack(path, dest, contents(runners, mlx), () if mlx else PASSES)
+    folder = unpack(path, dest, contents(runners, mlx), () if mlx else PASSES, read)
     return folder, runners | {n for n in PASSES if (folder/n).is_file()}
 
 
-def unpack_symbols(path, dest, folder, runners):
-    symbols = unpack(path, dest, {n+".symbols.txt" for n in runners})
+def unpack_symbols(path, dest, folder, runners, read=None):
+    symbols = unpack(path, dest, {n+".symbols.txt" for n in runners}, read=read)
     for n in runners:
         p = symbols/(n+".symbols.txt")
         require(p.read_text().startswith(f"# {n} sha256 {sha(folder/n)}: "), f"Wrong symbols for {n}")
@@ -450,6 +490,7 @@ def public(name, data, args, binary=False):
             and not any(os.fsencode(p) in data for p in paths if p), f"Local path in {name}")
     if binary:
         require(not any(word.encode() in data for word in args.private_word if word), f"Private word in {name}")
+        require(not BINARY_KEYS.search(data), f"Possible credential in {name}")
     else:
         text = data.decode()
         hosted = os.getenv("GITHUB_ACTIONS") == "true" and os.getenv("RUNNER_ENVIRONMENT") != "self-hosted"
@@ -475,6 +516,11 @@ def package_info(folder, runners, ndk, mlx=False):
     tag = info["requested_tag" if ndk else "tag"]
     commit = info["runners"]["llama_main"]["commit"] if ndk else info["commit"]
     require(common.COMMIT.fullmatch(commit), "Missing release commit")
+    for record in (info, *info["runners"].values()):
+        require(record.get("commit", commit) == commit
+                and all(record.get(k, tag) == tag for k in ("observed", "requested_tag", "tag")),
+                "Wrong source for runner package")
+        require(record.get("bench_commit", info.get("bench_commit")) == info.get("bench_commit"), "Wrong benchmark commit")
     if mlx:
         path = folder/METALLIB
         require(not ndk and set(runners) == MLX_PROGRAMS and common.COMMIT.fullmatch(info["mlx_commit"]),
@@ -486,6 +532,7 @@ def package_info(folder, runners, ndk, mlx=False):
         path = folder/n
         require(os.access(path, os.X_OK) and path.stat().st_size == r["size_bytes"]
                 and sums[n] == r[n+"_sha256" if ndk else "sha256"], f"Wrong build of {n}")
+        require(r.get("sha256", sums[n]) == r.get(n+"_sha256", sums[n]) == sums[n], f"Wrong checksum for {n}")
         if ndk:
             require(r["observed"] == r["requested_tag"] == tag and r["commit"] == commit, f"Wrong source for {n}")
         if mlx:
@@ -515,9 +562,8 @@ def inspect(folder, runners, ndk, mlx=False):
                         require(field not in options, f"Duplicate option {field}")
                         options[field] = value
         else:
-            output = pack.command("otool", "-L", path)
-            pack.system_libraries(output)
-            libs = [line.strip().split(" (")[0] for line in output.splitlines()[1:]]
+            minimum, libs = pack.mac_libraries(path)
+            require(minimum == r["minimum_macos"] and int(minimum.split(".")[0]) >= 14, f"Wrong minimum macOS for {n}")
             options[n+"/minimum_macos"] = r["minimum_macos"]
         require(libs, f"No library information for {n}")
         needed[n] = sorted(libs)
@@ -537,19 +583,17 @@ def check_licences(folder, tag, commit, eigen, sources, bench, mlx_commit=None):
     require(common.COMMIT.fullmatch(eigen) and (folder/"NOTICE.txt").read_text() == pack.notice(tag, commit, eigen, mlx_commit),
             "Wrong NOTICE.txt")
     texts = (folder/"THIRD_PARTY_LICENSES.txt").read_text()
+    sources = dict(sources)
+    require(sources.get("LICENSE"), "Missing licence LICENSE")
     if mlx_commit:
-        sources = dict(sources)
         pack.check_mlx_texts(sources, texts, require)
-        sources = sources.items()
         for name, digest in pack.MLX_DEPS.items():
             body = texts.partition(pack.licence_heading(name))[2].partition("\n\n"+"="*78+"\n")[0].strip()
             require(hashlib.sha256(body.encode()).hexdigest() == digest, f"Wrong licence: {name}")
-    llama = False
-    for name, body in sources:
+    for name, body in sources.items():
         require(body and body in texts, f"Missing licence {name}")
-        if name == LLAMA_LICENCE:
-            llama = "llama 2 community license agreement" in " ".join(body.lower().split())
-    require(llama, f"Check the Llama 2 licence in {LLAMA_LICENCE}")
+    require("llama 2 community license agreement" in " ".join(sources.get(LLAMA_LICENCE, "").lower().split()),
+            f"Check the Llama 2 licence in {LLAMA_LICENCE}")
     if bench:
         terms = (bench/"LICENSE").read_text().strip()
         require(terms and terms in texts, "Missing licence bench/LICENSE")
@@ -577,6 +621,9 @@ def check(args, old, assets, binaries, commit, tmp, mlx=False):
             previous = prior_libs[PASSES.get(n, n)]
             added[n] = [] if ndk else new_frameworks(previous, libs[n])
             require(libs[n] == sorted(previous+added[n]), f"{n} needed libraries changed from {previous} to {libs[n]}")
+        else:
+            frameworks = [p for p in libs[n] if ".framework/" in p]
+            require(frameworks == new_frameworks([], frameworks), f"Check macOS frameworks for {n}: {frameworks}")
     if ndk:
         symbols = unpack_symbols(assets[2], tmp/"symbols", after, binaries)
         for p in symbols.iterdir():
@@ -587,11 +634,13 @@ def check(args, old, assets, binaries, commit, tmp, mlx=False):
         mlx_commit = pack.git(src, "rev-parse", "HEAD:"+pack.MLX)
         require(info["mlx_commit"] == mlx_commit, "Wrong MLX commit")
         require(sha(after/METALLIB) == sha(binaries["llama_main"].parent/METALLIB), "Archived mlx.metallib differs from build")
+    sources = dict(pack.source_licences(src, mlx))
     check_licences(after, tag, commit, pack.git(src, "rev-parse", "HEAD:"+pack.EIGEN),
-                   pack.source_licences(src, mlx), root/"bench" if binaries.keys() & PASSES.keys() else None, mlx_commit)
-    for name in {"llama_main", *PASSES} & binaries.keys():
-        absent = missing_flags(name, (after/name).read_bytes())
-        require(not absent, f"Check {name} options: {absent}")
+                   sources, root/"bench" if binaries.keys() & PASSES.keys() else None, mlx_commit)
+    check_flags(after, binaries)
+    if args.build_only:
+        # Keep the exact source texts, including those from submodules, in the Actions artifact only.
+        write_json(assets[0].parent/SOURCES, sources)
     if not old:
         return info, None, (after/SUMS).read_text(), added
     missing = object()
@@ -603,17 +652,21 @@ def check(args, old, assets, binaries, commit, tmp, mlx=False):
 
 
 def new_frameworks(before, after):
-    """A release may use more of the frameworks that every Mac has. Anything else new or gone needs a person."""
-    return [p for p in sorted(set(after)-set(before))
-            if re.fullmatch(r"/System/Library/Frameworks/(\w+)\.framework/Versions/\w+/\1", p)]
+    # SDK stubs describe the current SDK. Header availability dates individual symbols.
+    # These install names already shipped on macOS 14, the earlier of our two targets.
+    known = {f"/System/Library/Frameworks/{name}.framework/Versions/A/{name}"
+             for name in ("Accelerate", "CoreFoundation", "CoreGraphics", "CoreML", "CoreVideo", "IOKit", "IOSurface", "Metal",
+                          "MetalKit", "QuartzCore")}
+    known.add("/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation")
+    return sorted((set(after) - set(before)) & known)
 
 
 def omitted(name):
     return f"Omitted {name} because it did not build. Scheduled benchmark runs that need it will wait."
 
 
-def hashes(assets, sums):
-    return "".join(p.read_text() for p in assets[1::2])+sums
+def hashes(assets, sums, read=Path.read_bytes):
+    return "".join(read(p).decode() for p in assets[1::2])+sums
 
 
 def mlx_comparison(info, bench):
@@ -632,7 +685,10 @@ def mlx_comparison(info, bench):
     return "\n".join(lines)
 
 
-BODY = """ExecuTorch {tag} ({commit}) for {host} arm64 with {backend}
+HEADING = "ExecuTorch {tag} ({commit}) for {host} arm64 with {backend}"
+SOURCE = ("The benchmark runs several passes of a prompt in one process with --passes and --rest. "
+          f"Source at https://github.com/{common.REPO}/tree/{{head}}/android/executorch/ (passes.h and passes.cmake).")
+BODY = HEADING + """
 
 {tools}. {comparison}
 
@@ -707,8 +763,7 @@ def release(args, host):
                 comparison += " The build requested path mapping with -ffile-prefix-map."
             versions = f"CMake {info['cmake_version']}, {info['xcode_version']}"
         if tag != pack.TAG or mlx:
-            note += f"\n\nThe benchmark runs several passes of a prompt in one process with --passes and --rest. " \
-                    f"Source at https://github.com/{common.REPO}/tree/{head}/android/executorch/ (passes.h and passes.cmake).\n"
+            note += "\n\n"+SOURCE.format(head=head)+"\n"
             for n, maker in PASSES.items():
                 if maker not in binaries:
                     continue
@@ -745,7 +800,7 @@ def release(args, host):
 
 def check_tag(label, repo):
     lookup = common.tag_lookup(label, f"https://github.com/{repo}.git")
-    require(not github_read(common.run, lookup, capture=True).strip(), f"Tag {label} already exists in {repo}")
+    require(not github_read(common.run, lookup, capture=True, env=git_env()).strip(), f"Tag {label} already exists in {repo}")
 
 
 def main(argv=None):

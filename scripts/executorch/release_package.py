@@ -308,9 +308,11 @@ def stage_android(args):
     require(len(deps) > 500, f"Only {len(deps)} compiler dependency files: incomplete build")
     paths = set()
     for d in deps:
-        rule = d.read_text().replace("\\\n", " ").partition(":")[2]
-        paths.update(rule.replace("\\ ", "\0").split())
-    files = {(made/p.replace("\0", " ")).resolve(strict=True) for p in paths}
+        rules = list(make_rules(d.read_text()))
+        require(rules, f"No compiler dependencies in {d}")
+        for _, inputs in rules:
+            paths.update(inputs)
+    files = {(made/p).resolve(strict=True) for p in paths}
     check_bench_inputs(bench, files, ("stb_impl.c", "et_native_bench.cpp"), runners)
     for name, folder, maker in (("et_llama_passes", "llama", "llama_main"),
                                 ("et_gemma4_passes", "gemma4_e2e_runner", "gemma4_e2e_runner")):
@@ -370,14 +372,14 @@ def same_options(work, program, maker):
     def options(name):
         folder = work/"CMakeFiles"/(name+".dir")
         flags = (folder/"flags.make").read_text().splitlines()
-        words = [w for line in flags if not line.startswith("#") for w in line.split()]
+        words = [w for line in flags if not line.startswith("#") for w in make_words(line)]
         words += [w for w in shlex.split((folder/"link.txt").read_text())
-                  if not (w.startswith(f"CMakeFiles/{name}.dir/") and w.endswith(".o"))]
+                  if not (w.endswith(".o") and ".." not in Path(w).parts and (work/w).is_relative_to(folder))]
         # Compare each source's options, including the two different main files.
         main = {"llama_main": "main.cpp", "gemma4_e2e_runner": "e2e_runner.cpp"}.get(name, name+".cpp")
         source = re.compile(rf"^(?!-)(?:[^=]*/)?{re.escape(main)}(?=$|\.o(?:[._]|$))")
         rules = (folder/"build.make").read_text().replace("\\\n", " ").splitlines()
-        custom = [line.split() for line in flags if line.startswith("# Custom ")]
+        custom = [make_words(line) for line in flags if line.startswith("# Custom ")]
         custom += [shlex.split(line) for line in rules if re.search(r"\s-c\s", line)]
         words += sorted(shlex.join(source.sub("MAIN", w) for w in line) for line in custom)
         # Only what is named after the program itself: on Android the folder of the build has the maker's name too.
@@ -528,10 +530,20 @@ def system_libraries(otool_output):
                 f"Non-system dylib: {path}")
 
 
+def mac_libraries(p):
+    header = command("otool", "-hv", p)
+    loads = command("otool", "-l", p)
+    # otool -L would also list a dylib's own install name.
+    require(re.findall(r"(?m)^\s*MH_MAGIC_64\s+ARM64\s+\S+\s+\S+\s+(\w+)", header) == ["EXECUTE"]
+            and "LC_ID_DYLIB" not in loads, f"{p.name}: expected an arm64 Mach-O executable")
+    output = command("otool", "-L", p)
+    system_libraries(output)
+    return minimum_macos(loads), [line.strip().split(" (")[0] for line in output.splitlines()[1:]]
+
+
 def inspect_mac_binary(p):
     require(command("lipo", "-archs", p).split() == ["arm64"], f"{p.name}: expected arm64 only")
-    minimum = minimum_macos(command("otool", "-l", p))
-    system_libraries(command("otool", "-L", p))
+    minimum, _ = mac_libraries(p)
     subprocess.run(["codesign", "--verify", "--strict", p], check=True)
     data = p.read_bytes()
     return {"sha256": hashlib.sha256(data).hexdigest(), "size_bytes": len(data), "minimum_macos": minimum}

@@ -32,6 +32,9 @@ jobs:
           TAG: ${{ inputs.tag }}
           PUBLISH_RUNNERS: ${{ vars.PUBLISH_RUNNERS }}
         run: python3 scripts/executorch/runner_jobs.py look
+      - name: Previous builds ${{ steps.look.outputs.previous }} end
+        if: steps.look.outputs.previous != ''
+        run: ':'
 
   build-android:
     needs: look
@@ -64,6 +67,7 @@ jobs:
         env: {GH_TOKEN: "${{ github.token }}"}
         run: python3 scripts/executorch/runner_jobs.py before
       - id: package
+        name: Package and check
         timeout-minutes: 313
         env:
           ET_JOBS: "4"
@@ -73,6 +77,7 @@ jobs:
           MACOSX_DEPLOYMENT_TARGET: "27.0"
         run: python3 scripts/executorch/runner_jobs.py build
       - id: upload
+        name: Upload ${{ steps.package.outputs.artifact }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         timeout-minutes: 10
         with:
@@ -139,9 +144,10 @@ jobs:
 
   publish-android:
     needs: [look, build-android]
+    concurrency: publish-${{ matrix.label }}
     if: >-
       github.ref == 'refs/heads/main' && vars.BUILD_RUNNERS == 'yes' && vars.PUBLISH_RUNNERS == 'yes' &&
-      !cancelled() && needs.look.result == 'success' && needs.look.outputs.android != '[]'
+      !cancelled() && needs.look.result == 'success' && needs.build-android.result == 'success' && needs.look.outputs.android != '[]'
     name: publish ${{ matrix.label }}
     strategy: *android
     runs-on: ubuntu-24.04
@@ -157,9 +163,10 @@ jobs:
 
   publish-macos:
     needs: [look, build-macos]
+    concurrency: publish-${{ matrix.label }}
     if: >-
       github.ref == 'refs/heads/main' && vars.BUILD_RUNNERS == 'yes' && vars.PUBLISH_RUNNERS == 'yes' &&
-      !cancelled() && needs.look.result == 'success' && needs.look.outputs.macos != '[]'
+      !cancelled() && needs.look.result == 'success' && needs.build-macos.result == 'success' && needs.look.outputs.macos != '[]'
     name: publish ${{ matrix.label }}
     strategy: *macos
     runs-on: ubuntu-24.04
@@ -169,9 +176,10 @@ jobs:
 
   publish-mlx:
     needs: [look, build-mlx]
+    concurrency: publish-${{ matrix.label }}
     if: >-
       github.ref == 'refs/heads/main' && vars.BUILD_RUNNERS == 'yes' && vars.PUBLISH_RUNNERS == 'yes' &&
-      !cancelled() && needs.look.result == 'success' && needs.look.outputs.mlx != '[]'
+      !cancelled() && needs.look.result == 'success' && needs.build-mlx.result == 'success' && needs.look.outputs.mlx != '[]'
     name: publish ${{ matrix.label }}
     strategy: *mlx
     runs-on: ubuntu-24.04

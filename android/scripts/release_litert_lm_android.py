@@ -377,8 +377,8 @@ def tag_lookup(tag, remote=REMOTE):
     return ["git", "ls-remote", remote, ref, ref + "^{}"]
 
 
-def resolve_tag(tag, remote=REMOTE):
-    output = run(tag_lookup(tag, remote), capture=True)
+def resolve_tag(tag, remote=REMOTE, env=None):
+    output = run(tag_lookup(tag, remote), capture=True, env=env)
     refs = dict((ref, sha) for sha, ref in (line.split() for line in output.splitlines()))
     ref = f"refs/tags/{tag}"
     commit = refs.get(ref + "^{}", refs.get(ref, ""))
