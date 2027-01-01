@@ -614,9 +614,14 @@ def file_limits():
     tracked = HERE.parent / "models/tracked-models.json"
     return json.loads(tracked.read_bytes())["week"]["max_file_bytes"] if tracked.exists() else {}
 
+def file_size(f):
+    import fetch
+    try: return fetch.weight_size(f)
+    except (OSError, ValueError): return None
+
 def new_nights(lists, rows, listed=None):
     """Where the files can run. Phones have a weekly limit even when none is plugged in."""
-    import engines, fetch
+    import engines
     tasks = [k for k in ("short-chat", "long-context-1024-gen256", "native-benchmark-1024x256") if k in lists.get("tasks", {})]
     limits = file_limits()
     nights = lists.get("nights", {})
@@ -630,8 +635,7 @@ def new_nights(lists, rows, listed=None):
         ways, skipped, programs = {}, set(), {}
         for f in choices:
             bits = f["facts"]["bits"]
-            try: size = fetch.weight_size(f)
-            except (OSError, ValueError): size = None
+            size = file_size(f)
             for entry in lists.runtimes_for(f):
                 if entry.get("runner"): continue
                 for host in entry.get("programs", {}):
@@ -654,13 +658,18 @@ def new_nights(lists, rows, listed=None):
             key = f"new-{model}-{kind.lower()}"
             if key in nights or "kind:" + kind in covered: continue
             prefer = ("cpu", "gpu") if kind in ("Linux", "Android") else ("gpu", "cpu")
-            cpu = next((p for p in prefer if p in cpus), next(iter(cpus)))
+            processors = [p for p in prefer if p in cpus] or [next(iter(cpus))]
+            cpu = processors[0]
             bits = [b for b in ("4", "8") if (kind, b) not in skipped or b in cpus[cpu]]
             when = dict(model=model, processor=cpu, task=tasks, bits=bits)
+            if kind == "Android":
+                if len(processors) > 1: when["processor"] = processors
+                when["bits"] = sorted({b for p in processors for b in cpus[p]})
             yield "nights", dict(id=key, machine="kind:" + kind, when=when, days=28)
             # A program that no rule tries there would keep its first release.
             if alone := sorted(p for p in programs[kind, cpu] if not tried(lists, nights.values(), p, kind, cpu)):
-                yield "nights", dict(id=key + "-trial", machine="kind:" + kind, when=dict(when, runtime=alone), days=28, trial=True)
+                trial = dict(when, processor=cpu, bits=bits, runtime=alone)
+                yield "nights", dict(id=key + "-trial", machine="kind:" + kind, when=trial, days=28, trial=True)
 
 def tried(lists, rules, program, kind, cpu):
     """Whether a rule for these machines already tries new releases of this program with a file that it can read."""

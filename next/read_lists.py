@@ -65,7 +65,7 @@ _EXTRA = {
     "facts": "words usual about",
     "usuals": "about",
     "columns": "under about",
-    "machines": "also kind launches planned replies rest complete public threads before chip behind defaults",
+    "machines": "also kind launches planned replies rest complete public threads before chip behind defaults max_file_bytes",
     "tasks": "says answer numbers prompt tokens version about",
     "measures": "digits",
     "asides": "views compare when measures also_at wrong spoiled order",
@@ -411,6 +411,8 @@ def _check(name, row, needed):
             raise ValueError("Give a version for pip and each package.")
     if name == "machines" and (type(row.get("replies", 1)) is not int or row.get("replies", 1) < 1):
         raise ValueError('invalid replies. Give a positive whole number such as "replies": 2.')
+    if name == "machines" and (type(row.get("max_file_bytes", 1)) is not int or row.get("max_file_bytes", 1) < 1):
+        raise ValueError("invalid max_file_bytes. Give a positive whole number.")
     if name == "machines" and not (type(row.get("rest", 0)) in (int, float) and 0 <= row.get("rest", 0) < float("inf")):
         raise ValueError('invalid rest. Give the seconds between two launches, such as "rest": 30.')
     if name == "runtimes":

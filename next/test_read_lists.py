@@ -185,6 +185,16 @@ class Reader(Folder):
                 self.assertEqual(2, lists["machines"]["desk"]["replies"])
                 self.assertEqual([f'{path}:2: invalid replies. Give a positive whole number such as "replies": 2.'], lists.faults)
 
+    def test_max_file_bytes(self):
+        for bad in (0, -1, True, 1.5, "2", None):
+            with self.subTest(bad):
+                path = self.put("machines", dict(id="one", label="One", max_file_bytes=1),
+                                dict(id="two", label="Two", max_file_bytes=bad))
+                lists = bench.read(self.root)
+                self.assertEqual([f"{path}:2: invalid max_file_bytes. Give a positive whole number."], lists.faults)
+                self.assertEqual([], lists.notes)
+                self.assertEqual(1, lists["machines"]["one"]["max_file_bytes"])
+
     def test_inventory(self):
         lists = bench.read(HERE / "lists")
         self.assertEqual([], lists.faults)

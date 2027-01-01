@@ -500,9 +500,8 @@ def file_problem(f, platform, listed=None, mark=None):
         f = dict(f, bytes=listed["bytes"])
     try: size = fetch.weight_size(f, limit)
     except (OSError, ValueError) as exc: return f"{f['id']}: {exc}"
-    if not limit: return
-    if size is None: return f"{KINDS[system]} skips {f['id']} because it has unknown size."
-    if size > limit: return f"{KINDS[system]} skips files larger than {limit} bytes."
+    if limit and size is None: return f"{KINDS[system]} skips {f['id']} because it has unknown size."
+    if limit and size > limit: return f"{KINDS[system]} skips files larger than {limit} bytes."
 
 def saved_problem(doc, book, q):
     key = q["file"]
@@ -776,12 +775,10 @@ def make_plan(a, facts, platform, book, releases_here=None, machine=None, catalo
         raise SelectionError(f"No files for {' or '.join(a.model) or 'any model'}. Try python3 next/add.py file PATH --model {a.model[0] if a.model else 'ID'}")
     skipped, unused, other_kind, untold = [], {}, {}, {}
     def usable(f):
-        why = file_problem(f, platform)
-        if not why: return True
-        if why not in skipped:
+        if (why := file_problem(f, platform)) and why not in skipped:
             skipped.append(why)
             if hasattr(a, "notice"): a.notice(why)
-        return False
+        return not why
 
     requested = {k: v for k, v in given.items() if k != "build"}
     for entry in entries:

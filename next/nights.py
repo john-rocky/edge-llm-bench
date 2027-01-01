@@ -1,11 +1,11 @@
 """One sitting per table row. Only a trial separates a runtime from its neighbours."""
-import io, json
+import io, json, sys
 from collections import Counter, defaultdict
 from contextlib import redirect_stderr
 from dataclasses import dataclass, field
 from itertools import product, zip_longest
 from pathlib import Path
-import engines, read_lists, run, standard
+import add, engines, read_lists, run, standard
 from places import replace_note, single
 
 SPLIT = 14      # nights after which a comparison that is not through gives way to a newer release
@@ -119,6 +119,21 @@ def unplanned(book, host, machine, rule, names, tags, rows, reasons, gaps):
                 gaps[name,tag,cpu,bool(wanted)].add(f"{rule['id']} {model} {cpu} {task} {bits or '?'} bit: {why}")
 
 
+def within(limit, doc, mine, notice):
+    """A row of the page (model, width, processor) goes only when its smallest file of a known size is above the limit."""
+    if not limit: return doc["rows"]
+    def row(r): return r["asked"]["model"], r["asked"]["conditions"]["bits"], r["asked"]["processor"]
+    sizes = defaultdict(list)
+    for r in doc["rows"]:
+        if mine(r["asked"]) and (size := add.file_size(doc["lines"]["files"][r["asked"]["file"]])): sizes[row(r)].append(size)
+    gone = {k: min(v) for k, v in sizes.items() if min(v) > limit}
+    for (model, bits, cpu), size in gone.items():
+        text = f"Skipping {model} {bits} bit on {cpu} (smallest file {size} bytes, limit {limit} bytes)."
+        notice(text)
+        print(text, file=sys.stderr)
+    return [r for r in doc["rows"] if row(r) not in gone]
+
+
 def plans(book, facts, host, rules, tags, say, catalogs=None, gaps=None):
     """Use the runner's file choices, chip checks, defaults and grouping before joining rules."""
     def notice(text):
@@ -128,6 +143,8 @@ def plans(book, facts, host, rules, tags, say, catalogs=None, gaps=None):
         when = rule["when"]
         names = [name for name in book["runtimes"] if name in tags and engines.matches(when, dict(runtime=name))]
         if not names: continue
+        def mine(q):
+            return ("file" in when or not separate(rules, q)) and (q["release"] is ... or engines.in_range(when, q["release"]))
         a = run.preview(runtime=names, when=when, notice=notice, file=engines.choices(when.get("file", [])),
                         **{k:engines.choices(when[k]) for k in ("processor","model","task")})
         machine = local
@@ -141,14 +158,14 @@ def plans(book, facts, host, rules, tags, say, catalogs=None, gaps=None):
                 if why not in say: notice(rule["id"] + " skipped: " + why)
                 print(exc,file=messages)
                 doc = None
+            if doc and local["id"] not in engines.choices(rule.get("machine", "*")):
+                doc["rows"] = within(local.get("max_file_bytes"), doc, mine, notice)
         if gaps is not None and rule.get("trial"):
             unplanned(book,host,local,rule,names,tags,doc["rows"] if doc else [],messages.getvalue().splitlines(),gaps)
         if not doc: continue
         doc["lines"]["machine"] = local
         for r in doc["rows"]:
-            q = r["asked"]
-            if "file" not in when and separate(rules, q): continue
-            if q["release"] is ... or engines.in_range(when, q["release"]): yield rule, doc, r
+            if mine(r["asked"]): yield rule, doc, r
 
 
 def fastest(book,view,cell,name):

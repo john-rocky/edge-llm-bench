@@ -221,6 +221,10 @@ Mac or Windows computer, 0 on Linux). The corresponding command options override
 An engine without `replies` always answers once. Use `--fact reply=later` or `--fact reply=first`
 to select engines. Each selected program still gives all its replies.
 
+When a nightly rule selects a machine by kind, it skips a whole row of that rule (model, bit width and processor)
+only if the smallest known size among the chosen files exceeds `max_file_bytes`.
+Platform limits apply per file and are the only limits for rules that name the machine and for manual runs.
+
 `"processors":{"npu":{"add":["--npu"],"chip":"^SM[0-9]"}}` is for a processor that only some chips have. The expression is looked for
 in the name of the chip, which an Android phone gives itself and which a line of `machines.jsonl` can say: `"chip":"SM8850"`.
 On another chip there is no run and one sentence why. Where nobody says the chip, it is tried.

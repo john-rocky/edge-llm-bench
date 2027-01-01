@@ -2318,7 +2318,7 @@ class Plans(unittest.TestCase):
             self.assertEqual(["b14000","b14001"],list(row.tags["llama.cpp"]))
 
     def test_added_phone_files(self):
-        host, facts = "android-arm64", dict(machine="Pixel 8a")
+        host, facts = "android-arm64", dict(machine="phone")
         for _,line in add.new_nights(self.book,[], "gemma-4-e4b-it"):
             self.book["nights"][line["id"]] = line
         _, rules = nights.here(self.book,facts,host)
@@ -2330,6 +2330,140 @@ class Plans(unittest.TestCase):
         self.assertEqual({"4"}, {f["facts"]["bits"] for f in files})
         self.assertLessEqual(max(f["bytes"] for f in files),4_535_463_776)
         self.assertEqual(1," ".join(say).count("4535463776"))
+
+    def test_android_gpu_file(self):
+        book = self.book
+        gguf = book["files"][MODEL+"/gguf/Q4_0"]
+        lite = book["files"][MODEL+"/litertlm/Qwen3-0.6B_dynamic_wi4b32_afp32"]
+        lite["made_for"] = [dict(processor="gpu")]
+        book["files"] = {f["id"]:f for f in (gguf, lite)}
+        book["nights"] = {}
+        main, trial = [r for _,r in add.new_nights(book, [], MODEL) if r["machine"]=="kind:Android"]
+        self.assertEqual("cpu", trial["when"]["processor"])
+        self.assertEqual(["llama.cpp"], trial["when"]["runtime"])
+        tags = {name:{...:None} for name in ("llama.cpp","litert-lm")}
+        rows = nights.plans(book, dict(machine="phone",chip="Exynos 2600"), "android-arm64", [main], tags, [])
+        self.assertEqual({("cpu","llama.cpp"),("gpu","litert-lm")},
+                         {(r["asked"]["processor"],r["asked"]["runtime"]) for _,_,r in rows})
+
+    def test_android_processors(self):
+        cpu = dict(model="tiny",kind="litertlm",facts=dict(bits="4"),bytes=100,made_for=[dict(processor="cpu")])
+        gpu = dict(cpu,facts=dict(bits="8"),made_for=[dict(processor="gpu")])
+        def choices(*files):
+            rows = [("files",f) for f in files]
+            when, = (r["when"] for _,r in add.new_nights(self.book,rows) if r["id"]=="new-tiny-android")
+            return when["processor"], when["bits"]
+        self.assertEqual((["cpu","gpu"],["4","8"]),choices(gpu,cpu,dict(gpu,bytes=5_000_000_000)))
+        self.assertEqual(("gpu",["8"]),choices(gpu))
+        self.assertEqual(("cpu",["4"]),choices(cpu))
+
+    def test_android_npu_only(self):
+        self.book["nights"] = {}
+        file = dict(model="tiny",kind="gguf",facts=dict(bits="4"),bytes=100,made_for=[dict(processor="npu")])
+        rules = add.new_nights(self.book,[("files",file)])
+        self.assertEqual([("new-tiny-android","npu"),("new-tiny-android-trial","npu")],
+                         [(r["id"],r["when"]["processor"]) for _,r in rules if r["machine"]=="kind:Android"])
+
+    def test_mac_file_limit(self):
+        book, say = self.book, []
+        book["machines"]["Mac17,14"]["max_file_bytes"] = 13_000_000_000
+        book["models"]["large"] = dict(id="large",label="Large")
+        book["files"] = {}
+        for kind in ("gguf","litertlm"):
+            key = "large/model."+kind
+            book["files"][key] = {"id":key,"model":"large","kind":kind,"from":"hf:example/"+key,
+                                  "facts":dict(bits="4"),"bytes":18_000_000_000}
+            book._locations["files",key] = "files.jsonl:1"
+        tags = {name:{...:None} for name in ("llama.cpp","litert-lm")}
+        def planned(machine, line):
+            rows = nights.plans(book,dict(machine=machine),MAC,[line],tags,say)
+            return sorted(r["asked"]["file"] for _,_,r in rows)
+        files = sorted(book["files"])
+        by_kind = rule("kind:Mac",model="large")
+        self.assertEqual(files,planned("Mac17,14",rule("Mac17,14",model="large")))
+        self.assertEqual(files,planned("Mac16,9",by_kind))
+        self.assertEqual([],planned("Mac17,14",by_kind))
+        self.assertEqual(["Skipping large 4 bit on gpu (smallest file 18000000000 bytes, limit 13000000000 bytes)."],say)
+        for f in book["files"].values(): del f["bytes"]
+        self.assertEqual(files,planned("Mac17,14",by_kind))      # the list does not say that they are too large
+
+    def test_phone_file_limit(self):
+        book, host, facts = self.book, "android-arm64", dict(machine="SM-S942Q")
+        book["machines"]["SM-S942Q"]["max_file_bytes"] = 1_000_000_000
+        file = book["files"][MODEL+"/litertlm/Qwen3-0.6B_dynamic_wi4b32_afp32"]
+        file["bytes"] = 1_000_000_001
+        book["files"] = {file["id"]:file}
+        tags, say = {"litert-lm":{...:None}}, []
+        kind = rule("kind:Android", processor="cpu")
+        named = rule("SM-S942Q", processor="cpu")
+        rows = nights.plans(book,facts,host,[kind,kind,named],tags,say)
+        self.assertEqual([named],[line for line,_,_ in rows])
+        self.assertEqual([f"Skipping {MODEL} 4 bit on cpu (smallest file 1000000001 bytes, limit 1000000000 bytes)."],say)
+        with redirect_stderr(io.StringIO()):
+            run.make_plan(run.preview(model=[MODEL],task=[CHAT]),facts,host,book,tags)
+        file["bytes"] = 4_535_463_777
+        book["machines"]["SM-S942Q"]["max_file_bytes"] = 5_000_000_000
+        self.assertFalse(list(nights.plans(book,facts,host,[kind,named],tags,[])))
+
+    def test_split_gguf_phone_limit(self):
+        book, facts = self.book, dict(machine="SM-S942Q")
+        file = book["files"][MODEL+"/gguf/Q4_0"]
+        book["files"] = {file["id"]:file}
+        with TemporaryDirectory() as folder:
+            first = Path(folder)/"model-00001-of-00002.gguf"
+            first.write_bytes(b"one")
+            first.with_name("model-00002-of-00002.gguf").write_bytes(b"two!")
+            file.update({"from":str(first),"bytes":3})
+            rules = [rule("kind:Android",processor="cpu")]
+            for limit, count in ((6,0),(7,1)):
+                book["machines"]["SM-S942Q"]["max_file_bytes"] = limit
+                rows = nights.plans(book,facts,"android-arm64",rules,{"llama.cpp":{...:None}},[])
+                self.assertEqual(count,len(list(rows)))
+
+
+class FileLimit(unittest.TestCase):
+    def setUp(self):
+        book = self.book = read_lists.read(Path(__file__).with_name("lists"))
+        book["machines"]["Mac17,14"]["max_file_bytes"] = 100
+        self.gguf = book["files"][MODEL+"/gguf/Q4_0"]
+        self.other = book["files"][MODEL+"/gguf/Q4_K_M"]
+        self.lite = book["files"][MODEL+"/litertlm/Qwen3-0.6B_dynamic_wi4b32_afp32"]
+        book["files"] = {f["id"]:f for f in (self.gguf,self.lite)}
+        self.gguf["bytes"], self.lite["bytes"] = 100, 102
+        self.say = []
+
+    def planned(self, *rules):
+        tags = {name:{...:None} for name in ("llama.cpp","litert-lm")}
+        rows = nights.plans(self.book,dict(machine="Mac17,14"),MAC,rules or [rule()],tags,self.say)
+        return sorted(r["asked"]["file"] for _,_,r in rows)
+
+    def test_two_percent_over(self):
+        self.gguf["made_for"] = [dict(processor="gpu")]
+        self.assertEqual(sorted(self.book["files"]),self.planned(rule(processor=["gpu","cpu"])))
+        self.assertEqual([f"Skipping {MODEL} 4 bit on cpu (smallest file 102 bytes, limit 100 bytes)."],self.say)
+
+    def test_smallest_over(self):
+        self.gguf["bytes"] = 103
+        self.assertEqual([],self.planned(rule(task=[CHAT,LONG])))
+        self.assertEqual([f"Skipping {MODEL} 4 bit on gpu (smallest file 102 bytes, limit 100 bytes)."],self.say)
+
+    def test_unknown_size(self):
+        del self.gguf["bytes"]
+        self.assertEqual([],self.planned())
+        del self.lite["bytes"]
+        self.assertEqual(sorted(self.book["files"]),self.planned())
+
+    def test_named_machine(self):
+        named = rule(["kind:Mac","Mac17,14"],runtime="litert-lm")
+        self.assertEqual(sorted([self.gguf["id"],self.lite["id"],self.lite["id"]]),self.planned(rule(),named))
+        self.assertEqual([],self.say)
+
+    def test_no_substitute(self):
+        self.gguf["bytes"], self.other["bytes"] = 101, 99
+        self.book["files"][self.other["id"]] = self.other
+        self.assertEqual([],self.planned())
+        self.lite["bytes"] = 100
+        self.assertEqual(sorted([self.gguf["id"],self.lite["id"]]),self.planned())
 
 
 class Clock(unittest.TestCase):
