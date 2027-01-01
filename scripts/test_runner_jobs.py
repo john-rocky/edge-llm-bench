@@ -770,6 +770,17 @@ if os.environ["FAULT"] in ("replace", "edit"):
                 self.assertEqual(MAC in self.outputs()["red"], count, "cancelled build count")
                 self.assertEqual(MAC in self.labels(), not count)
 
+    def test_log_without_times(self):
+        """The smoke test of a shared runner is no measurement, so its speeds stay out of what the public can open."""
+        seen = 0
+        for path in (TOP/"android/bench/testdata/executorch").glob("*.txt"):
+            text = path.read_text(errors="replace")
+            seen += "PyTorchObserver" in text or "tokens/second" in text
+            with patch.dict(env, self.env):
+                kept = jobs.scrub(text)
+            self.assertNotRegex(kept, r"PyTorchObserver|token_per_sec|tokens/second|[(]seconds[)]", path.name)
+        self.assertGreater(seen, 2)
+
     def test_failure_logs(self):
         self.step("build", "compile", 1, LABEL=MAC)
         build = self.job("build-android")

@@ -359,6 +359,8 @@ def scrub(text):
             text = text.replace(word, "...")
     for _, pattern in rr.SECRET_RES:
         text = pattern.sub("...", text)
+    # A trial on a shared runner is no measurement: the runners' own times stay out of the public log.
+    text = re.sub(r"(?m)^.*(PyTorchObserver|tokens/second|\(seconds\)).*$", "...", text)
     return re.sub(r"(?m)^# (host|command).*", "", text)
 
 def logs():
