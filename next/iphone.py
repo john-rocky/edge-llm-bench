@@ -13,33 +13,48 @@ import tempfile
 import time
 import uuid
 
+import engines
 import fetch
 from places import Done, hold, locked, replace_note, system_text, text
 
 ROOT = Path(__file__).resolve().parents[1]
 PLATFORM = "ios-arm64"
 LOST = "Connect and unlock the iPhone. Check xcrun devicectl list devices."
+GONE = "The iPhone stopped answering. " + LOST      # not for an install or a launch: one app can fail on a healthy phone
 BUSY = "Another benchmark holds the iPhone. Wait until it ends."
+FOREIGN = "Another app may use this bundle ID."
+
+
+def over(why):
+    """Whether nothing else can be measured on this phone until somebody has looked at it."""
+    return GONE in why or FOREIGN in why
 
 
 class UnverifiedApp(RuntimeError):
     retry = False
 
     def __init__(self):
-        super().__init__("iphone.py:1: Another app may use this bundle ID. This Mac cannot verify who installed the app. "
+        super().__init__(f"iphone.py:1: {FOREIGN} This Mac cannot verify who installed the app. "
                          "Remove the app from the iPhone by hand and start again, or sign with another profile that uses a different bundle ID.")
 
 
-def call(*args, timeout=60, result=False):
+def call(*args, timeout=60, result=False, again=False):
+    copying = args[:3] == ("device", "copy", "from")
+    delays = (0, 1, 3) if copying or again or args[:2] == ("device", "info") else (0,)
     with tempfile.TemporaryDirectory() as tmp:
-        path = Path(tmp) / "answer.json"
-        command = ["xcrun", "devicectl", *args]
-        if result: command.extend(["--json-output", path])
-        try:
-            said = sp.check_output(command, timeout=timeout, stdin=sp.DEVNULL, stderr=sp.STDOUT)
-            return json.loads(path.read_bytes())["result"] if result else said.decode(errors="replace")
-        except (OSError, sp.SubprocessError, ValueError, KeyError, TypeError):
-            raise RuntimeError(f"devicectl {' '.join(args[:2])} failed. {LOST}") from None
+        for delay in delays:
+            if delay: time.sleep(delay)
+            # A failed call can leave a partial answer.
+            path = Path(tmp) / f"answer-{delay}.json"
+            command = ["xcrun", "devicectl", *args]
+            if copying: command[-1] = path
+            if result: command.extend(["--json-output", path])
+            try:
+                said = sp.check_output(command, timeout=timeout, stdin=sp.DEVNULL, stderr=sp.STDOUT)
+                if copying: path.replace(args[-1])
+                return json.loads(path.read_bytes())["result"] if result else said.decode(errors="replace")
+            except (OSError, sp.SubprocessError, ValueError, KeyError, TypeError): pass
+    raise RuntimeError(GONE if len(delays) > 1 else f"devicectl {' '.join(args[:2])} failed. {LOST}")
 
 
 def looks_like_iphone(name):
@@ -52,7 +67,7 @@ def find(name):
     apple = looks_like_iphone(name)
     if not apple and not shutil.which("xcrun"): return
     try:
-        devices = call("list", "devices", result=True)["devices"]
+        devices = call("list", "devices", result=True, again=apple)["devices"]
         matches = []
         for d in devices:
             hw, props = d.get("hardwareProperties", {}), d.get("deviceProperties", {})
@@ -84,6 +99,23 @@ def phone(name, planning):
     return place
 
 
+def held(path):
+    """A hold is ours only when it names a process above this one. A file that cannot be read belongs to somebody else."""
+    try: owner = json.loads(path.read_bytes())["pid"]
+    except FileNotFoundError: return False
+    except (OSError, ValueError, KeyError, TypeError, RecursionError): return True
+    if type(owner) not in (int, str) or not re.fullmatch("[0-9]{1,10}", str(owner)): return True
+    owner = int(owner)
+    try:
+        table = sp.check_output(["ps", "-ax", "-o", "pid=,ppid="], text=True, timeout=10)
+        parents = {int(a): int(b) for a, b in (line.split() for line in table.splitlines())}
+    except (OSError, ValueError, sp.SubprocessError):
+        raise RuntimeError("Cannot check who holds the iPhone.") from None
+    pid = os.getpid()
+    while pid > 1 and pid != owner: pid = parents.get(pid, 0)
+    return pid <= 1
+
+
 def unit(udid):
     return sha256(udid.encode()).hexdigest()[:10]
 
@@ -93,54 +125,94 @@ def state(heat):
     return dict(thermal=heat, warm=None if heat == "nominal" else f"iPhone heat is {heat}.", others=False)
 
 
-def results(rows, key, args, number, model, version, machine):
-    """Check every pass against this launch before handing any of them to engines.reads."""
-    if not isinstance(rows, list) or len(rows) != int(args.get("--replies", 1)):
-        raise ValueError("The app did not return every reply")
-    runtime = args["--runtime"]
-    arm = runtime + ("-cpu" if args["--backend"] == "cpu" else "")
+def question_pass(row, args):
+    m, runtime = row["metrics"], args["--runtime"]
+    conditions = row.get("conditions", {})
     default = "template-default" if runtime == "llama.cpp" else None
     thinking = {"true": True, "false": False, None: default}[args.get("--thinking")]
+    if (row["parameters"]["maxTokens"] != int(args["--tokens"]) or m["stopReason"] not in ("length", "stop")
+            or not isinstance(row["outputSample"], str)):
+        raise ValueError("The app returned a different or failed run")
+    if runtime == "llama.cpp" and conditions.get("chatTemplate") not in ("jinja", "builtin"):
+        raise ValueError("The app did not use a chat template")
+    said = conditions.get("thinking")
+    if type(said) is not type(thinking) or said != thinking:
+        raise ValueError("The app did not confirm the thinking setting")
+    row["total_ms"] = m["totalGenerationTimeSeconds"] * 1000
+    if runtime == "litert-lm":
+        # First text can arrive several tokens later.
+        first = m.get("firstTokenDecodedMS")
+        if first is not None:
+            if type(first) not in (int, float) or not 0 < first <= row["total_ms"] + 1: raise ValueError("Invalid first token time")
+            row["first_s"] = first / 1000
+    elif m["stopReason"] == "length":
+        # BenchmarkRunner divides by the full count. The first token ended prefill.
+        count = m["generatedTokenCount"]
+        m["decodeTokensPerSecond"] *= (count - 1) / count
+
+
+def native_pass(row, args, i, runs):
+    m, runtime = row["metrics"], args["--runtime"]
+    if type(row["run"]) is not int or row["run"] != i or type(row["runs"]) is not int or row["runs"] != runs:
+        raise ValueError("The app returned a different sequence of passes")
+    if m["promptTokenCount"] != int(args["--prompt-tokens"]) or m["generatedTokenCount"] != int(args["--tokens"]):
+        raise ValueError("The app did not process the requested token counts")
+    for key in ("memoryPeakMB", "memoryMedianMB"):
+        if key in m and (type(m[key]) not in (int, float) or not 0 < m[key] < math.inf):
+            raise ValueError(f"Invalid {key} from the app")
+    row["outside"] = dict(end_ms=m["totalGenerationTimeSeconds"] * 1000)
+    # As on the Mac, llama.cpp and MLX time prefill through the first pick. Only MLX counts it again
+    # in the rate. LiteRT leaves the last prompt token to decode and gives a mean step and a bound,
+    # so leave first_s absent for engines.at_first_token to mark the estimates.
+    if runtime == "litert-lm":
+        row.pop("first_s", None)
+    elif runtime == "mlx-swift":
+        if not engines.split_adds_up(row["promptSplit"], m["promptTokenCount"]):
+            raise ValueError("The app did not say how it read the prompt")
+        count = m["generatedTokenCount"]
+        m["decodeTokensPerSecond"] *= (count - 1) / count
+
+
+def results(rows, key, args, number, model, version, machine):
+    """Check every pass against this launch before handing any of them to engines.reads."""
+    if not isinstance(rows, list) or not rows or len(rows) != int(args.get("--replies", 1)):
+        raise ValueError("The app did not return every reply")
+    runtime = args["--runtime"]
+    native = "--prompt-tokens" in args
+    arm = runtime + ("-cpu" if args["--backend"] == "cpu" else "")
+    required = ["promptTokenCount", "generatedTokenCount", "promptTokensPerSecond", "decodeTokensPerSecond",
+                "totalGenerationTimeSeconds"]
+    if not native or runtime != "litert-lm": required.append("firstTokenLatencyMS")
+    if not native: required.append("memoryPeakDuringDecodeMB")
     context = None
     out = bytearray()
     for i, row in enumerate(rows, 1):
         m, device = row["metrics"], row["device"]
         if (row["task"] != key or row["runtime"] != arm or row["engineVersion"] != args["--release"]
                 or device["modelIdentifier"] != machine or device["appBuild"] != number or device["systemVersion"] != version
-                or row["model"]["id"] != model or row["parameters"]["maxTokens"] != int(args["--tokens"])
-                or m["coldRun"] is not (i == 1) or m["stopReason"] not in ("length", "stop")
-                or not isinstance(row["outputSample"], str)
+                or row["model"]["id"] != model or m["coldRun"] is not (i == 1)
                 or type(m["generatedTokenCount"]) is not int or type(m["promptTokenCount"]) is not int):
             raise ValueError("The app returned a different or failed run")
         conditions = row.get("conditions", {})
-        configured = m["contextTokensConfigured"]
+        configured = m.get("contextTokensConfigured")
         allocated = conditions.get("contextTokensAllocated") if runtime == "llama.cpp" else configured
-        if (type(configured) is not int or configured <= 0 or type(allocated) is not int or allocated < configured
+        if native and runtime == "mlx-swift":
+            if "--context" in args or configured is not None or conditions.get("contextTokensAllocated") is not None:
+                raise ValueError("MLX sets its own context")
+        elif (type(configured) is not int or configured <= 0 or type(allocated) is not int or allocated < configured
+                or native and "--context" not in args
                 or "--context" in args and configured != int(args["--context"])
                 or context and context != (configured, allocated)):
             raise ValueError("The app did not confirm the context")
         context = configured, allocated
-        if runtime == "llama.cpp" and conditions.get("chatTemplate") not in ("jinja", "builtin"):
-            raise ValueError("The app did not use a chat template")
-        said = conditions.get("thinking")
-        if type(said) is not type(thinking) or said != thinking:
-            raise ValueError("The app did not confirm the thinking setting")
         state(m["finalThermalState"])
         if m["initialThermalState"] != "nominal": raise RuntimeError("The iPhone is warm. Let it cool.")
-        for k in ("promptTokenCount", "generatedTokenCount", "promptTokensPerSecond", "decodeTokensPerSecond",
-                  "firstTokenLatencyMS", "totalGenerationTimeSeconds", "memoryPeakDuringDecodeMB"):
+        for k in required:
             if type(m[k]) not in (int, float) or not 0 < m[k] < math.inf: raise ValueError(f"Invalid {k} from the app")
-        row["total_ms"] = m["totalGenerationTimeSeconds"] * 1000
-        if runtime == "litert-lm":
-            # First text can arrive several tokens later.
-            first = m.get("firstTokenDecodedMS")
-            if first is not None:
-                if type(first) not in (int, float) or not 0 < first <= row["total_ms"] + 1: raise ValueError("Invalid first token time")
-                row["first_s"] = first / 1000
-        elif m["stopReason"] == "length":
-            # BenchmarkRunner divides by the full count. The first token ended prefill.
-            count = m["generatedTokenCount"]
-            m["decodeTokensPerSecond"] *= (count - 1) / count
+        if native:
+            native_pass(row, args, i, len(rows))
+        else:
+            question_pass(row, args)
         out.extend(f"<<< reply {i} >>>\n{json.dumps(row, allow_nan=False)}\n".encode())
     return bytes(out), state(rows[0]["metrics"]["initialThermalState"]), state(m["finalThermalState"])
 
@@ -153,6 +225,7 @@ class IPhone:
         self.stack = ExitStack()
         self.system, self.holds, self.identity = None, [], None
         self.after = None
+        self.removed = self.removed_bytes = 0
 
     def release(self):
         self.stack.close()
@@ -178,19 +251,19 @@ class IPhone:
             jobs = sp.check_output(["ps", "-ax", "-o", "command="], text=True, errors="replace", timeout=10)
         except (OSError, sp.SubprocessError):
             raise RuntimeError("Cannot check for another benchmark.") from None
-        if any(p.exists() for p in self.holds) or re.search(r"bench_matrix_iphone\.sh|iphone_(beside|app)\.py", jobs):
+        # iOS starts apps by itself, ours too after it ended, so an app on the phone says nothing. Its launch runs on the Mac.
+        # Words after -- are the app's own. Every Xcode's devicectl becomes the one below /Library, whose path has no space.
+        launches = re.findall(r"(?m)^(?:\S*/)?(?:xcrun )?(?:\S*/)?devicectl (?:-.*? )?device process launch (.*)", jobs)
+        phones = [re.findall(r"(?<!\S)(?:--device[ =]|-d )(\S+)", x.split(" -- ")[0]) for x in launches]
+        others = [x for x in phones if len(x) != 1 or not re.fullmatch("[0-9A-Fa-f]{8}-[0-9A-Fa-f]{16}", x[0])
+                  or x[0].lower() == self.device[1].lower()]
+        if any(map(held, self.holds)) or others or re.search(r"bench_matrix_iphone\.sh|iphone_(beside|app)\.py", jobs):
             raise RuntimeError(BUSY)
         return hw["productType"]
-
-    def idle(self):
-        apps = call("device", "info", "processes", *self.device)
-        if "BenchmarkApp" in apps: raise RuntimeError(BUSY)
-        if not re.search(r"(?m)^\s*\d+\s+/", apps): raise RuntimeError("Cannot check running iPhone apps.")
 
     def facts(self):
         machine = self.check()
         if self.identity: return self.identity
-        self.idle()
         devices = json.loads((ROOT / "ops/dashboard-v1/schedule.json").read_bytes())["devices"]
         for key, d in devices.items():
             if d.get("platform") != "iphone" or d.get("identifier") != machine: continue
@@ -200,7 +273,7 @@ class IPhone:
             except ValueError: raise RuntimeError(BUSY) from None
             self.holds.extend(Path(p).expanduser() for p in [d.get("hold"), *d.get("hold_also_check", [])] if p)
             self.holds.append(Path(os.getenv("BENCH_IOS_APPS", ROOT / ".build/ios-apps")) / (key + ".open"))
-        if any(p.exists() for p in self.holds): raise RuntimeError(BUSY)
+        if any(map(held, self.holds)): raise RuntimeError(BUSY)
         self.identity = dict(machine=machine, unit=unit(self.device[1]), system=self.system)
         return self.identity
 
@@ -211,9 +284,8 @@ class IPhone:
                 if not a["url"].rstrip("/").endswith("/BenchmarkAppDDP.app"): raise UnverifiedApp()
                 return str(a["bundleVersion"]), sha256(a["url"].encode()).hexdigest()
 
-    def stage(self, app, local, prompt, mark):
+    def stage(self, app, local, prompt, mark, make_room=False):
         self.check()
-        self.idle()
         info = plistlib.loads((app / "Info.plist").read_bytes())
         self.bundle, self.number = info["CFBundleIdentifier"], info["CFBundleVersion"]
         # iOS gives each installation its own URL. Build numbers can repeat across caches.
@@ -221,20 +293,29 @@ class IPhone:
         receipt = Path.home() / ".cache/edge-llm-bench/iphone" / key
         there = self.installed()
         saved = text(receipt).split()
+        began = receipt.with_suffix(".new")      # an install whose answer never came leaves this note
+        if there == tuple(saved[:2]): began.unlink(missing_ok=True)
+        note = text(began).split()
+        if there and len(note) == 2 and note[0] == there[0] and there != tuple(saved[:2]):
+            saved = [*there, note[1]]
+            replace_note(receipt, " ".join(saved))
+            began.unlink()
         if there and (len(saved) != 3 or tuple(saved[:2]) != there or not re.fullmatch("sha256:[a-f0-9]{64}", saved[2])):
             raise UnverifiedApp()
         if not there or there[0] != self.number or saved[2] != mark:
             receipt.parent.mkdir(parents=True, exist_ok=True)
+            replace_note(began, " ".join((self.number, mark)))
             call("device", "install", "app", *self.device, app, timeout=300)
             installed = self.installed()
             if not installed or installed == there or installed[0] != self.number:
                 raise RuntimeError("The iPhone has the wrong app after install.")
             replace_note(receipt, " ".join((*installed, mark)))
+            began.unlink()
             there = installed
         self.installation = there
         path = local["file"]
         if set(local) != {"file"}: raise ValueError("Use a model without separate companions on iPhone")
-        base, weights, side = fetch._members(path)
+        base, weights, side = fetch._members(path, "mlx" if path.is_dir() else None)
         files = weights + side
         self.files = {}
         names = {}
@@ -247,6 +328,7 @@ class IPhone:
         self.request = dict(files=names, prompt=prompt.read_bytes().decode(),
                             model=dict(id=model, hfRepoId=model, displayName=model, quantization="",
                                        primaryFile="" if path.is_dir() else path.name, hfFilePatterns=[]))
+        if make_room: self.request["makeRoom"] = {h:p.stat().st_size for h,p in self.files.items()}
         return dict(file=model, prompt_file=prompt.name)
 
     def state(self):
@@ -254,7 +336,6 @@ class IPhone:
             after, self.after = self.after, None
             return after
         self.check()
-        self.idle()
         self.before = {}
         return self.before
 
@@ -271,6 +352,10 @@ class IPhone:
             if not line.endswith(b"\n"):
                 reader.seek(pos)
                 time.sleep(.1)
+            elif line.startswith(f"NEXT_REMOVED {key} ".encode()):
+                _, _, count, size = line.split()
+                self.removed += int(count)
+                self.removed_bytes += int(size)
             elif line.startswith(f"NEXT_READY {key} ".encode()):
                 _, _, free, missing = line.split(maxsplit=3)
                 needed = {h:self.files[h] for h in json.loads(missing)}
@@ -285,18 +370,21 @@ class IPhone:
         words = [a for a in argv[1:] if a != "--no-warmup"]
         args = dict(zip(words[::2], words[1::2]))
         if args["--backend"] != self.processor: raise ValueError("The iPhone command names another processor")
-        if self.installed() != self.installation: raise UnverifiedApp()
+        there = self.installed()
+        if not there: raise RuntimeError("The app is gone from the iPhone. The next run installs it again.")
+        if there != self.installation: raise UnverifiedApp()
         model = self.request["model"]
         if "--thinking" in args: model["chatTemplateThinking"] = args["--thinking"] == "true"
         key = str(uuid.uuid4())
         target = "tmp/" + key
-        cmd = ["xcrun", "devicectl", "device", "process", "launch", "--console", *self.device,
+        cmd = ["xcrun", "devicectl", "device", "process", "launch", "--console", "--terminate-existing", *self.device,
                self.bundle, "--", *argv[1:], "--next", key]
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "request"
             path.write_text(json.dumps(self.request))
             self.copy("to", path, target + ".request")
             log = Path(tmp) / "console"
+            self.check()      # the copies took a while, and this launch ends an app of ours that runs
             started = time.monotonic()
             with log.open("wb") as stream, log.open("rb") as reader, sp.Popen(
                     cmd, stdin=sp.DEVNULL, stdout=stream, stderr=sp.STDOUT) as proc:

@@ -7,8 +7,11 @@ import json
 import os
 from pathlib import Path
 import plistlib
+import shutil
+import subprocess
 import sys
 import tempfile
+import time
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -19,6 +22,7 @@ from plan import plan
 
 sys.path.insert(0, str(iphone.ROOT))
 from next import choose, read, watch
+from next.tests.clock_inputs import setUpModule
 
 PHONE = r'''#!%s
 import hashlib, json, os, plistlib, re, shutil, sys, time
@@ -88,6 +92,11 @@ else:
     cmd = " ".join(args[:2]) if args[0] == "list" else " ".join(args[1:3])
     phone["calls"].append(cmd)
     if cmd != "list devices": assert arg("--device") == "UDID-1"
+    if cmd == phone.get("fail") and phone["calls"].count("process launch") >= phone.get("after",0) and phone["failures"]:
+        phone["failures"] -= 1
+        save()
+        if cmd == "copy from": Path(arg("--destination")).write_bytes(b"partial")
+        no("Phone busy")
     if broken == "cable": no("The device is not connected.")
     version = "24B2" if broken=="update" and phone["calls"].count("process launch") >= 1 and phone.get("checked") else "24B1"
     d = dict(identifier="Core-1",hardwareProperties=dict(productType="iPhone18,1",udid="UDID-1"),
@@ -99,8 +108,6 @@ else:
         answer(**d)
     elif cmd == "info lockState":
         print("passcodeRequired: " + ("true" if broken=="locked" else "false"))
-    elif cmd == "info processes":
-        print("  321 /Application/BenchmarkApp.app/BenchmarkApp" if broken=="busy" else "  123 /sbin/launchd")
     elif cmd == "info apps":
         assert arg("--bundle-id") == "com.test.next"
         path = "someone.app" if broken=="foreign" else "BenchmarkAppDDP.app"
@@ -123,44 +130,81 @@ else:
             if not dst.endswith((".request",".go",".cancel")): phone["sent"].append(Path(src).name)
             shutil.copyfile(src,root/dst)
         else:
+            assert not Path(dst).exists()
             shutil.copyfile(root/src,dst)
         save()
     elif cmd == "process launch":
-        assert args[args.index("--")-1] == "com.test.next" and "--console" in args and "--terminate-existing" not in args
+        assert args[args.index("--")-1] == "com.test.next" and "--console" in args and "--terminate-existing" in args
         key = arg("--next")
         req = json.loads((root/"tmp"/(key+".request")).read_bytes())
-        assert req["model"]["id"] == arg("--model") and req["prompt"].startswith("Explain")
+        assert req["model"]["id"] == arg("--model")
+        native = "--prompt-tokens" in args
+        if native:
+            assert req["prompt"] == "" and "--prompt" not in args and "--thinking" not in args
+            assert ("--context" in args) == (arg("--runtime") != "mlx-swift")
+        else:
+            assert req["prompt"].startswith("Explain")
         save()
         sys.stdout.buffer.write(b"llama metadata \xc4\x8a\xc4\r\n")
+        store = root/"Library/next"
         hashes = set(req["files"].values())
         for h in hashes:
             part = root/"tmp"/("next-"+h)
-            if part.exists() and hashlib.sha256(part.read_bytes()).hexdigest()==h: part.rename(root/h)
-        missing = [h for h in hashes if not (root/h).exists()]
-        print("NEXT_READY",key,1 if broken=="full" else 10**10,json.dumps(missing),flush=True)
+            if part.exists() and hashlib.sha256(part.read_bytes()).hexdigest()==h: part.rename(store/h)
+        missing = [h for h in hashes if not (store/h).exists()]
+        free = phone.get("free",1 if broken=="full" else 10**10)
+        gone = []
+        if "makeRoom" in req:
+            need = (2<<30) + sum(req["makeRoom"][h] for h in missing)
+            def used(p):
+                note = Path(str(p)+".used")
+                return (note if note.exists() else p).lstat().st_mtime
+            for p in sorted((p for p in store.iterdir() if not p.suffix),key=used):
+                if free>=need: break
+                if p.name in hashes or p.is_symlink() or not p.is_file() or p.stat().st_nlink!=1: continue
+                if hashlib.sha256(p.read_bytes()).hexdigest()!=p.name: continue
+                gone.append(p.stat().st_size)
+                free += gone[-1]
+                p.unlink()
+                if Path(str(p)+".used").exists(): Path(str(p)+".used").unlink()
+        if gone: print("NEXT_REMOVED",key,len(gone),sum(gone))
+        print("NEXT_READY",key,free,json.dumps(missing),flush=True)
         while not (root/"tmp"/(key+".go")).exists(): time.sleep(.01)
         for h in missing:
             p = root/"tmp"/("next-"+h)
             assert hashlib.sha256(p.read_bytes()).hexdigest()==h
-            p.rename(root/h)
+            p.rename(store/h)
+        for h in hashes: (store/(h+".used")).touch()
+        if phone["calls"].count("process launch")==phone.get("stall"):
+            (root/"waiting").touch()
+            while True: time.sleep(1)
         if broken=="hot":
             print("NEXT_ERROR The phone is warm. Let it cool.")
             sys.exit(0)
         arm = arg("--runtime")
+        runs = int(arg("--replies")) if "--replies" in args else 1
         def row(i):
             context = int(arg("--context")) if "--context" in args else 2048
-            conditions = dict(chatTemplate="jinja",thinking="template-default",contextTokensAllocated=(context+255)//256*256) if arm=="llama.cpp" else {}
+            conditions = dict(contextTokensAllocated=(context+255)//256*256) if arm=="llama.cpp" else {}
+            base = dict(task=key if broken!="stale" else "old", runtime=arm+("-cpu" if arg("--backend")=="cpu" else ""),
+                        conditions=conditions,engineVersion=phone["engine"][arm]["version"],model=req["model"],
+                        device=dict(modelIdentifier="iPhone18,1",appBuild=phone["number"],systemVersion="27.0"))
+            if native:
+                metrics = dict(coldRun=i==0,initialThermalState="nominal",finalThermalState="fair",
+                               promptTokenCount=int(arg("--prompt-tokens")),generatedTokenCount=int(arg("--tokens")),
+                               promptTokensPerSecond=1024,decodeTokensPerSecond=32,totalGenerationTimeSeconds=9.125)
+                if arm != "litert-lm": metrics["firstTokenLatencyMS"] = 1000
+                if arm != "mlx-swift": metrics.update(contextTokensConfigured=context,memoryPeakMB=456,memoryMedianMB=432)
+                return dict(base,run=i+1,runs=runs,metrics=metrics,**({"promptSplit":"512+511+1" if arg("--prompt-tokens")=="1024" else arg("--prompt-tokens")} if arm=="mlx-swift" else {}))
+            if arm=="llama.cpp": conditions.update(chatTemplate="jinja",thinking="template-default")
             if "--thinking" in args: conditions["thinking"] = arg("--thinking")=="true"
-            return dict(task=key if broken!="stale" else "old", runtime=arm+("-cpu" if arg("--backend")=="cpu" else ""),
-                        conditions=conditions,
-                        engineVersion=phone["engine"][arm]["version"],model=req["model"],parameters=dict(maxTokens=int(arg("--tokens"))),
-                        device=dict(modelIdentifier="iPhone18,1",appBuild=phone["number"],systemVersion="27.0"),
+            return dict(base,parameters=dict(maxTokens=int(arg("--tokens"))),
                         outputSample="On-device AI runs locally.\n<<< reply 3 >>> Café",
                         metrics=dict(coldRun=i==0,stopReason="length",initialThermalState="nominal",finalThermalState="fair",
                                      promptTokenCount=20,generatedTokenCount=10,promptTokensPerSecond=100,decodeTokensPerSecond=25,
                                      firstTokenLatencyMS=219,firstTokenDecodedMS=215,memoryPeakDuringDecodeMB=456,memoryMedianMB=432,
                                      contextTokensConfigured=context,totalGenerationTimeSeconds=.61))
-        rows = [row(i) for i in range(int(arg("--replies")) if "--replies" in args else 1)]
+        rows = [row(i) for i in range(runs)]
         if broken=="no clock":
             for r in rows:
                 del r["metrics"]["firstTokenDecodedMS"]
@@ -168,7 +212,8 @@ else:
         if broken=="memory":
             for i,r in enumerate(rows): r["metrics"]["memoryMedianMB"] = 310+30*i
         if broken=="processor": rows[-1]["runtime"] += "-cpu"
-        for field in ("conditions","metrics"):
+        rows[-1].update(phone.get("row",{}))
+        for field in ("conditions","metrics","device"):
             rows[-1][field].update(phone.get(field,{}))
         (root/"tmp"/(key+".json")).write_text(json.dumps(rows[:-1] if broken=="short" else rows))
         sys.exit(0)
@@ -183,11 +228,16 @@ class Phone(unittest.TestCase):
         self.addCleanup(stack.close)
         self.home = root = Path(stack.enter_context(tempfile.TemporaryDirectory())).resolve()
         (root / "tmp").mkdir()
+        self.store = root / "Library/next"
+        self.store.mkdir(parents=True)
         self.file = root / "phone.json"
         self.phone(calls=[], built=[], sent=[])
         for name in ("adb", "git", "bash", "security", "codesign", "xcodebuild", "xcodegen", "xcrun"):
             (root / name).write_text(PHONE)
             (root / name).chmod(0o755)
+        # What runs beside the tests on this computer is no launch of theirs.
+        (root / "ps").write_text('#!/bin/sh\n[ "$*" = "-ax -o command=" ] || exec /bin/ps "$@"\n')
+        (root / "ps").chmod(0o755)
         rights = plistlib.loads((iphone.ROOT / "ios/BenchmarkApp/BenchmarkApp.entitlements").read_bytes())
         rights.update({"application-identifier":"T.com.test.next","com.apple.developer.team-identifier":"T","get-task-allow":True})
         (root / "profile").write_bytes(plistlib.dumps(dict(Entitlements=rights, ExpirationDate=datetime.datetime(2099,1,1))))
@@ -235,38 +285,320 @@ class Phone(unittest.TestCase):
             dict(name=f"llama-{tag}-xcframework.zip",size=len(data.getvalue()),browser_download_url="https://example.org/a",
                  digest="sha256:"+hashlib.sha256(data.getvalue()).hexdigest())]) for tag in getattr(self,"tags",("b123","b124"))]
 
+    def weekly_call(self, file, *args, timeout=None, said=None, **kw):
+        root = self.home/"results"
+        if file.name == "make.py":
+            self.launches, _ = read.read(root,self.book)
+            self.view, _, _ = choose.choose(self.launches,self.book,dict(inside=True))
+            self.pairs = watch.watch(self.view,self.book)["pairs"]
+            return
+        if "--plan" in args and hasattr(self,"runner"):
+            return self.runner(self.home/"run.py",*args,timeout=timeout,said=said)
+        opts = ["--launches","1","--replies","4","--rest","0"] if "--plan-only" in args else []
+        with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()) as err:
+            status = run.main([*map(str,args),*opts])
+        if said is not None: said[:] = err.getvalue().splitlines()
+        if status: raise ValueError(err.getvalue().splitlines()[-1])
+        return out.getvalue(), status
+
     def test_week(self):
         root = self.home/"results"
         (root/"orders").mkdir(parents=True)
-        def call(file, *args, **kw):
-            if file.name == "make.py":
-                launches, _ = read.read(root,self.book)
-                view, _, _ = choose.choose(launches,self.book,dict(inside=True))
-                self.pairs = watch.watch(view,self.book)["pairs"]
-                return
-            opts = ["--launches","1","--replies","4","--rest","0"] if "--plan-only" in args else []
-            with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()) as err:
-                status = run.main([*map(str,args),*opts])
-            if status: raise ValueError(err.getvalue())
-            return out.getvalue(), status
         self.tags = []
         for tag in ("b123","b124"):
             self.tags.append(tag)
             a = SimpleNamespace(on="Core-1",results=root,page=self.home/"page",dry_run=False,end=None,
                                 model=["qwen3-0.6b"],processor=["gpu"],runtime=["llama.cpp"],task=["short-chat"],fact=[])
             ans = dict(moved=False,errors=[],orders=dict(open=0,done=0,given_up=0),waiting=[],given_up=[],measured=[])
-            with contextlib.ExitStack() as stack, patch.object(week,"call",call), releases.one_run(), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            with contextlib.ExitStack() as stack, patch.object(week,"call",self.weekly_call), releases.one_run(), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
                 week.tick(a,ans,[],[],[],stack)
             self.assertEqual(1,ans["orders"]["done"],ans)
             self.assertEqual([],ans["errors"])
         self.assertEqual(3,self.now()["calls"].count("process launch"))
         self.assertTrue(self.pairs)
 
-    def measure(self, *args, name="Ana’s phone", runtime="llama.cpp", code=0):
+    def weekly(self, *tasks, day=0, code=0, night=None):
+        root = self.home/"results"
+        start = datetime.datetime.now().astimezone().replace(hour=8,minute=0,second=0,microsecond=0) + datetime.timedelta(days=day)
+        select = ["--runtime","llama.cpp","--processor","gpu","--task",*tasks] if tasks else []
+        with patch.object(week,"now",return_value=start), patch.object(week,"call",self.weekly_call), \
+                releases.one_run(), contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
+            status = week.main(["--results",str(root),"--page",str(self.home/"page"),"--on","Core-1","--until","18:00",*select],night)
+        lines = out.getvalue().splitlines()
+        self.report = "\n".join(lines[:-1])
+        self.answer = json.loads(lines[-1])
+        self.assertEqual(code,status,out.getvalue())
+        return [root/sid for sid in self.answer["measured"]]
+
+    def use_runner(self):
+        self.runner = week.call
+        (self.home/"lists/files.jsonl").write_text(json.dumps(self.book["files"]["gguf"])+"\n")
+        (self.home/"run.py").write_text(f"""import runpy, sys
+sys.path.insert(0,{str(week.HERE)!r})
+import iphone, releases
+iphone.ROOT = iphone.Path.home()
+releases.request = lambda *args: sys.exit("Unexpected download")
+runpy.run_path({str(week.HERE/'run.py')!r},run_name="__main__")
+""")
+
+    def test_time_limit(self):
+        self.tags = ["b123"]
+        self.phone(stall=3)
+        self.use_runner()
+        # Let the clock reach 18:00 as soon as the third launch stalls.
+        waiting = self.home/"waiting"
+        class Deadline(subprocess.Popen):
+            def wait(proc,timeout=None):
+                if "--plan" in proc.args and timeout and timeout>week.GRACE:
+                    self.assertEqual(10*3600,timeout)
+                    end = time.monotonic()+60
+                    while proc.poll() is None and not waiting.exists() and time.monotonic()<end: time.sleep(.02)
+                    if proc.poll() is None: raise subprocess.TimeoutExpired(proc.args,timeout)
+                return super().wait(timeout)
+        with patch.object(week.sp,"Popen",Deadline):
+            first, = self.weekly("short-chat","native-benchmark-1024x256","native-benchmark-20x128",code=1)
+        self.assertTrue(waiting.exists(),self.report)
+        self.phone(stall=None)
+        report = self.report
+        doc = week.read(first/"plan.json")
+        self.assertEqual("ios-arm64",doc["platform"])
+        self.assertEqual("stopped",plan.state(first)["closed"])
+        self.assertIn("time-limit",[json.loads(s)["what"] for s in (first/"events.jsonl").read_text().splitlines()])
+        wanted = [x["id"] for _,x,_ in plan._order(doc["rows"])]
+        saved = {p:p.read_bytes() for p in first.glob("[0-9]*.json")}
+        self.assertEqual(2,len(saved))
+        self.assertEqual({p.stem for p in saved},{Path(r["id"].split("#")[0]).name for r in self.launches})
+        self.assertTrue(self.view["numbers"])
+        self.tags.append("b124")
+        rest, new = self.weekly("short-chat",day=1)
+        self.assertEqual(saved,{p:p.read_bytes() for p in saved})
+        self.assertEqual(doc["week"],week.read(rest/"plan.json")["week"])
+        self.assertNotEqual(doc["week"],week.read(new/"plan.json")["week"])
+        self.assertRegex(report,r"time limit.*1 row left")
+        self.assertEqual(wanted,[week.read(p)["launch"] for f in (first,rest) for p in sorted(f.glob("[0-9]*.json"))])
+
+    def waits(self):
+        delays = []
+        def sleep(seconds):
+            if seconds >= 1: delays.append(seconds)
+            else: time.sleep(seconds)
+        clock = patch.object(iphone,"time",SimpleNamespace(sleep=sleep,monotonic=lambda:time.monotonic()+3600*len(delays)))
+        clock.start()
+        self.addCleanup(clock.stop)
+        return delays
+
+    def test_phone_answers_after_a_wait(self):
+        waits = self.waits()
+        for cmd in ("info details","copy from"):
+            with self.subTest(call=cmd):
+                self.phone(calls=[],fail=cmd,after=1,failures=1)
+                self.measure("--release","b123")
+                calls = self.now()["calls"]
+                self.assertEqual(2,calls[calls.index("process launch"):].count(cmd))
+                self.assertEqual(1,calls.count("process launch"))
+                self.assertEqual(1,len(self.records()))
+        self.assertEqual(2,len(waits))
+
+    def test_three_failed_copies(self):
+        waits = self.waits()
+        self.tags = ["b123"]
+        self.book["machines"]["iPhone18,1"].update(launches=1,rest=0,replies=4)
+        rule = dict(model="qwen3-0.6b",processor="gpu",task=["short-chat","native-benchmark-1024x256","native-benchmark-20x128"],runtime="llama.cpp",bits=["4"])
+        self.book["nights"] = dict(test=dict(id="test",machine="kind:iPhone",days=7,trial=True,when=rule))
+        self.phone(fail="copy from",after=2,failures=3)
+        first, cut = self.weekly(code=1)
+        self.assertEqual(4,self.now()["calls"].count("copy from"))
+        self.assertEqual(2,len(waits))
+        self.assertTrue(0 < waits[0] < waits[1] and sum(waits)<30)
+        self.assertEqual(["done","stopped"],[plan.state(f)["closed"] for f in (first,cut)])
+        self.assertEqual(1,len(list(first.glob("[0-9]*.json"))))
+        self.assertFalse(list(cut.glob("[0-9]*.json")))
+        self.assertEqual(2,self.now()["calls"].count("process launch"))      # nothing more on a phone that is gone
+        self.assertIn("iPhone stopped answering with 1 row left",self.report)
+        self.assertIn("1 row waits for the iPhone",self.report)
+        rest = self.weekly(day=1)      # two orders of the same moment, in any order
+        self.assertEqual(2,len(rest))
+        self.assertIn(week.read(cut/"plan.json")["week"],[week.read(f/"plan.json")["week"] for f in rest])
+        self.assertEqual(4,self.now()["calls"].count("process launch"))
+
+    def test_an_app_of_somebody_else(self):
+        self.tags = ["b123"]
+        self.book["machines"]["iPhone18,1"].update(launches=1,rest=0,replies=4)
+        rule = dict(model="qwen3-0.6b",processor="gpu",task=["short-chat","native-benchmark-1024x256"],runtime="llama.cpp",bits=["4"])
+        self.book["nights"] = dict(test=dict(id="test",machine="kind:iPhone",days=7,trial=True,when=rule))
+        self.phone(number="20260909.51",engine={"Other app":{}})
+        sittings = self.weekly(code=1)
+        self.assertEqual(1,len(sittings))      # the other row is not tried against the same app
+        self.assertEqual(1,self.report.count("by hand"),self.report)
+        self.assertIn("1 row waits for the iPhone",self.report)
+        self.assertFalse({"install app","process launch"} & set(self.now()["calls"]))
+
+    def test_an_app_that_was_removed(self):
+        """It is nobody else's app, so the rows behind it are still measured."""
+        place = iphone.IPhone("UDID-1")
+        place.bundle, place.processor, place.installation = "com.test.next", "gpu", ("1","a")
+        place.request = dict(model={})
+        for there, said, over in ((None,"gone from the iPhone",False),(("1","b"),"Another app",True)):
+            with patch.object(place,"installed",return_value=there), patch.object(place,"check"), self.assertRaisesRegex(RuntimeError,said) as caught:
+                place.start(["BenchmarkAppDDP.app","--backend","gpu"],None,self.home,60)
+            self.assertIs(over,iphone.over(str(caught.exception)))
+
+    def test_a_wish_ends_with_the_phone(self):
+        """The page asks for a pair once more, and the phone goes while its releases are looked up."""
+        number = lambda tag: dict(release=tag,file=dict(mark="m",name="a.gguf"))
+        page = self.home/"page"; page.mkdir()
+        (page/"watch.json").write_text(json.dumps(dict(again=[dict(row="r",runtime="llama.cpp",new=2,olds=dict(x=1),releases=["b123","b124"])])))
+        (page/"view.json").write_text(json.dumps(dict(numbers={"1":number("b123"),"2":number("b124")},rows=[
+            dict(id="r",machine="iPhone18,1",model="qwen3-0.6b",task="short-chat",processor="gpu")])))
+        self.book["files"]["gguf"]["mark"] = "m"
+        last = dict(wanted=dict(machine="iPhone18,1",rows=[]))
+        for on, why in (("Core-1",iphone.GONE),("Core-1","no such release"),(None,iphone.GONE)):
+            idle, a = [], SimpleNamespace(on=on,page=page,fact=[],model=None,task=None,processor=None)
+            ask = lambda: week.wished("llama.cpp",self.book["runtimes"]["llama.cpp"],last,[],0,a,[],self.book,idle,[],[])
+            with patch.object(week,"belongs",return_value=True), patch.object(releases,"named",side_effect=ValueError(why)):
+                if on and why==iphone.GONE: self.assertRaisesRegex(ValueError,"stopped answering",ask)
+                else:
+                    self.assertIsNone(ask())
+                    self.assertIn(why,idle[-1])
+
+    def test_one_app_that_fails(self):
+        self.tags = ["b123"]
+        self.book["machines"]["iPhone18,1"].update(launches=1,rest=0,replies=4)
+        rule = dict(model="qwen3-0.6b",processor="gpu",task=["short-chat","native-benchmark-1024x256"],runtime="llama.cpp",bits=["4"])
+        self.book["nights"] = dict(test=dict(id="test",machine="kind:iPhone",days=7,trial=True,when=rule))
+        for cmd in ("install app","process launch"):
+            with self.subTest(call=cmd):
+                self.phone(calls=[],fail=cmd,failures=1)
+                self.weekly(code=1)
+                self.assertNotIn("stopped answering",self.report)
+                self.assertTrue(self.now()["calls"].count("process launch"))
+                self.assertTrue(list((self.home/"results").rglob("0001.json")))      # the other row was measured
+                shutil.rmtree(self.home/"results")
+                shutil.rmtree(self.home/".cache/edge-llm-bench")
+                file = json.loads(self.file.read_text()); file.pop("number",None); self.file.write_text(json.dumps(file))
+
+    def test_install_without_an_answer(self):
+        self.waits()
+        call = iphone.call
+        def cut(*args, **kw):
+            said = call(*args,**kw)
+            if args[1]=="install": self.phone(fail="info apps",after=0,failures=3)
+            return said
+        with patch.object(iphone,"call",cut): self.measure("--release","b123",code=2)
+        self.measure("--release","b123")      # the app on the phone is ours
+        self.assertEqual(1,self.now()["calls"].count("install app"))
+        self.assertFalse(list((self.home/".cache").rglob("*.new")))
+        with patch.object(iphone,"call",cut): self.measure("--release","b124",code=2)
+        self.measure("--release","b123")      # another app is asked for first
+        self.assertEqual(3,self.now()["calls"].count("install app"))
+
+    def test_no_second_write(self):
+        waits = self.waits()
+        for cmd in ("install app","copy to","process launch"):
+            with self.subTest(call=cmd):
+                self.phone(calls=[],fail=cmd,failures=3)
+                self.measure("--release","b123",code=2)
+                self.assertEqual(1,self.now()["calls"].count(cmd))
+        self.assertFalse(waits)
+
+    def stored(self, data, used):
+        path = self.store/hashlib.sha256(data).hexdigest()
+        path.write_bytes(data)
+        os.utime(path,(1,1))
+        note = Path(str(path)+".used")
+        note.touch()
+        os.utime(note,(used,used))
+        return path
+
+    def shards(self, free):
+        self.tags = ["b123"]
+        self.phone(free=free)
+        first = self.home/"model-00001-of-00002.gguf"
+        first.write_bytes(b"keep")
+        (self.home/"model-00002-of-00002.gguf").write_bytes(b"new part")
+        self.book["files"]["gguf"]["from"] = str(first)
+        self.use_runner()
+        return self.stored(b"keep",1)
+
+    def models(self):
+        return {p for p in self.store.iterdir() if p.suffix!=".used"}
+
+    def scheduled(self):
+        return dict(new=[],ready=[],finished=set(),end=week.now()+datetime.timedelta(days=1),make_room_on_iphone=True)
+
+    def test_no_permission(self):
+        current = self.shards(2<<30)
+        old = self.stored(b"old model",2)
+        self.assertIn("bytes free",self.measure("--release","b123",code=2))
+        self.weekly("short-chat",code=1)
+        self.assertIn("bytes free",self.report)
+        self.assertEqual({current,old},self.models())
+        self.assertFalse(self.now()["sent"])
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            run.main(["--make-room-on-iphone","--on","Core-1","--plan",str(next(self.home.rglob("plan.json")))])
+
+    def test_a_folder_with_two_kinds(self):
+        folder, app, prompt = self.home/"mixed", self.home/"test.app", self.home/"prompt"
+        folder.mkdir()
+        app.mkdir()
+        prompt.write_text("Hi")
+        for name in ("model.safetensors", "model.onnx", "model.onnx.data"): (folder/name).write_bytes(name.encode())
+        (folder/"config.json").write_text("{}")
+        (folder/"genai_config.json").write_text('{"model":{"decoder":{"filename":"model.onnx"}}}')
+        (app/"Info.plist").write_bytes(plistlib.dumps(dict(CFBundleIdentifier="test", CFBundleVersion="1")))
+        phone, mark = SimpleNamespace(check=lambda:None, device=("id","phone"), installed=lambda:("1","url")), "sha256:"+"1"*64
+        with patch.object(iphone, "text", side_effect=["1 url "+mark, ""]):
+            iphone.IPhone.stage(phone, app, {"file":folder}, prompt, mark)
+        self.assertEqual({"config.json","model.safetensors"}, set(phone.request["files"]))
+
+    def test_enough_room(self):
+        self.shards((2<<30)+8)
+        old = self.stored(b"old model",2)
+        self.weekly("short-chat",night=self.scheduled())
+        self.assertTrue(old.exists())
+        self.assertNotIn("removed",self.report)
+
+    def test_oldest_first(self):
+        current = self.shards(2<<30)
+        newer = self.stored(b"last model",5)
+        self.stored(b"first",3)
+        self.stored(b"two",4)
+        target = self.home/"outside"
+        target.write_bytes(b"outside")
+        link = self.store/hashlib.sha256(b"outside").hexdigest()
+        link.symlink_to(target)
+        os.utime(link,(2,2),follow_symlinks=False)
+        partial = self.stored(b"wrong digest",2)
+        partial.write_bytes(b"part")
+        os.utime(partial,(2,2))
+        self.weekly("short-chat",night=self.scheduled())
+        self.assertIn("removed 2 files (8 bytes)",self.report)
+        self.assertEqual({newer,current,link,partial,self.store/hashlib.sha256(b"new part").hexdigest()},self.models())
+        self.assertTrue(link.is_symlink())
+        self.assertEqual(b"outside",target.read_bytes())
+        self.assertEqual(1,current.stat().st_mtime)
+        self.assertGreater(Path(str(current)+".used").stat().st_mtime,5)
+        self.assertEqual({p.name for p in self.models() if p not in (link,)},{p.stem for p in self.store.glob("*.used")})
+        self.assertEqual(["model-00002-of-00002.gguf"],self.now()["sent"])
+
+    def test_still_full(self):
+        current = self.shards((2<<30)-1)
+        self.stored(b"old part",2)
+        linked = self.stored(b"linked",3)
+        os.link(linked,self.home/"other")
+        folder = self.store/("a"*64)
+        folder.mkdir()
+        self.weekly("short-chat",night=self.scheduled(),code=1)
+        self.assertIn("bytes free",self.report)
+        self.assertIn("removed 1 file (8 bytes)",self.report)
+        self.assertEqual({current,linked,folder},self.models())
+        self.assertFalse(self.now()["sent"])
+
+    def measure(self, *args, name="Ana’s phone", runtime="llama.cpp", task="short-chat", code=0):
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             status = run.main(["--into",str(self.home/"results"),"--on",name,"--runtime",runtime,*([] if "--processor" in args else ["--processor","gpu"]),
-                               "--task","short-chat","--rest","0","--launches","1",*args])
+                               "--task",task,"--rest","0","--launches","1",*args])
         self.assertEqual(status,code,err.getvalue()+out.getvalue())
         return err.getvalue()+out.getvalue()
 
@@ -278,6 +610,64 @@ class Phone(unittest.TestCase):
         launches, _ = read.read(self.home/"results",self.book)
         view, _, _ = choose.choose(launches,self.book,dict(inside=True))
         return {n["conditions"]["reply"]:n["values"] for n in view["numbers"].values()}
+
+    def test_native(self):
+        task = "native-benchmark-1024x256"
+        for runtime, tag, cpu in (("litert-lm","v0.21.0","cpu"), ("llama.cpp","b123","gpu"), ("mlx-swift","0.33.1","gpu")):
+            with self.subTest(runtime=runtime):
+                self.measure("--release",tag,"--processor",cpu,"--replies","3",runtime=runtime,task=task)
+                record, = self.records()
+                self.assertEqual((task,tag,cpu,None),(record["task"],record["release"],record["processor"],record["reply"]))
+                self.assertEqual(["first","later","later"],[p["role"] for p in record["passes"]])
+                self.assertEqual(None if runtime=="mlx-swift" else 2048,record["context"])
+                for p in record["passes"]:
+                    self.assertTrue(p["counts"])
+                    self.assertEqual((1024,256,dict(end_ms=9125)),(p["prompt_tokens"],p["reply_tokens"],p["outside"]))
+                    values = p["values"]
+                    if runtime=="litert-lm":
+                        for k in ("ttft_ms","prefill_tps","decode_tps"): self.assertEqual("estimate",values[k]["how"])
+                        self.assertEqual(1031.25,values["ttft_ms"]["v"])
+                        self.assertAlmostEqual(1024/1.03125,values["prefill_tps"]["v"])
+                    else:
+                        self.assertEqual(dict(v=1000,how="timed"),values["ttft_ms"])
+                        self.assertEqual(dict(v=1024,how="timed"),values["prefill_tps"])
+                    self.assertAlmostEqual(32*255/256 if runtime=="mlx-swift" else 32,values["decode_tps"]["v"])
+                    self.assertEqual("512+511+1" if runtime=="mlx-swift" else None,p.get("prompt_split"))
+                    if runtime=="mlx-swift":
+                        self.assertNotIn("memory_mb",values)
+                        self.assertNotIn("memory_steady_mb",values)
+                    else:
+                        self.assertEqual((456,432),(values["memory_mb"]["v"],values["memory_steady_mb"]["v"]))
+        self.assertEqual(3,self.now()["calls"].count("process launch"))
+
+    def test_native_refusals(self):
+        clean = dict(broken="",metrics={},conditions={},row={},device={})
+        for change in (dict(metrics=dict(promptTokenCount=1023)),dict(metrics=dict(generatedTokenCount=255)),
+                       dict(broken="short"),dict(broken="processor"),dict(row=dict(run=1)),dict(row=dict(engineVersion="b124")),
+                       dict(metrics=dict(contextTokensConfigured=2048)),dict(conditions=dict(contextTokensAllocated=4096)),
+                       dict(device=dict(appBuild="1")),dict(device=dict(modelIdentifier="iPhone19,2"))):
+            with self.subTest(change=change):
+                self.phone(**dict(clean,**change))
+                self.measure("--release","b123","--fact","context=2100",task="native-benchmark-1024x256",code=1)
+                self.assertFalse(self.records())
+
+    def test_prompt_split(self):
+        for split in (None,"512+511","512 511 1","",1024,"1025+-1","1_024","0+1024"):
+            self.phone(row=dict(promptSplit=split))
+            self.measure("--release","0.33.1",runtime="mlx-swift",task="native-benchmark-1024x256",code=1)
+            self.assertFalse(self.records(),split)
+
+    def test_native_saved(self):
+        for runtime, tag in (("litert-lm","v0.21.0"), ("llama.cpp","b123"), ("mlx-swift","0.33.1")):
+            with self.subTest(runtime=runtime):
+                self.measure("--release",tag,runtime=runtime,task="native-benchmark-1024x256")
+                record, = self.records()
+                self.assertTrue(self.numbers())
+                path, = (self.home/"results").rglob("0001.json")
+                for change in (dict(reply_tokens=255),dict(prompt_tokens=1023),dict(outside=None),dict(prompt_split="12+123")):
+                    path.write_text(json.dumps(dict(record,passes=[dict(p,**change) for p in record["passes"]])))
+                    self.assertFalse(self.numbers(),change)
+                shutil.rmtree(self.home/"results")
 
     def test_swift_numbers(self):
         self.measure("--release","0.33.1",runtime="mlx-swift")
@@ -322,6 +712,44 @@ class Phone(unittest.TestCase):
         self.measure("--replies","5")
         self.assertEqual([310,340,370,400,430],[p["values"]["memory_steady_mb"]["v"] for p in self.records()[0]["passes"]])
         self.assertEqual({"first":310,"later":370},{k:v["memory_steady_mb"]["v"] for k,v in self.numbers().items()})
+
+    def test_hold(self):
+        file = self.home/"hold"
+        self.assertFalse(iphone.held(file))
+        for pid in (os.getpid(), str(os.getppid())):       # taken for this run
+            file.write_text(json.dumps(dict(pid=pid)))
+            self.assertFalse(iphone.held(file))
+        child = subprocess.Popen([sys.executable,"-c","import sys;sys.stdin.read()"],stdin=subprocess.PIPE)
+        self.addCleanup(child.communicate)
+        for text in ("", "{}", "[]", "pid 1", '{"pid":%d.5}' % os.getpid(), '{"pid":1e309}', '{"pid":true}', '{"pid":"%s"}' % ("1"*5000), "["*100000, '{"pid":null}', '{"pid":1}', '{"pid":0}', json.dumps(dict(pid=child.pid))):
+            file.write_text(text)
+            self.assertTrue(iphone.held(file),text)
+        place = iphone.IPhone("UDID-1")
+        place.holds.append(file)
+        with self.assertRaisesRegex(RuntimeError,"Another benchmark"): place.check()
+        file.write_text(json.dumps(dict(pid=os.getpid())))
+        self.assertEqual("iPhone18,1",place.check())
+
+    def test_launch_elsewhere(self):
+        mine, other = "00001111-0000000000000001", "00001111-0000000000000002"
+        place = iphone.IPhone(mine)
+        detail = dict(deviceProperties=dict(osVersionNumber="27.0",osBuildUpdate="24B1"),connectionProperties=dict(transportType="wired"),
+                      hardwareProperties=dict(udid=mine,productType="iPhone18,1"))
+        launch = "/usr/bin/devicectl device process launch --console --device %s com.example.app"
+        for jobs, busy in (("", False), (launch % other, False), (launch % mine, True), (launch % "Core-1", True),
+                           ("xcrun " + launch % mine.lower(), True), ("grep " + launch % mine, False),
+                           ("bash scripts/bench_matrix_iphone.sh", True), (launch % other + "\n" + launch % mine, True),
+                           (launch % mine + " -- --device " + other, True), (launch % other + " -- --device " + mine, False),
+                           ("/Library/Developer/PrivateFrameworks/CoreDevice.framework/Versions/A/Resources/bin/devicectl device process launch -d " + mine + " a.b", True),
+                           ("/usr/bin/grep " + launch % mine, False),
+                           ((launch % mine).replace(" device"," --timeout 60 device",1), True),
+                           ("/bin/zsh -c /Applications/Xcode.app/Contents/Developer" + launch % mine, False),
+                           (launch % other + " --log-output /tmp/run-d log", False)):
+            with patch.object(place,"info",return_value=detail), patch.object(iphone,"call",return_value="passcodeRequired: false"), \
+                 patch.object(iphone.sp,"check_output",return_value=jobs+"\n"):
+                if busy:
+                    with self.assertRaisesRegex(RuntimeError,"Another benchmark"): place.check()
+                else: self.assertEqual("iPhone18,1",place.check())
 
     def test_same_app_name(self):
         self.phone(number="20260909.51",engine={"Other app":{}})
@@ -422,7 +850,7 @@ class Phone(unittest.TestCase):
         self.assertFalse(list(self.home.rglob(".ready")))
 
     def test_preflight(self):
-        for fault, message in (("locked","Unlock"),("two","Several"),("wifi","Connect"),("cable","Connect"),("busy","Another benchmark")):
+        for fault, message in (("locked","Unlock"),("two","Several"),("wifi","Connect"),("cable","Connect")):
             self.phone(broken=fault)
             self.assertIn(message,self.measure(code=2))
         self.phone(broken="")
