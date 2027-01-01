@@ -1,0 +1,143 @@
+{
+ "litert-lm": [
+  {
+   "id": "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32",
+   "displayName": "Qwen3.5 0.8B (w8)",
+   "quantization": "body INT8 per channel; embedding INT8 per channel",
+   "hfRepoId": "litert-community/Qwen3.5-0.8B",
+   "hfFilePatterns": [
+    "Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm"
+   ],
+   "primaryFile": "Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm",
+   "onDiskSizeMB": 791,
+   "parameterCountB": 0.87,
+   "chatTemplateThinking": false
+  },
+  {
+   "id": "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv2048",
+   "displayName": "LFM3-1.7B (w8)",
+   "quantization": "body INT8 per channel; embedding INT8 per channel",
+   "hfRepoId": "litert-community/LFM3-1.7B-LiteRT",
+   "hfFilePatterns": [
+    "LFM3-1.7B_int8_ekv2048.litertlm"
+   ],
+   "primaryFile": "LFM3-1.7B_int8_ekv2048.litertlm",
+   "onDiskSizeMB": 1802,
+   "parameterCountB": 1.73
+  }
+ ],
+ "llama.cpp": [
+  {
+   "id": "ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0",
+   "displayName": "Qwen3-0.6B (w4)",
+   "quantization": "body Q4_0; embedding Q4_0; head Q4_0",
+   "hfRepoId": "ggml-org/Qwen3-0.6B-GGUF",
+   "hfFilePatterns": [
+    "Qwen3-0.6B-Q4_0.gguf"
+   ],
+   "primaryFile": "Qwen3-0.6B-Q4_0.gguf",
+   "onDiskSizeMB": 429,
+   "parameterCountB": 0.75
+  },
+  {
+   "id": "ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0",
+   "displayName": "Qwen3.5 0.8B (w8)",
+   "quantization": "body Q8_0; embedding Q8_0",
+   "hfRepoId": "ggml-org/Qwen3.5-0.8B-GGUF",
+   "hfFilePatterns": [
+    "Qwen3.5-0.8B-Q8_0.gguf"
+   ],
+   "primaryFile": "Qwen3.5-0.8B-Q8_0.gguf",
+   "onDiskSizeMB": 834,
+   "parameterCountB": 0.87,
+   "chatTemplateThinking": false
+  },
+  {
+   "id": "LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0",
+   "displayName": "LFM3-1.7B (w8)",
+   "quantization": "body Q8_0; embedding Q8_0",
+   "hfRepoId": "LiquidAI/LFM3-1.7B-GGUF",
+   "hfFilePatterns": [
+    "LFM3-1.7B-Q8_0.gguf"
+   ],
+   "primaryFile": "LFM3-1.7B-Q8_0.gguf",
+   "onDiskSizeMB": 1846,
+   "parameterCountB": 1.73
+  },
+  {
+   "id": "ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_0",
+   "displayName": "Gemma 4 E2B (gemma-4-E2B-it-Q4_0)",
+   "quantization": "body Q4_0, BF16; embedding Q8_0; ple Q4_0",
+   "hfRepoId": "ggml-org/gemma-4-E2B-it-GGUF",
+   "hfFilePatterns": [
+    "gemma-4-E2B-it-Q4_0.gguf"
+   ],
+   "primaryFile": "gemma-4-E2B-it-Q4_0.gguf",
+   "onDiskSizeMB": 2841,
+   "parameterCountB": 5.12,
+   "chatTemplateThinking": false
+  },
+  {
+   "id": "mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf",
+   "displayName": "Qwen3-1.7B (w4)",
+   "quantization": "body Q4_0; embedding Q4_0; head Q4_0",
+   "hfRepoId": "mlboydaisuke/edge-llm-bench-files",
+   "hfFilePatterns": [
+    "Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf"
+   ],
+   "primaryFile": "Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf",
+   "onDiskSizeMB": 1149,
+   "parameterCountB": 2.03
+  }
+ ],
+ "mlx-swift": [
+  {
+   "id": "Qwen/Qwen3-0.6B-MLX-4bit",
+   "displayName": "Qwen3-0.6B (w4)",
+   "quantization": "body 4-bit group 128; embedding 4-bit group 128",
+   "hfRepoId": "Qwen/Qwen3-0.6B-MLX-4bit",
+   "hfFilePatterns": [
+    "*"
+   ],
+   "primaryFile": "",
+   "onDiskSizeMB": 317,
+   "parameterCountB": 0.75
+  },
+  {
+   "id": "mlx-community/Qwen3.5-0.8B-8bit",
+   "displayName": "Qwen3.5 0.8B (w8)",
+   "quantization": "body 8-bit group 64; embedding 8-bit group 64",
+   "hfRepoId": "mlx-community/Qwen3.5-0.8B-8bit",
+   "hfFilePatterns": [
+    "*"
+   ],
+   "primaryFile": "",
+   "onDiskSizeMB": 1001,
+   "parameterCountB": 0.87
+  },
+  {
+   "id": "LiquidAI/LFM3-1.7B-MLX-8bit",
+   "displayName": "LFM3-1.7B (w8)",
+   "quantization": "body 8-bit group 64; embedding 8-bit group 64",
+   "hfRepoId": "LiquidAI/LFM3-1.7B-MLX-8bit",
+   "hfFilePatterns": [
+    "*"
+   ],
+   "primaryFile": "",
+   "onDiskSizeMB": 1837,
+   "parameterCountB": 1.73
+  },
+  {
+   "id": "Qwen/Qwen3-1.7B-MLX-4bit",
+   "displayName": "Qwen3-1.7B (w4)",
+   "quantization": "body 4-bit group 128; embedding 4-bit group 128",
+   "hfRepoId": "Qwen/Qwen3-1.7B-MLX-4bit",
+   "hfFilePatterns": [
+    "*"
+   ],
+   "primaryFile": "",
+   "onDiskSizeMB": 914,
+   "parameterCountB": 2.03
+  }
+ ]
+}
