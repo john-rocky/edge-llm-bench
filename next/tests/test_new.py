@@ -259,6 +259,14 @@ class NewRecords(unittest.TestCase):
         short = record()['passes']
         self.assertEqual([words({'passes.prompt_tokens': {'below': 100}}, passes=[dict(p, prompt_tokens=n, counts=c) for p in short]) for n, c in ((99, True), (100, True), (99, False))], [['w'], [], []])
 
+    def test_a_library_for_the_cpu_that_somebody_chose(self):
+        """The line of the public list: a setting in the record is one that somebody gave."""
+        lists = {'asides': [line for line in support.read_lists.read(support.LISTS)['asides'].values() if line['id'] == 'trial setting']}
+        for runtime, settings, words in (('litert-lm', dict(ynnpack='off'), ['trial setting']), ('litert-lm', dict(ynnpack='on', threads=4), ['trial setting']),
+                                         ('litert-lm', dict(ynnpack='auto'), []), ('litert-lm', dict(threads=4), []), ('other', dict(ynnpack='off'), [])):
+            with self.subTest(runtime=runtime, settings=settings):
+                self.assertEqual(one(record(runtime=runtime, settings=settings), lists)['asides'], words)
+
     def test_what_a_word_holds_against_an_order(self):
         line = dict(id='w', label='the word', when={'exit': 0}, order=[{'as': 'behind', 'percent': 10}, {'measures': ['ttft_ms']}])
         every = ['decode_tps', 'prefill_tps', 'ttft_ms']

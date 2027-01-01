@@ -43,7 +43,7 @@ def day_first(lists):
         keep = set()
         for numbers in cells.values():
             eligible = [n for n in numbers if n["checked"] is not False] or numbers
-            keep.update(n["id"] for n in selection.representatives(eligible, table.behind, v))
+            keep.update(n["id"] for n in selection.representatives(eligible, table.held, v))
         return select([n for n in ns if n["id"] in keep], apart, listed)
     return grouped
 

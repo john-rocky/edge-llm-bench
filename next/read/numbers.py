@@ -77,7 +77,8 @@ def cores_of_others(page, plat, arm, a):
     cores, where = a['beside_cores'], page.place(plat, arm)
     if cores is None or cores < page.cores_beside(plat, where, a.get('beside_read')): return []
     few = (plat, where) == ('mac', 'GPU') and cores < page.BESIDE_MANY
-    return [f'other programs used up to {cores:.1f} processor cores beside it' if few else OTHER_PROGRAMS]
+    many = f'{cores:.1f}' if cores < page.BESIDE_MANY - .05 else f'{min(cores, page.BESIDE_MANY - .01):.2f}'      # never the 2.0 from which the other word stands
+    return [f'other programs used up to {many} processor cores beside it' if few else OTHER_PROGRAMS]
 
 
 def words(page, clock, rows, public, first=False):

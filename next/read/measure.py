@@ -431,8 +431,8 @@ class Public:
             asked = row[SETTINGS].get('cpuKernels')
             if asked and asked!=library: row['details']['asked.cpuKernels']=asked
             row[SETTINGS]['cpuKernels']=library
-        switch = re.search(r'(?:^|; )ynnpack=(on|off)(?:;|$)', r.get('run_settings') or '')
-        if switch: row[SETTINGS]['ynnpack']=switch[1]      # somebody set it. Where nobody did there is no setting.
+        switch = re.search(r'(?:^|;)\s*ynnpack\s*=\s*(on|off)\s*(?:;|$)', r.get('run_settings') or '', re.I)
+        if switch: row[SETTINGS]['ynnpack']=switch[1].lower()      # somebody set it. Where nobody did there is no setting.
         if r['prompt_version']: row['prompt']=r['prompt_version']
         fields = ('decode_tps_wall','ttft_engine_ms','ttft_clock','start_to_first_word_ms',
                   'cpu_cap_drop_pct','cpu_cap_start_drop_pct','cpu_capped','run_flags')

@@ -1,0 +1,102 @@
+"""The two programs beside each other: small tables drawn by lot, and the cases that such tables brought up."""
+from copy import deepcopy
+from pathlib import Path
+import random
+import sys
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from next.check import stand_in, table
+from next.tests.test_choose import LISTS, choose, read_lists, run, sample
+
+WORDS = ["heat", "trial", "odd", "calm"]
+OPTIONS = dict(fastest_by="reply", orders=False)
+
+
+class BothPrograms(unittest.TestCase):
+    def setUp(self):
+        self.lists = read_lists.read(LISTS)
+        self.lists["tasks"]["verse"].update(tokens=128, prompt_tokens=20)
+        self.lists["machines"]["tulip"]["complete"] = {"*": dict(launches=1, passes=2)}
+        self.say()
+
+    def say(self, **views):
+        self.lists["asides"] = {w: dict(id=w, label=w, views=views.get(w, ["*"])) for w in WORDS}
+
+    def two_programs(self):
+        self.lists["runtimes"]["reed"]["counted_apart"] = ["read", "other"]
+
+    def shown(self, xs, view="fastest"):
+        """The set that each measure shows, once the check has found nothing."""
+        xs = [dict(x, set=x["id"], session=x["id"]) for x in xs]
+        self.lists["sets"] = {x["set"]: dict(id=x["set"]) for x in sorted(xs, key=lambda x: x["start"], reverse=True)}
+        made, *rest = choose(deepcopy(xs), self.lists, OPTIONS, dict(at="2026-03-01", source="records"))
+        inputs = stand_in.produce(deepcopy(xs), self.lists, OPTIONS)[2]
+        found = [f["text"] for f in table.faults(xs, self.lists, made, rest[0], inputs, OPTIONS, today=False)]
+        self.assertEqual(found, [])
+        self.made = made
+        cells = made["rows"][0]["cells"]
+        sets = {i: n["session"] for i, n in made["numbers"].items()}
+        return {m: sets[str(i)] for m, i in cells["reed"]["show"].get(view, {}).items()} if "reed" in cells else {}
+
+    def test_tables_drawn_by_lot(self):
+        for seed in range(150):
+            lot = random.Random(seed)
+            self.say(**{w: lot.choice([["*"], [], ["newest"], ["fastest"]]) for w in WORDS})
+            self.lists["runtimes"]["reed"].pop("counted_apart", None)
+            if lot.random() < .7:
+                self.two_programs()
+            xs = []
+            for i in range(lot.randint(2, 6)):
+                speed = lot.choice([40.01, 40.04, 60, 80, 99.91, 99.9499999])
+                passes = [sample(None if lot.random() < .1 else speed, lot.choice([1500, 2000, 3000]), 128,
+                                 **(dict(ttft_ms=lot.choice([50, 90]), prefill_tps=lot.choice([500, 800])) if lot.random() < .6 else {})) for _ in range(lot.randint(1, 2))]
+                xs.append(run(f"x{i}", release=lot.choice([1, 2, 2]), day=lot.choice(["2026-02-01", "2026-02-02", "2026-02-03"]), hour=3 * i + lot.randint(0, 2),
+                              mark=lot.choice(["leaf", "stem", "twig", "bark"]), asides=[w for w in WORDS if lot.random() < .3], passes=passes,
+                              settings=lot.choice([{}, dict(threads=2), dict(threads=2, switch="off")]), program=lot.choice(["read", "other"])))
+            with self.subTest(seed=seed):
+                self.shown(xs)
+
+    def test_a_set_that_the_other_program_puts_behind_leaves_its_place_to_the_next(self):
+        self.two_programs()
+        fast, next_one = (dict(ttft_ms=t, prefill_tps=p) for t, p in ((50, 900), (60, 800)))
+        xs = [run("a", program="read", asides=["heat", "odd"], passes=[sample(90, 1500, 128, **fast)] * 2, settings=dict(threads=2)),
+              run("b", hour=2, program="read", asides=["calm"], passes=[sample(80, 1600, 128, **next_one)] * 2, settings=dict(threads=4)),
+              run("c", hour=3, program="other", mark="stem", asides=["heat"], passes=[sample(40, 1700, 128, ttft_ms=90, prefill_tps=500)] * 2)]
+        self.assertEqual(set(self.shown(xs).values()), {"b"})
+
+    def test_every_set_of_one_program_stands_beside_those_of_the_other(self):
+        self.two_programs()
+        xs = [run("a", program="read", asides=["heat"], settings=dict(threads=1), passes=[sample(30, 4400, 128)] * 2),
+              run("b", hour=2, program="read", asides=["trial"], settings=dict(threads=2), passes=[sample(60, 2200, 128)] * 2),
+              run("c", hour=3, program="other", mark="stem", asides=["heat", "odd"], passes=[sample(90, 1500, 128)] * 2)]
+        for view in ("newest", "fastest"):          # a puts c behind, though b is the one that its program gives
+            self.assertEqual(set(self.shown(xs, view).values()), {"b"})
+
+    def test_a_short_set_does_not_take_the_place_of_a_complete_one(self):
+        xs = [run("a", asides=["heat"], passes=[sample(40, 3000, 128)]), run("b", hour=2, asides=["heat", "trial"], passes=[sample(41, 3000, 128)] * 2),
+              run("c", release=2, hour=3, passes=[sample(42, 3000, 128)] * 2)]
+        self.assertEqual(self.past(xs), {"b", "c"})
+
+    def test_an_earlier_release_is_told_by_a_set_that_fits_the_newest_one(self):
+        xs = [run("a", asides=["heat"], settings=dict(threads=1), passes=[sample(40, 3000, 128)] * 2), run("b", hour=2, asides=["heat", "trial"], passes=[sample(41, 3000, 128)] * 2),
+              run("c", release=2, hour=3, settings=dict(threads=2), passes=[sample(42, 3000, 128)] * 2)]
+        self.assertEqual(self.past(xs), {"b", "c"})
+
+    def test_what_the_newest_view_shows_of_one_program_stays_in_the_fastest(self):
+        self.two_programs()
+        self.say(calm=["fastest"])
+        xs = [run("a", program="read", asides=["calm"], passes=[sample(60, 2400, 128, ttft_ms=20, prefill_tps=900)] * 2),
+              run("b", hour=2, program="other", mark="stem", passes=[sample(80, 1700, 128, ttft_ms=70, prefill_tps=200)] * 2)]
+        for view in ("newest", "fastest"):
+            shown = self.shown(xs, view)
+            self.assertEqual([shown[m] for m in ("decode_tps", "prefill_tps", "ttft_ms")], ["b", "a", "a"])
+
+    def past(self, xs):
+        self.shown(xs)
+        cell = self.made["rows"][0]["cells"]["reed"]
+        return {self.made["numbers"][str(i)]["session"] for i in cell["history"]}
+
+
+if __name__ == "__main__":
+    unittest.main()

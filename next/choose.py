@@ -243,7 +243,7 @@ class Table:
         days = {}
         for choice in whole.values():
             choice.pool("newest")
-            for n in choice.history:
+            for n in choice.history():
                 n["history_rep"] = True
         listed = self.ranks["runtime"]
         several = self.catalog["machine"][row["machine"]].get("several")

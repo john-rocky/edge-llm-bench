@@ -789,6 +789,8 @@ Not yet, these rows are measured the older way:
   phone still said "nominal". GPUs, NPUs, Windows, Linux and the Mac get no such rest, unless their passes show a falling clock.
 - The 1,024 / 256 task normally has no rest inside a launch, because llama-bench cannot rest between its repetitions.
   Each launch starts after the phone's rest, and every runtime counts the pass right after one full pass.
+  On the Galaxy S26's CPU that pass was slower than the one before it, for both engines: by the median its reply had 0.89
+  times the speed for LiteRT-LM (86 launches) and 0.91 times for llama.cpp (54 launches).
   On Android `BENCH_WARM_REST` sets a rest before the second iteration (normally zero). Some iPhone lists also asked
   for a rest (below).
   A row with a rest never stands in one order with a row without it.

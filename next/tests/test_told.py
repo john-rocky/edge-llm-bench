@@ -189,7 +189,7 @@ class Cores(unittest.TestCase):
     """What other programs used beside a launch, in cores: the share of the whole computer times the processors it has.
     On the GPU of a Mac fewer than two cost a reply at most 4.1 %, so there the word has its number and stands in Details."""
     WORD = "other programs ran beside it"
-    COUNTED = re.compile(r"other programs used up to [0-9]+\.[0-9] processor cores beside it")
+    COUNTED = re.compile(r"other programs used up to 1\.[0-9]{1,2} processor cores beside it")
 
     def ask(self, before, after=0, threads=16, launches=1, **more):
         state = dict(before=dict(busy=before), after=dict(busy=after), machine_threads=threads)
@@ -201,7 +201,7 @@ class Cores(unittest.TestCase):
 
     def test_from_which_share_on(self):
         counted = "other programs used up to 1.0 processor cores beside it"
-        for processor, share, said in (("gpu", 1 / 16, counted), ("gpu", .99 / 16, None), ("gpu", 1.9 / 16, counted.replace("1.0", "1.9")), ("gpu", 2 / 16, self.WORD), ("npu", 1 / 16, self.WORD), ("cpu", .5 / 16, self.WORD), ("cpu", .49 / 16, None)):
+        for processor, share, said in (("gpu", 1 / 16, counted), ("gpu", .99 / 16, None), ("gpu", 1.9 / 16, counted.replace("1.0", "1.9")), ("gpu", 1.99 / 16, counted.replace("1.0", "1.99")), ("gpu", 1.94 / 16, counted.replace("1.0", "1.9")), ("gpu", 1.95 / 16, counted.replace("1.0", "1.95")), ("gpu", 1.999 / 16, counted.replace("1.0", "1.99")), ("gpu", 2 / 16, self.WORD), ("npu", 1 / 16, self.WORD), ("cpu", .5 / 16, self.WORD), ("cpu", .49 / 16, None)):
             with self.subTest(processor=processor, share=share):
                 word, entries, _ = self.ask(share, processor=processor)
                 self.assertEqual((word, bool(entries)), (said, said is not None))

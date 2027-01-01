@@ -83,6 +83,12 @@ class Examples(unittest.TestCase):
         """By default LiteRT-LM takes the one that fits the model file."""
         for switch in ("on", "off"):
             self.pair("trial setting", row(runtime="litert-lm-cpu", run_settings=f"threads=4; ynnpack={switch}"), run_settings="threads=4")
+        for text in ("ynnpack=off", "ynnpack=on;threads=4", "threads=4;  YNNPACK = Off ;", "sampler=engine-default; ynnpack=on"):
+            with self.subTest(text=text):
+                self.pair("trial setting", row(runtime="litert-lm-cpu-ynnpack", run_settings=text), run_settings="ynnpack=default")
+                self.assertFalse(annotate(row(runtime="llama.cpp", run_settings=text)))
+        for text in ("ynnpack=default", "ynnpack=auto", "ynnpack=offline", "not ynnpack=on", ""):
+            self.assertFalse(annotate(row(runtime="litert-lm-cpu", run_settings=text)))
 
     def test_build(self):
         r = row(platform="windows", runtime="litert-lm-cpu")

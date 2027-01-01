@@ -24,7 +24,8 @@ def compatible(a, b):
 
 def representatives(b, ns, mode):
     # Compatibility is not transitive. Only retained numbers can suppress a later one.
-    demoted = {n:behind(b,n,mode) for n in ns}
+    warnings = {n:holding(b,n,mode) for n in ns}
+    demoted = {n:bool(w) for n,w in warnings.items()}
     groups = defaultdict(list)
     # When neither half suffices, a complete whole still precedes a short set.
     ranked = sorted(ns, key=lambda n: (not n.runs.complete, bool(n.short), demoted[n], n.tie))
@@ -37,10 +38,16 @@ def representatives(b, ns, mode):
         winner = n
         if n.runs.complete and len(peers) > 1:
             alike = [x for x in peers if x.runs.complete and demoted[x] == demoted[n]
-                     and x.runs.way == n.runs.way and compatible(n,x)]
+                     and x.runs.way == n.runs.way and compatible(n,x) and not warnings[n] < warnings[x]]
             winner = preferred(alike)
-        groups[n.variant] = [x for x in peers if not compatible(winner,x)]
+        # A set with fewer warnings is no repeat of one that has all of them and more, unless it is the shorter one.
+        groups[n.variant] = [x for x in peers if x is not winner and (not compatible(winner,x) or
+                             warnings[x] < warnings[winner] and not shorter(x,winner))]
         yield winner
+
+
+def shorter(a, b):
+    return (not a.runs.complete, bool(a.short)) > (not b.runs.complete, bool(b.short))
 
 
 def holding(b, n, mode):
@@ -72,10 +79,10 @@ class Pool:
         self.book, self.ns, self.mode = b, ns, mode
         self.cache = {} if cache is None else cache
         self.cache[mode] = self
-        # Unlisted programs share one release count and cannot trigger a split.
-        self.split = len({n.series for n in ns if n.series[0] == 0}) >= 2
         # Failed files drop out before selection and the common reply length.
         usable = [n for n in ns if n.ok is not False] or ns
+        # Unlisted programs share one release count and cannot trigger a split, and neither can one that has only failed files.
+        self.split = len({n.series for n in usable if n.series[0] == 0}) >= 2
         self.reps = list(representatives(b, usable, mode))
         lengths = [n.reply for n in self.reps if n.reply is not None]
         task = b.lines("tasks").get(ns[0].row[3], {}) if ns else {}
@@ -97,7 +104,8 @@ class Pool:
         # could have stood here before grading the sets independently.
         newer = [x for x in self.ns if not x.short and x.tie[:3] < n.tie[:3] and x.variant == n.variant
                  and compatible(n,x) and x.runs.way == n.runs.way
-                 and behind(self.book,x,self.mode) == behind(self.book,n,self.mode)]
+                 and behind(self.book,x,self.mode) == behind(self.book,n,self.mode)
+                 and not holding(self.book,n,self.mode) < holding(self.book,x,self.mode)]
         if newer:
             x = min(newer,key=lambda x:x.tie)
             reason = ("it has fewer launches or passes"
@@ -146,47 +154,57 @@ class Pool:
             return None
         ns = [n for n in ns if REPLY in n.values]
         best = min(ns, key=lambda n: (weak_reply(n), -n.values[REPLY]["v"], n.tie), default=None)
-        same = [n for n in ns if weak_reply(n) == weak_reply(best) and value_text(self.book,n,REPLY) == value_text(self.book,best,REPLY)]
+        def printed(n):        # from the value that the page gets
+            return value_text(self.book, n, REPLY, n.data["values"][REPLY]["v"])
+        same = [n for n in ns if weak_reply(n) == weak_reply(best) and printed(n) == printed(best)]
         if len(same) > 1:
             notes = {n:head_notes(self.book,n,"fastest") for n in same}
             clean = [n for n in same if not any(notes[x] < notes[n] for x in same)]
             best = min(clean, key=lambda n: (-n.values[REPLY]["v"], n.tie))
         return best
 
-    def program_picks(self, candidates, fastest):
-        # Share the class and reply length. Splitting the original launches
-        # into separate pools would let each program promote its own class.
+    def by_program(self, candidates):
         programs = defaultdict(list)
         for n in candidates:
             programs[n.series].append(n)
-        for group in programs.values():
-            if fastest:
-                yield self.writer(group) or min(group, key=self.fastest_key)
-            else:
-                yield min(self.newest_ones(group), key=self.newest_key)
+        return list(programs.values())
 
-    def newest_ones(self, group):
-        """Of the last release, those with checked answers if there are any, without the ones that a warning more puts behind another."""
-        latest = max(n.release for n in group)
-        group = [n for n in group if n.release == latest]
-        best = min(self.priority(n)[0] for n in group)
-        return not_outdone(self.book, [n for n in group if self.priority(n)[0] == best], self.mode)
+    def fastest_programs(self, m, newest):
+        """What the listed programs can give for a measure of the fastest view: of all their candidates, a warning more already counted, the best of each."""
+        pool = [n for n in self.eligible([newest[m]] if m in newest else [], m) if n.series[0] == 0]
+        if m == REPLY and self.book.options.get("fastest_by") == "reply":
+            # Every candidate of every program. The one that stood best in its own program may not be the best here.
+            return [n for n in [self.writer(pool)] if n]
+        return [self.writer(group) or min(group, key=self.fastest_key) for group in self.by_program(pool)]
+
+    def newest_ones(self, m=None):
+        """Of the last release of every program those with checked answers, if it has any, that give the measure. Then none that a warning more puts behind another, of whatever program."""
+        last = defaultdict(list)
+        for group in self.by_program(self.tier):
+            latest = max(n.release for n in group)
+            group = [n for n in group if n.release == latest]
+            best = min(self.priority(n)[0] for n in group)
+            last[best] += [n for n in group if self.priority(n)[0] == best and (m is None or m in n.values)]
+        return [n for answers in sorted(last) for n in not_outdone(self.book, last[answers], self.mode)]
 
     @cached_property
     def latest(self):
         # History needs the owner. Fastest and the rival pool need the
         # individual measures, even if newest is listed after them.
-        programs = list(self.program_picks(self.tier, False))
-        own = min(programs, key=self.newest_key, default=None)
+        last = self.newest_ones()
+        answers = min((self.priority(n)[0] for n in last), default=None)
+        own = min((n for n in last if self.priority(n)[0] == answers), key=self.time_key, default=None)
+        def programs(m):
+            return [min(group, key=self.time_key) for group in self.by_program(n for n in self.newest_ones(m) if n.series[0] == 0)]
         return Selection(own, self.combine(own, programs))
 
     def newest(self):
         return self.latest.own
 
-    def eligible(self, newest):
+    def eligible(self, newest, m=None):
         # Every number shown by newest gets in, even with a warning.
         guest = list(dict.fromkeys(n for n in newest if n and n.ok is not False))
-        candidates = [n for n in self.tier if n.ok is True and n not in guest] + guest
+        candidates = [n for n in self.tier if n.ok is True and n not in guest and (m is None or m in n.values)] + guest
         ahead = not_outdone(self.book, candidates, self.mode)
         return ahead + [n for n in guest if n not in ahead]
 
@@ -216,19 +234,17 @@ class Pool:
             group.sort(key=lambda n:(self.score(n,m), n.tie))
         return groups
 
-    def combine(self, own, programs, newest=None):
-        """Only reply speed, prompt speed and first token may change programs."""
-        named = [n for n in programs if n.series[0] == 0]
+    def combine(self, own, programs, guests=None):
+        """Only reply speed, prompt speed and first token may change programs. programs(m): what the listed ones can give for a measure."""
         picks = {}
         for m in self.book.measures:
-            if self.split and named and m in PROGRAM_MEASURES:
-                choices = [n for n in named if m in n.values and
-                           (newest is None or n.ok or newest.get(m) is n)]
-                if choices:
-                    rank = min((self.priority(n), m in n.wrong) for n in choices)
-                    choices = [n for n in choices if (self.priority(n), m in n.wrong) == rank]
-                    writer = self.writer(choices) if newest is not None and m == REPLY else None
-                    picks[m] = writer or min(choices, key=lambda n: (self.score(n,m), n.tie))
+            choices = [n for n in programs(m) if m in n.values] if self.split and m in PROGRAM_MEASURES else []
+            if choices:
+                answers = min(self.priority(n)[0] for n in choices)
+                choices = [n for n in choices if self.priority(n)[0] == answers]
+                ahead = not_outdone(self.book, choices, self.mode)
+                choices = [n for n in choices if n in ahead or guests and n is guests.get(m)]
+                picks[m] = min(choices, key=lambda n: (m in n.wrong, self.score(n,m), n.tie))
             elif own and m in own.values:
                 picks[m] = own
         return picks
@@ -251,30 +267,34 @@ class Pool:
             return self.latest.picks
 
         newest = self.for_view("newest").latest
-        candidates = self.eligible(newest.picks.values())
         if not self.split and self.by_measure:
-            return self.fastest_by_measure(candidates, newest.picks)
+            return self.fastest_by_measure(self.eligible(newest.picks.values()), newest.picks)
+        programs = lambda m: self.fastest_programs(m, newest.picks)
         if self.reply_pick:
-            return self.combine(self.reply_pick, self.program_picks(candidates, True), newest.picks)
+            return self.combine(self.reply_pick, programs, newest.picks)
         # A result admitted solely to supply a speed cannot supply total time or memory without an answer check.
-        owners = (n for n in candidates if n.ok or n is newest.own)
+        owners = (n for n in self.eligible([newest.own]) if n.ok or n is newest.own)
         if newest.own and newest.own.ok is not False and not self.by_measure:
             # Use the published medians reconstructed from the launches.
             ceiling = newest.own.data["values"].get("total_ms")
             if ceiling:
                 owners = (n for n in owners if n.data["values"].get("total_ms", ceiling)["v"] <= ceiling["v"])
         own = min(owners, key=self.fastest_key, default=None)
-        return self.combine(own, self.program_picks(candidates, True), newest.picks)
+        return self.combine(own, programs, newest.picks)
 
     def history(self):
         newest = self.newest()
         if not newest:
             return []
-        # For each numbered release, keep the first entry in self.reps compatible with the newest pick.
+        # For each numbered release, among the entries compatible with the newest pick: the least short, then without a needless warning, then the first.
         by_release = {}
         for n in self.reps:
             if n.release[0] and compatible(newest, n):
-                by_release.setdefault(n.x.get("release"), n)
+                by_release.setdefault(n.x.get("release"), []).append(n)
+        for release, entries in by_release.items():
+            full = [n for n in entries if not any(shorter(n,x) for x in entries)]
+            clean = not_outdone(self.book, full, self.mode)
+            by_release[release] = next(n for n in full if n in clean)
         return [n.id for n in ordered(by_release.values())[:6]]
 
 

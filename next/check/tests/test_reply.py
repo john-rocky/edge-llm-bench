@@ -75,6 +75,17 @@ class Reply(Witness):
         self.assertEqual(cell(self.view)["show"]["fastest"], {m: number(self.view, i) for m, i in ((RATE, 1), (TOTAL, 1), (FIRST, 2))})
         self.spoil(lambda d: cell(d[0])["show"]["fastest"].update({FIRST: number(d[0], 3)}), "selection")
 
+    def test_a_first_token_without_a_reply_speed_beside_a_failed_file(self):
+        """Where orders are given, a faster file that failed its check is looked at from every number that the view shows."""
+        self.opt["orders"] = True
+        self.data["runtimes"][1]["counted_apart"] = ["p", "q"]
+        self.data["measures"].append(dict(id=FIRST, label="First", better="low", digits=1))
+        quick = duration(100)
+        quick["values"][FIRST] = reading(5)
+        self.good(launch(1), launch(2, program="q", passes=[quick]), launch(3, speed=200, mark=9))
+        self.chose(1, 3, "fastest")
+        self.chose(2, 1, "fastest", FIRST)
+
     def test_no_reply_uses_time_for_picks_and_warnings(self):
         xs = [launch(1, rel=2, passes=[duration(50)]), launch(2, passes=[duration(20)]),
               launch(3, rel=0, passes=[duration(10)], asides=["hot"])]

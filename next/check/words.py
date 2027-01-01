@@ -63,6 +63,12 @@ def clock_words(book, values, unfinished, length):
     return result
 
 
+def apart_from_numbers(book, word):
+    """A word of a line with a sign, as far as it is no number. Any other word is itself."""
+    line = book.aside(word).get("id", "")
+    return (line, tuple(re.split(r"\d+(?:[.,]\d+)*", word))) if "*" in line else word
+
+
 def head_notes(book, n, mode):
     """What a number says of itself in the head of the table next to its reply speed, without what is in Details or about another measure."""
     skipped = {book.aside_text(w) for w in n.asides

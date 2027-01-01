@@ -6,8 +6,8 @@ from fractions import Fraction
 from .limits import ahead, exact, label, multiplier, value_text
 from .compare import compare, width, needed, COST, HELP
 from .evidence import helper, LABELLED
-from .words import collect, render, aside_texts
-from .rank import REPLY, behind, weak_reply
+from .words import apart_from_numbers, collect, render, aside_texts
+from .rank import REPLY, holding, weak_reply
 
 FIELDS = {"day":"day", "unit":"unit", "system":"system build"}
 
@@ -142,17 +142,17 @@ def younger(x, n):
     return (x.x.get("release_day") or x.day) > (n.x.get("release_day") or n.day)
 
 
-def passed_over(pool, n, view):
+def passed_over(pool, n, view, shown):
     """Check whether a warning lowered the rank of a newer or faster candidate. Different warnings alone do not prove this."""
     b = pool.book
     fastest = view.get("pick") == "fastest"
     if fastest and not b.orders:        # that another number is faster is a comparison
         return
-    reply = fastest and pool.reply_pick is not None
-    skipped, told = [], {b.aside(w).get("id",w) for w in n.words}
+    reply = fastest and b.options.get("fastest_by") == "reply" and REPLY in n.values
+    skipped, told = [], {apart_from_numbers(b,w) for w in n.words}
     for x in pool.ns:
-        extra = [w for w in x.words if b.aside(w).get("id",w) not in told]
-        if not extra or x is n:
+        extra = [w for w in x.words if apart_from_numbers(b,w) not in told]
+        if not extra or x in shown:        # what the view shows for another measure is not hidden
             continue
         if reply:
             if REPLY not in x.values or x.values[REPLY]["v"] <= n.values[REPLY]["v"]:
@@ -170,7 +170,7 @@ def passed_over(pool, n, view):
         if not (x.ok is False or lower or (reply and weak_reply(x) and not weak_reply(n)) or
                 ((fastest or x.release >= n.release) and
                  (x.ok is None and n.ok is True or
-                  behind(b,x,view["id"]) and not behind(b,n,view["id"])))):
+                  holding(b,n,view["id"]) < holding(b,x,view["id"])))):
             continue
         skipped.append((rank,extra))
     if skipped:
@@ -246,7 +246,7 @@ def sections(replay, key, ref, mixed):
             n.mixed, n.labels is not None and LABELLED, n.ok is None and "answers not checked",
             n.ok is False and "answers failed the check"], ms)
         collect(releases, [
-            newer and "older release", not view.get("one_day") and passed_over(pool,n,view),
+            newer and "older release", not view.get("one_day") and passed_over(pool,n,view,picks.values()),
             pool.newer_set(n),
             failed and "a newer release is not shown: its file failed the check of its answers",
             newer and not complete and "a newer release has no complete set yet"], ms)

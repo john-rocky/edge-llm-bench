@@ -82,13 +82,22 @@ def fuller(n, others):
     return best[0] if len(of_one_round) == 1 else next((o for o in of_one_round if o["told"]["in_company"]), best[0])
 
 
-def representatives(ns, behind, view):
-    # Missing settings make compatibility non-transitive. Only accepted numbers suppress later ones.
-    groups, kept = defaultdict(list), set()
-    for n in sorted(ns, key=lambda n: (not n["complete"], not n["told"]["whole"], behind(n, view))):
+def completeness(n):
+    return n["complete"], n["told"]["whole"]
+
+
+def representatives(ns, held, view):
+    # Missing settings make compatibility non-transitive. Only accepted numbers suppress later ones, and none that is as complete and that a word more would put behind them.
+    groups, kept, words = defaultdict(list), set(), {n["id"]: held(n, view) for n in ns}
+    def stands_for(a, b):
+        return not words[b["id"]] < words[a["id"]] or completeness(a) > completeness(b)
+    def repeated(n, group):
+        return any(same_variant(n, old) and stands_for(old, n) for old in group)
+    for n in sorted(ns, key=lambda n: (*(not part for part in completeness(n)), bool(words[n["id"]]))):
         group = groups[n["release"], n["file"]["mark"], n["program"]]
-        if not any(same_variant(n, old) for old in group):
-            n = fuller(n, [o for o in ns if o is not n and o["complete"] and o["told"]["whole"] and n["complete"] and same_way(n, o) and behind(o, view) == behind(n, view)])
+        if not repeated(n, group):
+            n = fuller(n, [o for o in ns if o is not n and o["complete"] and o["told"]["whole"] and n["complete"] and same_way(n, o)
+                           and bool(words[o["id"]]) == bool(words[n["id"]]) and stands_for(o, n) and not repeated(o, group)])
             group.append(n)
             kept.add(n["id"])
     return [n for n in ns if n["id"] in kept]
@@ -150,7 +159,7 @@ class Choice:
     def __init__(self, ns, table):
         self.ns = eligible(ns)
         self.behind, self.held, self.wrong, self.barred = table.behind, table.held, table.wrong, table.barred
-        self.line = lambda word: table.aside(word).get("id", word)
+        self.table = table
         self.noted = lambda n: output.noted(n, table.words(n), self.measures, table.lists.get("words", {}).values(), "fastest")
         self.measures = table.catalog["measure"]
         self.task = table.catalog["task"][ns[0]["task"]]
@@ -162,30 +171,47 @@ class Choice:
 
     def pool(self, v):
         if v not in self.pools:
-            reps = representatives(self.ns, self.behind, v)
+            reps = representatives(self.ns, self.held, v)
             def tier(n):
                 return n["order"] is not None, n["complete"], n["file"].get("public") is not False
             top = max(map(tier, reps))
             self.pools[v] = ([n for n in reps if tier(n) == top], *ranking(reps, self.measures, self.task.get("tokens")))
-            if v == "newest":
-                self.history = reps
         return self.pools[v]
 
-    def newest(self, v, by=None):
+    def history(self):
+        """One number of every release that fits the newest one: a complete one before a short one, then one that no word more puts behind another, then the newest."""
+        v, found = "newest", {}
+        shown = self.newest(v)
+        fitting = [n for n in representatives(self.ns, self.held, v) if same_variant(n, shown)]
+        for n in sorted(fitting, key=lambda n: [not part for part in completeness(n)]):
+            best = [o for o in fitting if o["release"] == n["release"] and completeness(o) == completeness(n)]
+            found.setdefault(n["release"], min(foremost(best, lambda o: self.held(o, v)), key=lambda o: bool(self.held(o, v))))
+        return list(found.values())
+
+    def newest(self, v, by=None, m=None):
+        """The best of the last release, of program by alone if it is given. Where m is given, only what has that measure takes part."""
         pool, _, time = self.pool(v)
-        latest = [n for n in pool if by in (None, n["counted_by"]) and not any(later_release(o, n) for o in pool)]
-        latest = [n for n in latest if n["checked"] is True] or latest
-        return min(foremost(latest, lambda n: self.held(n, v)), key=time, default=None)
+        latest = [n for n in pool if not any(later_release(o, n) for o in pool)]
+        sound = {n["counted_by"] for n in latest if n["checked"] is True}
+        # All programs stand beside each other before one is asked for its own. What nobody checked puts nothing behind that was checked.
+        front = []
+        for known in (True, False):
+            alike = [n for n in latest if (n["checked"] is True) == known and (known or n["counted_by"] not in sound) and (m is None or m in n["values"])]
+            front += foremost(alike, lambda n: self.held(n, v))
+            if by is None and front:
+                break
+        return min((n for n in front if by in (None, n["counted_by"])), key=time, default=None)
 
     def candidates(self, v, by=None, m=None):
-        """Return candidates for the whole cell or for measure m from program by."""
-        newest = self.newest("newest") if by is None else self.select(NEWEST).get(m)
-        shown = [newest] if newest and by in (None, newest["counted_by"]) else []
+        """Return candidates for the whole cell or, where m is given, for that measure. Of program by: those of it that are left once all programs stood beside each other."""
+        newest = self.newest("newest") if m is None else self.select(NEWEST).get(m)
+        shown = [newest] if newest else []
         # What the newest view shows alone may stand here without a check, and it takes part whatever its words are.
-        pool = [n for n in self.pool(v)[0] if by in (None, n["counted_by"]) and n["checked"] is True]
-        pool = newest_first(pool + [n for n in shown if n["checked"] is None])
+        pool = [n for n in self.pool(v)[0] if n["checked"] is True and (m is None or m in n["values"])]
+        pool = newest_first(pool + [n for n in shown if n["checked"] is not False and n not in pool])
         front = foremost(pool, lambda n: self.held(n, v))
-        return newest_first(front + [n for n in shown if n["checked"] is not False and n not in front])
+        found = front + [n for n in shown if n["checked"] is not False and n not in front]
+        return newest_first([n for n in found if by in (None, n["counted_by"])])
 
     def strongest(self, v, pool=None, last=None):
         pool = self.candidates(v) if pool is None else pool
@@ -203,7 +229,7 @@ class Choice:
             return n["complete"], n["file"].get("public") is not False
         least = tier(top[0])
         ids = {n["id"] for n in pool}
-        more = [n for n in representatives(self.ns, self.behind, v) if n["id"] not in ids and (tier(n) >= least or tier(n)[1] >= least[1])
+        more = [n for n in representatives(self.ns, self.held, v) if n["id"] not in ids and (tier(n) >= least or tier(n)[1] >= least[1])
                 and n["checked"] is not False and not self.behind(n, v)]
         return self.rivals(v, newest_first(pool + more))
 
@@ -230,7 +256,7 @@ class Choice:
                 return False
             if not n["checked"] and shown["checked"]:
                 return True
-            return self.behind(n, spec["id"]) and not self.behind(shown, spec["id"])
+            return self.held(shown, spec["id"]) < self.held(n, spec["id"])
         def newer(n):
             if n["counted_by"] != shown["counted_by"]:
                 return False
@@ -239,8 +265,8 @@ class Choice:
             if release(n) > release(shown):     # failed and incomplete ones have a sentence of their own
                 return n["complete"] and n["checked"] is not False
             return release(n) == release(shown) and newer_set(n, shown)
-        has = {self.line(w) for w in shown["words"]}         # two words of one line that differ by their number say the same of both
-        unlike = lambda n: [w for w in n["words"] if self.line(w) not in has]
+        has = set(map(self.said, shown["words"]))
+        unlike = lambda n: [w for w in n["words"] if self.said(w) not in has]
         candidates = [n for n in ns if n is not shown and not any(n is o for o in others) and blocked(n) and unlike(n)]
         if fast and self.by_reply and F.SPEED in shown["values"]:
             speeds = {n["id"]: n["values"].get(F.SPEED, {}).get("v", 0) for n in candidates}
@@ -252,9 +278,15 @@ class Choice:
         if other:
             return ("a faster" if fast else "a newer") + " one is not shown: " + ", ".join(unlike(other))
 
+    def said(self, word):
+        """What a word says without its numbers: two of one line of the list that differ by a number alone say the same."""
+        line = self.table.aside(word).get("id", word)
+        return (line, re.sub(r"\d+(?:[.,]\d+)*", "0", word)) if "*" in line else word
+
     def newer_one(self, shown, v, ns):
         """What is said of the newest set that ran the same way and does not give this number, and why it does not."""
-        alike = [n for n in ns if n is not shown and n["complete"] and same_way(n, shown) and newer_set(n, shown) and self.behind(n, v) == self.behind(shown, v)]
+        alike = [n for n in ns if n is not shown and n["complete"] and same_way(n, shown) and newer_set(n, shown)
+                 and self.behind(n, v) == self.behind(shown, v) and not self.held(shown, v) < self.held(n, v)]
         if alike and shown["complete"]:
             n = newest_first(alike)[0]
             why = "it has fewer launches or passes" if n["told"]["grade"] < shown["told"]["grade"] else "it was run in another way or not in turns with another runtime"
@@ -264,9 +296,14 @@ class Choice:
         """The one that writes its reply fastest. A speed that a word calls wrong, or that fewer runs gave than were asked for, stands behind all others.
         Of those that print the same speed, one stands behind another where it has a note more at the head of the table."""
         ranked = sorted((n for n in pool if F.SPEED in n["values"]), key=lambda n: (self.weak(n), -n["values"][F.SPEED]["v"]))       # of two alike the newest
-        printed = [(self.weak(n), output.formatted(n["values"][F.SPEED]["v"], self.measures[F.SPEED])) for n in ranked]
+        printed = [(self.weak(n), self.printed(n)) for n in ranked]
         alike = [n for n, p in zip(ranked, printed) if p == printed[0]]
         return next(iter(foremost(alike, self.noted) if len(alike) > 1 else alike), None)
+
+    def printed(self, n):
+        """The reply speed as the page prints it, from the value that the page gets. Without a list of measures it is that value."""
+        value, measure = output.rounded(n["values"][F.SPEED]["v"]), self.measures[F.SPEED]
+        return output.formatted(value, measure) if "digits" in measure else value
 
     def weak(self, n):
         speed = n["values"].get(F.SPEED)
@@ -274,7 +311,7 @@ class Choice:
 
     def pick(self, v, fast, by=None, m=None):
         if not fast:
-            return self.newest(v, by)
+            return self.newest(v, by, m)
         pool = self.candidates(v, by, m)
         if self.by_reply and (n := self.quickest(pool)):
             return n
@@ -299,11 +336,14 @@ class Choice:
         shown = {m: own for m in self.measures if own and m in own["values"]}
         for m in F.BY_PROGRAM if self.programs else ():
             picks = [n for by in self.programs if (n := self.pick(v, fast, by, m)) and m in n["values"]]
+            if fast and self.by_reply and m == F.SPEED:         # all of every program
+                picks = [n for n in [self.quickest([n for n in self.candidates(v, m=m) if n["counted_by"]])] if n]
             if picks:           # of two alike the newer one
-                def place(n): return n["checked"] is not True, self.behind(n, v), self.wrong(n, m)
-                first = min(map(place, picks))
-                picks = [n for n in newest_first(picks) if place(n) == first]
-                shown[m] = self.quickest(picks) if fast and self.by_reply and m == F.SPEED else min(picks, key=lambda n: score(n, m))
+                alike = [n for n in picks if n["checked"] is True] or picks
+                front = foremost(alike, lambda n: self.held(n, v))
+                if fast:        # what the newest view shows takes part here too
+                    front += [n for n in alike if n is self.select(NEWEST).get(m) and n not in front]
+                shown[m] = min(newest_first(front), key=lambda n: (self.wrong(n, m), score(n, m)))
         return {m: shown[m] for m in self.measures if m in shown}
 
 

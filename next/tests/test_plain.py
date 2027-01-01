@@ -96,6 +96,29 @@ class Fastest(Plain):
                 self.assertEqual(self.shown(xs, "newest")[REPLY], "new")
         self.assertEqual(self.shown([run("old", speed=40.01), run("new", speed=40.04, context=None, release=2, day="2026-02-02")])[REPLY], "old")
 
+    def test_the_printed_speed_is_that_of_the_page(self):
+        """The page gets seven digits, and from 99.95 on it prints none behind the point: 99.949999 stands there as 99.95 and prints 100."""
+        self.lists["measures"][REPLY]["digits"] = [[99.95, 0], [0, 1]]
+        self.lists["asides"] = {"odd": dict(id="odd", label="odd", views=[])}
+        for speed, shown in ((99.9499999, "odd"), (99.9449, "clean")):
+            with self.subTest(speed=speed):
+                self.assertEqual(self.shown([run("clean", speed=99.91), run("odd", speed=speed, asides=["odd"], mark="stem")])[REPLY], shown)
+
+    def test_without_a_list_of_measures(self):
+        del self.lists["measures"]
+        view, _, where = choose([run("slow", speed=40.01), run("fast", speed=40.04, mark="stem")], self.lists, dict(fastest_by="reply", orders=False), dict(at="2026-03-01", source="records"))
+        self.assertEqual(view["rows"][0]["cells"]["reed"]["show"]["fastest"][REPLY], where["fast"][0])
+
+    def test_every_set_of_every_program_takes_part(self):
+        """The best of the first program has a note more than the set of the second. Its next one has another note, so the speed decides between those two."""
+        self.lists["runtimes"]["reed"]["counted_apart"] = ["read", "other"]
+        self.lists["measures"][REPLY]["digits"] = 1
+        self.lists["asides"] = {k: dict(id=k, label=k, views=[]) for k in ("odd", "fell", "own")}
+        xs = [run("a", speed=40.04, asides=["odd", "fell"], release=2, day="2026-02-02"), run("b", speed=40.03, asides=["own"]),
+              run("c", program="other", speed=40.01, asides=["odd"])]
+        for orders in (False, True):
+            self.assertEqual(self.shown(xs, orders=orders)[REPLY], "b")
+
     def test_two_programs_that_print_the_same_speed(self):
         self.lists["runtimes"]["reed"]["counted_apart"] = ["read", "other"]
         self.lists["measures"][REPLY]["digits"] = 1
@@ -210,6 +233,27 @@ class NoOrders(Plain):
                 shown = view["rows"][0]["cells"]["reed"]["show"]
                 self.assertEqual((shown["newest"][REPLY], shown["fastest"][REPLY]), (where[newest][0], where[fastest][0]))
 
+    def test_a_word_more_between_two_programs(self):
+        """The faster program has the word of the other one and a second one. Neither its speed nor its whole time stands before the other's."""
+        self.lists["runtimes"]["reed"]["counted_apart"] = ["read", "other"]
+        self.lists["asides"] = {k: dict(id=k, label=k, views=["*"]) for k in ("heat", "trial")}
+        for one, two, shown in ((["heat"], ["heat", "trial"], "one"), ([], ["trial"], "one"), (["heat"], ["trial"], "two"), (["heat"], ["heat"], "two")):
+            with self.subTest(one=one, two=two):
+                view, _, where = self.table([run("one", asides=one, passes=[sample(40, 3000, 128)]), run("two", program="other", asides=two, passes=[sample(80, 1500, 128)])])
+                self.assertEqual(view["rows"][0]["cells"]["reed"]["show"], {v: {m: where[shown][0] for m in (REPLY, TOTAL)} for v in ("newest", "fastest")})
+
+    def test_a_later_set_with_a_word_more_is_no_repeat(self):
+        """The later one says of one more setting how it was, so it could stand for the first. It has all of its words and another one, so it does not."""
+        self.lists["asides"] = {k: dict(id=k, label=k, views=["*"]) for k in ("heat", "trial", "odd")}
+        for asides, shown in ((["heat", "trial"], "first"), (["heat"], "later"), (["odd"], "later")):
+            with self.subTest(asides=asides):
+                later = run("later", asides=asides, hour=5, session="s2", passes=[sample(80, 1500, 128)], settings=dict(threads=2, switch="off"))
+                xs = [run("first", asides=["heat"], passes=[sample(40, 3000, 128)], settings=dict(threads=2)), later]
+                for v in ("newest", "fastest"):
+                    self.assertEqual(set(self.shown(xs, v).values()), {shown})
+                words = self.table(xs)[0]["rows"][0]["cells"]["reed"]["beside"]["newest"]
+                self.assertEqual([w for w in words if "newer" in w], ["a newer one is not shown: trial"] if shown == "first" else [])
+
     def test_a_setting_that_somebody_chose_for_a_trial(self):
         """The usual setting stands before it in every view, although the trial is faster, also where both sets have the same other word."""
         lists = read_lists.read(NEXT / "lists")["asides"]
@@ -226,6 +270,12 @@ class NoOrders(Plain):
                 view, _, where = self.table([trial])
                 self.assertEqual(view["rows"][0]["cells"]["reed"]["show"]["newest"][REPLY], where["trial"][0])
                 self.assertIn("trial setting", view["rows"][0]["cells"]["reed"]["beside"]["newest"])
+
+    def test_a_word_in_a_word_is_a_reason(self):
+        """The sign of the line stands for a text here, and the two texts say different things."""
+        self.lists["asides"] = {"started hot (*)": dict(id="started hot (*)", label="hot", views=[]), "odd": dict(id="odd", label="odd", views=["*"])}
+        view = self.table([run("shown", asides=["started hot (fair)"]), run("held", day="2026-02-02", start="2026-02-02T01:00:00Z", asides=["odd", "started hot (critical)"])])[0]
+        self.assertIn("a newer one is not shown: started hot (critical), odd", view["rows"][0]["cells"]["reed"]["beside"]["newest"])
 
     def test_a_number_in_a_word_is_no_reason_of_its_own(self):
         """Other programs ran beside both sets, and only how much differs: that is not why the newer one is left out."""

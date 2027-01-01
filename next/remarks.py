@@ -31,7 +31,7 @@ def beside(table, pick, pool, selected, spec, choice):
                 add(9, "a newer release is not shown: its file failed the check of its answers")
             highest = max(map(selection.release, newer))
             if not any(o["complete"] and selection.release(o) == highest for o in newer):
-                add(9, "a newer release has no complete set yet")
+                add(9.1, "a newer release has no complete set yet")
         if spec.get("one_day"):
             newer_set = (o for o in pool if selection.newer_set(o, n))
             other = output.other_group(n, newer_set, spec["apart"], measures)

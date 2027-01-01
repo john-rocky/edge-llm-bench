@@ -1119,6 +1119,9 @@ jobs:
         with:
           python-version: "3.11"
       # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: The two programs agree on small tables drawn by lot, and on the cases that such tables brought up.
+        if: ${{ !cancelled() }}
+        run: python next/check/tests/test_both.py
       - name: The order of two replies accounts for time measured outside the engine.
         if: ${{ !cancelled() }}
         run: python next/check/tests/test_clocks.py
