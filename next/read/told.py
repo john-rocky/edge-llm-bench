@@ -30,10 +30,15 @@ def rests_as_told():
     finally: page._rested = asked
 
 
+def raw_passes(d):
+    """Another record can share the id of a split launch and hold no list of passes."""
+    return d[PASSES] if isinstance(d.get(PASSES), list) else []
+
+
 def rows(x, d):
     """Build a legacy summary row for each eligible reply and mark the first row as the start of the launch."""
     rest = mapping(d.get(SETTINGS)).get('rest')
-    eligible = (p for p, raw in zip(x[PASSES], d[PASSES]) if number(p.get(N))
+    eligible = (p for p, raw in zip(x[PASSES], raw_passes(d)) if number(p.get(N))
                 and (p[COUNTS] or raw.get(COUNTS) is True or str(p.get(WHY)).startswith(BY_PLAN)))
     shared = {**_EMPTY, 'platform': PLATFORMS.get(x.get('kind'), ''), 'runtime': x[RUNTIME], 'task': x[TASK], 'timestamp': x[START] or '', 'engine_version': x.get(RELEASE) or '',
               'compare_start': 'one start', RESTED: number(rest) and rest > 0, 'ttft_how': page.prompt_clock.TIMED,
@@ -121,7 +126,7 @@ def kept_back(plat, a, reply, shown):
 
 def replies(x, d):
     """Splitting a launch changes which passes count but preserves their positions."""
-    for p, raw in zip(x[PASSES], d[PASSES]):
+    for p, raw in zip(x[PASSES], raw_passes(d)):
         if p[COUNTS]:
             yield raw, p[VALUES]
 

@@ -12,6 +12,7 @@ from next import read_lists
 from next.choose import choose
 from next.read import read
 from next.read.asides import board as page
+from next.read.told import replies as told_replies, rows as told_rows
 from next.tests.test_read import modern
 
 LISTS = Path(__file__).resolve().parents[1] / "lists"
@@ -49,6 +50,12 @@ class Passes(unittest.TestCase):
             lines = lambda path, *fields: {(name, "*", "decode_tps")} if fields == ("campaign", "runtime", "number") else frozenset()
             with patch.object(page, "_lines_of", lines):
                 self.assertEqual(told(phone | more)[0]["order_facts"].get("uncounted"), left, (name, more))
+
+    def test_a_record_without_a_list_of_passes_is_read(self):
+        for odd in (None, {}, "none"):
+            with self.subTest(passes=odd):
+                x = told(dict(passes=passes(100, 100)))[0]
+                self.assertEqual((told_rows(x, {"passes": odd}), list(told_replies(x, {"passes": odd}))), ([], []))
 
     def test_how_warm_the_launches_of_a_phone_started(self):
         """On the processor, and where every launch says it. What so many degrees cost on this phone was measured, or nobody knows."""
