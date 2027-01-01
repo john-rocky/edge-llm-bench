@@ -9,7 +9,7 @@ from check.tests.test_table import launch, sample
 
 SUM = "added up from the engine's own times"
 ALL = 'the app did not stop the engine, so there is no time to the end of the reply'
-SOME = 'the app did not stop the engine in some of the runs, so there is no time to the end of the reply'
+SOME = 'the app did not stop the engine in some of the passes, so there is no time to the end of the reply'
 
 
 def timed(v):

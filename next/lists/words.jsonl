@@ -140,6 +140,8 @@
 {"text": "not measured in turns", "place": "head"}
 {"text": "other programs ran beside it", "place": "head"}
 {"text": "{runtime}: other programs ran beside it", "place": "head"}
+{"text": "other programs used up to * processor cores beside it", "place": "details"}
+{"text": "{runtime}: other programs used up to * processor cores beside it", "place": "details"}
 {"text": "the cores were limited from outside", "place": "head"}
 {"text": "{runtime}: the cores were limited from outside", "place": "head"}
 {"text": "answer at this length not checked", "place": "head"}

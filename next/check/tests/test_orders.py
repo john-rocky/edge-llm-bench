@@ -162,6 +162,31 @@ class Orders(Witness):
                 shown = cell(self.view)["show"]
                 self.assertEqual((shown["newest"][RATE], shown["fastest"][RATE]), (number(self.view, newest), number(self.view, fastest)))
 
+    def test_a_number_in_a_word_is_no_reason_of_its_own(self):
+        self.data["asides"].append(dict(aside("used * cores", "Cores"), views=[]))
+        self.good(launch(1, asides=["used 1.4 cores"]), launch(2, day=2, asides=["heat", "used 1.2 cores"]))
+        self.require_words(["a newer one is not shown: Hot", "used 1.4 cores"])
+        self.good(launch(1), launch(2, day=2, asides=["heat", "used 1.2 cores"]))
+        self.require_words(["a newer one is not shown: Hot, used 1.2 cores"])
+
+    def test_same_printed_speed(self):
+        self.opt["fastest_by"] = "reply"
+        self.data["asides"] = [dict(aside("heat", "Hot"), views=[]), dict(aside("used * cores", "Cores"), views=[]),
+                               dict(aside("slow start", "Slow start"), views=[], measures=[TOTAL])]
+        self.data["words"] = [dict(text="used * cores", place="details")]
+        self.data["measures"][0]["digits"] = 1
+        self.assertEqual(self.data["measures"][0]["id"], RATE)
+        for speed, old, new, chosen in ((100.04, [], ["heat"], 1), (100.06, [], ["heat"], 2), (100.04, ["heat"], ["heat"], 2),
+                                        (100.04, [], ["used 1.4 cores"], 2), (100.04, [], ["slow start"], 2), (100.04, ["used 1.4 cores"], ["heat"], 1)):
+            with self.subTest(speed=speed, old=old, new=new):
+                view = self.good(launch(1, speed=100.01, ms=900, asides=old), launch(2, rel=2, day=2, speed=speed, ms=900, asides=new))[0]
+                speeds = {1: 100.01, 2: speed}
+                shown = cell(view)["show"]
+                self.assertEqual(view["numbers"][str(shown["fastest"][RATE])]["values"][RATE]["v"], speeds[chosen])
+                self.assertEqual(view["numbers"][str(shown["newest"][RATE])]["values"][RATE]["v"], speed)
+                other = next(i for i in cell(view)["all"] if i != shown["fastest"][RATE])
+                self.spoil(lambda d: cell(d[0])["show"]["fastest"].update({RATE: other}), "shows selection")
+
     def test_measure_specific_aside_and_context(self):
         self.opt["fastest_by"] = "measure"
         self.data["asides"][0].update(measures=[RATE])

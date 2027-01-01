@@ -84,6 +84,9 @@ class Older(unittest.TestCase):
         self.assertEqual((facts["load"], facts["load_read"]), (2, "programs"))
         words, entries, facts = self.ask({})
         self.assertEqual((BUSY in words, [e for e in entries if e["says"] == BUSY], facts.get("load")), (False, [], None))
+        words, entries, facts = self.ask(dict(beside_cores="1.9", beside_read="before the start"))       # on the GPU of a Mac a detail with its number
+        self.assertIn("other programs used up to 1.9 processor cores beside it", words)
+        self.assertEqual((BUSY in words, bool(entries), facts["load"]), (False, True, 1.9))
 
     def test_a_processor_of_a_mac_that_was_read_whole(self):
         """Whole-machine load and process samples are incompatible. Use each launch's own estimated loss when adjusting the best speed."""

@@ -268,6 +268,19 @@ def words(n, asides, measures, adjacent=False):
         yield 18, F.UNRECORDED
 
 
+def noted(n, asides, measures, lines, v):
+    """The words of a number that stand beside its reply speed at the head of the table. The first line of the list `words` that fits a word says
+    whether it stands in Details only."""
+    others = tuple(line["label"] + ": " for m, line in measures.items() if m != F.SPEED)
+    elsewhere = {a["label"] for a in asides if F.SPEED not in a.get("measures", (F.SPEED,)) and F.SPEED not in a.get("also_at", ())}
+    own = measures[F.SPEED]["label"] + ": "
+    def at_the_head(word):
+        text = word.removeprefix(own)
+        fits = (line for line in lines if v in line.get("views", (v,)) and re.fullmatch(".*".join(map(re.escape, line["text"].split("*"))), text, re.DOTALL))
+        return next(fits, {}).get("place") != "details"
+    return {w for w in n["words"] if w not in elsewhere and not w.startswith(others) and at_the_head(w)}
+
+
 def other_group(n, pool, apart, measures):
     for other in pool:
         if other["day"] != n["day"]:

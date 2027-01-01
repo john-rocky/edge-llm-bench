@@ -149,9 +149,9 @@ def passed_over(pool, n, view):
     if fastest and not b.orders:        # that another number is faster is a comparison
         return
     reply = fastest and pool.reply_pick is not None
-    skipped = []
+    skipped, told = [], {b.aside(w).get("id",w) for w in n.words}
     for x in pool.ns:
-        extra = [w for w in x.words if w not in n.words]
+        extra = [w for w in x.words if b.aside(w).get("id",w) not in told]
         if not extra or x is n:
             continue
         if reply:

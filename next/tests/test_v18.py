@@ -279,6 +279,17 @@ class Changes(unittest.TestCase):
         self.build(run("a", unit=None), run("b", "ash"))
         self.assertIsNone(self.rows[0]["day"])
 
+    def test_a_day_whose_records_do_not_say_the_unit(self):
+        """Two runtimes ran on one day where several devices bear the name. One of them does not say on which, so no day is shown and the reason says that."""
+        never, unsaid = "No day on which two runtimes were measured together", "Measured on one day, but the records do not say whether on one device"
+        self.lists["machines"]["tulip"]["several"] = True
+        for a, b, said in ((dict(unit=None), {}, unsaid), (dict(unit=None), dict(unit=None), unsaid), ({}, dict(unit="red"), never),
+                           (dict(unit=None), dict(day="2026-02-09", start="2026-02-09T01:00:00Z"), never), (dict(unit=None), dict(system="fall"), never)):
+            with self.subTest(a=a, b=b):
+                self.build(run("a", **a), run("b", "ash", **b))
+                self.assertIsNone(self.rows[0]["day"])
+                self.assertEqual({c["why"]["day"] for c in self.cells.values()}, {said})
+
     def test_missing_list_first(self):
         del self.lists["widths"]
         self.build(run("a", mark="bark"), run("b", "ash"))

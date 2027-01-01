@@ -292,6 +292,16 @@ class Picks(Witness):
         self.assertEqual(cell(self.view)["why"]["day"],"No day on which two runtimes were measured together")
         self.spoil(lambda d:cell(d[0])["why"].update(day="Not measured that day"),"shows why")
 
+    def test_a_day_whose_records_do_not_say_the_unit(self):
+        never, unsaid = "No day on which two runtimes were measured together", "Measured on one day, but the records do not say whether on one device"
+        next(m for m in self.data["machines"] if m["id"] == "ma1")["several"] = True
+        for a, b, said in ((dict(unit=None), {}, unsaid), (dict(unit=None), dict(unit=None), unsaid), ({}, dict(unit="v"), never),
+                           (dict(unit=None), dict(day=2), never), (dict(unit=None), dict(system="os2"), never)):
+            with self.subTest(a=a, b=b):
+                self.good(launch(1, **a), launch(2, rt=2, **b))
+                self.assertEqual(cell(self.view)["why"]["day"], said)
+                self.spoil(lambda d: cell(d[0])["why"].update(day=never if said == unsaid else unsaid), "shows why")
+
     def test_reason_priority_broken_and_other_column(self):
         xs = (launch(1),launch(2,rt=2,col=2),launch(3,rt=2,broken="Stopped"),launch(4,rt=2,day=2,broken="Heat"))
         self.data["reasons"]=[dict(machine="*",model="*",processor="*",runtime="ru2",text="Offline")]

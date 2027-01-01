@@ -1,4 +1,5 @@
 """The clocks and qualifications of a number, in the order of the measures."""
+import re
 
 
 CIRCLES = "the reply went round in circles"
@@ -33,7 +34,7 @@ def unfinished(samples):
     """What a number says where the app left the engine running: the end of the reply that was asked for is unknown, whatever the other passes tell."""
     running = {p.get("ran_on") is True for group in samples for p, _ in group}
     if True in running:
-        where = " in some of the runs" if False in running else ""
+        where = " in some of the passes" if False in running else ""
         return f"the app did not stop the engine{where}, so there is no time to the end of the reply"
 
 
@@ -60,6 +61,27 @@ def clock_words(book, values, unfinished, length):
         if texts:
             result[m] = texts
     return result
+
+
+def head_notes(book, n, mode):
+    """What a number says of itself in the head of the table next to its reply speed, without what is in Details or about another measure."""
+    skipped = {book.aside_text(w) for w in n.asides
+               if "measures" in book.aside(w) and "decode_tps" not in (*book.aside(w)["measures"], *book.aside(w).get("also_at", ()))}
+    found = set()
+    for word in n.words:
+        owner = next((m for m,line in book.measures.items() if word.startswith(line["label"]+": ")), "decode_tps")
+        if word in skipped or owner != "decode_tps":
+            continue
+        text = word.removeprefix(book.measures[owner]["label"]+": ")
+        for line in book.lines("words").values():
+            pattern = "".join(".*" if c == "*" else re.escape(c) for c in line["text"])
+            if mode in line.get("views",[mode]) and re.fullmatch(pattern,text,re.DOTALL):
+                break
+        else:
+            line = {}
+        if line.get("place") != "details":
+            found.add(word)
+    return found
 
 
 def collect(section, words, measures):

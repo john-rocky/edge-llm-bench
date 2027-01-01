@@ -71,6 +71,15 @@ def best_and_last(page, a, plat):
         if last[0] < 1: yield m, words, 'ahead', last[0]
 
 
+def cores_of_others(page, plat, arm, a):
+    """The word for the processor cores that other programs used. On the GPU of a Mac one to two cores cost a reply 4.1 % at the most, and two or more once
+    10.6 % (methodology/fairness-rules.md, 16.7, no. 5). So below two cores the word is a detail with its number there."""
+    cores, where = a['beside_cores'], page.place(plat, arm)
+    if cores is None or cores < page.cores_beside(plat, where, a.get('beside_read')): return []
+    few = (plat, where) == ('mac', 'GPU') and cores < page.BESIDE_MANY
+    return [f'other programs used up to {cores:.1f} processor cores beside it' if few else OTHER_PROGRAMS]
+
+
 def words(page, clock, rows, public, first=False):
     """Return the warnings and comparison facts for a result from its legacy summary rows."""
     a = page.arm_row(rows, include_cpu_capped=True, **({'first': True} if first else {}))        # Include first replies and replies after warmup even where the legacy tables show later replies.
@@ -79,8 +88,7 @@ def words(page, clock, rows, public, first=False):
     said += fallen(page, a, plat)
     if plat in page.COOL: said += [why for why, *_ in page._phone_heat(a, a)]
     if page._ceiling_fell(rows, True): said.append('clock ceiling fell')        # in any pass of a launch that counts, its first one too
-    cores, least = a['beside_cores'], page.cores_beside(plat, page.place(plat, arm), a.get('beside_read'))
-    if cores is not None and cores >= least: said.append(OTHER_PROGRAMS)
+    said += cores_of_others(page, plat, arm, a)
     if any(', ran on ' in mask for mask in a['cpu_masks']): said.append(HELD_CORES)
     if plat == 'ios' and a['start_battery'] is not None: said.append(LOW_BATTERY)
     if a['prompt_clock_early_n']: said.append(page.WRONG_CLOCK)

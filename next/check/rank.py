@@ -3,7 +3,9 @@ from collections import defaultdict, namedtuple
 from functools import cached_property
 from statistics import median_low
 from .evidence import ordered
+from .limits import value_text
 from .sets import preferred
+from .words import head_notes
 
 REPLY = "decode_tps"
 FAILED = "The only file failed the check of its answers"
@@ -139,10 +141,17 @@ class Pool:
         return self.priority(n), self.time_key(n)
 
     def writer(self, ns):
-        """The one with the highest reply speed. Of two alike the newest."""
-        if self.book.options.get("fastest_by") == "reply":
-            return min((n for n in ns if REPLY in n.values),
-                       key=lambda n: (weak_reply(n), -n.values[REPLY]["v"], n.tie), default=None)
+        """The one with the highest reply speed, of two alike the newest. A note at the head decides between equal printed speeds."""
+        if self.book.options.get("fastest_by") != "reply":
+            return None
+        ns = [n for n in ns if REPLY in n.values]
+        best = min(ns, key=lambda n: (weak_reply(n), -n.values[REPLY]["v"], n.tie), default=None)
+        same = [n for n in ns if weak_reply(n) == weak_reply(best) and value_text(self.book,n,REPLY) == value_text(self.book,best,REPLY)]
+        if len(same) > 1:
+            notes = {n:head_notes(self.book,n,"fastest") for n in same}
+            clean = [n for n in same if not any(notes[x] < notes[n] for x in same)]
+            best = min(clean, key=lambda n: (-n.values[REPLY]["v"], n.tie))
+        return best
 
     def program_picks(self, candidates, fastest):
         # Share the class and reply length. Splitting the original launches
@@ -216,8 +225,10 @@ class Pool:
                 choices = [n for n in named if m in n.values and
                            (newest is None or n.ok or newest.get(m) is n)]
                 if choices:
-                    picks[m] = min(choices, key=lambda n: (self.priority(n), m in n.wrong,
-                                                           self.score(n,m), n.tie))
+                    rank = min((self.priority(n), m in n.wrong) for n in choices)
+                    choices = [n for n in choices if (self.priority(n), m in n.wrong) == rank]
+                    writer = self.writer(choices) if newest is not None and m == REPLY else None
+                    picks[m] = writer or min(choices, key=lambda n: (self.score(n,m), n.tie))
             elif own and m in own.values:
                 picks[m] = own
         return picks
@@ -305,6 +316,20 @@ def reason(b,row,rt):
     return "Measured only with: " + ", ".join(labels) if labels else "Not measured yet"
 
 
+def unit_unsaid(b, row, view):
+    """Two runtimes ran on one day on a machine of which there are several, and one of them does not say on which."""
+    if not b.lines("machines").get(row[0], {}).get("several"):
+        return False
+    met = defaultdict(lambda: ([], []))
+    for rt, ns in b.rows[row].items():
+        for n in ns if rt in b.lines("runtimes") else ():
+            if not n.apart:
+                runtimes, units = met[n.day, tuple(n.field(f) for f in view["apart"] if f != "unit")]
+                runtimes.append(rt)
+                units.append(n.x.get("unit"))
+    return any(len(set(runtimes)) > 1 and None in units for runtimes, units in met.values())
+
+
 def absence(b, row, rt, ns, pool, day, picks, view):
     if not ns:
         return reason(b,row,rt)
@@ -313,6 +338,8 @@ def absence(b, row, rt, ns, pool, day, picks, view):
             return FAILED
         if not view.get("one_day"):
             return "Measured on an unknown unit"
+        if day is None and unit_unsaid(b, row, view):
+            return "Measured on one day, but the records do not say whether on one device"
         if day is None:
             return "No day on which two runtimes were measured together"
         if any(n.day == day for n in ns):

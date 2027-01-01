@@ -82,6 +82,28 @@ class Fastest(Plain):
         late = run("late", release=1, day="2026-02-03", mark="stem", passes=[sample(50, 3009, 128)])
         self.assertEqual(set(self.shown((old, new, late)).values()), {"late"})
 
+    def test_of_two_that_print_the_same_speed(self):
+        """The older one says nothing of itself. The newer one is faster by less than a reader sees, and what it says beside its speed puts it behind."""
+        self.lists["measures"][REPLY]["digits"] = 1
+        self.lists["asides"] = {"odd": dict(id="odd", label="odd", views=[]), "calm": dict(id="calm", label="calm", views=[]),
+                                "late": dict(id="late", label="late", views=[], measures=[PROMPT])}
+        self.lists["words"] = {"calm": dict(text="calm", place="details"), "odd": dict(text="odd", place="head")}
+        for speed, old, new, shown in ((40.04, [], ["odd"], "old"), (40.06, [], ["odd"], "new"), (40.04, [], ["calm"], "new"), (40.04, [], ["late"], "new"),
+                                       (40.04, ["odd"], ["odd"], "new"), (40.04, ["odd"], ["odd", "calm"], "new"), (40.04, ["calm"], ["odd"], "old")):
+            with self.subTest(speed=speed, old=old, new=new):
+                xs = [run("old", speed=40.01, asides=old), run("new", speed=speed, asides=new, release=2, day="2026-02-02")]
+                self.assertEqual(self.shown(xs)[REPLY], shown)
+                self.assertEqual(self.shown(xs, "newest")[REPLY], "new")
+        self.assertEqual(self.shown([run("old", speed=40.01), run("new", speed=40.04, context=None, release=2, day="2026-02-02")])[REPLY], "old")
+
+    def test_two_programs_that_print_the_same_speed(self):
+        self.lists["runtimes"]["reed"]["counted_apart"] = ["read", "other"]
+        self.lists["measures"][REPLY]["digits"] = 1
+        self.lists["asides"] = {"odd": dict(id="odd", label="odd", views=[])}
+        for speed, shown in ((40.04, "a"), (40.06, "b")):
+            with self.subTest(speed=speed):
+                self.assertEqual(self.shown([run("a", speed=40.01), run("b", program="other", speed=speed, asides=["odd"])])[REPLY], shown)
+
     def test_two_programs(self):
         """Each program names its fastest writer. Either can give a speed or the first token. The whole time stays with the number of the cell."""
         self.lists["runtimes"]["reed"]["counted_apart"] = ["read", "other"]
@@ -204,6 +226,14 @@ class NoOrders(Plain):
                 view, _, where = self.table([trial])
                 self.assertEqual(view["rows"][0]["cells"]["reed"]["show"]["newest"][REPLY], where["trial"][0])
                 self.assertIn("trial setting", view["rows"][0]["cells"]["reed"]["beside"]["newest"])
+
+    def test_a_number_in_a_word_is_no_reason_of_its_own(self):
+        """Other programs ran beside both sets, and only how much differs: that is not why the newer one is left out."""
+        self.lists["asides"] = {"used * cores": dict(id="used * cores", label="cores", views=[]), "odd": dict(id="odd", label="odd", views=["*"])}
+        for word, wanted in (("used 1.4 cores", "a newer one is not shown: odd"), ("used 1.2 cores", "a newer one is not shown: odd")):
+            view = self.table([run("shown", asides=["used 1.4 cores"]), run("held", day="2026-02-02", start="2026-02-02T01:00:00Z", asides=["odd", word])])[0]
+            said = view["rows"][0]["cells"]["reed"]["beside"]["newest"]
+            self.assertEqual([w for w in said if "one is not shown" in str(w)], [wanted])
 
     def marks(self, x, **options):
         view, _, where = self.table([x], **options)

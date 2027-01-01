@@ -150,6 +150,8 @@ class Choice:
     def __init__(self, ns, table):
         self.ns = eligible(ns)
         self.behind, self.held, self.wrong, self.barred = table.behind, table.held, table.wrong, table.barred
+        self.line = lambda word: table.aside(word).get("id", word)
+        self.noted = lambda n: output.noted(n, table.words(n), self.measures, table.lists.get("words", {}).values(), "fastest")
         self.measures = table.catalog["measure"]
         self.task = table.catalog["task"][ns[0]["task"]]
         self.split = table.options.get("fastest_by") == "measure"
@@ -237,8 +239,9 @@ class Choice:
             if release(n) > release(shown):     # failed and incomplete ones have a sentence of their own
                 return n["complete"] and n["checked"] is not False
             return release(n) == release(shown) and newer_set(n, shown)
-        candidates = [n for n in ns if n is not shown and not any(n is o for o in others) and blocked(n)
-                      and any(w not in shown["words"] for w in n["words"])]
+        has = {self.line(w) for w in shown["words"]}         # two words of one line that differ by their number say the same of both
+        unlike = lambda n: [w for w in n["words"] if self.line(w) not in has]
+        candidates = [n for n in ns if n is not shown and not any(n is o for o in others) and blocked(n) and unlike(n)]
         if fast and self.by_reply and F.SPEED in shown["values"]:
             speeds = {n["id"]: n["values"].get(F.SPEED, {}).get("v", 0) for n in candidates}
             other = max((n for n in candidates if speeds[n["id"]] > shown["values"][F.SPEED]["v"]), key=lambda n: speeds[n["id"]], default=None)
@@ -247,8 +250,7 @@ class Choice:
         else:
             other = next(iter(newest_first([n for n in candidates if newer(n)])), None)
         if other:
-            words = [w for w in other["words"] if w not in shown["words"]]
-            return ("a faster" if fast else "a newer") + " one is not shown: " + ", ".join(words)
+            return ("a faster" if fast else "a newer") + " one is not shown: " + ", ".join(unlike(other))
 
     def newer_one(self, shown, v, ns):
         """What is said of the newest set that ran the same way and does not give this number, and why it does not."""
@@ -259,8 +261,12 @@ class Choice:
             return f"a newer set of runs, of {n.get('began') or n['day']}, does not give this number: {why}"
 
     def quickest(self, pool):
-        """The one that writes its reply fastest. A speed that a word calls wrong, or that fewer runs gave than were asked for, stands behind all others."""
-        return min((n for n in pool if F.SPEED in n["values"]), key=lambda n: (self.weak(n), -n["values"][F.SPEED]["v"]), default=None)       # of two alike the newest
+        """The one that writes its reply fastest. A speed that a word calls wrong, or that fewer runs gave than were asked for, stands behind all others.
+        Of those that print the same speed, one stands behind another where it has a note more at the head of the table."""
+        ranked = sorted((n for n in pool if F.SPEED in n["values"]), key=lambda n: (self.weak(n), -n["values"][F.SPEED]["v"]))       # of two alike the newest
+        printed = [(self.weak(n), output.formatted(n["values"][F.SPEED]["v"], self.measures[F.SPEED])) for n in ranked]
+        alike = [n for n, p in zip(ranked, printed) if p == printed[0]]
+        return next(iter(foremost(alike, self.noted) if len(alike) > 1 else alike), None)
 
     def weak(self, n):
         speed = n["values"].get(F.SPEED)
@@ -294,7 +300,10 @@ class Choice:
         for m in F.BY_PROGRAM if self.programs else ():
             picks = [n for by in self.programs if (n := self.pick(v, fast, by, m)) and m in n["values"]]
             if picks:           # of two alike the newer one
-                shown[m] = min(newest_first(picks), key=lambda n: (n["checked"] is not True, self.behind(n, v), self.wrong(n, m), score(n, m)))
+                def place(n): return n["checked"] is not True, self.behind(n, v), self.wrong(n, m)
+                first = min(map(place, picks))
+                picks = [n for n in newest_first(picks) if place(n) == first]
+                shown[m] = self.quickest(picks) if fast and self.by_reply and m == F.SPEED else min(picks, key=lambda n: score(n, m))
         return {m: shown[m] for m in self.measures if m in shown}
 
 
@@ -303,6 +312,16 @@ def by_runtime(ns):
     for n in ns:
         pools[n["runtime"]].append(n)
     return pools
+
+
+def no_day(ns, apart, listed, several):
+    """Why no day is shown: two runtimes never met, or they did where several devices bear one name and a record does not say which it was."""
+    met = defaultdict(list)
+    for n in ns if several else ():
+        if n["runtime"] in listed:
+            met[n["day"], key([F.fact(n, f) for f in apart if f != F.DEVICE])].append(n)
+    unsaid = any(len({n["runtime"] for n in g}) > 1 and any(n[F.DEVICE] is None for n in g) for g in met.values())
+    return F.UNSAID_UNIT if unsaid else F.NO_DAY
 
 
 def shared_day(ns, apart, listed):

@@ -1,5 +1,6 @@
 """Test that current records produce warnings and ranking evidence using the same functions as legacy records."""
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -185,21 +186,29 @@ class MadeFor(unittest.TestCase):
 
 
 class Cores(unittest.TestCase):
-    """What other programs used beside a launch, in cores: the share of the whole computer times the processors it has."""
+    """What other programs used beside a launch, in cores: the share of the whole computer times the processors it has.
+    On the GPU of a Mac fewer than two cost a reply at most 4.1 %, so there the word has its number and stands in Details."""
     WORD = "other programs ran beside it"
+    COUNTED = re.compile(r"other programs used up to [0-9]+\.[0-9] processor cores beside it")
 
     def ask(self, before, after=0, threads=16, launches=1, **more):
         state = dict(before=dict(busy=before), after=dict(busy=after), machine_threads=threads)
         quiet = dict(state, before=dict(busy=0), after=dict(busy=0))
         x, *_ = told(*(dict(dict(kind="Mac", machine="Mac16,9", system="macOS 27.0", processor="gpu", task="long-context-1024-gen256", passes=passes(100, 100, 100, 100, prompt=1746), state=state if i == 0 else quiet), **more)
                        for i in range(launches)))
-        return self.WORD in x["asides"], [e for e in x.get("for_order") or () if e["says"] == self.WORD], x["order_facts"]
+        word = next((w for w in x["asides"] if w == self.WORD or self.COUNTED.fullmatch(w)), None)
+        return word, [e for e in x.get("for_order") or () if e["says"] == self.WORD], x["order_facts"]
 
     def test_from_which_share_on(self):
-        for processor, share, said in (("gpu", 1 / 16, True), ("gpu", .99 / 16, False), ("npu", 1 / 16, True), ("cpu", .5 / 16, True), ("cpu", .49 / 16, False)):
+        counted = "other programs used up to 1.0 processor cores beside it"
+        for processor, share, said in (("gpu", 1 / 16, counted), ("gpu", .99 / 16, None), ("gpu", 1.9 / 16, counted.replace("1.0", "1.9")), ("gpu", 2 / 16, self.WORD), ("npu", 1 / 16, self.WORD), ("cpu", .5 / 16, self.WORD), ("cpu", .49 / 16, None)):
             with self.subTest(processor=processor, share=share):
                 word, entries, _ = self.ask(share, processor=processor)
-                self.assertEqual((word, bool(entries)), (said, said))
+                self.assertEqual((word, bool(entries)), (said, said is not None))
+
+    def test_the_gpu_of_another_computer(self):
+        """The list has 9.8 % for a reply there, so the word stays at the head of the table."""
+        self.assertEqual(self.ask(1 / 16, kind="Windows", machine="new")[0], self.WORD)
 
     def test_what_an_order_asks_then(self):
         _, entries, facts = self.ask(2 / 16)
@@ -209,7 +218,7 @@ class Cores(unittest.TestCase):
 
     def test_the_look_after_a_launch_counts_on_windows(self):
         for kind, said in (("Windows", True), ("Mac", False), ("Linux", False)):
-            with self.subTest(kind): self.assertEqual(self.ask(0, 2 / 16, kind=kind, machine="new")[0], said)
+            with self.subTest(kind): self.assertEqual(self.ask(0, 2 / 16, kind=kind, machine="new")[0] is not None, said)
 
     def test_a_set_that_runs_over_midnight(self):
         """Both launches are of one number, so both are asked."""
@@ -264,8 +273,8 @@ class Cores(unittest.TestCase):
         for more in (dict(threads=None), dict(before=None)):
             with self.subTest(more):
                 word, entries, facts = self.ask(**{**dict(before=.9), **more})
-                self.assertEqual((word, entries, facts.get("load")), (False, [], None))
-        self.assertEqual(self.ask(.9, kind="Android", system="Android 16", machine="new")[:2], (False, []))
+                self.assertEqual((word, entries, facts.get("load")), (None, [], None))
+        self.assertEqual(self.ask(.9, kind="Android", system="Android 16", machine="new")[:2], (None, []))
 
     def test_one_launch_of_several(self):
         """Fewer than half of them had other programs beside them: the order can hold by the others alone."""

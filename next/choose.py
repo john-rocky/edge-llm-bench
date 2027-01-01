@@ -275,7 +275,7 @@ class Table:
         for r, c in row["cells"].items():
             picks[r] = chosen = choices[r].select(spec) if r in choices else {}
             c["show"][v] = {m: n["id"] for m, n in chosen.items()}
-            self.explain(row, fields, r, v, chosen, pools.get(r, []), r in choices, day)
+            self.explain(row, fields, r, spec, chosen, pools.get(r, []), r in choices, day, ns)
             for m, n in chosen.items():
                 if self.catalog["measure"][m].get("between") is not False:
                     self.shown[fields[:4], v, m].append((row, n))
@@ -287,13 +287,14 @@ class Table:
         for r, pick in picks.items():
             row["cells"][r]["beside"][v] = remarks.beside(self, pick, pools.get(r, []), selected, spec, choices.get(r))
 
-    def explain(self, row, fields, r, v, chosen, pool, present, day):
-        why = row["cells"][r]["why"]
+    def explain(self, row, fields, r, spec, chosen, pool, present, day, ns):
+        why, v = row["cells"][r]["why"], spec["id"]
         if not pool:
             why[v] = self.missing(fields, r, next((self.view["numbers"][str(i)]["apart"] for i in row["cells"][r]["all"]), None))
         elif not chosen:
             that_day = F.OTHER_GROUP if any(n["day"] == day for n in pool) else "Not measured that day"
-            why[v] = F.FAILED if present else that_day if day else "No day on which two runtimes were measured together"
+            several = self.catalog["machine"][row["machine"]].get("several")
+            why[v] = F.FAILED if present else that_day if day else selection.no_day(ns, spec["apart"], self.ranks["runtime"], several)
         elif len(chosen) < len(self.catalog["measure"]):
             why[v] = output.absent(chosen, self.catalog["measure"])
 

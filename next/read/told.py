@@ -8,7 +8,7 @@ from .asides import _EMPTY, board as page, picks_its_cores
 from .fields import *
 from .identity import mapping
 from .new import number
-from .numbers import OTHER_PROGRAMS, WARMER, beside_it, best_and_last, fallen, load, numbers, read_otherwise, spoken, uncounted, warmer
+from .numbers import OTHER_PROGRAMS, WARMER, beside_it, best_and_last, cores_of_others, fallen, load, numbers, read_otherwise, spoken, uncounted, warmer
 import bench_common as bench
 
 PLATFORMS = {'Mac': 'mac', 'iPhone': 'ios', 'Android': 'android', 'Linux': 'linux', 'Windows': 'windows'}
@@ -112,8 +112,7 @@ def beside(plat, task, x):
                 found.setdefault(str(entry), dict(entry, measures=[]))['measures'].append(m)
     entries = [*found.values(), *({'says': said, 'measures': list(SPEEDS)} for said in [page._disturbed(plat, arm, a)] if said)]
     entries += [{'says': said, 'against': other, 'measures': list(SPEEDS)} for said, other in read_otherwise(page, plat, arm, a)]
-    seen = a['beside_cores'] is not None and a['beside_cores'] >= page.cores_beside(plat, page.place(plat, arm), a['beside_read'])
-    return [OTHER_PROGRAMS] * seen, entries, load(page, plat, x)
+    return cores_of_others(page, plat, arm, a), entries, load(page, plat, x)
 
 
 def kept_back(plat, a, reply, shown):
