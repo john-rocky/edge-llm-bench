@@ -1741,7 +1741,8 @@ PLAIN_WORDS = dict(
     unusual="not one of the usual ones", sortHere="Sort by this column", reset="Restore list order",
     aboutColour="In a row with two or more Decode speeds, green marks the fastest and any within 5% of it before rounding. A speed with"
                 " too few runs or passes, a broken reply, failed answers or an estimate stays plain; if it is the fastest, so does the"
-                " row. The row also stays plain while the answers of a file this close are still to be checked.")
+                " row. The row also stays plain while the answers of the fastest file, or of one within 5% of it, are still to be"
+                " checked.")
 
 
 def plain_controls(report, doc, words, switches, available, on):
