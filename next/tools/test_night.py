@@ -402,6 +402,21 @@ llama-server --host=127.0.0.1, loading model.local.gguf on Windows 10.0.26200.43
             self.assertIn("link",self.said)
             self.assertFalse(self.names())
 
+    def test_eleventh_minute_of_a_server(self):
+        """llama-server writes minutes.seconds.milliseconds.microseconds. From 10 minutes on that looks like a private address."""
+        self.fire(send=False)
+        folder, = self.seats()
+        path = folder/"0001.out.txt"
+        line = "10.13.062.366 I slot print_timing: id  0\n"
+        for word in ("at 10.13.062.366 I see it\n","10.13.62.36 I see it\n","10.13.162.166:80 I\n","10.73.162.166 I\n",line+"10.0.0.5 answered\n"):
+            path.write_text("0.10.062.366 I srv init\n"+word)
+            self.fire("12-05",code=1)
+            self.assertIn("network",self.said)
+        self.assertFalse(self.names())
+        path.write_text("0.10.062.366 I srv init\n"+line+"172.16.116.204 W srv  update_slots\n")
+        self.fire("12-05")
+        self.assertEqual(1,len(self.names()))
+
     def test_dirty_and_local_commit_stay_local(self):
         Path("personal").write_text("never share")
         git("add","personal")

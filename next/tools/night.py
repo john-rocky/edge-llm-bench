@@ -7,7 +7,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 RAW = "results/raw/"
-NETWORK = re.compile(r"""(?ix)(?<![\w.:])(?:(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01])|169\.254)\.\d{1,3}\.\d{1,3}(?![\w.])
+# llama-server begins each line with minutes.seconds.milliseconds.microseconds: 10.13.062.366 I is its eleventh minute, not a computer.
+NETWORK = re.compile(r"""(?imx)(?!^\d+\.[0-5]\d\.\d{3}\.\d{3}[ ][DEIW][ ])(?<![\w.:])(?:(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01])|169\.254)\.\d{1,3}\.\d{1,3}(?![\w.])
     |(?:f[cd][0-9a-f]{2}|fe80)::?[0-9a-f]{1,4}:[0-9a-f:]+|(?:[0-9a-f]{2}:){5}[0-9a-f]{2}(?![\w:]))""")
 MESSAGE = "Add weekly measurements"
 HERE = ROOT/"next"
