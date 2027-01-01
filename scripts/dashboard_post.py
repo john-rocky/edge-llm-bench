@@ -465,7 +465,7 @@ def ranks_runtimes(repo, commits):
             if set(paths).intersection(renew_lines.TABLES) and not alone:
                 return "only a separate renewal may commit the comparison tables"
             for path in paths:
-                if path in renew_lines.TABLES:
+                if path in renew_lines.TABLES or (alone and path == ANSWERS_LIST):
                     continue
                 if alone and count_path(path):
                     if why := count_fault(repo, sha, path):
@@ -2023,6 +2023,7 @@ BENCH_SUMMARY_SUFFIX = re.compile(
 
 
 COUNT_SUBJECT = "Record counts of right answers"
+ANSWERS_LIST = "next/lists/answers.jsonl"
 
 
 def count_path(path):
@@ -2057,10 +2058,49 @@ def count_fault(repo, sha, path):
     return None
 
 
+def commit_counts(top, index, head, message, branch=None, paths=(), push=False):
+    """Keep the original counts index ready if making or committing the list fails, also on replay."""
+    def commit(candidate, files):
+        if branch:
+            return commit_index(top, candidate, head, branch, message, files, push)[:2]
+        return make_index_commit(top, candidate, head, message)
+
+    try:
+        tree = tempfile.mkdtemp(dir=os.path.dirname(index))
+        work, source = f"--work-tree={tree}", Path(tree) / ANSWERS_LIST
+        both = shutil.copyfile(index, index + ".list")
+        code, out = git(top, work, "restore", "--worktree", "--", ".", ":(exclude)results/raw", index=both)
+        if code:
+            raise RuntimeError(short(out, 160))
+        result = subprocess.run([sys.executable, "-B", "next/answers_list.py"], cwd=tree, capture_output=True, text=True, timeout=300)
+        if result.returncode or not source.is_file() or source.is_symlink():
+            raise RuntimeError(short(result.stderr or result.stdout or "no answers list", 200))
+        code, out = git(top, work, "add", "--", ANSWERS_LIST, index=both)
+        if code:
+            raise RuntimeError(short(out, 160))
+        if branch and git(top, "status", "--porcelain", "--", ANSWERS_LIST) != (0, ""):
+            raise RuntimeError("the answers list has local changes")
+        sha, why = commit(both, [*paths, ANSWERS_LIST])
+        if not sha:
+            raise RuntimeError(why)
+        if not branch:
+            os.replace(both, index)
+            return sha, None
+    except Exception as e:
+        log(f"Posting counts without the answers list. {e}")
+        return commit(index, paths)
+    try:
+        if paths_of(top, head, "--", ANSWERS_LIST):
+            raise RuntimeError("the answers list changed during the commit")
+        renew_lines.install([(Path(top) / ANSWERS_LIST, source)])
+    except Exception as e:
+        log(f"The answers list was committed but could not be copied into the checkout. {e}")
+    return sha, None
+
+
 def post_counts(top, paths, sw, args, row, tmp):
     """A count changes no speed or summary. Check the exact blobs in a fresh index under the usual post lock."""
     import school_maths as maths
-
     head, branch = rev(top, "HEAD"), branch_of(top)
     if not branch or not head or git_busy(top):
         row["note"] = "held: the checkout needs a branch with no Git operation in progress"
@@ -2089,7 +2129,7 @@ def post_counts(top, paths, sw, args, row, tmp):
         return 0
     message = Path(tmp) / "message.txt"
     message.write_text(COUNT_SUBJECT + "\n")
-    sha, why, _ = commit_index(top, index, head, branch, str(message), paths, sw["push_bench"])
+    sha, why = commit_counts(top, index, head, str(message), branch, paths, sw["push_bench"])
     if not sha:
         row["note"] = f"held: {why}"
         return 1
@@ -2107,7 +2147,8 @@ def results_commit(repo, sha):
     subject = subject.strip()
     if rc == 0 and subject == COUNT_SUBJECT:
         paths = commit_paths_changed(repo, sha)
-        return (subject, paths) if paths and all(map(count_path, paths)) else None
+        counts = paths - {ANSWERS_LIST}
+        return (subject, paths) if counts and all(map(count_path, counts)) else None
     if rc == 0 and subject == LINES_SUBJECT:
         paths = commit_paths_changed(repo, sha)
         return (subject, paths) if paths and paths <= set(renew_lines.TABLES) else None
@@ -2149,7 +2190,8 @@ def written(repo, sha):
     if rc != 0:
         raise RuntimeError(f"cannot read the files of {sha[:8]}: {short(out, 160)}")
     words = out.split("\0")
-    return {(path, what.split()[3]) for what, path in zip(words[::2], words[1::2]) if not path.startswith(SUMMARY_REL + "/")}
+    return {(path, what.split()[3]) for what, path in zip(words[::2], words[1::2])
+            if path != ANSWERS_LIST and not path.startswith(SUMMARY_REL + "/")}
 
 
 def not_sent_yet(repo, base, target, commits, renewal=None):
@@ -2221,14 +2263,14 @@ def replay(top, base, commits, take, target, work):
     os.makedirs(work)
     index, tree = os.path.join(work, "index"), os.path.join(work, "tree")
     parent, original_parent = target, base
-    replayed, made, no_speeds = set(), {}, (COUNT_SUBJECT, LINES_SUBJECT)       # neither changes the summary
+    made, no_speeds = {}, (COUNT_SUBJECT, LINES_SUBJECT)       # neither changes the summary
     last_speed = next((c for c, title, _ in reversed(take) if title not in no_speeds), None)
     for commit, subject, _ in commits:
         if all(commit != c for c, _, _ in take):
             original_parent = commit
             continue
         for args in (["read-tree", "-m", "-i", "--aggressive", original_parent, parent, commit],
-                     ["reset", "-q", parent, "--", SUMMARY_REL]):
+                     ["reset", "-q", parent, "--", SUMMARY_REL, ANSWERS_LIST]):
             rc, out = git(top, *args, index=index)
             if rc != 0:
                 return None, f"git {args[0]} failed in the recovery index ({short(out, 160)})"
@@ -2248,27 +2290,31 @@ def replay(top, base, commits, take, target, work):
         msg_file = os.path.join(work, "message.txt")
         with open(msg_file, "w") as fh:
             fh.write(msg)
-        new, why = make_index_commit(top, index, parent, msg_file)
+        make = commit_counts if subject == COUNT_SUBJECT else make_index_commit
+        new, why = make(top, index, parent, msg_file)
         if not new:
             return None, why
-        replayed.add(new)
         made[commit] = new
         original_parent, parent = commit, new
-    if take and take[-1][1] in no_speeds:
+    return replay_tree(top, index, tree, parent, made, take, last_speed, (lines_a, lines_b) if last_speed else None)
+
+
+def replay_tree(top, index, tree, target, made, take, last_speed, lines):
+    if take and take[-1][0] != last_speed:
         if not last_speed:
-            lines_a = lines_b = git(top, "show", f"{target}:{SUMMARY_CSV}")[1].count("\n")
+            lines = (git(top, "show", f"{target}:{SUMMARY_CSV}")[1].count("\n"),) * 2
         if git(top, "checkout-index", "-f", "-a", f"--prefix={tree}/", index=index)[0]:
             return None, "cannot export the counts or the renewed tables"
     if not take:        # all of it is there: the page can be built from main as it is
         rc, out = git(top, "read-tree", target, index=index)
         if rc != 0:
             return None, f"git read-tree failed in the recovery index ({short(out, 160)})"
-        lines_a, lines_b = rebuild_summary(top, index, tree, target)
+        lines = rebuild_summary(top, index, tree, target)
     try:
         carry_steps(top, made)
     except OSError as e:
         return None, f"what the local commits changed in the rows' state could not be kept ({short(str(e), 120)})"
-    return (parent, tree, lines_a, lines_b, replayed), None
+    return (target, tree, *lines, set(made.values())), None
 
 
 def push_bench(top, branch, sha, tree, sw, row, notes, tmp, renewal=None):
@@ -3662,7 +3708,7 @@ def looked_mark(top, entry):
     dirs it waits for are there. The same mark = nothing changed since the last look."""
     paths = [ALLOW_REL, "scripts/session_check.py", "scripts/held_rows.py", "scripts/dashboard_post.py", "scripts/run_flags.py", "scripts/record_forms.py", record_forms.LIST_REL, "environment.lock.json",
              "android/engine-pins.json", "ops/beside-pins.json"] + [f"results/raw/{os.path.basename(n)}" for n in entry.get("needs") or []]
-    if entry.get("details") or any(rule in held.MODEL_FILE for rule in entry.get("rules", ())):
+    if entry.get("details") or any(rule in held.RECORD_DETAILS for rule in entry.get("rules", ())):
         paths += ["scripts/record_truth.py", "models/file-bits.json", "models/tracked-models.json", "models/ortgenai-recipes.json"]
     return " ".join((rev(other.destination(top, p) if p.startswith("results/") else top, f"HEAD:{p}") or "-")[:12] for p in paths)
 
@@ -3951,7 +3997,7 @@ def post_checked(top, dirs, sw, args, row, tmp, notes, check_user, busy, branch,
         seen = dirs_of or {n: held.Dir(n, read_session(os.path.join(top, d)), []) for n, d in zip(names, dirs)}
         state = copy.deepcopy(entries)
         entry = dict(held.sitting_entry(seen, reasons, needs), always=always, sound=always or sound)
-        details = [f["detail"] for r in results for f in held.live(r["findings"]) if f["rule"] in held.MODEL_FILE]
+        details = [f["detail"] for r in results for f in held.live(r["findings"]) if f["rule"] in held.RECORD_DETAILS]
         if details:
             entry["details"] = details
         held.put(state, entry)

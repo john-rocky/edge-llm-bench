@@ -1860,7 +1860,8 @@ class CompareTest(Temporary):
                 patch.object(compare, "fetch_published") as get:
             code, out, _ = self.compare("--fetch", threads=None)
             self.assertEqual((code, get.call_count), (0, 2))
-            self.assertIn("Next, measure: .\\bench.cmd compare Qwen/Qwen3-0.6B --set w4\n", out)
+            self.assertIn("Next, measure: .\\bench.cmd compare Qwen/Qwen3-0.6B --set w4\nAdd --threads ", out)
+            self.assertNotIn("Add --threads", self.compare("--fetch", threads=4)[1])
             get.side_effect = URLError("no route")
             code, _, err = self.compare("--fetch", threads=None)
         self.assertEqual(code, 2)

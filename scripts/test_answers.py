@@ -1511,5 +1511,138 @@ class Answers(unittest.TestCase):
                     self.assertEqual(answers.program(dict(runtime="llama.cpp"), Path("."), "cpu").threads, threads)
 
 
+class AnswerList(unittest.TestCase):
+    def setUp(self):
+        with patch.object(sys, "path", [str(maths.ROOT), *sys.path]):
+            from next import answers_list
+        self.renew = answers_list.main
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = Path(folder.name) / "answers.jsonl"
+        self.old = (maths.ROOT / "next/lists/answers.jsonl").read_bytes().splitlines(keepends=True)
+
+    def read(self):
+        return {r["mark"]: r for r in map(json.loads, self.path.read_bytes().splitlines())}
+
+    def test_check_does_not_write_and_new_counts_come_last(self):
+        kept = [line for line in self.old if b"sha256:0a5bbc20" not in line]
+        self.path.write_bytes(b"".join(kept))
+        self.assertEqual(self.renew(["--check"], self.path), 1)
+        self.assertEqual(self.path.read_bytes(), b"".join(kept))
+        self.assertEqual(self.renew([], self.path), 0)
+        data = self.path.read_bytes()
+        lines = data.splitlines(keepends=True)
+        for before, after in zip(kept, lines):
+            mark = json.loads(before)["mark"]
+            self.assertEqual(mark, json.loads(after)["mark"])
+            if mark.startswith(("name:", "rev:")):
+                self.assertEqual(before, after)
+        marks = ["sha256:" + json.loads(p.read_bytes())["sha256"] for p in maths.RESULTS.glob("*/*.jsonl")]
+        self.assertEqual(set(self.read()), set(marks) | {json.loads(line)["mark"] for line in kept})
+        self.assertEqual(len(lines), len(self.read()))
+        self.assertEqual(self.renew(["--check"], self.path), 0)
+        self.assertEqual(self.renew([], self.path), 0)
+        self.assertEqual(self.path.read_bytes(), data)
+
+    def made_up(self, scores, bits=None, also=()):
+        """{name: ok} of a list made from nothing but SCORES {name: how many of 300 right}, the oldest count first. The files have the bits a step of BITS. A
+        name that begins with "mlx" is an MLX folder, "weights" the weights in one; ALSO {folder: weights} are the two marks of one file."""
+        from next import answers_list
+        bits, also = bits or self.bits, dict(also)
+        sha = {name: hashlib.sha256(name.encode()).hexdigest() for name in {**bits, **scores}}
+        widths = {sha[name]: dict(read_from=f"org/{name}", groups={group: dict(weights=10**9, bpw=bpw, width="mixed", widths={"4" if bpw < 8 else "8": 1.0})
+                                                                 for group in ("body", "embedding")}) for name, bpw in bits.items()}
+        folder = self.path.parent / "lists"
+        folder.mkdir(exist_ok=True)
+        lines = [dict(mark="sha256:" + sha[name], model="other-2b" if "other" in name else "small-1b",
+                      **({"also": ["sha256:" + sha[also[name]]]} if name in also else {})) for name in bits]
+        (folder / "files.jsonl").write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
+        record, counts = json.loads(min(maths.RESULTS.glob("*/llama.cpp*__cpu.jsonl")).read_bytes()), {}
+        for day, (name, score) in enumerate(scores.items(), 1):
+            runtime = "mlx-swift" if name.startswith(("mlx", "weights")) else "litert-lm"
+            ref = f"org/{name}" + ("" if runtime == "mlx-swift" else f"/{name}.litertlm")
+            one = dict(record, runtime=runtime, ref=ref, sha256=sha[name], right=("1" * score).ljust(300, "0"), path=name, date=f"2026-12-{day:02}")
+            counts.setdefault(runtime, []).append(dict(sha256=sha[name], refs=[ref], record=one))
+        self.path.write_bytes(b"")
+        with patch.object(answers_list, "HERE", self.path.parent), patch.object(answers_list.board, "_known_bits", return_value=(widths, {})), \
+                patch.object(answers_list.board, "mixture_of_experts", return_value=False), patch.object(answers.right_answers, "counted", return_value=counts):
+            self.renew([], self.path)
+        rows = self.read()
+        return {name: rows["sha256:" + sha[name]]["ok"] for name in scores}
+
+    bits = {"light": 4.1, "heavy": 8.4, "mlx-w4e8": 5.0, "mlx-w4": 4.5, "mlx-w8": 8.6, "mlx-other": 4.2}
+
+    def test_a_lighter_file_with_fewer_right_answers_is_not_ok(self):
+        for light, ok in ((232, False), (265, True), (266, True), (290, True)):
+            with self.subTest(light):
+                self.assertEqual(self.made_up({"light": light, "mlx-w4e8": 266}), {"light": ok, "mlx-w4e8": True})
+        self.assertIs(self.made_up({"heavy": 200, "mlx-w4e8": 266})["heavy"], True)     # it is not lighter
+        self.assertIs(self.made_up({"heavy": 200, "mlx-w4e8": 266, "mlx-w8": 266})["heavy"], False)     # held against the one of its own size
+
+    def test_only_a_count_changes_a_verdict(self):
+        """`bits` and the list of files have a lighter MLX file all the time. It decides nothing until its answers are counted."""
+        scores = {"light": 232, "mlx-w4e8": 266}
+        self.assertIs(self.made_up(scores)["light"], False)
+        self.assertIs(self.made_up(scores, {k: v for k, v in self.bits.items() if k in scores})["light"], False)
+        self.assertIs(self.made_up({**scores, "mlx-w4": 230})["light"], True)       # the lightest MLX file is counted now
+        self.assertIs(self.made_up({**scores, "mlx-w4": 268})["light"], False)
+        self.assertIs(self.made_up({**scores, "mlx-other": 230})["light"], False)       # a file of another model
+        self.assertIs(self.made_up({"light": 232, "mlx-w8": 266})["light"], False)      # no count of its size: any size
+        self.assertIs(self.made_up({"light": 232})["light"], True)      # nothing to hold it against
+
+    def test_the_model_list_changes_no_verdict(self):
+        """Its robot adds, renews and takes out files at any hour. Here every MLX file leaves it at once, a made-up lighter one joins every model, and every
+        file gets another content."""
+        from next import answers_list
+        board = answers_list.board
+        self.path.write_bytes(b"")
+        self.renew([], self.path)
+        fresh, models = self.path.read_bytes(), board._tracked_models()
+        none = [dict(m, files=[f for f in m["files"] if f["runtime"] != "mlx-swift"]) for m in models]
+        more = [dict(m, files=[*m["files"], dict(runtime="mlx-swift", repo="org/lighter", file="", sha256="0" * 64, revision="c")]) for m in models]
+        new = [dict(m, files=[dict(f, sha256=hashlib.sha256(f["sha256"].encode()).hexdigest(), revision="d") for f in m["files"] if f.get("sha256")])
+               for m in models]
+        widths, by_name = board._known_bits()
+        light = {"0" * 64: dict(read_from="org/lighter", groups={group: dict(weights=10**9, bpw=4.0, widths={"4": 1.0}) for group in ("body", "embedding")})}
+        experts = [dict(m, experts=8) for m in models]
+        caches = [board._mlx_files, board._listed_experts]
+        for cache in caches:
+            self.addCleanup(cache.cache_clear)
+        for listed in (none, more, new, experts, []):
+            for cache in caches:
+                cache.cache_clear()
+            self.path.write_bytes(b"")
+            with patch.object(board, "_tracked_models", return_value=listed), patch.object(board, "_known_bits", return_value=({**widths, **light}, by_name)):
+                self.renew([], self.path)
+            self.assertEqual(self.path.read_bytes(), fresh)
+
+    def test_a_folder_and_its_weights_share_their_newest_count(self):
+        """Two marks of one MLX file by the list of files. A count of either holds for both."""
+        for scores, text in (({"weights": 231, "mlx-w4e8": 266}, "266 of 300 right"), ({"mlx-w4e8": 231, "weights": 266}, "266 of 300 right")):
+            with self.subTest(scores):
+                self.assertIs(self.made_up({"light": 232, **scores}, also={"mlx-w4e8": "weights"})["light"], False)
+                self.assertEqual([row["text"] for row in self.read().values()].count(text), 2)
+        self.assertIs(self.made_up({"light": 232, "weights": 266}, also={"mlx-w4e8": "weights"})["light"], False)      # the folder itself is not counted,
+        self.assertEqual([row["text"] for row in self.read().values()].count("266 of 300 right"), 2)      # but the table knows the file by it
+        self.made_up({"weights": 231, "mlx-w4e8": 266})
+        self.assertEqual({row["text"] for row in self.read().values()}, {"231 of 300 right", "266 of 300 right"})       # nothing says that they are one file
+
+    def test_version_then_whole_set_then_one_at_a_time(self):
+        record = json.loads(min(maths.RESULTS.glob("*/llama.cpp*__cpu.jsonl")).read_bytes())
+        counts = []
+        self.path.write_bytes(b"")
+        with patch.object(answers.right_answers, "counted", return_value={"llama.cpp": counts}):
+            for version, total, how, score, want in (
+                    (1, 1319, maths.HOW, 123, 123), (2, 300, maths.HOW, 124, 124),
+                    (2, 1319, maths.HOW_TOGETHER, 125, 125), (2, 1319, maths.HOW, 126, 126),
+                    (3, 5, maths.HOW, 2, 126)):
+                right = ("1" * score).ljust(min(300, total), "0").ljust(total, "1")
+                one = dict(record, engine=f"llama.cpp (build {version})", how=how, right=right, path=str(score))
+                counts.append(dict(sha256=one["sha256"], refs=[one["ref"]], record=one))
+                self.renew([], self.path)
+                row, = self.read().values()
+                self.assertEqual(row["text"], f"{want} of 300 right")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -239,6 +239,8 @@ def prepare(args):
         plan_caches(engines.engines()[engines.LITERT], fetch=True)
         fetch(files, args)
         print(f"All model files are here. Next, measure: {command_line(args)}")
+        if not (args.quick or args.threads):
+            print(f"Add --threads {min(8, os.cpu_count() or 8)} to that line to hear which engine is faster on the CPU too.")
         return 0
     notes = require_memory(files)
     found = ready_engines()

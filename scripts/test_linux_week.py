@@ -1610,6 +1610,84 @@ class CountTest(Home):
         self.assertEqual(self.post.call_args.args[1], [line["campaign"]])
         self.assertEqual(json.loads((self.logs / "linux-week.json").read_text())["failures"], {})
 
+    def post_with_list(self, program, edit=False):
+        self.list_path = "next/lists/answers.jsonl"
+        target = self.root / self.list_path
+        target.parent.mkdir(parents=True)
+        target.touch()
+        (self.root / "next/answers_list.py").write_text(program, encoding="utf-8")
+        for args in (["config", "user.name", "test"], ["config", "user.email", "test@localhost"],
+                     ["add", "next"], ["commit", "-qm", "list"]):
+            subprocess.run(["git", *args], cwd=self.root, check=True)
+        if edit:
+            target.write_bytes(b"staged")
+            subprocess.run(["git", "add", self.list_path], cwd=self.root, check=True)
+            target.write_bytes(b"editing")
+        count = self.root / self.path
+        count.parent.mkdir(parents=True, exist_ok=True)
+        count.write_text(json.dumps(self.record) + "\n", encoding="utf-8")
+        (count.parent / "other.jsonl").write_bytes(b"unfinished")
+        result = subprocess.run([sys.executable, dashboard_post.__file__, "--answers", self.path],
+                                cwd=self.root, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIsNone(dashboard_post.ranks_runtimes(str(self.root), ["HEAD"]))
+        if edit:
+            self.assertEqual(target.read_bytes(), b"editing")
+            self.assertEqual(dashboard_post.git(self.root, "show", ":" + self.list_path), (0, "staged"))
+        else:
+            self.assertEqual(dashboard_post.git(self.root, "diff", "HEAD", "--", self.list_path), (0, ""))
+        return dashboard_post.results_commit(self.root, "HEAD")[1], result.stdout
+
+    writer = """import json
+from pathlib import Path
+path, = Path("results/school-maths").glob("*/*.jsonl")
+count = json.loads(path.read_bytes())
+row = dict(mark="sha256:" + count["sha256"], ok=True, text=str(count["right"].count("1")) + " of 300 right")
+with Path("next/lists/answers.jsonl").open("a", encoding="utf-8") as out:
+    print(json.dumps(row), file=out)
+"""
+
+    def test_count_post_commits_the_list_from_the_same_index(self):
+        paths, _ = self.post_with_list(self.writer)
+        self.assertEqual(paths, {self.path, self.list_path})
+        self.assertEqual(json.loads((self.root / self.list_path).read_bytes())["mark"], "sha256:" + self.record["sha256"])
+
+    def test_the_replayed_count_keeps_the_other_branch_s_new_list_entries(self):
+        paths, _ = self.post_with_list(self.writer)
+        def git(*args):
+            return subprocess.check_output(["git", *args], cwd=self.root, text=True).strip()
+        head, base = git("rev-parse", "HEAD"), git("rev-parse", "HEAD^")
+        git("switch", "-qc", "upstream", base)
+        original = json.dumps(dict(mark="name:other", ok=True)) + "\n"
+        (self.root / self.list_path).write_text(original, encoding="utf-8")
+        git("commit", "-qm", "another entry", "--", self.list_path)
+        upstream = git("rev-parse", "HEAD")
+        git("switch", "-q", "-")
+        commits = [(head, dashboard_post.COUNT_SUBJECT, paths)]
+        replay, why = dashboard_post.replay(str(self.root), base, commits, commits, upstream, str(self.temp / "replay"))
+        self.assertIsNone(why)
+        self.assertEqual(git("show", replay[0] + ":" + self.list_path), original + git("show", "HEAD:" + self.list_path))
+        self.assertEqual(dashboard_post.not_sent_yet(self.root, base, replay[0], commits)[0], [])
+
+    def test_a_list_being_edited_stays_out_of_the_commit(self):
+        paths, log = self.post_with_list(self.writer, edit=True)
+        self.assertEqual(paths, {self.path})
+        self.assertIn("without the answers list", log)
+
+    def test_a_hook_that_stops_just_the_list_cannot_stop_the_count(self):
+        hook = self.root / ".git/hooks/pre-commit"
+        hook.write_text("#!/bin/sh\nexec git diff --cached --quiet --diff-filter=M -- next/lists/answers.jsonl\n", encoding="utf-8")
+        hook.chmod(0o755)
+        paths, log = self.post_with_list(self.writer)
+        self.assertEqual(paths, {self.path})
+        self.assertIn("without the answers list", log)
+
+    def test_count_post_reports_a_failed_list_and_sends_the_count(self):
+        paths, log = self.post_with_list(self.writer + 'raise SystemExit("cannot finish the list")')
+        self.assertEqual(paths, {self.path})
+        self.assertIn("without the answers list", log)
+        self.assertIn("cannot finish the list", log)
+
     def test_count_post_uses_the_real_post_lock_index_and_hooks(self):
         self.post.side_effect = lambda *a, **k: None
         self.report(self.record, ["one file failed three times"])

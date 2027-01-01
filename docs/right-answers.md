@@ -88,7 +88,8 @@ who has read the publisher's page writes the line.
 A new file of such a model that is lighter than MLX's waits, as nothing shows how well it answers.
 
 The same rule applies to the front file and the orders. Files first measured before
-2026-12-25 keep their place. For newer files, compare the bits read per weight for
+2026-12-25 keep their place, except in `next/`, where a count decides for every file.
+For newer files, compare the bits read per weight for
 one reply token with the lightest tracked MLX file of the same model and size class.
 If MLX has no file of that size, take the lightest one of the model in any size.
 A lighter file waits for a count that is higher or shows no gap by the test above.

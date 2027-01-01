@@ -689,11 +689,11 @@ def _listed_experts():
     return files, {repo: counts.pop() for repo, counts in repositories.items() if len(counts) == 1}
 
 
-def mixture_of_experts(ref, experts=None):
+def mixture_of_experts(ref, experts=None, listed=True):
     """Is this model a mixture of experts? `ref`: its repository and its file, "owner/repository/file", or either alone; a comparison puts the model's
     own repository in front. The model list answers for the models in it, by their config.json. For another one `experts` does, the number that
-    its own config has (experts_in_cache), and where nobody knows that the name does."""
-    files, repositories = _listed_experts()
+    its own config has (experts_in_cache), and where nobody knows that the name does. Not `listed`: without the model list."""
+    files, repositories = _listed_experts() if listed else ({}, {})
     parts = ref.lower().split("/")
     repos = ["/".join(pair) for pair in zip(parts, parts[1:])]
     known = [files.get((repo, parts[-1])) for repo in repos] + [repositories.get(repo) for repo in repos] + [experts]
@@ -720,12 +720,12 @@ def experts_in_cache(*places):
 EXPERTS_WIDTH = 0.999
 
 
-def _step_bits(entry):
+def _step_bits(entry, listed=True):
     """Bits per weight that a step of the reply reads: the body and the output, not an embedding table that is only looked up. None = a
     mixture of experts with weights of more than one width."""
     groups = entry["groups"]
     read = [groups["body"], groups.get("head") or groups["embedding"]]
-    if mixture_of_experts(entry["read_from"], entry.get("experts")) and max(groups["body"]["widths"].values()) < EXPERTS_WIDTH:
+    if mixture_of_experts(entry["read_from"], entry.get("experts"), listed) and max(groups["body"]["widths"].values()) < EXPERTS_WIDTH:
         return None
     return sum(g["weights"] * g["bpw"] for g in read) / sum(g["weights"] for g in read)
 
@@ -771,6 +771,7 @@ ANSWERS_FROM = "2026-12-25"
 NOT_COUNTED = "a lighter file of this model than MLX's, whose right answers are not counted yet"
 TOO_FEW = "a lighter file of this model than MLX's, and MLX's file has too few right answers to judge it by"
 NOT_ASKED = "a lighter file of this model than MLX's, and the model is not asked for right answers"
+FEWER_RIGHT = "a lighter file of this model with fewer right answers than MLX's"
 
 
 @functools.lru_cache(maxsize=4)
@@ -834,6 +835,21 @@ def mlx_count(mlx):
     return mlx and right_answers.newest(right_answers.of_folder(ROOT, mlx[2], mlx[1], mlx[3]))
 
 
+def fewer_right(mine, theirs):
+    """What the newest counts of a file and of MLX's file say of it: why it waits or has failed, or "" where it may be read."""
+    if theirs and right_answers.is_full(theirs) and theirs["right"].count("1") < right_answers.FEW:
+        return TOO_FEW      # nothing is left to count that could decide
+    if not mine or not theirs or mine["path"] == theirs["path"] or not right_answers.comparable(mine, theirs):
+        return NOT_COUNTED
+    if right_answers.too_few(mine, theirs):
+        return TOO_FEW
+    one, two, p, _ = right_answers.gap(mine["right"], theirs["right"])
+    if one >= two or p >= right_answers.RARE:
+        return ""
+    room = right_answers.room_words(mine, theirs, ("this file", "MLX's"), right_answers.comparison_count(mine["right"], theirs["right"]))
+    return FEWER_RIGHT + (f": {room}" if room else "")
+
+
 def _lighter_file(arm, a, size):
     """Why a new lighter file has to wait for answers, or "" if the comparison may read it."""
     if a.get("own_run") or a["date"] < ANSWERS_FROM or not (entry := _bits(a)) or not (step := _step_bits(entry)):
@@ -851,18 +867,7 @@ def _lighter_file(arm, a, size):
     runtime = engine_of(arm)
     ran = _answer_contents(a)
     mine = right_answers.newest(c for c in right_answers.counted(ROOT).get(SECOND_FORMS.get(runtime, runtime), ()) if c["sha256"] in ran)
-    theirs = mlx_count(mlx)
-    if theirs and right_answers.is_full(theirs) and theirs["right"].count("1") < right_answers.FEW:
-        return TOO_FEW      # nothing is left to count that could decide
-    if not mine or not theirs or mine["path"] == theirs["path"] or not right_answers.comparable(mine, theirs):
-        return NOT_COUNTED
-    if right_answers.too_few(mine, theirs):
-        return TOO_FEW
-    one, two, p, _ = right_answers.gap(mine["right"], theirs["right"])
-    if one >= two or p >= right_answers.RARE:
-        return ""
-    room = right_answers.room_words(mine, theirs, ("this file", "MLX's"), right_answers.comparison_count(mine["right"], theirs["right"]))
-    return "a lighter file of this model with fewer right answers than MLX's" + (f": {room}" if room else "")
+    return fewer_right(mine, mlx_count(mlx))
 
 
 def _task_seconds(plat, task, rows):
