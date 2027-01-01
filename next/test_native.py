@@ -426,6 +426,32 @@ class LiteRT(unittest.TestCase):
                     weights.Launch.assert_not_called()
                 if failed: self.assertIn("CPU weight cache",record["broken"])
 
+    def test_incomplete_folder(self):
+        folder = self.home / "saved"
+        with self.subTest("missing"):
+            self.assertEqual(run.kept_files({}, run.inside(folder), ""), "unknown")
+        hidden = folder / "nested"
+        hidden.mkdir(parents=True)
+        self.assertEqual(run.inside(folder), {})
+        scan = os.scandir
+
+        def unreadable(path):
+            if Path(path) == hidden:
+                raise PermissionError(path)
+            return scan(path)
+
+        for visible in (False, True):
+            if visible:
+                (folder / "program").write_bytes(b"ready")
+            before = run.inside(folder)
+            (hidden / "weights").write_bytes(b"weights")
+            with patch.object(os, "scandir", unreadable):
+                after = run.inside(folder)
+            with self.subTest(visible=visible):
+                self.assertEqual(run.kept_files(before, after, ""), "unknown")
+                self.assertEqual(run.kept_files(after, before, ""), "unknown")
+            (hidden / "weights").unlink()
+
     def test_saved_files(self):
         def start(argv):
             folder = Path(argv[argv.index("--cache-dir")+1])
@@ -474,11 +500,15 @@ class LiteRT(unittest.TestCase):
             if argv[argv.index("--tokens")+1] == "1":
                 cache.write_bytes(b"weights")
                 return done(b"", CPU)
-            return self.question(CPU, f"\nXNNPack weight cache loaded from '{cache}'")
-        record, = self.run_litert(start, "--file", "one", task="short-chat", code=1)
-        self.assertIn("CPU weight cache", record["broken"])
-        self.assertNotEqual(record["kept_files"], "read")
-        self.assertFalse(any(p["counts"] for p in record["passes"]))
+            reply = self.question(CPU, f"\nXNNPack weight cache loaded from '{cache}'")
+            return reply._replace(out=reply.out.rsplit(b"\n{", 1)[0]) if cut else reply
+
+        for cut in (False, True):
+            with self.subTest(cut=cut):
+                record, = self.run_litert(start, "--file", "one", task="short-chat", code=1)
+                self.assertEqual(record["kept_files"], "unknown")
+                self.assertIn("CPU weight cache", record["broken"])
+                self.assertFalse(any(p["counts"] for p in record["passes"]))
 
     def test_kept_files(self):
         starts = []

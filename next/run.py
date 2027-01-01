@@ -237,7 +237,8 @@ def measure(entry, cpu, done, tokens, notes, trial, changed=False, question="", 
     record = dict(passes=passes, reply=reply, broken=broken, notes=notes, exit=done.exit, asked_replies=replies,
                   processor=None if proof is False else cpu, asked_processor=cpu, asked_tokens=tokens, context=length)
     if saved or weights:
-        messages = (log + b"\n" + errors).decode(errors="replace")
+        # LiteRT-LM logs to stderr. A reply on stdout can quote a load even without its closing report.
+        messages = done.err.decode(errors="replace")
         if saved: record["kept_files"] = kept_files(*saved, messages)
         if weights: record["weight_state"] = weights.state(messages)
     return record
@@ -1121,14 +1122,19 @@ def resolve_preview(doc, q):
 
 
 def inside(folder):
-    """Keep empty files and links visible, but never trust them as saved data."""
-    files = {}
+    """Return no snapshot if any part of the folder cannot be read."""
+    files, pending = {}, [folder]
     try:
-        for path in folder.rglob("*"):
+        while pending:
+            path = pending.pop()
             s = path.lstat()
-            if stat.S_ISDIR(s.st_mode): continue
-            files[path] = ((s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns)
-                           if stat.S_ISREG(s.st_mode) and s.st_size else None)
+            if stat.S_ISDIR(s.st_mode):
+                with os.scandir(path) as entries:
+                    pending.extend(Path(entry.path) for entry in entries)
+            elif path == folder or not stat.S_ISREG(s.st_mode) or not os.access(path, os.R_OK):
+                return None
+            else:
+                files[path] = (s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns) if s.st_size else None
     except OSError:
         return None
     return files
