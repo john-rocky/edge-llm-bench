@@ -51,7 +51,10 @@ class AliveTest(unittest.TestCase):
 
     def look(self, red, days=None):
         pause = "" if days is None else (self.now.date() + datetime.timedelta(days=days)).isoformat()
-        ran = subprocess.run([sys.executable, "-c", SCRIPT], cwd=self.folder, capture_output=True, text=True,
+        clock = "\nnow = datetime.datetime.now(datetime.timezone.utc)\n"        # the check gets the test's own time: midnight may pass in between
+        self.assertEqual((SCRIPT.count(clock), SCRIPT.count(".now(")), (1, 1), "docs/examples/still-alive.yml reads the clock in another way")
+        script = SCRIPT.replace(clock, f"\nnow = datetime.datetime.fromisoformat({self.now.isoformat()!r})\n")
+        ran = subprocess.run([sys.executable, "-c", script], cwd=self.folder, capture_output=True, text=True,
                              env={**self.env, "HOURS": HOURS, "PAUSED_UNTIL": pause})
         self.assertEqual(ran.returncode, int(red), ran.stdout + ran.stderr)
         self.assertNotIn("Traceback", ran.stderr)
