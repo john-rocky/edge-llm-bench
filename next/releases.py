@@ -44,6 +44,8 @@ def used_up(error):
         at = strftime("%H:%M", localtime(int(told.get("X-RateLimit-Reset") or 0)))
         return f"GitHub gives this address no more answers until {at}. With a key in GITHUB_TOKEN it gives more"
 
+old_answers = {}       # address -> why this start goes by an answer of an earlier day
+
 def unlinked(path):
     if path.resolve() != path:
         raise ValueError(f"{path} contains a link. Move it away and retry.")
@@ -127,8 +129,10 @@ def request(url, target=None, part=None, fresh=False, text=False, head=False):
                 break
     # The last answer stands in for a week: what is here can then be measured without the network.
     if not fresh and target is None and unlinked(kept).is_file() and time() - kept.stat().st_mtime < 7 * 86400:
-        print(f"{why}. Its answer of {strftime('%Y-%m-%d %H:%M', localtime(kept.stat().st_mtime))} is used", file=sys.stderr)
-        return json.loads(kept.read_text(encoding="utf-8"))
+        answer = json.loads(kept.read_text(encoding="utf-8"))
+        old_answers[url] = f"{why}. Its answer of {strftime('%Y-%m-%d %H:%M', localtime(kept.stat().st_mtime))} is used"
+        print(old_answers[url], file=sys.stderr)
+        return answer
     raise failure(why)
 
 def github(rows, published=False):
@@ -647,7 +651,8 @@ def android_sets(entry, platform, saved, tell, page, names, into, again):
         if into: raise
         here = android_installed(entry, platform, saved, wanted)
         if not here: raise
-        tell(f"{error}. Using the settled packages on this computer.")
+        old_answers[entry["id"]] = f"{error}. Using the settled packages on this computer"
+        tell(old_answers[entry["id"]] + ".")
         yield from here
         return
     for release in ordered(page):
@@ -685,7 +690,8 @@ def python_sets(entry, platform, saved, tell, page, names, pages, into, again):
                 why = None if again else stopped(entry, dict(new=name, old=None), platform)
                 here.append(describe(name)._replace(there=not why, why=why, packages=line["packages"]))
         if not here: raise
-        tell(f"{error}. Using the settled packages on this computer.")
+        old_answers[entry["id"]] = f"{error}. Using the settled packages on this computer"
+        tell(old_answers[entry["id"]] + ".")
         yield from sorted(here, key=lambda r: r.order or [], reverse=True)
         return
     for package, answer in [(first, page), *pages.items()]:

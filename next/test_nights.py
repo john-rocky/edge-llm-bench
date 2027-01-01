@@ -1,5 +1,5 @@
 """Short nights with the local publishers, clocks and engines of test_source."""
-import io, json, os, shutil, sys, unittest
+import hashlib, io, json, os, shutil, sys, unittest
 from contextlib import redirect_stdout, redirect_stderr
 from datetime import date, timedelta
 from pathlib import Path
@@ -9,6 +9,7 @@ from unittest.mock import patch
 import add, fetch, find_files, nights, read_lists, releases, run, standard, test_source, week
 from test_source import MAC, CHAT, SWIFT
 
+REQUEST = releases.request
 LONG = "long-context-1024-gen256"
 MODEL = "qwen3-0.6b"
 
@@ -65,6 +66,29 @@ class Night(unittest.TestCase):
         self.book["nights"]["test"] = rule(runtime="mlx")
         self.book["runtimes"]["mlx"]["programs"][MAC].update(build="vulkan",builds=dict(cuda={}))
         self.standards(dict(runtime="mlx",machine="kind:Mac",program="mlx-lm",release="0.32.4"))
+
+    def test_a_night_that_goes_by_an_old_list_says_so(self):
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        url = "https://pypi.org/pypi/mlx/json"
+        kept = releases.cache()/"answers"/(hashlib.sha256(url.encode()).hexdigest()[:16]+".json")
+        asked = lambda address, **kw: REQUEST(address) if address==url else self.lab.request(address,**kw)
+        with patch.object(releases,"request",asked), patch.object(releases,"urlopen",side_effect=OSError):
+            self.night(1,error=True)
+            self.assertIn(f"Cannot read {url} after three tries",str(self.answer))
+            self.assertNotIn("is used",str(self.answer))
+            releases.keep(kept,self.lab.request(url))
+            self.night(2,error=True)
+            first = self.answer["waiting"][0]
+            self.assertEqual("New releases of mlx",first["what"])
+            self.assertRegex(first["why"],r"Its answer of \d{4}-\d\d-\d\d \d\d:\d\d is used$")
+            self.assertEqual(0,self.said.splitlines().index("waiting New releases of mlx: "+first["why"]))
+            self.assertEqual(1,self.said.splitlines().count("waiting New releases of mlx: "+first["why"]))
+            self.assertTrue(self.answer["measured"])
+            with patch.object(nights,"schedule",side_effect=ValueError("bad note")):       # a night that ends early says it too
+                self.night(3,error=True)
+            self.assertEqual("New releases of mlx",self.answer["waiting"][0]["what"])
+        self.night(4)
+        self.assertFalse(self.answer["waiting"])
 
     def test_loss_in_the_other_kind_of_run(self):
         self.book["nights"]["test"] = rule(runtime="mlx")

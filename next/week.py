@@ -444,12 +444,14 @@ def published(entry,host,builds,lists,dry,tell,also=()):
             if engines.android_driver(spec):
                 here = releases.android_installed(entry,host,lists.get("packages",{}))
                 if not here: raise
-                tell("Release check timed out. Using the installed Android packages.")
+                releases.old_answers[entry["id"]] = "Release check timed out. Using the installed Android packages"
+                tell(releases.old_answers[entry["id"]]+".")
                 options["names"] = [r.name for r in here]
                 return releases.known(entry,None,host,builds,**options)
             names = releases.settled(entry,lists) if "built_from" in spec else []
             if not names: raise
-            tell("GitHub answers slowly. This start goes by the releases that the shared list has settled")
+            releases.old_answers[entry["id"]] = "GitHub answers slowly. This start goes by the releases that the shared list has settled"
+            tell(releases.old_answers[entry["id"]])
             return releases.known(entry,None,host,builds,names=names,**options)
 
 def discover(name,entry,last,orders,cutoff,args,lists,idle,a,host,waiting,builds,status,say,baseline=None):
@@ -930,6 +932,9 @@ def tick(a,ans,say,idle,moved,stack,night=None):
                 except Exception as exc: errors.append(str(exc))
     except Exception as exc: errors.append(str(exc))
     return 1 if ans["waiting"] or ans["given_up"] else 10 if ans["measured"] and ans["moved"] else 0
+def old_answers():
+    """What each copy of releases.py went by instead of an answer of today. The checks import it under a second name."""
+    return [m.old_answers for m in map(sys.modules.get,("releases","next.releases")) if hasattr(m,"old_answers")]
 def main(argv=None,night=None):
     parser = argparse.ArgumentParser(formatter_class=argparse.RawDescriptionHelpFormatter,description=ABOUT,epilog=ENDS)
     for key,hint,text in (("model","ID","only these models (default: all in the lists)"),
@@ -962,6 +967,7 @@ def main(argv=None,night=None):
     say,idle,errors,moved,keep,code = [],[],[],[],False,0
     ans = dict(form=1,orders=dict(done=0,open=0,given_up=0),measured=[],waiting=[],given_up=[],errors=errors,
                moved=None,page=None)
+    for known in old_answers(): known.clear()
     with ExitStack() as stack:
         try:
             if not a.dry_run: lock(stack,a.results/"orders/lock"); keep = True
@@ -972,6 +978,12 @@ def main(argv=None,night=None):
             say.append(str(exc))
         except KeyboardInterrupt: errors.append("stopped")
         except Exception as exc: errors.append(str(exc))
+        # Newer releases can be out there. Said first, because the line of a night is cut at its end.
+        if older := {re.sub(r"^https://(?:api\.github\.com/repos|pypi\.org/pypi)/(.+?)/(?:releases|json)(?:[/?].*)?$",r"\1",at): why
+                     for known in old_answers() for at,why in reversed(list(known.items()))}:       # the first reason of each
+            ans["waiting"][:0] = [dict(what="New releases of "+name,why=why) for name,why in older.items()]
+            a.summary = [f"waiting New releases of {', '.join(older)}: "+(why if len(older)==1 else "older lists are used") for why in [*older.values()][:1]]+getattr(a,"summary",[])
+            code = code if code==2 else 1
         if (a.page/"index.html").exists(): ans["page"] = str(a.page); say.append("page "+str(a.page))
         if idle: say.append("nothing new: "+", ".join(idle))
         debt = [f"{k} {d['what']}: {d['why']}" for k in ("given_up","waiting") for d in ans[k]]
