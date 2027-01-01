@@ -104,7 +104,7 @@ else:
              deviceProperties=dict(name="Ana’s phone",osVersionNumber="27.0",osBuildUpdate=version))
     if cmd == "list devices": answer(devices=[d,d] if broken=="two" else [d])
     elif cmd == "info details":
-        if "process launch" in phone["calls"]: phone["checked"]=True
+        if phone["calls"].count("process launch") >= 2: phone["checked"]=True
         answer(**d)
     elif cmd == "info lockState":
         print("passcodeRequired: " + ("true" if broken=="locked" else "false"))
@@ -314,7 +314,7 @@ class Phone(unittest.TestCase):
                 week.tick(a,ans,[],[],[],stack)
             self.assertEqual(1,ans["orders"]["done"],ans)
             self.assertEqual([],ans["errors"])
-        self.assertEqual(3,self.now()["calls"].count("process launch"))
+        self.assertEqual(5,self.now()["calls"].count("process launch"))
         self.assertTrue(self.pairs)
 
     def weekly(self, *tasks, day=0, code=0, night=None):
@@ -343,9 +343,9 @@ runpy.run_path({str(week.HERE/'run.py')!r},run_name="__main__")
 
     def test_time_limit(self):
         self.tags = ["b123"]
-        self.phone(stall=3)
+        self.phone(stall=4)
         self.use_runner()
-        # Let the clock reach 18:00 as soon as the third launch stalls.
+        # Let the clock reach 18:00 as soon as the third launch stalls, the fourth start of the app.
         waiting = self.home/"waiting"
         class Deadline(subprocess.Popen):
             def wait(proc,timeout=None):
@@ -389,6 +389,7 @@ runpy.run_path({str(week.HERE/'run.py')!r},run_name="__main__")
 
     def test_phone_answers_after_a_wait(self):
         waits = self.waits()
+        self.measure("--release","b123")
         for cmd in ("info details","copy from"):
             with self.subTest(call=cmd):
                 self.phone(calls=[],fail=cmd,after=1,failures=1)
@@ -405,21 +406,21 @@ runpy.run_path({str(week.HERE/'run.py')!r},run_name="__main__")
         self.book["machines"]["iPhone18,1"].update(launches=1,rest=0,replies=4)
         rule = dict(model="qwen3-0.6b",processor="gpu",task=["short-chat","native-benchmark-1024x256","native-benchmark-20x128"],runtime="llama.cpp",bits=["4"])
         self.book["nights"] = dict(test=dict(id="test",machine="kind:iPhone",days=7,trial=True,when=rule))
-        self.phone(fail="copy from",after=2,failures=3)
+        self.phone(fail="copy from",after=3,failures=3)
         first, cut = self.weekly(code=1)
-        self.assertEqual(4,self.now()["calls"].count("copy from"))
+        self.assertEqual(5,self.now()["calls"].count("copy from"))
         self.assertEqual(2,len(waits))
         self.assertTrue(0 < waits[0] < waits[1] and sum(waits)<30)
         self.assertEqual(["done","stopped"],[plan.state(f)["closed"] for f in (first,cut)])
         self.assertEqual(1,len(list(first.glob("[0-9]*.json"))))
         self.assertFalse(list(cut.glob("[0-9]*.json")))
-        self.assertEqual(2,self.now()["calls"].count("process launch"))      # nothing more on a phone that is gone
+        self.assertEqual(3,self.now()["calls"].count("process launch"))      # nothing more on a phone that is gone
         self.assertIn("iPhone stopped answering with 1 row left",self.report)
         self.assertIn("1 row waits for the iPhone",self.report)
         rest = self.weekly(day=1)      # two orders of the same moment, in any order
         self.assertEqual(2,len(rest))
         self.assertIn(week.read(cut/"plan.json")["week"],[week.read(f/"plan.json")["week"] for f in rest])
-        self.assertEqual(4,self.now()["calls"].count("process launch"))
+        self.assertEqual(5,self.now()["calls"].count("process launch"))
 
     def test_an_app_of_somebody_else(self):
         self.tags = ["b123"]
@@ -497,7 +498,7 @@ runpy.run_path({str(week.HERE/'run.py')!r},run_name="__main__")
         self.measure("--release","b123")
         ours = self.now()["number"]
         self.assertRegex(ours,r"^\d{8}\.\d+\.\d{9}$")
-        receipt, = (p for p in (self.home/".cache/edge-llm-bench/iphone").iterdir() if p.is_file())
+        receipt, = (p for p in (self.home/".cache/edge-llm-bench/iphone").iterdir() if p.is_file() and not p.suffix)
         mark = receipt.read_text().split()[2]
         day = ours.rsplit(".",1)[0]
         for noted, there, mine in ((ours,ours,True),(ours,day+".1",False),(day,day,False),(day+".1",day+".1",False),(day+".123456",day+".123456",False)):
@@ -573,7 +574,7 @@ runpy.run_path({str(week.HERE/'run.py')!r},run_name="__main__")
         (folder/"genai_config.json").write_text('{"model":{"decoder":{"filename":"model.onnx"}}}')
         (app/"Info.plist").write_bytes(plistlib.dumps(dict(CFBundleIdentifier="test", CFBundleVersion="20270101.1.123456789")))
         phone, mark = SimpleNamespace(check=lambda:None, device=("id","phone"), installed=lambda:("20270101.1.123456789","url")), "sha256:"+"1"*64
-        with patch.object(iphone, "text", side_effect=["20270101.1.123456789 url "+mark, ""]):
+        with patch.object(iphone, "text", side_effect=["20270101.1.123456789 url "+mark, "", ""]):
             iphone.IPhone.stage(phone, app, {"file":folder}, prompt, mark)
         self.assertEqual({"config.json","model.safetensors"}, set(phone.request["files"]))
 
@@ -664,7 +665,7 @@ runpy.run_path({str(week.HERE/'run.py')!r},run_name="__main__")
                         self.assertNotIn("memory_steady_mb",values)
                     else:
                         self.assertEqual((456,432),(values["memory_mb"]["v"],values["memory_steady_mb"]["v"]))
-        self.assertEqual(3,self.now()["calls"].count("process launch"))
+        self.assertEqual(6,self.now()["calls"].count("process launch"))
 
     def test_native_refusals(self):
         clean = dict(broken="",metrics={},conditions={},row={},device={})
@@ -784,7 +785,7 @@ runpy.run_path({str(week.HERE/'run.py')!r},run_name="__main__")
 
     def test_missing_receipt(self):
         self.measure("--release","b123")
-        receipt, = (self.home/".cache/edge-llm-bench/iphone").iterdir()
+        receipt, = (p for p in (self.home/".cache/edge-llm-bench/iphone").iterdir() if not p.suffix)
         receipt.rename(self.home/"old")
         message = self.measure("--release","b123",code=2)
         for words in ("who installed", "by hand", "start again", "profile", "different bundle ID"):
@@ -805,6 +806,46 @@ runpy.run_path({str(week.HERE/'run.py')!r},run_name="__main__")
         self.phone(place=99)
         self.assertIn("Another app",self.measure(code=2))
         self.assertEqual(2,self.now()["calls"].count("install app"))
+
+    def test_start_after_an_install_is_owed_to_a_later_run(self):
+        self.phone(fail="process launch",after=0,failures=3)
+        self.measure("--release","b123",code=2)
+        self.phone(calls=[],failures=0)
+        self.measure("--release","b123")
+        self.assertEqual((0,2),tuple(self.now()["calls"].count(c) for c in ("install app","process launch")))
+        self.assertIn("does not count"," ".join(self.records()[0]["notes"]))
+        self.phone(calls=[])
+        self.measure("--release","b123")      # this installation has answered
+        self.assertEqual(1,self.now()["calls"].count("process launch"))
+        self.assertNotIn("does not count"," ".join(self.records()[0]["notes"]))
+
+    def test_rest_comes_after_the_start_that_does_not_count(self):
+        sleep = run.time.sleep
+        rests = []
+        with patch.object(run.time,"sleep",lambda s: rests.append(s) if s>=7 else sleep(s)):
+            self.measure("--release","b123","b124","--launches","2","--rest","7")
+        self.assertEqual([7]*4,rests)
+
+    def test_start_after_an_install_on_a_warm_phone(self):
+        sleep, rests = run.time.sleep, []
+        def rest(s):
+            if s<7: return sleep(s)
+            rests.append(s)
+            self.phone(broken="")
+        self.phone(broken="hot")
+        with patch.object(run.time,"sleep",rest): self.measure("--release","b123","--launches","1","--rest","7")
+        self.assertEqual([7,7],rests)      # one to cool, and the full one before the launch that counts
+        self.assertEqual(3,self.now()["calls"].count("process launch"))
+        self.assertEqual(1,len(self.records()))
+
+    def test_start_after_an_install_fails(self):
+        self.phone(fail="process launch",after=0,failures=3)
+        self.measure("--release","b123",code=2)
+        folder, = (self.home/"results").iterdir()
+        events = [json.loads(s)["what"] for s in (folder/"events.jsonl").read_text().splitlines()]
+        self.assertEqual(1,events.count("began"))
+        self.assertNotIn("ended",events)
+        self.assertFalse(self.records())
 
     def test_private_signing(self):
         path = self.home/"plan.json"
@@ -831,7 +872,11 @@ runpy.run_path({str(week.HERE/'run.py')!r},run_name="__main__")
         self.assertEqual(["b123","b124","b124","b123"], [r["release"] for r in records])
         self.assertEqual(2,len(set(r["program_mark"] for r in records)))
         self.assertEqual(3,self.now()["calls"].count("install app"))
-        self.assertEqual(4,self.now()["calls"].count("process launch"))
+        self.assertEqual(7,self.now()["calls"].count("process launch"))      # one more after each install
+        folder = max((self.home/"results").iterdir(),key=lambda d:d.stat().st_mtime_ns)
+        events = [json.loads(s) for s in (folder/"events.jsonl").read_text().splitlines()]
+        self.assertEqual([1,1,0,1],[sum(e["what"]=="prepared" and e["launch"]==r["launch"] for e in events) for r in records])
+        self.assertEqual([1,1,0,1],[sum("does not count" in n for n in r["notes"]) for r in records])
         for r in records:
             self.assertEqual(("iPhone","iPhone18,1","iOS 27.0 (24B1)"), (r["kind"],r["machine"],r["way"]["system"]))
             self.assertEqual(0,r["reply_wait"])      # a record without it is of an app that waited

@@ -1381,8 +1381,8 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready, left_out=Non
         a.last_start = done.ended, dict(runtime=rid, release=tag, file=q["file"], counted=counted)
         return done
 
-    def short():
-        once, around = engines.command(entry, folder, engines.one_token(values), settings, cpu)
+    def short(few=None):
+        once, around = engines.command(entry, folder, few or engines.one_token(values), settings, cpu)
         if bench:
             once = llama_bench.prefill(once, task["prompt_tokens"], 1)
         return start_program(first + once, around, limit - pauses)
@@ -1413,6 +1413,8 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready, left_out=Non
         if mode: a.pause = min(getattr(a, "pause", 0), BRIEF)
         return wait_for(place, a)
 
+    fresh = platform == "ios-arm64" and place.fresh and not a.trial
+    if fresh: a.pause = min(getattr(a, "pause", 0), BRIEF)
     before, waits = settle()
     notes = []
     def pair(counted=False):
@@ -1424,6 +1426,25 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready, left_out=Non
             runs.append(start_program(decode, env, limit, counted))
         return runs
 
+    if fresh:
+        # Two releases in turns install the app before each launch, so this is once for an installation, not once for a set.
+        # It asks for one whole reply: with a single token the app has no speed to report.
+        def answer():
+            try: return short(dict(values, replies=1))
+            except RuntimeError as error:
+                if "is warm. Let it cool." not in str(error): raise
+            a.pause = doc["rest"]       # the launch before it left the phone warm, perhaps in an earlier run
+            wait_for(place, a)
+            return short(dict(values, replies=1))
+        try:
+            new = get_ready(limit - pauses, entry, answer, place.installation)
+        except Exception:
+            begin(limit, pauses)        # a start that fails here spends a try, like the launch it was made for
+            raise
+        if new:
+            place.state()       # what that start left behind, or it would stand in this launch's record
+            before, waits = wait_for(place, a)
+        notes.append("The first reply after an install can be slow. The app was started before this launch for a reply that does not count.")
     if bench and cpu == "gpu" and platform.startswith("windows-") and not a.trial:
         def prepare_driver():
             runs = pair()

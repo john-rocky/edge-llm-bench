@@ -278,15 +278,17 @@ def seconds(w,r,times,minimum=False):
         return (min(pause,run.BRIEF) if w.get("start_before") else pause) + (0 if minimum else w.get("limit") or paced(w,engines.one_token(q),times))
     # Recorded durations start after the uncounted start and its rest. Before that start the rest is brief.
     outside = pause + (short() if w.get("start_before") else 0)
+    # An iPhone can have one more, after an install: one reply, where the launch asks for all of them.
+    starts = 1 + (1/q.get("replies",1) if w.get("platform")=="ios-arm64" and not minimum else 0)
     for k in neighbours(w,r,same_task=True):
-        if times.get(k): return statistics.median(times[k])+outside
+        if times.get(k): return starts*statistics.median(times[k])+outside
     timing = engines.launch_timing(w,q)
     # A row shares one folder. Spread its single preparation and the following rest over its launches.
     if timing.keep: outside += short() / max(1,len(r["launches"]))
     if minimum: return timing.pauses+outside
     estimate = (w.get("limit") or paced(w,q,times))+timing.pauses
     other = next((statistics.median(times[k]) for k in neighbours(w,r) if times.get(k)),estimate)
-    return min(estimate,other)+outside
+    return starts*min(estimate,other)+outside
 
 def durations(f,doc,times):
     rows,starts = {x["id"]:r for r in doc["rows"] for x in r["launches"]},{}

@@ -317,6 +317,8 @@ class IPhone:
             began.unlink()
             there = installed
         self.installation = there
+        self.started = receipt.with_suffix(".started")      # which installation has given a whole reply, also for a later run
+        self.fresh = text(self.started) != there[1]
         path = local["file"]
         if set(local) != {"file"}: raise ValueError("Use a model without separate companions on iPhone")
         base, weights, side = fetch._members(path, "mlx" if path.is_dir() else None)
@@ -362,7 +364,10 @@ class IPhone:
                 self.removed_bytes += int(size)
             elif line.startswith(f"NEXT_READY {key} ".encode()):
                 _, _, free, missing = line.split(maxsplit=3)
-                needed = {h:self.files[h] for h in json.loads(missing)}
+                missing = json.loads(missing)
+                if not isinstance(missing, list) or not all(isinstance(h, str) and h in self.files for h in missing):
+                    raise RuntimeError("Invalid list of missing files from the iPhone.")
+                needed = {h:self.files[h] for h in missing}
                 size = sum(p.stat().st_size for p in needed.values()) + (2 << 30)
                 if int(free) < size: raise RuntimeError(f"The iPhone has {int(free)} bytes free. Need {size} including 2 GiB.")
                 for h, file in needed.items(): self.copy("to", file, "tmp/next-" + h, 3600)
@@ -415,4 +420,6 @@ class IPhone:
             except (TypeError, KeyError, AttributeError, IndexError, OverflowError):
                 raise ValueError("The app returned an incomplete result") from None
             self.before.update(before)
+            if self.fresh: replace_note(self.started, self.installation[1])
+            self.fresh = False
             return Done(0, out, b"", started, [], ended, False, None)
