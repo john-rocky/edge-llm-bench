@@ -37,6 +37,7 @@ private struct Request: Decodable, Sendable {
     let model: ModelInfo
     let files: [String: String]  // relative name to SHA-256
     let makeRoom: [String: Int64]?  // bytes per hash, only with permission
+    let keepFree: Int64?
 
     func digest(_ file: URL) throws -> String {
         guard try FileManager.default.attributesOfItem(atPath: file.path)[.type] as? FileAttributeType == .typeRegular
@@ -48,7 +49,7 @@ private struct Request: Decodable, Sendable {
         return sum.finalize().map { String(format: "%02x", $0) }.joined()
     }
 
-    func space(_ store: URL, missing: [String], key: String) throws -> Int64 {
+    func space(_ store: URL, _ tmp: URL, missing: [String], key: String) throws -> Int64 {
         let fm = FileManager.default
         func available() throws -> Int64 {
             let attrs = try fm.attributesOfFileSystem(forPath: store.path)
@@ -56,7 +57,7 @@ private struct Request: Decodable, Sendable {
         }
         var free = try available()
         guard let makeRoom, free >= 0 else { return free }
-        var need: Int64 = 2 << 30
+        var need = keepFree ?? (2 << 30)
         for hash in missing {
             guard let size = makeRoom[hash], size >= 0, size <= Int64.max - need else { return free }
             need += size
@@ -75,19 +76,24 @@ private struct Request: Decodable, Sendable {
             let note = try? fm.attributesOfItem(atPath: file.path + ".used")
             candidates.append((note?[.modificationDate] as? Date ?? sent, file, size.int64Value))
         }
-        var count = 0, bytes: Int64 = 0
+        // Oldest use first, until enough would be free. When even all of them are not enough, none is removed.
+        var chosen: [(URL, Int64)] = [], after = free
         for (_, file, size) in candidates.sorted(by: { $0.0 < $1.0 }) {
-            guard free >= 0, free < need else { break }
+            guard after < need else { break }
             guard (try? digest(file)) == file.lastPathComponent else { continue }
+            chosen.append((file, size))
+            after += size
+        }
+        guard after >= need else { return free }
+        for (i, (file, size)) in chosen.enumerated() {
             free = try available()
-            guard free >= 0, free < need else { break }
+            guard free >= 0, free < need, !fm.fileExists(atPath: tmp.appendingPathComponent(key + ".cancel").path),
+                  chosen[i...].reduce(free, { $0.addingReportingOverflow($1.1).partialValue }) >= need else { break }
             try fm.removeItem(at: file)
-            try? fm.removeItem(atPath: file.path + ".used")
-            count += 1
-            bytes += size
+            print("NEXT_REMOVED \(key) \(file.lastPathComponent) \(size)")
+            fflush(nil)
             free = try available()
         }
-        if count > 0 { print("NEXT_REMOVED \(key) \(count) \(bytes)") }
         return free
     }
 
@@ -119,7 +125,7 @@ private struct Request: Decodable, Sendable {
             }
             missing.append(hash)
         }
-        let free = try space(store, missing: missing, key: key)
+        let free = try space(store, tmp, missing: missing, key: key)
         let ask = String(decoding: try JSONEncoder().encode(missing), as: UTF8.self)
         print("NEXT_READY \(key) \(free) \(ask)")
         fflush(nil)

@@ -1,6 +1,7 @@
 """Form 2. Only the written order and budgets govern measurement."""
 import json
 import math
+import re
 import uuid
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
@@ -119,6 +120,9 @@ def _event(e, launches=None):
         _require(_name(e["why"]) and _name(e["code"]) and type(e["never"]) is bool, "invalid omission")
     elif what == "prepared":
         _require(_name(e["how"]) and type(e["exit"]) is int and _name(e["began"]), "invalid preparation")
+    elif what == "removed":
+        _require(_name(e["digest"]) and re.fullmatch("[0-9a-f]{64}", e["digest"])
+                 and type(e["bytes"]) is int and e["bytes"] >= 0, "invalid removal")
     else: _require(what == "began", "unknown event")
 
 @_answer
@@ -269,7 +273,7 @@ def _score(folder, answers=False):
         elif e["what"] == "began": began.add(e["launch"])
         elif e["what"] == "prepared":
             if "why" in e: began.discard(e["launch"])          # left out: the launch is still to come
-        else: ends.setdefault(e["launch"], e)
+        elif e["what"] in ("ended", "left-out"): ends.setdefault(e["launch"], e)
     readings = {lid: e["why"] for lid, e in ends.items() if e["what"] == "ended" and _name(e.get("why"))}
     notes.extend(readings.values())
     records, ids = _records(root, ends, doc["sitting"], notes)

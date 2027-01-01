@@ -215,6 +215,30 @@ class Reader(Folder):
                 self.assertEqual([], lists.notes)
                 self.assertEqual(1, lists["machines"]["one"]["max_file_bytes"])
 
+    def test_keep_free_gb(self):
+        good = dict(id="one", label="One", keep_free_gb=2), dict(id="two", label="Two", keep_free_gb=3.5)
+        for bad in (1.99, -1, True, "3", None, 10**6 + 1):
+            with self.subTest(bad):
+                path = self.put("machines", *good, dict(id="bad", label="Bad", keep_free_gb=bad))
+                lists = bench.read(self.root)
+                self.assertEqual([2, 3.5], [m["keep_free_gb"] for m in lists["machines"].values()])
+                self.assertEqual([f"{path}:3: invalid keep_free_gb. Give a number from 2 to 1000000."], lists.faults)
+
+    def test_private_machine_with_a_fault(self):
+        # Without its line, it would look like one that may be shown.
+        line = dict(id="one", label="One", public=False)
+        for fault in (dict(keep_free_gb=1), dict(rest=-1), dict(replies=0), dict(defaults=3)):
+            for before in (False, True):
+                with self.subTest(fault, before=before):
+                    self.put("machines", *([dict(id="one", label="One")] if before else []))
+                    self.put("machines", dict(line, **fault), folder=self.mine)
+                    with self.assertRaisesRegex(bench.BrokenList, "private machine"): bench.read(self.root, self.mine)
+        self.put("machines", dict(line, public="false"), folder=self.mine)
+        with self.assertRaisesRegex(bench.BrokenList, "invalid public"): bench.read(self.root, self.mine)
+        self.put("machines", line)
+        self.put("machines", dict(id="one", label="One"), folder=self.mine)
+        self.assertNotIn("public", bench.read(self.root, self.mine)["machines"]["one"])      # a later line that is right decides
+
     def test_inventory(self):
         lists = bench.read(HERE / "lists")
         self.assertEqual([], lists.faults)

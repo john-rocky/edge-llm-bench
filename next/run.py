@@ -1354,7 +1354,7 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready, left_out=Non
             questions["chat_file"].write_bytes(chat.encode("utf-8"))
         prompt_mark = None if a.trial else fetch.mark_of(prompt_file)
         if platform == "ios-arm64":
-            paths = place.stage(path, local, prompt_file, program_mark, a.make_room_on_iphone)
+            paths = place.stage(path, local, prompt_file, program_mark, a.make_room_on_iphone, place.keep_free_gb)
             program = path.name
         else:
             # Of a folder a phone gets the files that were counted and measured, and nothing that lies beside them.
@@ -1900,6 +1900,9 @@ def execute(a, place, installed=None):
                 def left_out(start, why):
                     event("prepared", launch=key, began=start, exit=0, how="ok", why=why)
                     say(prefix + why)
+                def removed(digest, size):
+                    event("removed", launch=key, digest=digest, bytes=size)
+                    say(f"Removed from the iPhone: {place.known.get(digest, digest)}, {size} bytes")      # its name is for this computer's own log alone
                 detail = ""
                 def get_ready(limit, entry, start, files=(), check=None):
                     """Once in a set for each file, program and way to run it, or with check before every launch. It is no launch: nothing of it is a number."""
@@ -1925,6 +1928,13 @@ def execute(a, place, installed=None):
                 try:
                     question = Path(tmp) / ("question-%d.txt" % (list(doc["lines"]["tasks"]).index(q["task"]) + 1))       # one file for all its launches
                     place.processor = q["processor"]
+                    if place.platform == "ios-arm64":
+                        if a.make_room_on_iphone: place.on_removed = removed
+                        # An order can be older than the list. What stays free on the phone today is for the list to say.
+                        # The line of then can have had this phone among its other names; the phone can have a line of its own by now.
+                        own = read_lists.machine_id(book, facts.get("machine"))
+                        known = own in book["machines"] and facts.get("machine") in doc["lines"]["machine"].get("also", ())
+                        place.keep_free_gb = machine_of(book, own if known else doc["machine"]).get("keep_free_gb")
                     if place.platform == "android-arm64" and not a.dry_run:
                         later = [r for _, launch_id, r in todo[n + 1:] if launch_id not in off]
                         marks = {r.get(k) for r in later for k in ("file_mark", "prompt_mark")}

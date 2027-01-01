@@ -179,6 +179,24 @@ class Sitting(unittest.TestCase):
                 self.assertIn("error", plan.append(f, event("prepared", "a1", **wrong)))
         self.assertIn("error", plan.append(f, event("prepared", "nobody", **good)))
 
+    def test_removal_does_not_count_as_a_launch(self):
+        d = spec("ab")
+        f = self.start(d)
+        before = plan.state(f), plan.owed(d, [f])
+        good = dict(digest="a"*64, bytes=123)
+        self.send(f, event("removed", "a1", **good), event("removed", "b1", **good))
+        self.assertEqual((plan.state(f), plan.owed(d, [f])), before)
+        self.finish(f, "a1")
+        self.omit(f, "b1", never=True)
+        self.close(f)
+        self.assertEqual("done", plan.owed(d, [f])["a"]["state"])
+        self.assertEqual("given-up", plan.owed(d, [f])["b"]["state"])
+        self.assertEqual([], plan.state(f)["notes"])
+        for change in (dict(launch="unknown"), dict(digest="A"*64), dict(digest="a"*63), dict(bytes=-1),
+                       dict(bytes=1.5), dict(bytes=True)):
+            with self.subTest(change=change):
+                self.assertIn("error", plan.append(f, dict(event("removed", "a1", **good), **change)))
+
     def test_a_program_of_ones_own_is_told_apart_by_its_content(self):
         d = spec("a")
         d["rows"][0]["asked"].update(release=None, program_mark="sha256:1")

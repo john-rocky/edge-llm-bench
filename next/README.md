@@ -130,7 +130,10 @@ An order can include several rows. While time remains and the machine still answ
 the same program runs once after each attempted order.
 It has up to ten seconds or the time left in the night, whichever is shorter, to exit with 0. Otherwise the night ends,
 finished measurements are kept and sent as usual, and the remaining rows wait until the next night.
-Add `--make-room-on-iphone` before `--` in `clock.py on` to let the app remove cached model files this launch does not need. It starts with the least recently used and stops when the missing files fit with 2 GiB free. Without this option it keeps them all.
+Add `--make-room-on-iphone` before `--` in `clock.py on` to let the app remove cached model files this launch does not need.
+It starts with the least recently used and records each removal in `events.jsonl`. Without this option it keeps them all.
+The missing files must fit with 2 GiB left free. To change that amount, give the iPhone's line in `machines.jsonl` a field such as `"keep_free_gb": 5`.
+Use a number from 2 to 1,000,000. One GB is 1,000,000,000 bytes.
 
 The command updates a clean clone by fast forward. It keeps measurements here unless you add **`--send` before `--`**.
 That publishes **all** finished sittings of completed or given-up weekly orders in the results folder,

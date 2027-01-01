@@ -65,7 +65,7 @@ _EXTRA = {
     "facts": "words usual about",
     "usuals": "about",
     "columns": "under about",
-    "machines": "also kind launches planned replies rest complete public threads before chip behind defaults max_file_bytes",
+    "machines": "also kind launches planned replies rest keep_free_gb complete public threads before chip behind defaults max_file_bytes",
     "tasks": "says answer numbers prompt tokens version about",
     "measures": "digits",
     "asides": "views compare when measures also_at alters wrong spoiled order machine",
@@ -433,6 +433,10 @@ def _check(name, row, needed):
         raise ValueError("invalid max_file_bytes. Give a positive whole number.")
     if name == "machines" and not (type(row.get("rest", 0)) in (int, float) and 0 <= row.get("rest", 0) < float("inf")):
         raise ValueError('invalid rest. Give the seconds between two launches, such as "rest": 30.')
+    if name == "machines" and "keep_free_gb" in row:
+        gb = row["keep_free_gb"]
+        if type(gb) not in (int, float) or not 2 <= gb <= 10**6:
+            raise ValueError("invalid keep_free_gb. Give a number from 2 to 1000000.")
     if name == "runtimes":
         if not row["kinds"] or not _names(row["kinds"]):
             raise ValueError('invalid kinds. Supply a list of kind names.')
@@ -673,6 +677,7 @@ class Lists(dict):
         self._used = {}         # list name -> the fields that the repository's own lines have
         self._optional = {}     # a night may name a program hidden by a personal list
         self._locations, self._marks, self._uses, self._repositories = {}, {}, {}, {}
+        self._private = {}      # a machine -> its last line, where that says "public": false
         self._spelled = {}      # a release -> the key of its first line, whatever a later line calls it
 
     def where(self, name, key):
@@ -735,6 +740,10 @@ class Lists(dict):
                     row = decoder.decode(text)
                 if not isinstance(row, dict):
                     raise BrokenList(f"column {len(text)-len(text.lstrip())+1} needs a JSON object. Use braces.")
+                if name == "machines":
+                    if type(row.get("public", True)) is not bool:
+                        raise BrokenList('invalid public. Give "public": false for a machine that the page leaves out.')
+                    self._private[str(row.get("id"))] = at if row.get("public") is False and row.get("out") is not True else None
                 _fields(row, keys, name)
                 key = key_of(name, row)
                 if name == "releases":
@@ -912,6 +921,13 @@ class Lists(dict):
 
     def _validate(self):
         patterns = {}
+        self._validate_lines(patterns)
+        for key, at in self._private.items():
+            if at and self.get("machines", {}).get(key, {}).get("public") is not False:
+                # Without this line the machine would look like one that may be shown.
+                self.broken.append(f"{at}: this line of a private machine cannot be used. Correct it.")
+
+    def _validate_lines(self, patterns):
         for name in sorted(self, key=lambda name: name in ("columns", "files", "cautions", "bounds", "asides", "machines", "packages")):        # what a line names is there before it
             if name not in ("forms", "nights", "withheld", "notes"):
                 self._keep_good(name, patterns)

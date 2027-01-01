@@ -153,21 +153,21 @@ else:
             if part.exists() and hashlib.sha256(part.read_bytes()).hexdigest()==h: part.rename(store/h)
         missing = [h for h in hashes if not (store/h).exists()]
         free = phone.get("free",1 if broken=="full" else 10**10)
-        gone = []
         if "makeRoom" in req:
-            need = (2<<30) + sum(req["makeRoom"][h] for h in missing)
+            need = req.get("keepFree",2<<30) + sum(req["makeRoom"][h] for h in missing)
             def used(p):
                 note = Path(str(p)+".used")
                 return (note if note.exists() else p).lstat().st_mtime
-            for p in sorted((p for p in store.iterdir() if not p.suffix),key=used):
+            old = [p for p in store.iterdir() if not p.suffix and p.name not in hashes and not p.is_symlink() and p.is_file() and p.stat().st_nlink==1
+                   and hashlib.sha256(p.read_bytes()).hexdigest()==p.name]
+            for p in sorted(old if free+sum(p.stat().st_size for p in old)>=need else [],key=used):
                 if free>=need: break
-                if p.name in hashes or p.is_symlink() or not p.is_file() or p.stat().st_nlink!=1: continue
                 if hashlib.sha256(p.read_bytes()).hexdigest()!=p.name: continue
-                gone.append(p.stat().st_size)
-                free += gone[-1]
+                size = p.stat().st_size
+                if not size: continue
                 p.unlink()
-                if Path(str(p)+".used").exists(): Path(str(p)+".used").unlink()
-        if gone: print("NEXT_REMOVED",key,len(gone),sum(gone))
+                print("NEXT_REMOVED",key,p.name,size,flush=True)
+                free += size
         print("NEXT_READY",key,free,json.dumps(missing),flush=True)
         while not (root/"tmp"/(key+".go")).exists(): time.sleep(.01)
         for h in missing:
@@ -573,8 +573,9 @@ runpy.run_path({str(week.HERE/'run.py')!r},run_name="__main__")
         (folder/"config.json").write_text("{}")
         (folder/"genai_config.json").write_text('{"model":{"decoder":{"filename":"model.onnx"}}}')
         (app/"Info.plist").write_bytes(plistlib.dumps(dict(CFBundleIdentifier="test", CFBundleVersion="20270101.1.123456789")))
-        phone, mark = SimpleNamespace(check=lambda:None, device=("id","phone"), installed=lambda:("20270101.1.123456789","url")), "sha256:"+"1"*64
-        with patch.object(iphone, "text", side_effect=["20270101.1.123456789 url "+mark, "", ""]):
+        phone, mark = SimpleNamespace(check=lambda:None, device=("id","phone"), installed=lambda:("20270101.1.123456789","url"), known={}), "sha256:"+"1"*64
+        (self.home/".cache/edge-llm-bench/iphone").mkdir(parents=True)
+        with patch.object(iphone, "text", side_effect=["20270101.1.123456789 url "+mark, "", "", ""]):
             iphone.IPhone.stage(phone, app, {"file":folder}, prompt, mark)
         self.assertEqual({"config.json","model.safetensors"}, set(phone.request["files"]))
 
@@ -585,11 +586,38 @@ runpy.run_path({str(week.HERE/'run.py')!r},run_name="__main__")
         self.assertTrue(old.exists())
         self.assertNotIn("removed",self.report)
 
+    def test_keep_free_gb(self):
+        self.shards(3_500_000_000)
+        old = self.stored(b"old part",2)
+        plan = self.home/"plan.json"
+        plan.write_text(self.measure("--release","b123","--plan-only"))
+        phone = self.book["machines"]["iPhone18,1"]
+        phone["keep_free_gb"] = 3.5
+        (self.home/"lists/machines.jsonl").write_text(json.dumps(phone)+"\n")      # the night's runner reads the lists itself
+        self.assertIn("Need 3500000008 including 3.5 GB",self.measure("--plan",str(plan),code=2))      # an order made before
+        order = json.loads(plan.read_text())
+        order["machine"], order["lines"]["machine"] = "a line of then", dict(order["lines"]["machine"], id="a line of then", also=["iPhone18,1"])
+        then = self.home/"then.json"
+        then.write_text(json.dumps(order))
+        self.assertIn("Need 3500000008 including 3.5 GB",self.measure("--plan",str(then),code=2))      # the phone had no line of its own
+        self.assertIn("Need 3500000008 including 3.5 GB",self.measure("--release","b123",code=2))
+        self.assertTrue(old.exists())
+        self.assertFalse(self.now()["sent"])
+        self.weekly("short-chat",night=self.scheduled())
+        self.assertFalse(old.exists())
+        self.assertEqual(["model-00002-of-00002.gguf"],self.now()["sent"])
+
+    def test_two_gb(self):
+        self.shards(2_000_000_008)
+        self.book["machines"]["iPhone18,1"]["keep_free_gb"] = 2
+        self.measure("--release","b123")
+        self.assertEqual(["model-00002-of-00002.gguf"],self.now()["sent"])
+
     def test_oldest_first(self):
         current = self.shards(2<<30)
         newer = self.stored(b"last model",5)
-        self.stored(b"first",3)
-        self.stored(b"two",4)
+        first = self.stored(b"first",3)
+        second = self.stored(b"two",4)
         target = self.home/"outside"
         target.write_bytes(b"outside")
         link = self.store/hashlib.sha256(b"outside").hexdigest()
@@ -598,27 +626,74 @@ runpy.run_path({str(week.HERE/'run.py')!r},run_name="__main__")
         partial = self.stored(b"wrong digest",2)
         partial.write_bytes(b"part")
         os.utime(partial,(2,2))
-        self.weekly("short-chat",night=self.scheduled())
+        folder, = self.weekly("short-chat",night=self.scheduled())
         self.assertIn("removed 2 files (8 bytes)",self.report)
+        events = [json.loads(s) for s in (folder/"events.jsonl").read_text().splitlines()]
+        launch = week.read(folder/"0001.json")["launch"]
+        self.assertEqual(["removed","removed","prepared","began","ended","closed"],[e["what"] for e in events])
+        self.assertEqual([dict(launch=launch,digest=p.name,bytes=n) for p, n in ((first,5),(second,3))],
+                         [{k:v for k,v in e.items() if k not in ("what","at")} for e in events[:2]])
+        self.assertEqual([],plan.state(folder)["notes"])
         self.assertEqual({newer,current,link,partial,self.store/hashlib.sha256(b"new part").hexdigest()},self.models())
         self.assertTrue(link.is_symlink())
         self.assertEqual(b"outside",target.read_bytes())
         self.assertEqual(1,current.stat().st_mtime)
         self.assertGreater(Path(str(current)+".used").stat().st_mtime,5)
-        self.assertEqual({p.name for p in self.models() if p not in (link,)},{p.stem for p in self.store.glob("*.used")})
+        self.assertEqual({p.name for p in (current,newer,first,second,partial)} | {hashlib.sha256(b"new part").hexdigest()},
+                         {p.stem for p in self.store.glob("*.used")})
         self.assertEqual(["model-00002-of-00002.gguf"],self.now()["sent"])
+
+    def test_removed_before_copy_failed(self):
+        self.shards(2<<30)
+        old = self.stored(b"old part",2)
+        names = self.home/".cache/edge-llm-bench/iphone/names.json"      # what an earlier launch from this Mac sent
+        names.parent.mkdir(parents=True,exist_ok=True)
+        names.write_text(json.dumps({old.name:"weights/old.gguf"}))
+        self.phone(fail="copy to",after=1,failures=1)
+        folder, = self.weekly("short-chat",night=self.scheduled(),code=1)
+        self.assertIn("removed 1 file (8 bytes)",self.report)
+        log = (folder/"events.jsonl").read_text()
+        gone, began, closed = map(json.loads,log.splitlines())
+        self.assertEqual(("removed","began","closed"),(gone["what"],began["what"],closed["what"]))
+        self.assertEqual((began["launch"],old.name,8),(gone["launch"],gone["digest"],gone["bytes"]))
+        self.assertNotIn("old.gguf",log)      # events.jsonl is published, a name can be private
+        self.assertNotIn("UDID-1",log)
+        self.assertEqual(3,len(json.loads(names.read_text())))      # and the two parts of this one
+        self.assertFalse(self.now()["sent"])
+
+    def test_removal_lines(self):
+        phone = iphone.IPhone("UDID-1")
+        seen = []
+        phone.on_removed = lambda digest,size: seen.append((digest,size))
+        def send(words):
+            stream = io.BytesIO(("NEXT_REMOVED other bad line\nNEXT_REMOVED key "+words+"\n").encode())
+            phone.send(SimpleNamespace(poll=lambda:1),stream,None,"key",60)
+        for words in ("1 8","A"*64+" 8","z"*64+" 8","a"*63+" 8","a"*64+" -1","a"*64+" 1.5","a"*64+" 1 more"):
+            with self.subTest(words), self.assertRaisesRegex(RuntimeError,"Invalid removal"): send(words)
+        self.assertEqual(([],0,0),(seen,phone.removed,phone.removed_bytes))
+        send("a"*64+" 8")
+        self.assertEqual([("a"*64,8)],seen)
+
+    def test_nothing_goes_when_all_would_not_be_enough(self):
+        self.shards(1<<30)
+        old = self.stored(b"old part",2)
+        self.weekly("short-chat",night=self.scheduled(),code=1)
+        self.assertTrue(old.exists())
+        self.assertNotIn("removed",self.report)
 
     def test_still_full(self):
         current = self.shards((2<<30)-1)
-        self.stored(b"old part",2)
+        old = self.stored(b"old par",2)
+        broken = self.stored(b"long enough",2)
+        broken.write_bytes(b"not what it was")
         linked = self.stored(b"linked",3)
         os.link(linked,self.home/"other")
         folder = self.store/("a"*64)
         folder.mkdir()
         self.weekly("short-chat",night=self.scheduled(),code=1)
         self.assertIn("bytes free",self.report)
-        self.assertIn("removed 1 file (8 bytes)",self.report)
-        self.assertEqual({current,linked,folder},self.models())
+        self.assertNotIn("removed",self.report)      # a file that changed cannot go, and the others alone are not enough
+        self.assertEqual({current,old,broken,linked,folder},self.models())
         self.assertFalse(self.now()["sent"])
 
     def measure(self, *args, name="Ana’s phone", runtime="llama.cpp", task="short-chat", code=0):

@@ -1,5 +1,6 @@
 """One BenchmarkApp launch on a USB iPhone. Only the app can tell free space and heat."""
 from contextlib import ExitStack, suppress
+from decimal import Decimal
 from hashlib import sha256
 import json
 import math
@@ -225,11 +226,13 @@ class IPhone:
     platform = PLATFORM
 
     def __init__(self, udid):
+        self.keep_free_gb = None
         self.device = ["--device", udid]
         self.stack = ExitStack()
         self.system, self.holds, self.identity = None, [], None
         self.after = None
         self.removed = self.removed_bytes = 0
+        self.on_removed, self.known = None, {}
 
     def release(self):
         self.stack.close()
@@ -288,7 +291,7 @@ class IPhone:
                 if not a["url"].rstrip("/").endswith("/BenchmarkAppDDP.app"): raise UnverifiedApp()
                 return str(a["bundleVersion"]), sha256(a["url"].encode()).hexdigest()
 
-    def stage(self, app, local, prompt, mark, make_room=False):
+    def stage(self, app, local, prompt, mark, make_room=False, keep_free_gb=None):
         self.check()
         info = plistlib.loads((app / "Info.plist").read_bytes())
         self.bundle, self.number = info["CFBundleIdentifier"], info["CFBundleVersion"]
@@ -334,7 +337,19 @@ class IPhone:
         self.request = dict(files=names, prompt=prompt.read_bytes().decode(),
                             model=dict(id=model, hfRepoId=model, displayName=model, quantization="",
                                        primaryFile="" if path.is_dir() else path.name, hfFilePatterns=[]))
-        if make_room: self.request["makeRoom"] = {h:p.stat().st_size for h,p in self.files.items()}
+        # The phone knows digests alone. Every file sent from this Mac leaves its name here, for the words on the day it is removed.
+        known = receipt.parent / "names.json"
+        label = next((p.rsplit("--", 1)[-1] for p in path.parts if p.startswith("models--")), path.name) + " " if path.is_dir() else ""
+        with suppress(ValueError, TypeError): self.known = dict(json.loads(text(known) or "{}"))
+        self.known.update({digest: label + name for name, digest in names.items()})
+        replace_note(known, json.dumps(self.known, sort_keys=True))
+        self.reserve = "2 GiB"
+        if keep_free_gb is not None:
+            if type(keep_free_gb) not in (int, float) or not 2 <= keep_free_gb <= 10**6: raise ValueError("Invalid keep_free_gb")
+            self.request["keepFree"] = math.ceil(Decimal(str(keep_free_gb)) * 10**9)
+            self.reserve = f"{keep_free_gb} GB"
+        if make_room:
+            self.request["makeRoom"] = {h:p.stat().st_size for h,p in self.files.items()}
         return dict(file=model, prompt_file=prompt.name)
 
     def state(self):
@@ -351,25 +366,36 @@ class IPhone:
 
     def send(self, proc, reader, path, key, limit):
         """The app reports free bytes and missing hashes on stdout, before loading a model."""
-        end = time.monotonic() + min(limit, 120)
-        while proc.poll() is None:
-            if time.monotonic() > end: raise RuntimeError("The app did not start in time.")
+        end, gone = time.monotonic() + min(limit, 120), set()
+        while True:
+            # A failed app may have reported removals just before it quit.
+            stopped = proc.poll() is not None
             pos, line = reader.tell(), reader.readline()
             if not line.endswith(b"\n"):
+                if stopped: return
+                if time.monotonic() > end: raise RuntimeError("The app did not start in time.")
                 reader.seek(pos)
                 time.sleep(.1)
-            elif line.startswith(f"NEXT_REMOVED {key} ".encode()):
-                _, _, count, size = line.split()
-                self.removed += int(count)
-                self.removed_bytes += int(size)
+            elif line.startswith(b"NEXT_REMOVED "):
+                words = line.split()
+                if len(words) > 1 and words[1] != key.encode(): continue
+                if (not self.on_removed or len(words) != 4 or not re.fullmatch(b"[0-9a-f]{64}", words[2])
+                        or not words[3].isdigit() or not 0 < int(words[3]) < 1 << 63 or words[2] in gone):
+                    raise RuntimeError("Invalid removal from the iPhone.")
+                gone.add(words[2])
+                size = int(words[3])
+                self.on_removed(words[2].decode(), size)
+                self.removed += 1
+                self.removed_bytes += size
             elif line.startswith(f"NEXT_READY {key} ".encode()):
+                if stopped: return
                 _, _, free, missing = line.split(maxsplit=3)
                 missing = json.loads(missing)
                 if not isinstance(missing, list) or not all(isinstance(h, str) and h in self.files for h in missing):
                     raise RuntimeError("Invalid list of missing files from the iPhone.")
                 needed = {h:self.files[h] for h in missing}
-                size = sum(p.stat().st_size for p in needed.values()) + (2 << 30)
-                if int(free) < size: raise RuntimeError(f"The iPhone has {int(free)} bytes free. Need {size} including 2 GiB.")
+                size = sum(p.stat().st_size for p in needed.values()) + self.request.get("keepFree", 2 << 30)
+                if int(free) < size: raise RuntimeError(f"The iPhone has {int(free)} bytes free. Need {size} including {self.reserve}.")
                 for h, file in needed.items(): self.copy("to", file, "tmp/next-" + h, 3600)
                 self.copy("to", path, "tmp/" + key + ".go")
                 return
