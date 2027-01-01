@@ -22,9 +22,22 @@ def usual(lists, fact, runtime, machine, default=None):
     return winner.get('usual',default)
 
 
+RENEWED = Path(__file__).resolve().parents[2]/'models'/'files-of-old-records.json'
+
+
 @lru_cache(maxsize=1)
 def history():
-    return json.loads((Path(__file__).with_name('history.json')).read_text(encoding='utf-8'))
+    """What older files are known by. models/files-of-old-records.json has gone on since the copy here was made: it has every content that
+    stood under a name up to a later time, so a later record whose file has only a name and a size is known by it too."""
+    old = json.loads((Path(__file__).with_name('history.json')).read_text(encoding='utf-8'))
+    if RENEWED.is_file():
+        new = json.loads(RENEWED.read_text(encoding='utf-8'))
+        if new['names_read'] > old['until']:
+            old['until'] = new['names_read']
+            old['names'] = [[x['repo'],x['file'],[[c['since'],c['bytes'],c['sha256']] for c in x['contents']]] for x in new['names']]
+        old['sessions'] += [[x['session'],x['file'],x['sha256']] for x in new['sessions']]
+        old['commits'] = [[x['repo'],x['file'],x['revision'],x['sha256']] for x in new['commits']] + old['commits']
+    return old
 
 
 class History:

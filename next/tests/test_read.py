@@ -15,7 +15,7 @@ sys.path.insert(0,str(OUT))
 from next.tests.support import LISTS
 from next import read_lists
 from next.read import read
-from next.read import numbers
+from next.read import numbers, tables
 from next.read.identity import content_key, release_order
 from next.read_lists import column_of as match_column
 
@@ -45,6 +45,45 @@ def modern(**change):
                      command=['go','two words'],conditions=dict(context='usual',draft=False,bits='8'),
                      settings={'threads':4},passes=[dict(n=1,role='first',counts=True,prompt_tokens=19,
                      reply_tokens=3,values={'decode_tps':dict(v=20,how='timed')})]),**change)
+
+
+class KnownByItsSize(unittest.TestCase):
+    """A record names a file and its size, and neither a commit nor a digest."""
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = Path(folder.name)/'files-of-old-records.json'
+        tables.history.cache_clear()
+        self.addCleanup(tables.history.cache_clear)
+        patched = mock.patch.object(tables,'RENEWED',self.path)
+        patched.start()
+        self.addCleanup(patched.stop)
+
+    def mark(self, size, day='2027-02-03', **said):
+        contents = [dict(since='2026-10-11',bytes=10,sha256='a'*64), dict(since='2026-10-31',bytes=20,sha256='b'*64), dict(since='2027-01-05',bytes=20,sha256='c'*64)]
+        self.path.write_text(json.dumps(dict(dict(names_read='2027-03-01T00:00',names=[dict(repo='new/model',file='weights.bin',contents=contents)],
+                                                  sessions=[],commits=[]),**said)),encoding='utf-8')
+        tables.history.cache_clear()
+        one = record(timestamp=day+'T11:00:00Z')
+        one['model'] = dict(one['model'],onDiskSizeBytes=size)
+        with tempfile.TemporaryDirectory() as raw:
+            Path(raw,'2027-02-03-set').mkdir()
+            Path(raw,'2027-02-03-set','one.json').write_text(json.dumps(one),encoding='utf-8')
+            launch, = read(raw,LISTS,tree='')[0]
+        return launch['file']['mark'][:10]
+
+    def test_one_content_of_that_size_is_the_file(self):
+        self.assertEqual(self.mark(10),'sha256:aaa')
+        self.assertEqual(self.mark(20,'2026-12-01'),'sha256:bbb')     # the third one came later
+
+    def test_a_name_alone_proves_nothing(self):
+        self.assertEqual(self.mark(20),'name:new/m')      # two contents of this size
+        self.assertEqual(self.mark(30),'name:new/m')      # none of this size
+        self.assertEqual(self.mark(10,names_read='2027-01-31T00:00'),'name:new/m')        # the names were read before this record
+
+    def test_a_set_that_says_it(self):
+        said = [dict(session='2027-02-03-set',file='weights.bin',sha256='d'*64)]
+        self.assertEqual(self.mark(20,sessions=said),'sha256:ddd')
 
 
 class Reader(unittest.TestCase):

@@ -11,7 +11,7 @@
 {"id": "comparison set", "label": "comparison set", "views": ["*"], "compare": true}
 {"id": "trial setting", "label": "trial setting", "views": ["*"], "compare": true, "when": [{"runtime": "litert-lm", "settings.ynnpack": "on"}, {"runtime": "litert-lm", "settings.ynnpack": "off"}]}
 {"id": "not the published package", "label": "not the published package", "views": ["*"], "compare": true}
-{"id": "cache switched off", "label": "cache switched off", "views": ["newest", "day"], "compare": true}
+{"id": "cache switched off", "label": "cache switched off", "views": ["*"], "compare": true}
 {"id": "filled prompt", "label": "filled prompt", "views": ["*"], "compare": true}
 {"id": "reply speed fell", "label": "reply speed fell", "views": [], "compare": true}
 {"id": "two clocks disagree", "label": "two clocks disagree", "views": [], "compare": true}
