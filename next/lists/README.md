@@ -410,6 +410,7 @@ After every trial row has two good runs since its last slowdown, with at least 6
 within the page widths of the two runs, `week.py` appends to the file that supplied the standard. For a machine with `"public":false` it keeps the history for that machine
 alone in your own lists. A dry run only reports the decision.
 If the newest run does not agree with the one before it, another run follows. Four good runs decide in any case.
+Two slower runs of a row, at least 6 hours apart and with no good run since, end the trial when there is a newer release.
 Both runs must use the current file revision, prompt, reply count and launch settings. Editing a note leaves a run valid.
 If either release fails to run, the row still needs two good comparisons. A selection tries it again.
 Different rows can pass in different runs. Both releases must finish in turns with speeds for the first and later replies

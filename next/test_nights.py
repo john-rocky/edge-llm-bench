@@ -1130,6 +1130,57 @@ class Night(unittest.TestCase):
         self.assertIn(("mlx","0.32.8"),self.tags(doc))
         self.assertFalse((self.lab.root/"standards.jsonl").exists())
 
+    def test_a_slower_release_gives_way_to_a_newer_one(self):
+        """Two slower runs are enough to know it. A newer release needs as many good runs from there, so it gets the next night."""
+        self.gives_way()
+
+    def test_a_slower_release_gives_way_between_spaced_trials(self):
+        self.book["runtimes"]["mlx"]["every"] = 7
+        self.gives_way()
+
+    def gives_way(self):
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        tags = self.publish()
+        self.night(1)
+        tags.append("0.32.6")
+        with self.slower_python("0.32.6"):
+            self.night(2)
+            tags.append("0.32.8")
+            doc, = self.night(3)                # one slower run can be the machine's
+            self.assertIn(("mlx","0.32.6"),self.tags(doc))
+            self.assertFalse(self.answer.get("notes"))
+            doc, = self.night(4)
+            self.assertEqual({("mlx","0.32.5"),("mlx","0.32.8")},set(self.tags(doc)))
+            self.assertIn("mlx 0.32.6 was slower in two runs on ",self.answer["notes"][0])
+            self.assertIn("0.32.8 takes its turn",self.answer["notes"][0])
+            self.night(5)
+        self.assertFalse(self.answer["given_up"])
+        self.assertFalse(self.answer.get("notes"))
+        self.assertIn("0.32.8 is the standard",self.said)
+
+    def test_a_slower_release_goes_on_without_a_newer_one(self):
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        tags = self.publish()
+        self.night(1)
+        tags.append("0.32.6")
+        with self.slower_python("0.32.6"):
+            for day in (2,3,4): self.assertIn(("mlx","0.32.6"),self.tags(self.night(day)[0]))
+        self.assertFalse(self.answer.get("notes"))
+        for day in (5,6): self.night(day)       # the machine was busy on those nights
+        self.assertIn("0.32.6 is the standard",self.said)
+
+    def test_a_good_run_after_two_slower_ones_keeps_the_turn(self):
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        tags = self.publish()
+        self.night(1)
+        tags.append("0.32.6")
+        with self.slower_python("0.32.6"): self.night(2), self.night(3)
+        self.night(4)
+        tags.append("0.32.8")
+        doc, = self.night(5)
+        self.assertIn(("mlx","0.32.6"),self.tags(doc))
+        self.assertIn("0.32.6 is the standard",self.said)
+
     def test_split_trial_goes_on_without_a_newer_release(self):
         self.book["nights"]["test"] = rule(runtime="mlx",task=[CHAT,LONG])
         tags = self.publish()

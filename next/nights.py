@@ -384,9 +384,10 @@ def repeat(group, old, status, dates, key, review, scores=None):
         latest.add(c["row"])
     if not tried or scores and standard.wrong_answer(tried,scores): return
     days = len({dates[o["id"]] for o in tried})
-    if days>1:
+    if len(tried)>len(latest):
         review(pair,tried)
-        if exhausted(tried,dates): return
+        # From here this release needs two more good runs, as many as a newer one.
+        if exhausted(tried,dates) or any(o.get("beaten") for o in tried): return
     if days<SPLIT: return pair
     for o in tried: o["split"] = True
 
@@ -476,7 +477,8 @@ def versions(book, host, name, builds, old, orders, today, dry, say, waiting, ca
         for o in orders:
             c = o["cause"]
             if len(together)>1 and c["new"]!=old and c["new"] not in available: continue
-            if c["old"]: starts.setdefault(c["new"], evening(o))
+            # The days between trials do not hold back the release after one that gives way.
+            if c["old"] and not o.get("beaten"): starts.setdefault(c["new"], evening(o))
         new = top.name
         if starts and key(new)!=key(repeat):
             recent = max(starts,key=starts.get)
@@ -781,6 +783,9 @@ def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, tim
                     if len(choices)==2:
                         if left := next((o for o in reversed(group) if o.get("split") and o["cause"]["new"] not in choices),None):
                             gone[left["cause"]["new"]] = dict(what=left["why"],why=f"{SPLIT} nights without two runs for every row")
+                        elif left := next((o for o in reversed(group) if o.get("beaten") and o["cause"]["new"] not in choices),None):
+                            note = f"{name} {left['cause']['new']} was slower in two runs on {left['beaten']}. {next(reversed(choices))} takes its turn"
+                            if note not in ans.setdefault("notes",[]): ans["notes"].append(note)
                         scope = together[id(choices)] = name,next(reversed(choices)),tuple(cpus or ())
                         scopes[scope] = line
                     spelled[name,kind(b)].add(b)

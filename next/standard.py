@@ -342,7 +342,7 @@ def comparison(lists,name,old,new,group,scores,view,watch,required=(),past=(),si
         return (*(row[k] for k in fields),mark,settings.get("build"))
     missing = {f for o in group for f in o["cause"].get("without",[])}
     for o in group:
-        o["gap"],o["excluded"],o["passed"] = None,None,False
+        o["gap"],o["excluded"],o["passed"],o["beaten"] = None,None,False,None
         missing.difference_update(o["cause"].get("only",[]))
         w = o["wanted"]
         spec = lists.get("runtimes", {}).get(name, {}).get("programs", {}).get(w.get("platform", "android-arm64"), {})
@@ -374,7 +374,7 @@ def comparison(lists,name,old,new,group,scores,view,watch,required=(),past=(),si
     if any(p.get("one_set",True) and "refusal" not in p for p in watch["pairs"]): check(lists,scores,view,watch)
     new = one(lists,name,new)
     def release(i): return one(lists,name,nums[str(i)]["release"])
-    losses,bad,speeds = {},{},defaultdict(dict)
+    losses,bad,speeds,slow = {},{},defaultdict(dict),defaultdict(dict)
     machines = {**lists.get("machines",{}),**{r["id"]:r for r in view.get("machines",[])}}
     replies,paired = defaultdict(set),defaultdict(set)
     for p in watch["pairs"]:
@@ -401,6 +401,7 @@ def comparison(lists,name,old,new,group,scores,view,watch,required=(),past=(),si
             k = trial_row(lists,name,row,a) if trials else None
             if k not in trials: k = None
             losses[k] = max(losses.get(k,()),(when,where))
+            if entry in expected and sid in starts: slow[expected[entry][1][-1]][starts[sid]] = where
         if entry not in expected or release(i)!=expected[entry][1][2]: continue
         if why: bad[entry] = why+" on "+where
         if m in SPEEDS and speaks(m,a,b):
@@ -436,6 +437,10 @@ def comparison(lists,name,old,new,group,scores,view,watch,required=(),past=(),si
         # Keep each gap for the retry limit, but describe the latest result of each row.
         if entry in bad or sid in starts:
             latest[key] = max(latest.get(key,()),(scores.get(sid,{}).get("recorded",0),bad.get(entry,"")))
+    for k,runs in slow.items():
+        if max(runs)-min(runs)<APART or any(key[-1]==k for key in good): continue
+        for o in group:
+            if o["cause"].get("row")==k: o["beaten"] = runs[max(runs)]
     passed = set()
     for key,runs in good.items():
         newest = max(runs)
