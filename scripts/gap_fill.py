@@ -902,7 +902,7 @@ class Book:
         if self.tasks and cell.task not in self.tasks:
             return say(NEEDS, f"another day: gap runs measure {', '.join(self.tasks)} only ({TASKS_FILE}): "
                        + "; ".join(dict.fromkeys(why for _, why in self.tasks.values())), row)
-        builds = self.week_builds(dev, cell.arm)
+        builds = self.week_builds(cell.key, dev, cell.arm)
         have = row.cells["opts"].get("engine-build", "")
         if builds and have not in builds:
             # the arm is one runtime at one release: its numbers come from the build the week runs, and the post holds others
@@ -1018,10 +1018,12 @@ class Book:
                 return f"a side build on the phone: {dj.builds_words(tools)} (by hand: android/README.md, 'Side builds')"
         return ""
 
-    def week_builds(self, dev, arm):
-        """The LiteRT-LM builds (engine-build=, "" the pinned one) the phone's weekly lists run on an arm."""
-        return sorted({w.cells["opts"].get("engine-build", "") for f in weekly_lists(dev) if os.path.exists(os.path.join(ROOT, f))
-                       for w in rows_of(f).values() if w.cells["arm"] == arm and w.cells["runtime"] == "litert-lm"})
+    def week_builds(self, key, dev, arm):
+        """The LiteRT-LM builds (engine-build=, "" the pinned one) the phone's weekly lists run on an arm, by every row of them: a row
+        that an exclusion keeps from this phone names none, and hides no other row of its cell."""
+        return sorted({c["opts"].get("engine-build", "") for f in weekly_lists(dev) if os.path.exists(os.path.join(ROOT, f))
+                       for c in load_cells(os.path.join(ROOT, f)) if c["arm"] == arm and c["runtime"] == "litert-lm"
+                       and not (c.get("base_arm") or c["exclude"] or key in c["exclude_on"])})
 
     @staticmethod
     def size_line(key):

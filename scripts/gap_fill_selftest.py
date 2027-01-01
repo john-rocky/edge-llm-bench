@@ -228,6 +228,12 @@ def case_classes(tmp):
             free = book.classify(gf.Cell(*next(c for c in book.cells if c.index == 4)[:9], gf.OPEN), [])
         ok(free.word == gf.GAP and free.kind == "2k" and "engine-build=v0.21.0-pregpu" in free.row.text.split(),
            f"gap: the same one without its exclusion, on the build the week runs ({free.row.text}; {free.why})")
+        week = os.path.join(tmp, "builds.cells")
+        with open(week, "w") as fh:
+            for model, more in (("0.6B", "exclude-on=s26:no-room"), ("0.6B", "engine-build=v0.21.0-pregpu"), ("1.7B", "exclude=never")):
+                fh.write(f"android litert-lm litert-community/Qwen3-{model} short-chat backend=gpu file=Qwen3-{model}.litertlm {more}\n")
+        builds = [book.week_builds(key, {"split": [{"cells": week}]}, "litert-lm-gpu") for key in ("s26", "pixel11pro")]
+        ok(builds == [["v0.21.0-pregpu"], ["", "v0.21.0-pregpu"]], f"builds: a row that a phone never runs names no build of its week ({builds})")
     with machine(d, cells, first=first, tasks={gf.PROTOCOL_TASK: (datetime.date.today(), "the others change their form")}, **kw):
         book, got = look(schedule, d)
         waits = [i for i, c in got.items() if c.why.startswith("another day: ") and c.why.endswith("the others change their form")]
