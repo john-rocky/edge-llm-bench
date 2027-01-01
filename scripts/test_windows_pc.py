@@ -1576,6 +1576,35 @@ class CompareTest(Temporary):
         self.assertEqual(self.last(out), f"Not all checks passed. LiteRT-LM (CPU) on the long text: {problem} "
                                          f"LiteRT-LM (CPU) on its own benchmark: {problem}")
 
+    def test_a_long_text_whose_runs_took_a_little_longer(self):
+        """LiteRT-LM's runs on a Windows CPU took 0.4 to 0.6 s more than its own times for the prompt and the answer. Its speed stands with a
+        mark, in no order, and the command ends with 0. More than a quarter, a run that was too short, and the benchmark stay no result."""
+        self.assertEqual(self.compare()[0], 0)
+        self.use(prompt_clock, "CLOCK_ROOM", 0.02)
+        kept = {path: path.read_text("utf-8") for path in self.campaign().glob("*.jsonl")}
+        for task, late, code in (("text", .05, 0), ("text", .08, 0), ("text", .13, 0), ("text", .4, 2), ("text", -.3, 2), ("native", .13, 2)):
+            with self.subTest(task=task, late=late):
+                for path, text in kept.items():
+                    records = [json.loads(line) for line in text.splitlines()]
+                    for record in records:
+                        mine = late if path.name.startswith(f"litert-lm-cpu-{task}-") else 0
+                        m = record["metrics"]
+                        prompt, reply = m["promptTokenCount"] / m["promptTokensPerSecond"], m["generatedTokenCount"] / m["decodeTokensPerSecond"]
+                        record["conditions"]["runSeconds"] = prompt + reply + mine * max(prompt, reply)
+                    path.write_text("".join(json.dumps(record) + "\n" for record in records), encoding="utf-8")
+                for read in (pc.render_leaderboard._raw_file, pc.render_leaderboard._second_clock):
+                    read.cache_clear()
+                got, out, _ = self.report(self.campaign())
+                self.assertEqual(got, code, out)
+                self.assertEqual(out.count("(not ranked)"), {.08: 1, .13: 2}.get(late, 0) if task == "text" else 0, out)
+                self.assertEqual("so it is not a result." in self.last(out), code == 2, out)
+                if late in (.08, .13) and not code:
+                    one = r"Its speed can be lower than shown, at reading the prompt by up to 1\d %, so it is"
+                    both = r"They can be lower than shown, at reading the prompt by up to 1\d % and at writing the answer by up to 1\d %, so they are"
+                    self.assertRegex(self.last(out), r"^Everything was measured\. LiteRT-LM \(CPU\) on the long text: its runs took 0\.\d s longer than its "
+                                     rf"speeds account for\. {one if late == .08 else both} in no order\. This does not touch the other numbers\.")
+                    self.assertRegex(out, r"On the CPU.* no order at reading the prompt: the speeds of one side do not fit the time its runs took")
+
     def test_a_report_uses_the_recorded_order_of_the_starts(self):
         code, out, err = self.compare()
         self.assertEqual((code, err), (0, ""), out)

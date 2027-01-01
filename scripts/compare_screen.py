@@ -16,6 +16,7 @@ import os
 from pathlib import Path, PurePath
 import re
 import signal
+import statistics
 import subprocess
 import sys
 import time
@@ -733,9 +734,10 @@ def rough_speeds(arm, passes="runs", regime="warm"):
             if arm.get(speed) and (arm[apart] > SPREAD_FLAG or arm.get("unsteady"))}
 
 
-def marked(text, metric, rough):
-    """A number of a table, with its mark when it is a rough one."""
-    return f"{text} (rough)" if metric in rough else text
+def marked(text, metric, rough, late=()):
+    """A number of a table, with its mark when it is a rough one or in no order (late_speeds)."""
+    marks = [word for word, those in (("rough", rough), ("not ranked", late)) if metric in those]
+    return f"{text} ({', '.join(marks)})" if marks else text
 
 
 def times_as_fast(one, other, rough, digits=2):
@@ -779,13 +781,38 @@ def doubt_lines(cell, words, file=None):
             [f"{line} It is in no order." for line, late in zip(told, moved) if late][:1])
 
 
-def clock_lines(runtime, task, arm, file=None):
-    """What the clock of the program around an engine says against its speeds; [] when they fit, and when no record has that clock. The
-    leaderboard's own rule: such a number is in no order, and it must not be used alone either."""
+LATE = 1 / 4     # of the time that a speed stands for: so much may its runs take longer before the speed must not be used at all
+
+
+def late_speeds(task, arm):
+    """{the kind of speed: (s that the runs took beyond the engine's own times, by how many % the speed would be lower if all of that were its
+    own)}, for the speeds of a long text that do not fit the time of their runs by a little: at most LATE. They stand, in no order. The
+    benchmark has no text, no chat template and no stream around it, so its times have to add up (clock_lines)."""
     unfit, _ = render_leaderboard._second_clock(task, tuple(arm["records"]))
+    if not unfit or task.startswith(render_leaderboard.PROTOCOL_TASK_PREFIX):
+        return {}
+    runs = list(render_leaderboard._call_times(task, tuple(arm["records"])))
+    found = {}
+    for metric in (metric for metric in DOING if metric in unfit):
+        shares = [None if rest is None else rest / (prompt if metric == "prefill_tps" else reply) for _, prompt, reply, rest in runs]
+        if any(share is None or not 0 <= share <= LATE for share in shares):
+            return {}
+        found[metric] = statistics.median(rest for *_, rest in runs), 100 * (1 - 1 / (1 + max(shares)))
+    return found
+
+
+def clock_lines(runtime, task, arm, file=None):
+    """What the clock of the program around an engine says against its speeds: (what makes one no result, what only keeps it out of every
+    order). Both are empty when they fit, and when no record has that clock."""
+    unfit, _ = render_leaderboard._second_clock(task, tuple(arm["records"]))
+    if late := late_speeds(task, arm):
+        seconds, several = next(iter(late.values()))[0], len(late) > 1
+        by = " and ".join(f"at {DOING[metric]} by up to {math.ceil(percent)} %" for metric, (_, percent) in late.items())
+        return [], [f"{subject(runtime, task, file)}: its runs took {seconds:.1f} s longer than its speeds account for. {'They' if several else 'Its speed'} can be "
+                    f"lower than shown, {by}, so {'they are' if several else 'it is'} in no order. This does not touch the other numbers."]
     doing = [words for metric, words in DOING.items() if metric in unfit]
     return [f"{subject(runtime, task, file)}: its speed at {' and at '.join(doing)} does not fit the time its runs took, so it is not a result."
-            ] if doing else []
+            ] if doing else [], []
 
 
 def short_runs(name, planned, finished, counted=None):
@@ -845,7 +872,9 @@ def checked(rows, arms, problems, runs, failed=(), flagged={}, busy=False, more=
                 told = [*told, f"For {row.subject()}, {why}, in the repeat too: that speed is not a result."]
             elif kind == "DEGENERATE" and not told and not arm.get("every_reply"):     # where every runtime repeats itself the model does it
                 told = [f"For {row.subject()}, {why}: read its speed only together with that."]
-            wrong.extend([*told, *clock_lines(row.runtime, row.task, arm, row.file)])
+            unfit, late = clock_lines(row.runtime, row.task, arm, row.file)
+            wrong.extend([*told, *unfit])
+            notes.extend(late)
     return Checks(list(dict.fromkeys(wrong)), rough, list(dict.fromkeys(notes)))     # a reply says the same of both tasks
 
 

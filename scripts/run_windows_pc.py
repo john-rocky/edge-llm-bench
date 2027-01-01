@@ -862,7 +862,7 @@ def report(directory, manifest):
             if task == NATIVE and cell[:2] in model_word:
                 words = "; ".join(filter(None, (words, run_flags.MODEL_WORDS)))
             words = render_leaderboard.note_beside(words)
-            prefill, decode = compare.marked_speeds(arm, arm["warm"], compare_screen.rough_speeds(arm, "starts"))
+            prefill, decode = compare.marked_speeds(arm, arm["warm"], compare_screen.rough_speeds(arm, "starts"), task)
             spreads = [number(arm[name]) if len(counts) > 1 else "-" for name in ("prefill_spread", "spread")]
             print(f"| {name} | {where} | {prefill} | {spreads[0]} | {decode}{words} | {spreads[1]} | {arm['warm_n']} | {check} | {tail}{render_leaderboard.sampler_detail(arm)} |")
         compare.print_table_notes(passes.values())

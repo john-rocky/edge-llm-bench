@@ -2563,9 +2563,10 @@ def doubts(records, arms):
     return local, order_doubts(local, shared, arms)
 
 
-def marked_speeds(arm, decode, rough):
-    """The two speeds of a row, each with its mark when it is only a rough one."""
-    return [compare_screen.marked(render_leaderboard.marked_value(arm, speed, number(speed)), metric, rough)
+def marked_speeds(arm, decode, rough, task):
+    """The two speeds of a row, each with its mark when it is only a rough one or in no order because of the time its runs took."""
+    late = compare_screen.late_speeds(task, arm)
+    return [compare_screen.marked(render_leaderboard.marked_value(arm, speed, number(speed)), metric, rough, late)
             for metric, speed in (("prefill_tps", arm["prefill"]), ("decode_tps", decode))]
 
 
@@ -2960,7 +2961,7 @@ def report_phone(directory, manifest):
             words = render_leaderboard.note_beside(render_leaderboard.beside_words(arm, regime))
             unlike = compare_screen.rough_speeds(arm, PASSES[regime], regime)
             shown_rows.append(arm)
-            shown = marked_speeds(arm, decode, unlike)
+            shown = marked_speeds(arm, decode, unlike, task)
             text = text_label(arm, flags=cell in missing)
             if cell in text_failed and not arm["text_fail_n"]:
                 text = TEXT_ORDER_REASON
@@ -2982,7 +2983,8 @@ def report_phone(directory, manifest):
             replies = compare_screen.reply_lines(runtime, task, arm, regime, text_failure_reported=keys[runtime] in text_failed)
             for lines, more in zip((wrong, remarks), replies):
                 lines += more
-            wrong += compare_screen.clock_lines(runtime, task, arm)
+            unfit, late = compare_screen.clock_lines(runtime, task, arm)
+            wrong, remarks = wrong + unfit, remarks + late
             wrong += hot_runs(manifest["platform"], compare_screen.subject(runtime, task), arm)
         if task in failed_tasks:
             print(NO_TEXT_ORDER)
@@ -3106,7 +3108,7 @@ def report_campaign(directory, mac=None):
                 continue
             words = render_leaderboard.note_beside(render_leaderboard.beside_words(arm, "warm"))
             words += f" {mark}" if (mark := render_leaderboard.beside_mark(platform, runtime, arm)) else ""
-            prefill, decode = marked_speeds(arm, arm["warm"], compare_screen.rough_speeds(arm))
+            prefill, decode = marked_speeds(arm, arm["warm"], compare_screen.rough_speeds(arm), task)
             print(f"| {name} | {prefill} | {decode}{words} | {arm['warm_n']} | "
                   f"{number(arm['spread']) if arm['warm_n'] else '—'} | {text} | {ref}{render_leaderboard.sampler_detail(arm)} | {bits} |")
             results.append((file, (runtime, arm), doubted.get(cell, [])))

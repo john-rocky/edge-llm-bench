@@ -1346,7 +1346,7 @@ def report(directory, manifest):
                 continue
             words = render_leaderboard.note_beside(render_leaderboard.beside_words(compare.with_replies(arm, cell, told, starts=True), "warm"))
             arm = compare.warm_arm([start.row for start in counts])
-            prefill, decode = compare.marked_speeds(arm, arm["warm"], compare_screen.rough_speeds(arm, "starts"))
+            prefill, decode = compare.marked_speeds(arm, arm["warm"], compare_screen.rough_speeds(arm, "starts"), task)
             shown.append(arm)
             spreads = [compare.number(arm[name]) if len(counts) > 1 else "—" for name in ("prefill_spread", "spread")]
             first = compare_starts.first_token_ms(compare_starts.Side(cell[0], [start.row for start in counts], "", file, True, ()))

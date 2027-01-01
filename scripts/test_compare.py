@@ -1382,7 +1382,7 @@ class CompareTest(unittest.TestCase):
                 with patch.object(render_leaderboard, "row_marks", side_effect=AssertionError("only two releases")):
                     self.assertFalse(compare.print_whole_table("mac", compare.TASKS[0], rows))
             self.assertEqual(out.getvalue().strip(), render_leaderboard.BUILD_NOTE)
-            self.assertEqual(compare.marked_speeds(rows[names.index(name)][4], 40, {}), ["200.00*", "40.00*"])
+            self.assertEqual(compare.marked_speeds(dict(rows[names.index(name)][4], records=[]), 40, {}, compare.TASKS[1]), ["200.00*", "40.00*"])
 
     def test_what_the_rule_for_a_whole_table_is_asked(self):
         """The CPU's numbers among themselves and the GPU's among themselves, three or more. A number that is wrong by its own records, one that lies far from

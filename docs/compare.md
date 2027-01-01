@@ -407,8 +407,13 @@ all of this holds:
   token of the answer, and that token's time is known only as "at most".
 
 A start has no number at all when the engine made another context than the one it was asked for, or when the speeds
-it reports do not fit the time the run took. In the benchmark the rule is that of [Linux](#on-linux-x86-64-cpu): the times for
-the prompt and the answer add up to the time of the run, or that speed is no result and the command exits with 2. A wrong
+it reports are far from the time the run took: by half of it or more. Smaller gaps are judged like this. In the benchmark the
+rule is that of [Linux](#on-linux-x86-64-cpu): the times for the prompt and the answer add up to the time of the run, or that
+speed is no result and the command exits with 2. On the long text, runs that took up to a quarter longer than the engine's own
+time for the prompt, or for the answer, leave that speed in the table with the mark `(not ranked)`. It is in no order, and the
+last line says how much lower it can be. That alone does not change the exit code, and the other rows are as good as without it.
+On a laptop with a Core Ultra 9 386H, LiteRT-LM on the CPU got this mark in two comparisons of two: 0.4 to 0.6 s of each run are
+in neither of its speeds, and we do not know yet what it does in them. A longer gap is no result, as in the benchmark. A wrong
 speed of the prompt alone can stay unseen when the prompt is a small part of the run, as on a fast GPU. When LiteRT-LM's log of
 a start is gone or does not say how much of the model ran there, no engine is called faster there, and the command exits with 2.
 
