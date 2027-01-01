@@ -893,10 +893,13 @@ class Command(Case):
         android, ios = (track.jobs_of(self.d, where) for where in track.CLOUD)
         expected = (f"Full lists in the default week: Galaxy S26 drops {android[5]['name']}, "
                     f"Pixel 9 drops {android[3]['name']}, iPhone 16 Pro drops {ios[3]['name']}.")
+        # Not every model has a file for both kinds of phone: one that waits behind the measured places of both.
+        waits = {job["model"] for job in ios[track.MEASURED["ios"]:]}
+        model = next(job["model"] for job in android[track.MEASURED["android"]:] if job["model"] in waits)
         with hub([]), mock.patch.object(model_list, "write"), mock.patch.object(model_list, "check", return_value=[]), \
                 mock.patch.object(track, "too_long", return_value=[]):
             for args in (("--dry-run",), ()):
-                code, out, _ = self.main(android[7]["model"], "--place", "1", *args)
+                code, out, _ = self.main(model, "--place", "1", *args)
                 self.assertEqual(code, 0, out)
                 self.assertEqual([line.strip() for line in out.splitlines() if " drops " in line], [expected])
             self.assertNotIn(" drops ", self.main("LFM3-1.7B", "--place", "1", "--dry-run")[1])
