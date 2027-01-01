@@ -487,6 +487,33 @@ class Releases(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, retry + " --build fast$"):
             r.fetch(fast, "v1", HERE)
 
+    def test_one_retry_a_week(self):
+        self.publish("v1", "--wrong-digest")
+        for _ in range(3):
+            with self.assertRaisesRegex(r.BadRelease, "Wrong SHA-256"):
+                self.fetch()
+        home = r.slot(self.entry, "v1", HERE)
+        tries, told = home / "tries", home / "told"
+        cause = dict(new="v2", old="v1")
+        last = tries.stat().st_mtime
+        now = last + 7 * 86400
+        with patch.object(r, "time", return_value=now - 1):
+            self.assertIn(home, r.spent(self.entry, HERE))
+            told.touch()
+            with self.assertRaisesRegex(r.BadRelease, "Stopped"):
+                self.fetch()
+            self.assertEqual(last, tries.stat().st_mtime)
+        with patch.object(r, "time", return_value=now):
+            self.assertIsNone(r.stopped(self.entry, cause, HERE))
+            self.assertFalse(r.spent(self.entry, HERE))
+            with self.assertRaisesRegex(r.BadRelease, "Wrong SHA-256.*--again"):
+                self.fetch()
+            self.assertEqual(b"...", tries.read_bytes())
+            self.assertAlmostEqual(tries.stat().st_mtime, now, delta=1)
+            self.assertIn("seven days", r.stopped(self.entry, cause, HERE))
+            with self.assertRaisesRegex(r.BadRelease, "Stopped"):
+                self.fetch()
+
     def test_missing_program(self):
         self.publish()
         self.entry["programs"][HERE]["program"] = "missing"
@@ -716,6 +743,47 @@ class Releases(unittest.TestCase):
         self.assertEqual(plain.stat().st_mode, folder.stat().st_mode)
         self.assertFalse([p for p in folder.parent.iterdir() if p.is_dir() and p != folder])
 
+    def test_a_weekly_retry_that_fails_in_another_way(self):
+        """No network, a full disk or the end of the night: it takes its turn again a week later, and the night speaks of it."""
+        home = r.slot(self.entry, "v1", HERE)
+        home.mkdir(parents=True)
+        tries, told, now = home / "tries", home / "told", time.time()
+        for error in (ValueError("No matching distribution"), OSError("no network"), KeyboardInterrupt(), r.BadRelease("Wrong SHA-256")):
+            tries.write_bytes(b"...")
+            os.utime(tries, (1, 1))
+            told.touch()
+            with self.subTest(error=error), patch.object(r, "time", return_value=now):
+                with self.assertRaises(type(error)), r.attempt(self.entry, home, "v1"): raise error
+                self.assertEqual(b"...", tries.read_bytes())
+                self.assertAlmostEqual(tries.stat().st_mtime, now, delta=1)
+                self.assertIn(home, r.spent(self.entry, HERE))
+                with self.assertRaisesRegex(r.BadRelease, "Stopped"), r.attempt(self.entry, home, "v1"): self.fail("tried again")
+        # What a person wrote there stays, whatever happens.
+        os.utime(tries, (1, 1))
+        told.write_text("mine")
+        with self.assertRaises(ValueError), r.attempt(self.entry, home, "v1"): raise ValueError("no network")
+        self.assertEqual("mine", told.read_text())
+        os.utime(tries, (1, 1))
+        with self.assertRaisesRegex(ValueError, "told is not an empty notice"), r.attempt(self.entry, home, "v1", again=True): self.fail("tried")
+        self.assertEqual(("mine", b"..."), (told.read_text(), tries.read_bytes()))
+        told.unlink()
+        tries.write_bytes(b"note")
+        for again in (False, True):
+            with self.assertRaisesRegex(ValueError, "not a retry count"), r.attempt(self.entry, home, "v1", again=again): self.fail("tried")
+        self.assertEqual(b"note", tries.read_bytes())
+
+    def test_occupied_folder_is_left_alone(self):
+        folder = self.root / "program"
+        folder.mkdir()
+        before = folder.stat().st_ino
+        new = self.root / "new"
+        new.mkdir()
+        for put in (lambda: r.reserve(folder), lambda: r.move_into(new, folder)):
+            with self.assertRaisesRegex(ValueError, "occupied"): put()
+            self.assertEqual(before, folder.stat().st_ino)
+            self.assertEqual([], list(folder.iterdir()))
+        self.assertTrue(new.is_dir())
+
     def test_stop_at_ready_mark(self):
         self.publish()
         folder = r.slot(self.entry, "v1", HERE) / "program"
@@ -830,6 +898,19 @@ class Releases(unittest.TestCase):
                 self.assertFalse(folder.exists())
         with self.assertRaisesRegex(ValueError, "fetch example-engine v1 --again"):
             self.fetch()
+        tries, told = folder.parent / "tries", folder.parent / "told"
+        told.touch()
+        os.utime(tries, (1, 1))
+        with patch.object(r.subprocess, "check_output", side_effect=PermissionError):
+            with self.assertRaisesRegex(r.BadRelease, "Cannot start.*Stopped"):
+                r.program_of(self.entry, self.fetch(), HERE)
+        self.assertEqual(b"...", tries.read_bytes())
+        with self.assertRaisesRegex(r.BadRelease, "Stopped"):
+            self.fetch()
+        os.utime(tries, (1, 1))
+        r.program_of(self.entry, self.fetch(), HERE)
+        self.assertEqual(b"", tries.read_bytes())
+        self.assertFalse(told.exists())
 
     def test_phone(self):
         self.publish()

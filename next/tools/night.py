@@ -188,7 +188,7 @@ def publish(ready,branch,tip,hold,send_tasks=(),log=print):
             if local in before: return
             with book.open("a",encoding="utf-8") as f: print(local,file=f)
             before.add(local)
-            sent.append(path[len(RAW):])
+            if path: sent.append(path[len(RAW):])
         for folder,order in sorted(ready):
             try:
                 batch[snapshot(folder,order,patterns,tables,index,send_tasks)] = folder.name
@@ -212,6 +212,9 @@ def publish(ready,branch,tip,hold,send_tasks=(),log=print):
                     hold(f"{local} changed after it was sent. The public copy stays")
                     continue
                 if local in before: continue        # withdrawn from the branch since
+                if git("log","-1","--format=%h","--find-object="+oid,tip,"--",RAW):
+                    remember(None,local)            # withdrawn before we knew that it had arrived
+                    continue
                 path,n = base,1
                 while path in taken:
                     n += 1

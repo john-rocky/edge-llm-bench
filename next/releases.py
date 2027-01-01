@@ -1250,8 +1250,7 @@ def take(entry, platform, path, digest, book, wanted=None):
         unlinked(home).mkdir(parents=True, exist_ok=True)
         with locked(home / "tries") as tries:
             folder = unlinked(home / "program")
-            if tries.read(4) not in (b"", b".", b"..", b"..."):
-                raise ValueError(f"{home / 'tries'} is not a retry count.")
+            retry_count(tries)
             if is_here(entry, name, platform):
                 result = f"MLX Swift {name} is already here."
             else:
@@ -1262,8 +1261,7 @@ def take(entry, platform, path, digest, book, wanted=None):
                 if folder.exists(): report(f"Kept the previous folder at {set_aside(folder)}.")
                 move_into(fresh, folder)
                 result = program(spec, folder)
-            tries.truncate(0)
-            single(home / "told").unlink(missing_ok=True)
+            reset_tries(home, tries)
             NOT_BUILT.pop(home, None)
             print(result)
 
@@ -1423,8 +1421,32 @@ def install(entry, spec, name, home, files, stage, day=None, pair=None):
 def advice(entry, home):
     name = unquote(home.name[4:])
     there, _, build = home.parent.name.partition("+")
-    return (f"Stopped after three attempts at {name}. Try python3 next/releases.py fetch {entry['id']} {name} --again"
+    return (f"Stopped after three attempts at {name}. It will retry automatically seven days after the last failure. "
+            f"To retry now, run python3 next/releases.py fetch {entry['id']} {name} --again"
             + (f" --platform {there}" if there != platform_here() else "") + (f" --build {unquote(build)}" if build else ""))
+
+def retry_count(tries):
+    count = tries.read(4)
+    if count not in (b"", b".", b"..", b"..."):
+        raise ValueError(f"{tries.name} is not a retry count. Move it away and retry.")
+    return len(count)
+
+def reset_tries(home, tries):
+    told = single(home / "told")
+    if told.exists() and told.stat().st_size:
+        raise ValueError(f"{told} is not an empty notice. Move it away and retry.")
+    told.unlink(missing_ok=True)
+    tries.truncate(0)
+    tries.seek(0)
+
+def stop_reason(entry, home, count=None):
+    path = home / "tries"
+    if count is None:
+        if not path.is_file(): return
+        with single(path).open("rb") as tries:
+            count = retry_count(tries)
+    if count == 3 and time() - path.stat().st_mtime < 7 * 86400:
+        return advice(entry, home)
 
 @contextmanager
 def attempt(entry, home, name, again=False):
@@ -1434,23 +1456,33 @@ def attempt(entry, home, name, again=False):
             single(note)
         if folder.exists() and not (folder / ".ready").is_file() and not marked(folder, ".installing"):
             raise ValueError(f"{folder} is occupied. Move it away and retry.")
-        count = tries.read(4)
-        if count.strip(b"."):
-            raise ValueError(f"{home / 'tries'} is not a retry count. Move it away and retry.")
+        count = retry_count(tries)
         if again:
-            tries.truncate(0)
-            tries.seek(0)
-            (home / "told").unlink(missing_ok=True)
-        if not again and len(count) >= 3: raise BadRelease(advice(entry, home))
+            reset_tries(home, tries)
+            count = 0
+        elif why := stop_reason(entry, home, count):
+            raise BadRelease(why)
         try:
             yield
-        except BadRelease as error:
+        except BaseException as error:
+            if count == 3:
+                # Whatever ended it, the next try is a week from now, and the night says once more that it stopped.
+                failed, told = time(), home / "told"
+                os.utime(single(home / "tries"), (failed, failed))
+                if told.is_file() and not told.is_symlink() and not told.stat().st_size: told.unlink()
+            if not isinstance(error, BadRelease): raise
             if marked(folder, ".ready"):
                 (home / "sha256").unlink(missing_ok=True)
                 print(f"{set_aside(folder)} does not work. Delete it by hand if nothing in it is yours", file=sys.stderr)
-            tries.write(b".")
-            if tries.tell() >= 3: raise BadRelease(f"{error}. {advice(entry, home)}") from None
+            if count < 3: tries.write(b".")
+            if count >= 2: raise BadRelease(f"{error}. {advice(entry, home)}") from None
             raise
+        # A local download can still fail its first start in program_of.
+        if count:
+            host = home.parent.name.partition("+")[0]
+            if folder.is_dir() and "version" in entry and host == platform_here() and not is_app(entry["programs"][host]):
+                if not (folder / ".said").is_file(): return
+            reset_tries(home, tries)
 
 def needed(entry, name, platform):
     spec = entry["programs"][platform]
@@ -1492,16 +1524,15 @@ def needed(entry, name, platform):
 def stopped(entry, cause, platform):
     """The same count that prevents another installation also ends an unfinished order."""
     for tag in filter(None, (cause["new"], cause["old"])):
-        count = slot(entry, tag, platform) / "tries"
-        if count.is_file() and count.read_bytes() == b"...": return advice(entry, count.parent)
+        if why := stop_reason(entry, slot(entry, tag, platform)): return why
 
 def spent(entry, platform):
-    """The releases that were given up on this computer and that nobody has been told of, by their folders. `told` there ends it, --again takes it away."""
+    """Report each stopped release once until it works or someone asks for --again."""
     base = slot(entry, "", platform).parent
     files = base.parent.glob(platform + "+ort*/tag-*/tries") if android_driver(entry["programs"][platform]) else base.glob("tag-*/tries")
     found = {f.parent: unquote(f.parent.name[4:]) for f in files}
     return {home: (tag, why) for home, tag in found.items()
-            if not (home / "told").exists() and (why := stopped(entry, dict(new=tag, old=None), platform))}
+            if not (home / "told").exists() and (why := stop_reason(entry, home))}
 
 def requested(choices, name):
     for r in choices:

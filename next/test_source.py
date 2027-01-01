@@ -995,6 +995,11 @@ class Weeks(Source):
             self.assertEqual([], send(start))   # withdrawn
             self.assertEqual(1, len(pushed))
             self.assertEqual([plan.parent.name], book.read_text().splitlines())
+            # The reply was lost for the whole night, and somebody took the folder off before the next one.
+            book.unlink()
+            self.assertEqual([], send(git("commit-tree", start + "^{tree}", "-p", pushed[0], "-m", "Withdraw")))
+            self.assertEqual(1, len(pushed))
+            self.assertEqual([plan.parent.name], book.read_text().splitlines())
 
     def test_night_guides(self):
         from tools import night

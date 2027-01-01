@@ -1860,9 +1860,11 @@ class Night(unittest.TestCase):
         self.assertEqual({("mlx","vulkan"),(SWIFT,None)},
                          {(q["runtime"],q["settings"].get("build")) for q in (r["asked"] for r in doc["rows"])})
         self.assertIn("cuda",str(self.answer["waiting"]))
-        (home/"tries").write_bytes(b"")
+        failed = self.lab.clock().timestamp() - 6 * 86400
+        os.utime(home/"tries", (failed,failed))
         recovered, = self.night(5)
         self.assertEqual(["cuda"],[r["asked"]["settings"].get("build") for r in recovered["rows"]])
+        self.assertEqual(b"", (home/"tries").read_bytes())
 
     def test_stopped_archive_keeps_the_order_of_a_person(self):
         self.book["nights"]["test"] = rule(runtime="mlx")
