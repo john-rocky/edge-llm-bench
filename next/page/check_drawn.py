@@ -1739,15 +1739,8 @@ def outcomes(report, words, cat):
 PLAIN_WORDS = dict(
     colour="Colour the fastest", noColour="Remove the colour", runtimeChoice="Runtimes",
     unusual="not one of the usual ones", sortHere="Sort by this column", reset="Restore list order",
-    aboutColour="In each row, green marks the highest Decode speed among the runtimes shown, and any within 5% of"
-                " it before rounding, by the numbers alone: days, files, ways of measuring and whether the "
-                "answers have been checked are not weighed, and on a phone the fastest and the slowest of "
-                "repeated runs of one file and release with the same settings differ by less than 3% in half of "
-                "all cases and by more than 13% in one of ten, more on the CPU than on the GPU. A number with a "
-                "broken reply, a failed answer check or too few runs or passes, or an estimate, is never green; "
-                "if it is the highest, its row has no green. A row that shows only one Decode speed has no green "
-                "either. Prompt speed and First token have no colour, because some of those numbers are "
-                "estimates.")
+    aboutColour="Green marks the fastest Decode speed in a row, and any within 5% of it, if the answers of its "
+                "file passed our check. If the fastest has not passed it, the row has no green.")
 
 
 def plain_controls(report, doc, words, switches, available, on):

@@ -13,6 +13,8 @@ def uncoloured(book, n):
     reasons = []
     if n.ok is False or any(book.aside(w).get("spoiled") is True for w in n.asides):
         reasons.append("answers")
+    elif n.ok is None:
+        reasons.append("unchecked")
     if "decode_tps" in n.incomplete:
         reasons.append("passes")
     if rate["how"] == "estimate":

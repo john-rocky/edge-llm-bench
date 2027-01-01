@@ -91,8 +91,30 @@ class Uncoloured(Witness):
         self.reasons(None)
         self.assertIn(CIRCLES, obj(self.docs)["words"])
 
-    def test_unchecked_day_file_build_and_wrong_clock(self):
-        for change in (dict(mark=5), dict(day=2), dict(mark=2), dict(rel=None),
+    def test_answers_that_nobody_checked(self):
+        self.data["machines"][0]["complete"] = {"*": {"passes": 2}}
+        timed = sample()
+        estimate = sample(how="estimate")
+        for passes, extra in (([timed, timed], []), ([timed], ["passes"]),
+                              ([estimate, estimate], ["estimate"]), ([estimate], ["passes", "estimate"])):
+            with self.subTest(extra=extra):
+                self.good(launch(1, mark=5, passes=passes), launch(2, rt=2))
+                self.reasons(["unchecked", *extra])
+                self.assertIn("answers not checked", obj(self.docs)["words"])
+                self.spoil(lambda d: obj(d).update(uncoloured=["answers", *extra]),
+                           "answers, unchecked, passes, estimate")
+
+    def test_broken_reply_takes_precedence_over_unchecked(self):
+        self.good(launch(1, mark=5, asides=["lost text"]), launch(2, mark=9, rt=2), launch(3, rt=3))
+        self.reasons(["answers"])
+        self.reasons(["answers"], 2)
+        self.reasons(None, 3)
+        self.assertIn("answers not checked", obj(self.docs)["words"])
+        self.spoil(lambda d: obj(d).update(uncoloured=["unchecked"]), "shows uncoloured")
+        self.spoil(lambda d: obj(d)["uncoloured"].append("unchecked"), "shows uncoloured")
+
+    def test_day_file_build_and_wrong_clock(self):
+        for change in (dict(day=2), dict(mark=2), dict(rel=None),
                        dict(asides=["bad"]), dict(order_facts=dict(circles=False)),
                        dict(passes=[sample(how="outside")])):
             with self.subTest(change=change):

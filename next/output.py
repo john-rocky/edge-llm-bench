@@ -69,11 +69,12 @@ def told_of(n):
 
 
 def uncoloured(n, asides):
-    """Why the page gives the reply speed of a number no colour: its reply went wrong, too few runs gave the speed, or it was not measured."""
+    """Why a reply speed has no colour. A broken reply counts even when nobody checked the answers."""
     speed = n["values"].get(F.SPEED)
     if not speed:
         return []
-    why = dict(answers=n["checked"] is False or any(w.get("spoiled") for w in asides),
+    spoiled = any(w.get("spoiled") for w in asides)
+    why = dict(answers=n["checked"] is False or spoiled, unchecked=n["checked"] is None and not spoiled,
                passes=measurements.warning(speed, n["required"]), estimate=speed["how"] == "estimate")
     return [reason for reason, holds in why.items() if holds]
 

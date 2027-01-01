@@ -307,7 +307,7 @@ class NoOrders(Plain):
         self.lists["asides"] = {"it repeats": dict(id="it repeats", label="it repeats", spoiled=True), CIRCLES: dict(id=CIRCLES, label=CIRCLES, spoiled=True), "own build": dict(id="own build", label="own build")}
         self.lists["machines"]["tulip"]["complete"] = {"*": dict(launches=1, passes=2)}
         two = [sample(40, 3000, 128)] * 2
-        cases = [(run("fine", passes=two), None), (run("unchecked", mark="twig", passes=two), None), (run("own", asides=["own build"], passes=two), None),
+        cases = [(run("fine", passes=two), None), (run("unchecked", mark="twig", passes=two), ["unchecked"]), (run("own", asides=["own build"], passes=two), None),
                  (run("failed", mark="bark", passes=two), ["answers"]), (run("repeats", asides=["it repeats"], passes=two), ["answers"]),
                  (run("short", passes=two[:1]), ["passes"]), (run("speed on one pass", passes=[two[0], sample(None, 3000, 128)]), ["passes"]),
                  (run("time on one pass", passes=[two[0], sample(40, None, 128)]), None),

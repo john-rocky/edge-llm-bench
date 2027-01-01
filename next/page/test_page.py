@@ -907,6 +907,57 @@ class PlainTests(unittest.TestCase):
         self.record("a")["uncoloured"] = []
         self.assertEqual(len(self.green(self.draw(colour=1))), 2)
 
+    def test_unchecked_stars(self):
+        """The slower speed is always unchecked. Only the faster one can be green."""
+        from next.tests.test_choose import LISTS, choose, estimate, read_lists, run, sample
+
+        lists = read_lists.read(LISTS)
+        lists["machines"]["tulip"]["complete"] = {"*": dict(launches=1, passes=2)}
+        lists["asides"] = {"it repeats": dict(id="it repeats", label="it repeats", spoiled=True)}
+        two = [sample(100)] * 2
+        cases = [
+            (run("unchecked", mark="twig", passes=two), ["unchecked"]),
+            (run("short", mark="twig", passes=two[:1]), ["unchecked", "passes"]),
+            (run("estimate", mark="twig", passes=[sample(estimate(100, 99, 101))] * 2), ["unchecked", "estimate"]),
+            (run("both", mark="twig", passes=[sample(estimate(100, 99, 101))]), ["unchecked", "passes", "estimate"]),
+            (run("broken", mark="twig", passes=two, asides=["it repeats"]), ["answers"]),
+            (run("failed", mark="bark", passes=two), ["answers"]),
+            (run("right", passes=two), None),
+        ]
+        for fast, reasons in cases:
+            slow = run("slow", "ash", mark="twig", passes=[sample(97)] * 2)
+            view, _, where = choose([fast, slow], lists, dict(orders=False), dict(at="2026-03-01T00:00:00Z"))
+            view["orders"] = False
+            row, = view["rows"]
+            for cell in row["cells"].values():
+                cell.pop("beside", None)  # Only the reasons for no colour can give these numbers a star.
+            off, on, again = node(view, MachineTests.screen + """
+                click({open:view.rows[0].id});
+                const off=main.html;
+                click({set:"colour:1"});
+                const on=main.html;
+                click({set:"colour:1"});
+                return [off, on, main.html];
+            """)
+            self.assertEqual(off, again)
+            for colour, html in ((False, off), (True, on)):
+                with self.subTest(case=fast["id"], colour=colour):
+                    page = Parser(html).root
+                    details, = page.find("tr", "data-details")
+                    self.assertEqual(details.attrs["data-details"], row["id"])
+                    unchecked = {tr.attrs["data-number"] for tr in details.find("tr", "data-more-of") if "answers not checked" in tr.text}
+                    self.assertEqual(unchecked, {str(where[x["id"]][0]) for x in (fast, slow) if x["file"]["mark"] == "twig"})
+                    self.assertEqual(self.green(page), [(row["id"], "reed", "decode_tps")] if colour and not reasons else [])
+                    stars = {rt for (_, rt), td in page.places().items() if td.find("button", "data-star")}
+                    expected = {"ash"} if colour else set()
+                    if reasons and (colour or reasons != ["unchecked"]):
+                        expected.add("reed")
+                    self.assertEqual(stars, expected)
+                    self.assertEqual([p.text for p in page.find("p", "data-stars")], ["* " + WORDS["star"]] if expected else [])
+            with self.subTest(case=fast["id"]):
+                self.assertEqual(view["numbers"][str(where[fast["id"]][0])].get("uncoloured"), reasons)
+                self.assertEqual(view["numbers"][str(where["slow"][0])]["uncoloured"], ["unchecked"])
+
     def test_unchecked_keeps_other_marks(self):
         cells = self.view["rows"][2]["cells"]
         for rt in ("a", "z"):

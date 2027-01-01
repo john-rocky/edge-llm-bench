@@ -58,12 +58,15 @@ To measure a model of your own and see it in the table, read [ADDING.md](ADDING.
   and the table says why.
 - **The page shows numbers and the conditions of each one.** It does not say which runtime is better. **Colour the fastest** is off when the page opens, unless the link has it on. It marks
   in green, in the Decode columns alone, the highest number of a row and those within 5% of it before rounding. It looks at the numbers only: they can be from different
-  days, files or releases, and their answers may not have been checked yet. A number with a broken reply, a failed answer check or too few runs or passes, or an
-  estimate, is never green; if it is the highest, its row has no green. A row that shows only one Decode speed has no green either.
+  days, files or releases. A number is never green if the answers of its file have not been checked or failed the check, if it has a broken
+  reply or too few runs or passes, or if it is an estimate; if such a number is the highest, its row has no green. The answers of a file are checked apart
+  from the speed runs: green does not say that the replies of this row were right. A row that shows only one Decode speed has no
+  green either.
 - **A few words beside a number** say what to know about it, such as a day that differs, too few runs or an estimate. The number stays, for
   every runtime alike.
 - **Details** in a row opens the release, the file, the day, the settings, the command and the record of its numbers, as far as they were
-  recorded. It also says what does not stand beside a number: answers that nobody checked, another program that ran at the same time.
+  recorded. It also says what does not stand beside a number: answers that nobody checked (while the colour is on, a Decode speed without that check has a *, unless a letter stands there already),
+  another program that ran at the same time.
 - **A row can be left out of a view.** A message in place of its numbers says when it was first left out. It returns when it passes the checks.
   A drawing error affects just that view. A disputed number disappears everywhere. A view can lose its total or list.
   If every row in a view is left out, a message takes the place of that view.
