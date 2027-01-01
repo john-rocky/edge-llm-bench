@@ -2170,15 +2170,18 @@ def held_since(top, names):
     return sorted(n for n in names if held.review_holds(top, n))
 
 
-def staying(top, commits):
+def staying(top, commits, notes=None):
     """Keep back commits that are held or that the guard refuses, and payloads whose anchors stay here."""
     stay = []
     for c in commits:       # oldest first: an anchor phase is committed before its payloads, or with them
         names = campaigns_of([c])
         anchors = {os.path.basename((read_session(os.path.join(top, "results", "raw", n)) or {}).get("anchor_phase") or "") for n in names}
-        if (held_since(top, names) or anchors & campaigns_of(stay)
-                or other.guard(top, c[0] + "^", c[0])):
+        if held_since(top, names) or anchors & campaigns_of(stay):
             stay.append(c)
+        elif why := other.guard(top, c[0] + "^", c[0]):
+            stay.append(c)
+            if notes is not None:
+                notes.append(why)
     return stay
 
 
@@ -2287,14 +2290,14 @@ def push_bench(top, branch, sha, tree, sw, row, notes, tmp, renewal=None):
                 mine.update(commit for commit, _, _ in commits)
                 stale = any(title == LINES_SUBJECT and c != renewal for c, title, _ in commits)
                 lacks = not_sent_yet(top, base, target, commits, renewal)[0]
-                stay = staying(top, lacks)
+                stay = staying(top, lacks, notes)
                 earlier = campaigns_of(c for c in lacks if c not in stay) - set((row.get("dirs") or "").split())
     if stay:
         kept = sorted(campaigns_of(stay))
         said = f"held since {'their' if len(kept) > 1 else 'its'} commit ({REVIEW} in {', '.join(held_since(top, kept))}): {', '.join(kept)}"
         again = f"a person answers {REVIEW}, then: python3 scripts/dashboard_post.py " + " ".join(f"results/raw/{n}" for n in kept)
         if not held_since(top, kept):
-            said = "not for this repository: " + ", ".join(kept)
+            said = "not for this repository: " + other.unpublished(top).sub("[redacted]", ", ".join(kept))
             again = "check the publication settings"
         route = other.route(top)
         if route:

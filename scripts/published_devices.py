@@ -4,6 +4,8 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+FIELDS = ("device", "deviceId", "deviceName", "modelIdentifier", "product", "phone",
+          "deviceKey", "device_key", "device_id", "model_identifier", "codename", "displayName", "device_identifier")
 
 
 def names(root=ROOT):
@@ -11,19 +13,19 @@ def names(root=ROOT):
     return [name for row in rows for name in row.split("\t") if name]
 
 
-def pattern(root=ROOT):
-    words = names(root)
+def pattern(root=ROOT, *, words=None, numbered=False):
+    words = names(root) if words is None else words
     if not words:
         raise ValueError("empty unpublished device list")
     forms = [r"[-_ +]*".join(map(re.escape, word.split())) for word in words]
-    return re.compile(r"(?<![a-z0-9])(?:" + "|".join(forms) + r")(?:s)?(?![a-z]|-shuffle)", re.I)
+    end = r"(?![a-z0-9])" if numbered else r"(?![a-z]|-shuffle)"
+    return re.compile(r"(?<![a-z0-9])(?:" + "|".join(forms) + r")s?" + end, re.I)
 
 
 def identity(obj):
     if not isinstance(obj, dict):
         return ""
-    return " ".join(str(obj.get(key, "")) for key in
-                    ("device", "deviceId", "deviceName", "modelIdentifier", "product", "phone", "deviceKey", "device_key", "device_id", "model_identifier", "codename", "displayName", "device_identifier"))
+    return " ".join(str(obj.get(key, "")) for key in FIELDS)
 
 
 def records(data):

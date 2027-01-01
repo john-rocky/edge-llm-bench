@@ -937,6 +937,354 @@ def publication_guard(tmp):
         assert other.guard(w.b.top, good, lists, "Weekly lists\n\nPhone: pixel8a\n") is None, split
 
 
+def phone_list(w):
+    w.stop("Mote 6a\telm\tm6a", "Mote 7\treed", "Mote 14 Ultra\tkestrel\tm14u\tKX-774", "Mote")
+
+
+def phone_post(tmp):
+    w = ShortWeek(tmp, "post", False, small=True)
+    phone_list(w)
+    return w
+
+
+def build_fingerprint(tmp):
+    w = phone_post(tmp)
+    path = "results/raw/day/provenance.txt"
+    value = "acme/elm/elm:16/BP1A.1/99:user/release-keys"
+    for line in ("ro.build.fingerprint: " + value, f"[ro.build.fingerprint]: [{value}]", "Build.FINGERPRINT: " + value):
+        why = other.guard(w.top, w.start, staged_tree(w, path, "build\n" + line))
+        assert path + ":2" in (why or "") and "elm" not in why, line
+
+
+def failed_unit(tmp):
+    w = phone_post(tmp)
+    path = "results/raw/day/FAILURES.txt"
+    tree = staged_tree(w, path, "job ddp=elm-34 session=one result=FAILED")
+    assert path + ":1" in (other.guard(w.top, w.start, tree) or "")
+
+
+def model_files(tmp):
+    w = phone_post(tmp)
+    staged_tree(w, "results/answer-check/day/litert-lm__org_Kestrel-7B_q4.json", "{}")
+    tree = staged_tree(w, "scripts/mote_shuffle.py", "")
+    assert other.guard(w.top, w.start, tree) is None
+    tree = staged_tree(w, "results/answer-check/day/mote6a.json", "{}")
+    assert "file name" in (other.guard(w.top, w.start, tree) or "")
+
+
+def model_in_log(tmp):
+    w = phone_post(tmp)
+    path = "results/raw/day/run.log"
+    text = '{"model": "kestrel-7b"}\nloading model: kestrel-7b-q4.gguf\n'
+    assert other.guard(w.top, w.start, staged_tree(w, path, text)) is None
+    assert path + ":3" in (other.guard(w.top, w.start, staged_tree(w, path, text + "Build.MODEL: kestrel")) or "")
+
+
+def moved_line(tmp):
+    w = phone_post(tmp)
+    line = "ran on Mote 6a\n"
+    old = staged_tree(w, "results/raw/before/run.log", line)
+    git(w.top, "read-tree", w.start)
+    moved = staged_tree(w, "results/raw/after/run.log", line)
+    assert other.guard(w.top, old, moved) is None
+    twice = staged_tree(w, "second.log", line)
+    assert "second.log:1" in (other.guard(w.top, old, twice) or "")
+
+
+def new_run_same_phone(tmp):
+    w = phone_post(tmp)
+    record = dict(device=dict(modelIdentifier="Mote 6a", product="elm"), runs=1)
+    old = staged_tree(w, "results/raw/old/a.json", json.dumps(record, indent=2))
+    git(w.top, "read-tree", w.start)
+    path = "results/raw/new/a.json"
+    record["runs"] = 2
+    tree = staged_tree(w, path, json.dumps(record, indent=2))
+    assert path + ":3" in (other.guard(w.top, old, tree) or "")
+
+
+def text_after_nul(tmp):
+    w = phone_post(tmp)
+    path = "results/raw/day/run.log"
+    tree = staged_tree(w, path, "\0\nro.product.device: elm\n")
+    assert path + ":2" in (other.guard(w.top, w.start, tree) or "")
+
+
+def named_result_paths(tmp):
+    w = phone_post(tmp)
+    for path in ("results/regression-reports/2027-01-04-elm-android.md", "results/answer-check/2027-01-04-elm/run.json"):
+        git(w.top, "read-tree", w.start)
+        tree = staged_tree(w, path, "{}")
+        assert path.replace("elm", "[redacted]") + ":1" in (other.guard(w.top, w.start, tree) or "")
+
+
+def device_beside_unusual_cell(tmp):
+    w = phone_post(tmp)
+    for path, mark, cell in (("results/long.csv", ",", "x" * (csv.field_size_limit() + 1)), ("results/short.tsv", "\t", "x\ry")):
+        git(w.top, "read-tree", w.start)
+        tree = staged_tree(w, path, f"device{mark}answer\nelm{mark}{cell}\n")
+        assert path + ":2" in (other.guard(w.top, w.start, tree) or "")
+
+
+def missing_blob(tmp):
+    w = phone_post(tmp)
+    git(w.top, "update-index", "--add", "--cacheinfo", "100644", "a" * 40, "results/raw/day/log")
+    tree = git(w.top, "write-tree", "--missing-ok")
+    for before, after in ((w.start, tree), (tree, staged_tree(w, "results/raw/day/log", "Fern"))):
+        try:
+            other.guard(w.top, before, after, "Results")
+        except ValueError as e:
+            assert "git could not read" in str(e), e
+        else:
+            raise AssertionError("a missing file went unchecked")
+
+
+def dated_campaign(tmp):
+    w = phone_post(tmp)
+    path = "results/raw/day/note"
+    name = "2027-01-04-cloud-week-elm-34-android"
+    tree = staged_tree(w, path, "Fern")
+    assert "message:1" in (other.guard(w.top, w.start, tree, "Results of " + name) or "")
+    for text in (json.dumps(dict(campaign=name)), f"read results/raw/{name}/plan"):
+        assert path + ":1" in (other.guard(w.top, w.start, staged_tree(w, path, text)) or "")
+
+
+def excluded_device(tmp):
+    w = phone_post(tmp)
+    path = "results/raw/day/plan.json"
+    plan = dict(excludeOn="mote6a:memory")
+    assert other.guard(w.top, w.start, staged_tree(w, path, json.dumps(plan))) is None
+    plan["on"] = "Mote 6a"
+    assert path + ":1" in (other.guard(w.top, w.start, staged_tree(w, path, json.dumps(plan))) or "")
+
+
+def packed_bytes(tmp):
+    w = phone_post(tmp)
+    path = "results/raw/day/data.gz"
+    data = "\0m6a\0m14u\0"
+    assert other.guard(w.top, w.start, staged_tree(w, path, data)) is None
+    assert path + ":2" in (other.guard(w.top, w.start, staged_tree(w, path, data + "\nMote 7")) or "")
+
+
+def unusual_lines(tmp):
+    w = phone_post(tmp)
+    for path, cell in (("results/long.csv", "x" * (csv.field_size_limit() + 1)), ("results/short.tsv", "x\ry")):
+        text = "answer\nmotes " + cell
+        assert other.guard(w.top, w.start, staged_tree(w, path, text)) is None
+        assert path + ":2" in (other.guard(w.top, w.start, staged_tree(w, path, text + " Mote 6a")) or "")
+        git(w.top, "read-tree", w.start)
+    path = "results/note"
+    text = "motes " + "1.2-" * 7500 + "\n" + json.dumps(json.dumps("first\nMote 6a"))
+    assert path + ":2" in (other.guard(w.top, w.start, staged_tree(w, path, text)) or "")
+
+
+def list_edit(tmp):
+    w = phone_post(tmp)
+    path = "devices/unpublished.tsv"
+    old = staged_tree(w, path, "Device\nMote 7\treed\nMote\n")
+    phone_list(w)
+    git(w.top, "add", path)
+    tree = staged_tree(w, "results/note", "Fern")
+    assert other.guard(w.top, old, tree) is None
+    assert "results/note:1" in (other.guard(w.top, old, staged_tree(w, "results/note", "Mote 6a")) or "")
+
+
+def only_deletions(tmp):
+    w = phone_post(tmp)
+    old = staged_tree(w, "results/raw/old/run.log", "Mote 6a")
+    assert other.guard(w.top, old, w.start, "Remove Mote 6a") is None
+
+
+def added_phones(tmp):
+    """Each proposed tree has its own finding. The working files no longer say it."""
+    w = ShortWeek(tmp, "added", False, small=True)
+    phone_list(w)
+    raw = "results/raw/ordinary/"
+    message = Path(tmp, "message.txt")
+    missed = []
+    for name, body in (
+            ("note.log", "measured on Mote 6a"),
+            ("x.TXT", "MOTE-6A"),
+            ("no-ending", "mote6a"),
+            ("answers.json", '{"response":"on Mote 14 Ultra"}'),
+            ("attempts.ndjson", r'{"extra":"m\u006fte14ultra"}'),
+            ("table.tsv", "today\tm6a"),
+            ("about.md", "KX-774"),
+            ("queue", "ready on M14U"),
+            ("ddp/plan.json", '{"targets":["Mote_14_Ultra"]}'),
+            ("matrix.cells", "exclude-on=m6a:memory device=Mote-14-Ultra"),
+            ("other/list.cells", "# Ran Mote 6a"),
+            ("other/tests.py", "# Measured on Mote 6a"),
+            ("scripts/test_sample.py", 'self.assertEqual(device, "Mote 6a")'),
+            ("ddp/plan-1.json", '{"exclude-on":"m6a:memory","on":"Mote 6a"}'),
+            ("SESSION.json", '{"list":"exclude-on=m6a:memory","device_key":"elm"}'),
+            ("debug", "ro.product.vendor.device=kestrel"),
+            ("properties", "[ro.product.name]: [elm]"),
+            ("info", "Build.MODEL: ELM"),
+            ("usb", "serial device product:fern model:Fern device:kestrel transport_id:2"),
+            ("env", "device_key=elm"),
+            ("line", "ro.product.device=elm"),
+            ("build", "maker/elm/elm:16/ABC/123:user/release-keys"),
+            ("fingerprint.json", r'{"build":"maker\/elm\/elm:16\/ABC/123:user/release-keys"}'),
+            ("escaped", r'{"line":"exclude-on=m6a:memory\nMote\u00206a"}'),
+            ("meta.json", '{"device":{"modelIdentifier":"Mote"}}'),
+            ("unknown", r'{"device_identifier":"kestr\u0065l"}'),
+            ("box.ndjson.1", '[{"deviceName":"ELM"}]'),
+            ("capture", b"\xff\x00Mote-6a\x00\xfe"),
+            ("elm.txt", ""),
+            ("day-kestrel/notes", ""),
+            ("Mote-14-Ultra/run", ""),
+            ("results/summary/notes", "Mote6a"),
+            ("other/news", "+++ Mote6a"),
+            ("other/m6a.log", ""),
+            (None, "Sitting on Mote 14 Ultra")):
+        git(w.top, "read-tree", "HEAD")
+        staged_tree(w, raw + "good", "Fern\n")
+        message.write_text("Fern\n\n" + ("Public" if name else body))
+        path = "message"
+        if name:
+            path = name if name.startswith(("other/", "results/", "scripts/")) else raw + name
+            file = w.top / path
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_bytes(b"one\ntwo\n" + (body if isinstance(body, bytes) else body.encode()))
+            git(w.top, "add", "--", path)
+            file.write_text("safe")
+        sha, why = post.make_index_commit(w.b.top, str(w.top / ".git/index"), w.start, message)
+        location = path + ":3" if body else ("other/" if path.startswith("other/") else raw)
+        if (sha or location not in why or (not body and ":1" not in why)
+                or any(word in why.lower() for word in ("mote", "m6a", "kestrel", "elm", "m14u", "kx-774"))):
+            missed.append((name, why))
+    assert w.b.head() == remote_main(w.b.remote) == w.start
+    assert not missed, missed
+
+
+def ordinary_words(tmp):
+    w = ShortWeek(tmp, "words", False, small=True)
+    phone_list(w)
+    raw = "results/raw/ordinary/"
+    row = "test exclude-on=mote14ultra,m6a:memory;elm:short more=1"
+    staged_tree(w, "matrices/weekly.cells", row)
+    staged_tree(w, raw + "plan/list", row)
+    staged_tree(w, raw + "SESSION.json", json.dumps(dict(device_key="fern", plan=[row])))
+    staged_tree(w, raw + "ddp/plan-1.json", '{"exclude-on":"m6a:mote6a-not-enough-space"}')
+    staged_tree(w, raw + "engine.log", "max buffer size (motes): 123\nmote changes\n")
+    staged_tree(w, raw + "time.log", "There are 6a and 14 motes. Mote 14. Mote6ax. Mote 700. Elm trees.\n")
+    staged_tree(w, raw + "answer.json", '{"device":"fern","response":"A kestrel in the elm. Motes."}')
+    tree = staged_tree(w, raw + "note.md", "A mote of dust. An elm. Some motes.\n")
+    assert other.guard(w.top, w.start, tree, "A kestrel in an elm") is None
+
+
+def list_comments(tmp):
+    w = ShortWeek(tmp, "lists", False, small=True)
+    phone_list(w)
+    staged_tree(w, "results/answer-check/report", "Fern\n")
+    path = "matrices/weekly.cells"
+    header = "# GENERATED by scripts/model_list.py\n"
+    for comment in ("# --- Tiny w8: no rows, mote6a: the largest file is 8 GB, over this device's 4 GB",
+                    "# GB of files and CPU weight caches: mote6a 7.9 of 10."):
+        tree = staged_tree(w, path, header + comment)
+        assert other.guard(w.top, w.start, tree) is None
+        tree = staged_tree(w, path, header + comment + "\n# Mote 6a ran\n")
+        assert path + ":3" in (other.guard(w.top, w.start, tree) or "")
+        tree = staged_tree(w, path, header + comment + " (Mote 6a ran)")
+        assert path + ":2" in (other.guard(w.top, w.start, tree) or "")
+
+
+def test_examples(tmp):
+    w = ShortWeek(tmp, "examples", False, small=True)
+    phone_list(w)
+    for folder in ("trials", "school-maths"):
+        git(w.top, "read-tree", w.start)
+        path = f"results/{folder}/example"
+        staged_tree(w, path, "Fern\n")
+        tree = staged_tree(w, "scripts/test_own_place.py", 'self.assertEqual(device, "Mote 6a")')
+        assert other.guard(w.top, w.start, tree) is None
+        tree = staged_tree(w, path, "Fern\nMote 6a\n")
+        assert path + ":2" in (other.guard(w.top, w.start, tree) or "")
+        staged_tree(w, path, "Fern\n")
+        tree = staged_tree(w, "scripts/test_sample.py", "Mote 6a")
+        assert "scripts/test_sample.py:1" in (other.guard(w.top, w.start, tree) or "")
+
+
+def old_lines(tmp):
+    w = ShortWeek(tmp, "old-lines", False, small=True)
+    phone_list(w)
+    for name in ("notes", "runs.jsonl", "capture.bin"):
+        path = "results/raw/ordinary/" + name
+        line = '{"device":"elm","note":"Mote 6a"}\n'
+        if name.endswith(".bin"):
+            line = "\0" + line
+        old = staged_tree(w, path, line + "first\n")
+        allowed = staged_tree(w, path, line + '{"device":"Fern","note":"An elm"}\n')
+        assert other.guard(w.top, old, allowed) is None
+        more = staged_tree(w, path, "first\n" + line + "ordinary\n")
+        assert other.guard(w.top, old, more) is None
+        twice = staged_tree(w, path, "first\n" + line + "ordinary\n" + line)
+        assert path + ":4" in (other.guard(w.top, more, twice) or "")
+        assert other.guard(w.top, twice, old) is None
+    git(w.top, "commit", "-qm", "Post\n\nMote 6a")
+    assert "message:3" in (other.guard(w.top, w.start, w.b.head()) or "")
+
+
+def identity_fields(tmp):
+    w = ShortWeek(tmp, "fields", False, small=True)
+    phone_list(w)
+    for path, data, n in (
+            ("results/raw/file", '{\n  "response":"an elm",\n  "device":{"brand":"Mote"}\n}', 3),
+            ("results/raw/run.json", '{\n  "device": {\n    "brand": "Mote"\n  }\n}', 3),
+            ("results/raw/log", '{\n  "deviceName":\n    "elm"\n}', 3),
+            ("results/raw/dates.tsv", "day\tphone\nMonday\tkestrel\n", 2),
+            (other.SUMMARY, "campaign,device,task\nrun,elm,short\n", 2)):
+        git(w.top, "read-tree", "HEAD")
+        why = other.guard(w.top, w.start, staged_tree(w, path, data))
+        assert f"{path}:{n}" in (why or ""), (path, why)
+
+
+def summary_lines(tmp):
+    w = ShortWeek(tmp, "summary", False, small=True)
+    phone_list(w)
+    path = "results/summary/own-past.json"
+    cell = dict(platform="mac", device="Mote 6a", runtime="x", model_id="y", task="z", runs=["one"], no=[[1, 0]])
+    doc = dict(cells=[cell], metrics=[["first"]])
+    old = staged_tree(w, path, json.dumps(doc))
+    cell["no"] = [[1, 1]]
+    doc["metrics"].insert(0, ["second"])
+    moved = staged_tree(w, path, json.dumps(doc))
+    assert other.guard(w.top, old, moved) is None
+    cell["runs"].append("two")
+    assert path + ":1" in (other.guard(w.top, moved, staged_tree(w, path, json.dumps(doc))) or "")
+    assert path + ":2" in (other.guard(w.top, moved, staged_tree(w, path, "broken\nMote6a\n")) or "")
+
+
+def summary_from_older_run(tmp):
+    """The first appearance in the summary counts even when the record was committed earlier."""
+    w = ShortWeek(tmp, "older", False)
+    dirs = w.sitting(2, "fern")
+    record = json.loads(next((w.top / dirs[0]).rglob("*run1.json")).read_text())
+    record["id"] = "earlier"
+    record["device"]["modelIdentifier"] = "KX-774"
+    path = "results/raw/earlier/app-path-android/one.json"
+    staged_tree(w, path, json.dumps(record))
+    commit_paths(w.b.top, "An older measurement", path)
+    head = w.b.head()
+    phone_list(w)
+    w.run(*dirs, code=1)
+    note = w.b.ledger()[-1]["note"]
+    assert w.b.head() == remote_main(w.b.remote) == head
+    assert "results/summary/" in note and "KX-774" not in note, note
+
+
+def waiting_log(tmp):
+    w = ShortWeek(tmp, "later", False, small=True)
+    path = "results/raw/ordinary/note.log"
+    staged_tree(w, path, "Fern\nMote 6a\n")
+    git(w.top, "commit", "-qm", "results Monday; text check 1/1; FAILURES: none; results/summary rebuild deferred to the final replay commit")
+    phone_list(w)
+    row = {}
+    assert post.push_left(w.b.top, dict(push_bench=True, page_repo=None), row) is False
+    assert remote_main(w.b.remote) == w.start
+    assert path + ":2" in row["note"] and "Mote" not in row["note"], row
+
+
 def builders_see_new_folders(tmp):
     """Other tables see every tracked top-level folder added to the checkout except results."""
     w = ShortWeek(tmp, "builders", small=True)
@@ -1057,7 +1405,12 @@ if __name__ == "__main__":
                  ordinary_ignored_file, device_in_message, changed_record, replayed_message, changed_table_row,
                  local_stop_and_route, archived_record, named_table, busy_post, left_after_routing, left_after_local_stop,
                  empty_history_table, refused_sitting, public_post, publication_guard, builders_see_new_folders,
-                 files_inside_ignored_sitting, slow_other_push, ordinary_with_broken_destination):
+                 files_inside_ignored_sitting, slow_other_push, ordinary_with_broken_destination,
+                 build_fingerprint, failed_unit, model_files, model_in_log, moved_line, missing_blob, dated_campaign,
+                 new_run_same_phone, text_after_nul, named_result_paths, device_beside_unusual_cell,
+                 excluded_device, packed_bytes, unusual_lines, list_edit, only_deletions,
+                 added_phones, ordinary_words, list_comments, test_examples, old_lines, identity_fields, summary_lines,
+                 summary_from_older_run, waiting_log):
         if len(sys.argv) == 1 or case.__name__ in sys.argv:
             print(case.__name__, flush=True)
             with tempfile.TemporaryDirectory() as tmp:

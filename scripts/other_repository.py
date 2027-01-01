@@ -1,6 +1,7 @@
 """Which sittings go to the checkout named in this checkout's own switch file."""
 import collections
 import csv
+import functools
 import io
 import json
 import os
@@ -18,16 +19,16 @@ SUMMARY = "results/summary/device-runs.csv"
 NOTE = "other repository"
 
 
-def git(top, *args, index=None, optional=False, timeout=600):
+def git(top, *args, index=None, optional=False, timeout=600, batch=None):
     env = {k: v for k, v in os.environ.items() if k not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX")}
     if index:
         env["GIT_INDEX_FILE"] = str(index)
-    p = subprocess.run(["git", "-C", top, *args], capture_output=True, env=env, timeout=timeout)
+    p = subprocess.run(["git", "-C", top, *args], input=batch, capture_output=True, env=env, timeout=timeout)
     if p.returncode:
         if optional:
             return ""
         raise ValueError(f"other repository: git {args[0]} failed: {p.stderr.decode(errors='replace')[:200]}")
-    return p.stdout.decode(errors="replace").rstrip("\n")
+    return io.BytesIO(p.stdout) if batch is not None else p.stdout.decode(errors="replace").rstrip("\n")
 
 
 def origins(top):
@@ -194,52 +195,133 @@ def unpublished(top):
     return published_devices.pattern(top) if (Path(top) / "devices/unpublished.tsv").is_file() else published_devices.pattern()
 
 
+def comparison_rows(text):
+    """Compare the runs separately from the indices rebuilt for them."""
+    doc = json.loads(text)
+    for cell in doc.pop("cells"):
+        yield json.dumps(cell.pop("no", []))
+        yield json.dumps(cell)
+    yield json.dumps(doc)
+
+
 def guard(top, before, tree, message=None):
-    """Check the results a commit proposes, changes to existing rows among them, and its message, also that of a replay. A commit
-    without results may name every device, as the lines of a new release do."""
-    paths = [p for p in git(top, "diff", "--no-renames", "--name-only", "-z", "--diff-filter=AMT", before, tree, "--", "results").split("\0") if p]
-    if not paths:
+    """Check the additions to a results commit, including its message and files outside results/."""
+    diff = git(top, "diff", "--raw", "--no-abbrev", "--no-renames", "-z", before, tree, "--").split("\0")
+    entries = list(zip(diff[::2], diff[1::2]))
+    if not any(path.startswith("results/") for _, path in entries) or all(header.endswith(" D") for header, _ in entries):
         return None
     r = route(top)
     if r and r.error:
         return r.error
-    blocked = unpublished(top)
+    names = published_devices.names(top) if (Path(top) / "devices/unpublished.tsv").is_file() else published_devices.names()
+    blocked = published_devices.pattern(words=sorted(names, key=len, reverse=True))
+    phones = published_devices.pattern(words=[w for w in names if re.search(r"\d", w)] or names, numbered=True)
     words = re.compile(r"(?<![a-z0-9])(?:" + "|".join(map(re.escape, r.words)) + r")(?![a-z0-9])", re.I) if r else None
+    starts = {w.split()[0].lower().encode() for w in names + (list(r.words) if r else [])}
+    keys = "|".join(("ddp", *published_devices.FIELDS))
+    context = re.compile(r"ro\.product\.|build\.|/|20\d\d-|\{|" + keys.lower())
+    field = re.compile(r'\b(?:ro\.product\.[\w.]+|Build\.(?!fingerprint)\w+|' + keys
+                       + r""")["'\]]?\s*[:=]\s*["'\[]?([\w.-]{1,99})"""
+                       + r"|\b([\w.-]{1,99}/[\w.-]{1,99}/[\w.-]{1,99}):[^/\s]+/|\b(20\d\d-\d\d-\d\d-[\w.-]{1,99})", re.I)
 
-    def hidden(text):
-        return blocked.search(text) or words and words.search(text)
+    @functools.lru_cache(maxsize=256)
+    def hidden(line, identity=""):
+        for _ in range(2 if "\\" in line else 0):
+            line = re.sub(r'\\(?:u[0-9a-fA-F]{4}|["\\/bfnrt])', lambda m: json.loads('"' + m[0] + '"'), line)
+        if "exclude" in line:
+            line = re.sub(r'\bexclude-on=[^\s"\'\\]+|"exclude(?:-o|O)n"\s*:\s*"[^"]*"', "", line)
+        if phones.search(line) or words and words.search(line):
+            return True
+        if not identity and not context.search(line.lower()):
+            return False
+        return blocked.search(line) and (
+                any(m[0].lower() in line.lower() for m in blocked.finditer(identity))
+                or any(blocked.search(m[1] or m[2] or m[3]) for m in field.finditer(line))
+                or "{" in line and any(blocked.search(published_devices.identity(row)) for row in records(line)))
 
-    if message is None and before == tree + "^":
-        message = git(top, "show", "-s", "--format=%B", tree)
-    if hidden(message or ""):
-        return "the message names a device whose results stay out of this repository"
-    for path in paths:
-        if hidden(path):
-            return f"{path} names a device whose results are not published here"
-        if path.startswith("results/summary/") or path.endswith((".csv", ".tsv", ".md")):
-            # Only what the commit adds counts: a rebuild moves old rows, and an old line may stand in a file that gets a new one.
-            def rows(ref):
-                text = git(top, "show", f"{ref}:{path}", optional=ref == before)
-                if path.endswith(".csv"):
-                    return collections.Counter(tuple(row) for row in csv.reader(io.StringIO(text)) if hidden(" ".join(row)))
-                if path == "results/summary/own-past.json" and text:
-                    from same_way import CELL
-                    cells = json.loads(text)["cells"]
-                    # The comparison lists can be rebuilt even when the cell and its runs stay the same.
-                    lines = (json.dumps([*(cell[k] for k in CELL), cell["runs"]]) for cell in cells)
-                    return collections.Counter(line for line in lines if hidden(line))
-                return collections.Counter(line for line in text.splitlines() if hidden(line))
-            if rows(tree) - rows(before):
+    if message is None:
+        message = git(top, "log", "-1", "--format=%B", tree, "--")
+    for n, line in enumerate(message.split("\n"), 1):
+        if hidden(line):
+            return f"message:{n}: the message names a device whose results are not published here"
+
+    changes = []
+    for header, path in entries:
+        _, _, old, new, status = header.split()
+        shown = blocked.sub("[redacted]", path)
+        place = os.path.dirname(path) if path.startswith(("results/answer-check/", "results/school-maths/")) else path
+        if status == "A" and (phones.search(path) or words and words.search(path)
+                              or path.startswith("results/") and blocked.search(place)):
+            return f"{shown}:1: the device in the file name is not published here"
+        if path in ("devices/unpublished.tsv", "scripts/dashboard_job_selftest.py", "scripts/test_engine_settings.py",
+                    "scripts/test_own_place.py", "scripts/history_page/test_history_page.py"):
+            continue
+        if old != new:
+            changes.append((shown, old, new))
+
+    # One round trip for all changed blobs, including files Git considers binary.
+    ids = "".join(oid + "\n" for _, old, new in changes for oid in (old, new) if oid.strip("0"))
+    blobs = git(top, "cat-file", "--batch=%(objectsize)", batch=ids.encode())
+
+    def read(oid):
+        if not oid.strip("0"):
+            return b""
+        size = blobs.readline().strip()
+        if not size.isdigit():
+            raise ValueError("other repository: git could not read a file of this commit, so its names were not checked")
+        return blobs.read(int(size) + 1)[:-1]
+
+    def possible(data):
+        folded = data.lower()
+        return b"\\u" in data or any(w in folded for w in starts)
+
+    gone = collections.Counter(old for _, old, new in changes if not new.strip("0"))
+    notes, texts = collections.Counter(), []
+    for path, old, new in changes:
+        prior = read(old)
+        seen = collections.Counter() if path.startswith("results/") and not path.endswith(".md") else notes
+        if possible(prior):
+            seen.update(prior.decode(errors="surrogateescape").split("\n"))
+        texts.append((path, new, prior, read(new), seen))
+    for path, new, prior, data, seen in texts:
+        if path.endswith("/SESSION.json") and any(map(published_devices.is_trial, records(data.decode(errors="replace")))):
+            return f"{path} is of a trial, which is not published here"
+        if not possible(data):
+            continue
+        if not prior and gone[new]:
+            gone[new] -= 1  # the whole file moved
+            continue
+        lines = data.decode(errors="surrogateescape").split("\n")
+        generated = path.endswith(".cells") and b"# GENERATED by scripts/model_list.py" in data[:512]
+        packed = b"\0" in data
+        identity = ""
+        if len(lines) > 1 and lines[0].rstrip().endswith(("{", "[", ":")):
+            identity = " ".join(published_devices.identity(row) for row in records(data.decode(errors="replace")))
+        for n, line in enumerate(lines, 1):
+            if seen[line]:
+                seen[line] -= 1
+                continue
+            if generated and line.startswith("# "):
+                line = re.sub(r"\b[\w-]+(?=: the largest file is | [\d.]+ of \d+)", "", line)
+            if path.lower().endswith((".tsv", ".csv")) and blocked.search(line):
+                mark = "\t" if path.lower().endswith(".tsv") else ","
+                rows = csv.DictReader([lines[0], line], delimiter=mark)
+                try:
+                    identity = published_devices.identity(next(rows, None))
+                except csv.Error:
+                    identity = published_devices.identity(dict(zip(lines[0].split(mark), line.split(mark))))
+            if packed and re.search(r"[\0-\x08\x0e-\x1a\udc80-\udcff]", line) and not any(len(m[0]) > 4 for m in blocked.finditer(line)):
+                continue  # three letters turn up by chance in every 8 MB of packed bytes
+            if hidden(line, identity):
+                if prior and path == "results/summary/own-past.json":
+                    try:
+                        added = collections.Counter(comparison_rows(data)) - collections.Counter(comparison_rows(prior))
+                        if not any(map(hidden, added)):
+                            break
+                    except (ValueError, KeyError, TypeError, AttributeError):
+                        pass  # An unrecognized file gets the ordinary line check.
                 what = "row" if path.endswith(".csv") else "line"
-                return f"{path} gets a {what} of a device whose results are not published here"
-        elif ".json" in path or ".ndjson" in path:
-            # What a record says of its device counts, not every word in the folder: an engine's log speaks of an image's pixels, and
-            # a plan names the phones that a row leaves out.
-            said = list(records(git(top, "show", f"{tree}:{path}")))
-            if path.endswith("/SESSION.json") and any(map(published_devices.is_trial, said)):
-                return f"{path} is of a trial, which is not published here"
-            if any((r and r.matches(row)) or blocked.search(published_devices.identity(row)) for row in said):
-                return f"{path} is a record of a device whose results are not published here"
+                return f"{path}:{n} gets a {what} naming a device whose results are not published here"
 
 
 def owed(top, rel, push):

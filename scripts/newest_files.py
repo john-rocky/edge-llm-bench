@@ -65,6 +65,7 @@ import model_bits
 import model_files
 import model_list as ml
 import newer_files
+import other_repository
 
 ROOT = ml.ROOT
 SETTINGS = ROOT / "ops" / "local-paths.json"
@@ -535,7 +536,16 @@ def day(a, today: str, commit=False) -> int:
         message = "\n".join(news + late_news) or "Update the tracked model files and their answer checks"
         if present := [path for path in paths if (ROOT / path).exists()]:
             git("add", "-N", "--", *present)
-        print(git("commit", "--only", "-m", message, "--", *paths).strip())
+        result = git("commit", "--only", "-m", message, "--", *paths)
+        sha = git("rev-parse", "HEAD").strip()
+        try:
+            if why := other_repository.guard(ROOT, sha + "^", sha):
+                raise Failed(why)
+        except Exception as e:
+            git("update-ref", "HEAD", sha + "^", sha)
+            git("restore", "--staged", "--", *paths)
+            raise Failed(f"the commit was not made: {e}") from e
+        print(result.strip())
     return 0 if well else 1
 
 

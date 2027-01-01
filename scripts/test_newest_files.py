@@ -1279,6 +1279,19 @@ class NewestFiles(MacSummary, test_newer_files.MadeUpHub):
                 self.assertIn(option, guide)
 
     def test_commit_just_this_search(self):
+        self.commit_search()
+
+    def test_commit_private_record(self):
+        self.commit_search(private=True)
+
+    def test_commit_private_message(self):
+        self.commit_search(prepared=True)
+
+    def test_commit_guard_error(self):
+        with mock.patch.object(nf.other_repository, "guard", side_effect=ValueError("cannot read the list")):
+            self.commit_search(error="the commit was not made: cannot read the list")
+
+    def commit_search(self, private=False, prepared=False, error=None):
         listing, old = self.top / "tracked.json", self.top / "old.cells"
         self.records = self.top / "results/answer-check"
         for target, key, value in ((nf, "ROOT", self.top), (nf, "ANSWERS", self.records), (ml, "LIST", listing),
@@ -1301,7 +1314,10 @@ class NewestFiles(MacSummary, test_newer_files.MadeUpHub):
         def ask(runtime, ref, *args, **kwargs):
             path = self.records / "day/result.json"
             path.parent.mkdir(parents=True)
-            path.write_text(json.dumps(record(ref, sha)))
+            answer = record(ref, sha)
+            if private:
+                answer["on"] = "Mote 6a"
+            path.write_text(json.dumps(answer))
             return path
 
         def store(d, known, before_write):
@@ -1311,7 +1327,23 @@ class NewestFiles(MacSummary, test_newer_files.MadeUpHub):
             return self.store(d, known)
 
         self.leaves.side_effect = [["left out: another file"], []]
+        (self.top / "devices").mkdir()
+        (self.top / "devices/unpublished.tsv").write_text("Device\nMote 6a\telm\tm6a\nMote\n")
+        if prepared:
+            hook = self.top / ".git/hooks/prepare-commit-msg"
+            hook.write_text('#!/bin/sh\necho Mote 6a >> "$1"\n')
+            hook.chmod(0o755)
         with mock.patch.object(ml, "store", store), mock.patch.object(nf, "ask", ask), redirect_stdout(io.StringIO()):
+            if private or prepared or error:
+                head, index = nf.git("rev-parse", "HEAD"), nf.git("write-tree")
+                with redirect_stderr(io.StringIO()) as err:
+                    self.assertEqual(nf.main(["--commit"]), 1)
+                self.assertIn(error or ("message:4" if prepared else "results/answer-check/day/result.json:1"), err.getvalue())
+                self.assertNotIn("Mote", err.getvalue())
+                self.assertEqual(nf.git("rev-parse", "HEAD"), head)
+                self.assertEqual(nf.git("write-tree"), index)
+                self.assertEqual((self.top / "notes").read_text(), "more")
+                return
             self.assertEqual(nf.main(["--commit"]), 0)
             self.assertEqual(set(nf.git("diff", "--name-only", "HEAD^", "HEAD").splitlines()),
                              {"tracked.json", "old.cells", "context-lengths.json", "results/answer-check/day/result.json"})
