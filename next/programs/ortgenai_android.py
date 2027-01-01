@@ -11,6 +11,7 @@ from functools import lru_cache
 from pathlib import Path
 import re
 import subprocess
+import tempfile
 from xml.etree import ElementTree
 
 ANDROID = Path(__file__).resolve().parents[2] / "android"
@@ -160,12 +161,24 @@ def compiler(tag):
     return path
 
 
+class Refused(ValueError):
+    """This release does not build, although the compiler works."""
+
+
 def compile_driver(compiler, genai, ort, target):
     target.mkdir()
     for root, name in zip((genai, genai, ort), LIBRARIES):
-        (root / "jni/arm64-v8a" / name).rename(target / name)
-    args = [compiler, "--target=aarch64-linux-android28", "-std=c++20", "-O2", "-fPIE", "-pie", "-static-libstdc++",
-            "-I", genai / "headers", "-o", target / "ortgenai_run", ANDROID / "ortgenai/ortgenai_run.cpp",
+        library = root / "jni/arm64-v8a" / name
+        if not library.is_file(): raise Refused(f"The archives have no {name} for arm64.")
+        library.rename(target / name)
+    always = [compiler, "--target=aarch64-linux-android28", "-std=c++20", "-O2", "-fPIE", "-pie", "-static-libstdc++"]
+    args = [*always, "-I", genai / "headers", "-o", target / "ortgenai_run", ANDROID / "ortgenai/ortgenai_run.cpp",
             "-L", target, "-lonnxruntime-genai", "-ldl"]
-    if subprocess.run(args).returncode:
-        raise ValueError("Cannot build ortgenai_run. Check ANDROID_NDK_HOME and the compiler output.")
+    if code := subprocess.run(args).returncode:
+        if code < 0: raise ValueError(f"Signal {-code} ended the build of ortgenai_run. The next run tries again.")
+        # A compiler that cannot build an empty program either says nothing about this release.
+        with tempfile.TemporaryDirectory() as folder:
+            empty = Path(folder) / "empty.cpp"
+            empty.write_text("int main() {}\n")
+            works = not subprocess.run([*always, "-o", Path(folder) / "empty", empty]).returncode
+        raise (Refused if works else ValueError)("Cannot build ortgenai_run. Check ANDROID_NDK_HOME and the compiler output.")

@@ -825,6 +825,8 @@ class Lists(dict):
                 if not names:
                     return "needs at least one runtime"
                 for key in names:
+                    if field == "runtime" and not isinstance(key, str):
+                        return f"needs the ids of runtimes, not {key!r}"
                     if not isinstance(key, str) or key not in known[field]:
                         return f"names no {field}: {key!r}"
 

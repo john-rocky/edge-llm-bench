@@ -324,7 +324,7 @@ class Here:
         power(state)
         return {k: v for k, v in state.items() if v is not None}
 
-    def put(self, path, sha=None):
+    def put(self, path, sha=None, only=None):
         if not Path(path).exists():
             raise FileNotFoundError(path)
         return str(Path(path).absolute())

@@ -317,8 +317,9 @@ def digest(path):
     return file_hash(path).hexdigest()
 
 
-def program_files(path):
-    files = sorted(path.rglob("*"))
+def program_files(path, only=None):
+    """`only` = the files that count, where others lie beside them. Their folders go along."""
+    files = sorted(path.rglob("*") if only is None else {p for f in only for p in (f, *f.parents) if path in p.parents})
     sums = {p.relative_to(path).as_posix(): None if p.is_dir() else digest(p) for p in files}
     return files, sums, hashlib.sha256(repr(sums).encode()).hexdigest()
 
@@ -845,13 +846,13 @@ class Phone:
                 break
         return {k: v for k, v in data.items() if v is not None or k == "warm"}
 
-    def put(self, path, sha=None):
+    def put(self, path, sha=None, only=None):
         # The Hugging Face cache keeps a file under its digest, and a link has its name. LiteRT-LM reads the kind of a file from the name.
         path = Path(path)
         named = path.name
         folder = path.is_dir()
         if folder:
-            files, sums, mark = program_files(path)
+            files, sums, mark = program_files(path, only)
         elif named.endswith(".gguf"):
             from fetch import model_bits
             files = [path.with_name(n) for n in model_bits.shard_names(named, os.listdir(path.parent))]

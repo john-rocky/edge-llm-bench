@@ -484,6 +484,21 @@ class Android(unittest.TestCase):
         self.assertFalse(os.access(stage / "c", os.X_OK))
         self.assertEqual("elsewhere", os.readlink(stage / "b.new"))
 
+    def test_part_of_a_folder(self):
+        """Of a folder with other things in it only what was counted is sent, under the same name as from a clean folder."""
+        clean, mixed = self.host / "clean", self.host / "mixed"
+        for source in (clean, mixed):
+            (source / "graph").mkdir(parents=True)
+            (source / "genai_config.json").write_bytes(b"{}")
+            (source / "graph/model.onnx").write_bytes(b"graph")
+        (mixed / "other").mkdir()
+        (mixed / "other/weights.onnx.data").write_bytes(bytes(5000))
+        (mixed / "graph/left.onnx").write_bytes(b"left")
+        path = self.p.put(mixed, only=[mixed / "graph/model.onnx", mixed / "genai_config.json"])
+        remote = self.device / path.lstrip("/")
+        self.assertEqual({"genai_config.json", "graph", "graph/model.onnx"}, {f.relative_to(remote).as_posix() for f in remote.rglob("*")})
+        self.assertEqual(path, self.p.put(clean))
+
     def test_bad_group(self):
         source = self.host / "release"
         source.mkdir()

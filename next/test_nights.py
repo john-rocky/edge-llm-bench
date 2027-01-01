@@ -928,6 +928,20 @@ class Night(unittest.TestCase):
         self.assertFalse(self.night(1,error=True))
         self.assertIn("no trial row for mlx",self.said)
 
+    def test_a_program_that_never_installs(self):
+        """It holds back its own numbers, not the comparison of the releases of another program in its row."""
+        original = releases.needed
+        def needed(entry,*args):
+            if entry["id"]==SWIFT: raise ValueError("archive unavailable")
+            return original(entry,*args)
+        tags = self.publish()
+        with patch.object(releases,"needed",needed):
+            doc, = self.night(1,error=True)
+            self.assertEqual([("mlx","0.32.5")],self.tags(doc))
+            tags.append("0.32.6")
+            doc, = self.night(2,error=True)
+            self.assertEqual({("mlx","0.32.5"),("mlx","0.32.6")},set(self.tags(doc)),self.said)
+
     def test_the_rest_of_a_sitting(self):
         """What remains when one program cannot be fetched is a plan of its own."""
         for n,(bad,left) in enumerate((("mlx",SWIFT),(SWIFT,"mlx"))):
@@ -1485,7 +1499,7 @@ class Clock(unittest.TestCase):
         book["packages"][name+"-android", tag] = dict(packages={name:tag, "onnxruntime-android":"1.33.0"})
         trial = book["nights"]["android-trial"]
         trial["when"].update(runtime=name, build="ort1.32.0")
-        rules = [trial, dict(id="android-onnx", machine="kind:Android", days=7, when=dict(model="qwen3-1.7b", processor="cpu", task="short-chat", bits="4", runtime="onnxruntime-genai")), rule("kind:Android", processor="cpu", runtime="llama.cpp")]
+        rules = [trial, book["nights"]["android-onnx"], rule("kind:Android", processor="cpu", runtime="llama.cpp")]
         tags = {name:{tag:None}, "llama.cpp":{"b12345":None, "b12346":None}}
         rows = nights.table(book, dict(machine="phone"), "android-arm64", rules, tags, say)
         self.assertIn("llama.cpp", {rt for row in rows.values() for rt in row.trials})

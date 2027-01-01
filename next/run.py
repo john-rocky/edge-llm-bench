@@ -1165,7 +1165,9 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready):
             paths = place.stage(path, local, prompt_file, program_mark, a.make_room_on_iphone)
             program = path.name
         else:
-            paths = {k: place.put(p) for k, p in dict(local, **questions).items()}
+            # Of a folder a phone gets the files that were counted and measured, and nothing that lies beside them.
+            parts = {k: [f for f in stamps if Path(p) in f.parents] for k, p in local.items()}
+            paths = {k: place.put(p, only=parts[k]) if parts.get(k) else place.put(p) for k, p in dict(local, **questions).items()}
             folder, program = put_program(place, folder, path, a.on, own)
         if a.on and platform != "ios-arm64":
             reserve = prepares or cpu not in entry.get("processors", {})

@@ -1090,6 +1090,125 @@ class GenAI(unittest.TestCase):
         self.assertIn("did not rest", record(100.))
         self.assertIsNone(record(130.))
 
+    def test_android_older_installation(self):
+        """Without a receipt the digests of the archives speak for it. A file of somebody else beside it is left alone."""
+        entry = self.android()
+        tag = "0.20.0"
+        home = releases.slot(engines.on(entry, ANDROID, "ort1.32.0"), tag, ANDROID)
+        home.mkdir(parents=True)
+        (home / "files").write_text("mine")
+        folder = releases.fetch(entry, tag, ANDROID)
+        self.assertEqual("mine", (home / "files").read_text())
+        (home / ".files").unlink()
+        self.calls.clear()
+        with patch.dict(os.environ, ANDROID_NDK_HOME=""), patch.object(releases, "request", side_effect=OSError("offline")):
+            self.assertEqual({}, releases.needed(entry, tag, ANDROID))
+            self.assertEqual(folder, releases.fetch(entry, tag, ANDROID))
+        self.assertEqual(1, self.compile.call_count)
+
+    def test_android_refused(self):
+        """A release that does not build here is tried in three starts, once in each. The release before it goes on."""
+        entry = self.android()
+        tag = "0.21.0"
+        build = self.compile.side_effect
+        def compile(args):
+            if "-I" not in args: return subprocess.CompletedProcess(args, 0)
+            return subprocess.CompletedProcess(args, 1) if tag in (args[args.index("-I")+1] / "ort_genai.h").read_text() else build(args)
+        self.compile.side_effect = compile
+        for night in range(3):
+            releases.NOT_BUILT.clear()
+            self.calls.clear()
+            for _ in range(2):
+                with self.assertRaisesRegex(ValueError, r"^(Cannot build ortgenai_run\. [^.]*(\. )?)?(Stopped after three.*)?$"): releases.fetch(entry, tag, ANDROID)
+            self.assertEqual(2, sum(url.endswith(".aar") for how,url in self.calls if how == "GET"))
+        releases.NOT_BUILT.clear()
+        self.assertFalse(next(r for r in releases.available(entry, ANDROID) if r.name == tag).there)
+        self.assertEqual("0.20.0", releases.fetch(entry, None, ANDROID).parent.name[4:])
+        tags = nights.versions(read_lists.read(), ANDROID, BASE, {None}, "0.20.0", [], date(2026,12,4), False, [], [], {})
+        self.assertEqual(["0.20.0"], list(tags))
+
+    def test_android_no_fault_of_the_release(self):
+        """A compiler that is ended from outside or builds nothing at all is tried again in every start."""
+        entry = self.android()
+        tag = "0.21.0"
+        build = self.compile.side_effect
+        tries = releases.slot(engines.on(entry, ANDROID, "ort1.33.0"), tag, ANDROID) / "tries"
+        for compile, why in ((lambda args: subprocess.CompletedProcess(args, -9 if "-I" in args else 0), "Signal 9 ended"),
+                             (lambda args: subprocess.CompletedProcess(args, 1), "Cannot build")):
+            self.compile.side_effect = compile
+            for _ in range(4):
+                with self.assertRaisesRegex(ValueError, why): releases.fetch(entry, tag, ANDROID)
+                self.assertEqual(b"", tries.read_bytes())
+        self.compile.side_effect = build
+        self.assertEqual(tag, releases.fetch(entry, tag, ANDROID).parent.name[4:])
+
+    def test_android_missing_library(self):
+        entry = self.android()
+        url, = (u for u in self.files if "genai-android-0.21.0" in u)
+        data = io.BytesIO()
+        with zipfile.ZipFile(io.BytesIO(self.files[url])) as whole, zipfile.ZipFile(data, "w") as part:
+            for name in whole.namelist():
+                if not name.endswith("libmat.so"): part.writestr(name, whole.read(name))
+        self.files[url] = data.getvalue()
+        self.rows[1]["assets"][0].update(size=len(data.getvalue()), digest="sha256:" + hashlib.sha256(data.getvalue()).hexdigest())
+        for _ in range(3):
+            releases.NOT_BUILT.clear()
+            with self.assertRaisesRegex(releases.BadRelease, "no libmat.so"): releases.fetch(entry, "0.21.0", ANDROID)
+        self.assertEqual("0.20.0", releases.fetch(entry, None, ANDROID).parent.name[4:])
+        self.compile.assert_called_once()
+
+    def test_android_shared_row(self):
+        """The other programs of a row are measured in the night in which this one does not build."""
+        entry = self.android()
+        build = self.compile.side_effect
+        self.compile.side_effect = lambda args: subprocess.CompletedProcess(args, 1) if "-I" in args else build(["-I", self.root, *args])
+        book = read_lists.read()
+        q = dict(runtime=BASE, release="0.21.0", settings=dict(build="ort1.33.0"))
+        doc = dict(platform=ANDROID, lines=dict(runtimes=self.entries), rows=[dict(asked=q), dict(asked=dict(runtime="llama.cpp", release="b1", settings={}))])
+        releases.available(entry, ANDROID, dry=False)
+        releases.NOT_BUILT.clear()
+        (self.root / "ort_genai.h").write_text("")
+        with patch.object(week, "machine") as held, self.assertRaises(nights.Unavailable) as no:
+            nights.build_here(doc, SimpleNamespace(on="phone"))
+        self.assertEqual(BASE, no.exception.runtime)
+        held.assert_called_once()
+        self.compile.side_effect = build
+        releases.NOT_BUILT.clear()
+        with patch.object(week, "machine") as held:
+            for _ in range(2): nights.build_here(doc, SimpleNamespace(on="phone"))
+        held.assert_called_once()      # the second time it is here
+
+    def test_android_shared_lookup(self):
+        """A release that is only installed does not become the choice of the next row."""
+        entry = self.android()
+        for tag in ("0.20.0", "0.21.0"): releases.fetch(entry, tag, ANDROID)
+        self.rows[1]["assets"] = []
+        book, cache, catalogs = read_lists.read(), {}, {}
+        def select(old, cache):
+            return list(nights.versions(book, ANDROID, BASE, {None}, old, [], date(2026,12,4), False, [], [], cache, catalogs=catalogs))
+        self.assertEqual(["0.21.0"], select("0.21.0", cache))
+        self.assertEqual(select(None, {}), select(None, cache))
+        self.assertEqual({"0.20.0":"1.32.0", "0.21.0":"1.33.0"}, {r.name:r.packages["onnxruntime-android"] for r in catalogs[BASE] if r.there})
+
+    def test_android_day(self):
+        entry = self.android()
+        day = "2026-10-10"
+        name = "onnxruntime-genai-android-0.17.0.aar"
+        pin = ortgenai_android.pins()["0.17.0"][1]["source_aar"]
+        self.rows.append(dict(tag_name="v0.17.0", published_at=day+"T18:00:00Z",
+                              assets=[dict(name=name, browser_download_url=pin["url"], digest="sha256:"+pin["sha256"])]))
+        with patch.object(releases, "holds", return_value=True):
+            own = engines.on(entry, ANDROID, "ort1.32.0")
+            folder = releases.slot(own, "0.17.0", ANDROID) / "program"
+            folder.mkdir(parents=True)
+            (folder / ".ready").touch()
+            one, = releases.available(entry, ANDROID, names=["0.17.0"])
+            self.assertEqual(day, one.day)
+            self.rows.pop()
+            self.now += 86400       # an older answer is read again
+            gone, = releases.available(entry, ANDROID, names=["0.17.0"])
+        self.assertTrue(gone.there)
+
     def test_android_failed_compile(self):
         entry = self.android()
         tag = "0.21.0"
@@ -1103,7 +1222,7 @@ class GenAI(unittest.TestCase):
         self.files[url+".sha1"] = hashlib.sha1(self.files[url]).hexdigest().encode()
         with self.assertRaisesRegex(ValueError, "changed|SHA-256"):
             releases.fetch(entry, tag, ANDROID)
-        self.compile.assert_called_once()
+        self.assertEqual(1, sum("-I" in c.args[0] for c in self.compile.call_args_list))
 
     def test_android_checks(self):
         entry = self.android()

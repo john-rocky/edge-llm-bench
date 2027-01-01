@@ -431,6 +431,16 @@ class Reader(Folder):
         self.assertEqual([f"{path}:1: made_for names no processor: 'graphics'. The line stands without it."], lists.faults)
         self.assertEqual([None, both[:1]], [f.get("made_for") for f in lists["files"].values()])
 
+    def test_program_that_is_no_text(self):
+        self.put("models", MODEL)
+        self.put("runtimes", dict(RUNTIME, runner="matrix"))
+        for value in (None, 1, [None], [RUNTIME["id"], 1]):
+            path = self.put("files", dict(FILE, made_for=[dict(runtime=value)], first_on=[dict(runtime=value)]))
+            lists = bench.read(self.root)
+            self.assertEqual(2, sum("needs the ids of runtimes" in f and "The line stands without it." in f for f in lists.faults), lists.faults)
+            file, = lists["files"].values()
+            self.assertFalse({"made_for", "first_on"} & file.keys())
+
     def test_program_in_a_file_place(self):
         self.put("models", MODEL)
         engine = dict(RUNTIME, runner="matrix")

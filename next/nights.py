@@ -200,7 +200,7 @@ def repeat(group, old, status, dates, key=str, starts={}):
     for o in tried: o["split"] = True      # a newer release goes first, and without one this trial goes on
 
 
-def versions(book, host, name, builds, old, orders, today, dry, say, waiting, cache, entry=None, repeat=None, together=()):
+def versions(book, host, name, builds, old, orders, today, dry, say, waiting, cache, entry=None, repeat=None, together=(), catalogs=None):
     """First the standard (or last measured release), then at most one challenger."""
     import week, releases
     entry = entry or engines.on(book["runtimes"][name], host)
@@ -217,7 +217,7 @@ def versions(book, host, name, builds, old, orders, today, dry, say, waiting, ca
     try:
         known = published(builds)
         early = not source or isinstance(source, dict) and source.get("early")
-        check = host=="ios-arm64" or len(engines.packages(entry["programs"][host]))>1
+        check = host=="ios-arm64" or engines.has_sets(entry["programs"][host])
         def usable(r):
             return r.there and (early or not r.early) and not (check and releases.stopped(entry,dict(old=None,new=r.name),host))
         if driver := releases.android_driver(entry["programs"][host]):
@@ -228,7 +228,11 @@ def versions(book, host, name, builds, old, orders, today, dry, say, waiting, ca
             if old and not any(r.there and key(r.name)==key(old) for r in known):
                 # What is installed here can be measured without its archive.
                 here = next((r for r in installed if key(r.name)==key(old)),None) or releases.requested(known,key(old))
-                known[:] = [*(r for r in known if key(r.name)!=key(old)),here]
+                known = [*(r for r in known if key(r.name)!=key(old)),here]
+            if catalogs is not None:      # a row takes the companion of its release from here, also of one that is only installed
+                found = {r.name:r for r in catalogs.get(name,())}
+                found.update((r.name,r) for r in known if r.there or r.name not in found)
+                catalogs[name] = list(found.values())
         live = [r for r in known if usable(r)]
         if not old and not live and "python" in entry["programs"][host]:
             here = (releases.describe(t) for t in run.fetched(entry,host))
@@ -311,7 +315,7 @@ def current(row,o):
     return saved<={(*cell,r["asked"]["release"]) for cell,(_,r) in row.cells.items()}
 
 
-def due(rows, orders, status, dates, latest, today, saved, failed, waiting, scope=id, starts={}, now=None):
+def due(rows, orders, status, dates, latest, today, saved, failed, waiting, scope=id, starts={}, now=None, seen=()):
     """Keep the repeat of a comparison on its original files and settings."""
     import standard
     opened, trials, stopped, busy = [], defaultdict(list), {}, set()
@@ -344,13 +348,14 @@ def due(rows, orders, status, dates, latest, today, saved, failed, waiting, scop
         if k in stopped:
             failed.append(dict(what=label(stopped[k]["wanted"]),why="failed, waiting for its next turn"))
             continue
-        if k not in latest:
-            new.append(("new",k,None,None))
-            continue
-        age = (today-latest[k]).days / row.days
-        if age >= .7: rest.append((age,("age",k,None,None)))
+        if k not in latest: new.append(("new",k,None,None))
+        else:
+            age = (today-latest[k]).days / row.days
+            if age >= .7: rest.append((age,("age",k,None,None)))
         tags = row.tags
         for name, cells in row.trials.items():
+            # A comparison waits for the first run of its own program, not for that of another one, which may never install here.
+            if k not in latest and (k,row.pair(name)[0]) not in seen: continue
             if len(tags[name])<2 or scope(tags[name]) in complete: continue
             job = (k,*row.pair(name))
             if job in busy: continue
@@ -419,6 +424,21 @@ def room(doc, a):
         fetch._room(folder/"downloads",size)
 
 
+def build_here(doc, a):
+    """Build what this computer has to build for a phone before the sitting is promised. Where that fails, the other programs go on without it."""
+    import releases, week
+    host, todo = doc["platform"], {}
+    for q in (r["asked"] for r in doc["rows"]):
+        e = engines.on(doc["lines"]["runtimes"][q["runtime"]],host,q["settings"].get("build"))
+        if engines.android_driver(e["programs"][host]) and not releases.is_here(e,q["release"],host): todo[q["runtime"],q["release"]] = e
+    if not todo: return
+    with week.ExitStack() as hold:
+        week.machine(hold,a.on)
+        for (name,tag),e in todo.items():
+            try: releases.fetch(e,tag,host)
+            except (OSError, ValueError) as why: raise Unavailable(name, why) from why
+
+
 def prepare(w):
     """Pin only the selected files. The saved order must name the same bytes as its sitting."""
     import fetch, week
@@ -466,7 +486,7 @@ def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, tim
             place = q["runtime"],q["processor"],build_of(o["wanted"],q)
             if place not in last or when>last[place][0]: last[place] = when,q["release"]
     builds = programs(book,rules,host,facts,say)
-    needed, spelled, together, gone = defaultdict(set), defaultdict(set), {}, {}
+    needed, spelled, together, gone, catalogs = defaultdict(set), defaultdict(set), {}, {}, {}
     with releases.one_run():     # every build of an engine asks the same publisher
         for name,group,line,cpus in jobs:
             if name not in builds: continue
@@ -484,7 +504,7 @@ def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, tim
                 for b in some:
                     old = line["release"] if line else max(last.get((name,p,kind(b)),((),None)) for p in processors[b])[1]
                     choices = versions(book,host,name,{b},old,orders[name],today,a.dry_run,say,ans["waiting"],cache,teller,
-                                       repeat(group,old,status,dates,lambda t: week.one(book,name,t),starts),some)
+                                       repeat(group,old,status,dates,lambda t: week.one(book,name,t),starts),some,catalogs)
                     if "releases" not in teller:
                         tags[name,kind(b)] = choices
                         continue
@@ -501,16 +521,17 @@ def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, tim
                     for cpu in processors[b]: places[name,cpu,kind(b)] = choices
             if not tags[name] and not any(k[0]==name for k in tags if isinstance(k,tuple)): del tags[name]
     ans["given_up"].extend(gone.values())
-    rows = table(book,facts,host,rules,tags,say,places,needed,{name:known for (name,_),known in cache.items()})
+    rows = table(book,facts,host,rules,tags,say,places,needed,catalogs)
     oldest = {k:min(latest[k,n,b] for n,b,_ in row.cells) for k,row in rows.items()
               if all((k,n,b) in latest for n,b,_ in row.cells)}
+    seen = {(k,n) for k,row in rows.items() for n in {n for n,_,_ in row.cells} if all((k,m,b) in latest for m,b,_ in row.cells if m==n)}
     try: state = week.read(saved) if single(saved).exists() else {}
     except json.JSONDecodeError:
         say.append(f"{saved} was cut. The rows that waited in it are due again.")
         state = {}
     if isinstance(state,list): state = dict(queue=[state])
     pending,expected,late = due(rows,previous,status,dates,oldest,today,state,ans["given_up"],ans["waiting"],
-                                lambda tags:together[id(tags)],starts,a.start)
+                                lambda tags:together[id(tags)],starts,a.start,seen)
     schedule(a,book,host,rows,pending,late,times,saved,start,ans,state.get("windows",{}),latest,retire)
     comparisons = []
     for (name,new,cpus),line in scopes.items():
@@ -677,6 +698,7 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
             while True:
                 try:
                     room(doc,a)
+                    if not a.dry_run: build_here(doc,a)
                     break
                 except Unavailable as why:
                     # Only a fresh shared sitting may continue with fewer programs.

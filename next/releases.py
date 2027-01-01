@@ -584,7 +584,10 @@ def android_sets(entry, platform, saved, tell, page, names, into, again):
     if wanted and not newest and not into:
         here = android_installed(entry, platform, saved, wanted)
         if len(here) == len(wanted):
-            yield from here
+            for r in here:
+                with suppress(Unreachable, OSError, ValueError):       # only GitHub knows the day of a pinned one
+                    if not r.day: r = r._replace(day=next((g.day for g, _ in catalog(entry, r.name).values() if g.name == r.name), None))
+                yield r
             return
     before = time()
     ask = (_pages.get() or (request,))[0]
@@ -939,10 +942,11 @@ def holds(entry, spec, folder, name, saved=None):
             if saved is None: saved = read_lists.read().get("packages", {})
             if not driver.packages(name, saved): return False
             expected = driver.digests(name, saved.get((driver.SETS, name)))
+            receipt = single(folder.parent / ".files")      # an installation from before there were receipts has none
             return (marked(folder, ".ready")
                     and single(folder.parent / "sha256").read_text().splitlines() == expected
                     and all(single(folder / part).is_file() for part in (spec["program"], *driver.LIBRARIES))
-                    and single(folder.parent / "files").read_text() == contents(folder))
+                    and (not receipt.exists() or receipt.read_text() == contents(folder)))
         return False
     names = engines.packages(spec)
     if "built_from" in spec:
@@ -1188,9 +1192,12 @@ def install(entry, spec, name, home, files, stage, day=None, pair=None):
                 fresh = own
                 continue
             if driver:
-                driver.compile_driver(compiler, fresh, own, stage / "driver")
+                try: driver.compile_driver(compiler, fresh, own, stage / "driver")
+                except driver.Refused as why:
+                    NOT_BUILT[home] = BadRelease(str(why).rstrip("."))
+                    raise NOT_BUILT[home] from None
                 fresh = stage / "driver"
-                replace_note(home / "files", contents(fresh))
+                replace_note(home / ".files", contents(fresh))
                 continue
             for path in own.iterdir():      # libraries stand beside the program
                 target = program(spec, fresh).parent / path.name
@@ -1367,12 +1374,12 @@ def fetch(entry, release, platform, again=False):
         if release.name not in driver.pins():
             saved = read_lists.read().get("packages", {}).get((driver.SETS, release.name))
             if not saved or saved != release.pair: release = release.name
-    cached = several and "python" in spec and isinstance(release, str) and is_here(entry, release, platform)
+    cached = several and ("python" in spec or driver) and isinstance(release, str) and is_here(entry, release, platform)
     if several and not isinstance(release, Release) and not cached:
         choices = available(entry, platform, dry=False, again=again, names=[release or "newest"])
         if release is None: return first_usable(entry, choices, platform, report, again)[1]
         release = requested(choices, release)
-    if driver:
+    if driver and not cached:
         build = driver.build(release.packages)
         if spec.get("build", build) != build:
             raise ValueError(f"{driver.ENGINE} {release.name} uses {build}, not {spec['build']}")
@@ -1392,7 +1399,7 @@ def fetch(entry, release, platform, again=False):
     unlinked(home).mkdir(parents=True, exist_ok=True)
     folder = home / "program"
     with attempt(entry, home, name, again):
-        if driver and (home / "sha256").exists():
+        if driver and not cached and (home / "sha256").exists():
             checks = (home / "sha256").read_text().splitlines()
             expected = driver.digests(name, release.pair)
             if len(checks) != 2 or any(e and e != c for e,c in zip(expected, checks)):
