@@ -122,6 +122,7 @@
 {"machine": "iPhone19,2", "processor": "gpu", "runtime": "litert-lm", "model": "mimo-v2.6-distill-qwen-9b", "text": "No file for this model matches any of the four formats in this test."}
 {"machine": "iPhone19,2", "processor": "gpu", "runtime": "litert-lm", "model": "minicpm5-15b-a2.5b", "text": "No file for this model matches any of the four formats in this test."}
 {"machine": "iPhone19,2", "processor": "gpu", "runtime": "litert-lm", "model": "minicpm5-1b", "text": "The file holds 1,024 tokens, leaving no room for a reply to a prompt of that length."}
+{"machine": "Mac17,14", "processor": "gpu", "runtime": "litert-lm", "model": "minicpm5-1b", "text": "The file holds 1,024 tokens, leaving no room for a reply to a prompt of that length."}
 {"machine": "iPhone19,2", "processor": "gpu", "runtime": "litert-lm", "model": "qwen3.6-35b-a3b", "text": "No file for this model matches any of the four formats in this test."}
 {"machine": "iPhone19,2", "processor": "gpu", "runtime": "litert-lm", "model": "ternary-bonsai-2-9b", "text": "No file for this model matches any of the four formats in this test."}
 {"machine": "iPhone19,2", "processor": "gpu", "runtime": "llama.cpp", "model": "ling-3.0-tiny-int4", "text": "No file for this model matches any of the four formats in this test."}
