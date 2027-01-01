@@ -950,6 +950,9 @@ jobs:
       - name: ExecuTorch build jobs and waiting packages
         if: ${{ !cancelled() }}
         run: python scripts/test_runner_jobs.py
+      - name: "MLX Swift programs for Macs without Xcode: what is built and what may be published"
+        if: ${{ !cancelled() }}
+        run: python scripts/test_mlx_programs.py
       - name: the Android build of a LiteRT-LM release
         if: ${{ !cancelled() }}
         run: python scripts/test_release_litert_lm_android.py

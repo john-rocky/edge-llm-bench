@@ -626,12 +626,13 @@ def room(doc, a):
 
 
 def phone_build(spec):
+    """A program to have before the sitting is promised: built here for a phone, or MLX Swift fetched on a Mac without Xcode."""
     import releases
-    return engines.android_driver(spec) or releases.is_app(spec)
+    return engines.android_driver(spec) or releases.is_app(spec) or bool(releases.mlx_swift(spec) and releases.cannot_build(spec))
 
 
 def build_here(doc, a):
-    """Build what this computer has to build for a phone before the sitting is promised. Where that fails, the other programs go on without it."""
+    """Build what a phone needs, and fetch the MLX Swift program of a Mac without Xcode, before the sitting is promised. Where that fails, the other programs go on without it."""
     import releases, week
     host, todo = doc["platform"], {}
     for q in (r["asked"] for r in doc["rows"]):
@@ -645,7 +646,7 @@ def build_here(doc, a):
             try: week.build_time(a,e,host,tag)
             except ValueError as why: raise Unavailable(name, build, why) from why
             try: releases.fetch(e,tag,host)
-            except (OSError, ValueError) as why: raise Unavailable(name, build, why, failed=True) from why
+            except (OSError, ValueError) as why: raise Unavailable(name, build, why, failed=not releases.mlx_swift(e["programs"][host])) from why
 
 
 def prepare(w):
@@ -936,7 +937,7 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
             if not phone_build(e["programs"][host]): continue
             if releases.slot(e,tag,host) not in releases.NOT_BUILT:      # else it was said when it failed tonight
                 if not (why := releases.stopped(e,dict(old=None,new=tag),host)): continue
-                report(n,Unavailable(n,b,why,failed=True))
+                report(n,Unavailable(n,b,why,failed=not releases.mlx_swift(e["programs"][host])))
             skip.add((n,b))
         return row.plan(skip=skip)
     cost = lambda w,minimum=False: sum(week.cost(w,r,times,minimum) for r in w["rows"])

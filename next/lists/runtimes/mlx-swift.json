@@ -17,7 +17,8 @@
           "mlx-swift": "github:ml-explore/mlx-swift",
           "mlx-swift-lm": "github:ml-explore/mlx-swift-lm"
         },
-        "macos": "27.0"
+        "macos": "27.0",
+        "hosted": "github:john-rocky/edge-llm-bench:mlx-swift-programs"
       },
       "program": "replies"
     },

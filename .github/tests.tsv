@@ -199,6 +199,7 @@ macos-selftest	10	bash scripts/test_mlx_native_prefill.sh "$RUNNER_TEMP/mlx-swif
 macos-selftest	2	bash ios/ddp/test_launch.sh	the iPhone app's lab harness with stand-ins (it needs a Swift compiler and says so where there is none)
 release-day-selftest	130	python scripts/test_release_runners.py	ExecuTorch packages, checks and restarts
 release-day-selftest	75	python scripts/test_runner_jobs.py	ExecuTorch build jobs and waiting packages
+release-day-selftest	5	python scripts/test_mlx_programs.py	MLX Swift programs for Macs without Xcode: what is built and what may be published
 release-day-selftest	2	python scripts/test_release_litert_lm_android.py	the Android build of a LiteRT-LM release
 release-day-selftest	2	python scripts/test_third_party_licenses.py	the third-party notices of the Android archives
 release-day-selftest	16	python scripts/test_form_trial.py	a trial of a new form beside the present one: its rows, its cost, how it is started, what its answer writes (made-up speeds)

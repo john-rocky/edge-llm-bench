@@ -485,3 +485,21 @@ To see what changed on GitHub since the last update, run the block without its `
 ## License notices
 
 The `LICENSES-*.txt` files of these releases leave out the notices in four of MLX core's own source files (MLX core commit `ce45c525`): `macos-yardstick-20261203-b7de010a`, `macos-yardstick-20261204-3b4571c8`, `ios-yardstick-20261204-3b4571c8`, `macos-yardstick-20261210-5eab7c46`, `ios-yardstick-20261210-5eab7c46`, `macos-yardstick-20261214-3786ea28`, `macos-yardstick-20261218-af48c4ca` and `ios-yardstick-20261218-af48c4ca`. Those notices are in [`notices/mlx-core-ce45c525.txt`](notices/mlx-core-ce45c525.txt). Later releases carry them in their own `LICENSES-*.txt`.
+
+## MLX Swift programs for Macs without Xcode
+
+[MLX Swift programs](../.github/workflows/mlx-swift-programs.yml) looks at 03:53 and
+15:53 UTC for the two newest settled releases of MLX Swift. When the release
+`mlx-swift-programs` has no program for one of them and today's
+`next/programs/mlx_swift`, a Mac of GitHub builds it in about ten minutes.
+It uses the switches of the ExecuTorch programs: `BUILD_RUNNERS=yes` lets it
+build and keep the files for seven days, and `PUBLISH_RUNNERS=yes` as well adds
+them to the release. Only the publishing job can write to the repository. It runs
+on another machine, reads the archive without starting anything in it, and adds
+a `.licences.txt` first: the licences and notices of every source, each with its
+commit. Files of the release are never replaced. A change to
+`next/programs/mlx_swift` gives the next program another name.
+
+`next/releases.py` takes a program from there on a Mac without Xcode when its
+release, macOS version and sources fit, and GitHub's SHA-256, the download and
+the archive agree. To build one by hand, start the workflow with a `tag`.

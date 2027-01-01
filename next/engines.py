@@ -365,7 +365,10 @@ def faults_of(entry, place, source=""):
             source = spec.get("releases", entry.get("releases"))
             if isinstance(source, dict): source = source.get("from")
             product = Path(str(spec.get("program", inherited)))
-            names(code, ["folder", "packages", "macos", "pinned"], path + ".built_from.")
+            names(code, ["folder", "packages", "macos", "pinned", "hosted"], path + ".built_from.")
+            if "hosted" in code and not (string(code["hosted"]) and code.get("folder") == "mlx_swift" and
+                                         re.fullmatch(r"github:[\w.-]+/[\w.-]+:[\w.-]+", code["hosted"])):
+                fault(path + ".built_from.hosted", 'name a release of this repository with finished MLX Swift programs, like "github:owner/repository:tag".')
             if type(code.get("pinned", False)) is not bool:
                 fault(path + ".built_from.pinned", "use true or false.")
             if path == "programs.ios-arm64":

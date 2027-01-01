@@ -1,0 +1,64 @@
+name: MLX Swift programs
+on:
+  schedule:
+    - cron: "53 3,15 * * *"
+  workflow_dispatch:
+    inputs:
+      tag: {description: "A settled release of MLX Swift, e.g. 0.33.1. Empty: the newest ones. Even a manual run needs BUILD_RUNNERS=yes on main.", required: false}
+permissions: {}
+concurrency: mlx-swift-programs
+
+jobs:
+  look:
+    if: github.ref == 'refs/heads/main' && vars.BUILD_RUNNERS == 'yes'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {contents: read}
+    outputs: {tags: "${{ steps.look.outputs.tags }}"}
+    steps:
+      - &checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - id: look
+        env: {GH_TOKEN: "${{ github.token }}", TAG: "${{ inputs.tag }}"}
+        run: python3 scripts/mlx_programs.py look
+
+  # This machine runs other people's build code. It gets no right to write anything.
+  build:
+    needs: look
+    if: needs.look.outputs.tags != '[]'
+    strategy:
+      fail-fast: false
+      matrix: &tags {tag: "${{ fromJSON(needs.look.outputs.tags) }}"}
+    runs-on: xcode-27
+    timeout-minutes: 60
+    permissions: {contents: read}
+    env: {TAG: "${{ matrix.tag }}"}
+    steps:
+      - *checkout
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with: {python-version: "3.12"}
+      - run: BENCH_CACHE="$RUNNER_TEMP/cache" python3 scripts/mlx_programs.py build "$TAG" "$RUNNER_TEMP/made"
+      - if: failure()
+        run: find "$RUNNER_TEMP/cache" -name build.log -exec tail -n 60 {} +
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: {name: "mlx-swift-${{ matrix.tag }}", path: "${{ runner.temp }}/made", if-no-files-found: error, retention-days: 7}
+
+  # This one may write to the release. It starts none of the files it got.
+  publish:
+    needs: [look, build]
+    if: >-
+      github.ref == 'refs/heads/main' && vars.BUILD_RUNNERS == 'yes' && vars.PUBLISH_RUNNERS == 'yes' &&
+      !cancelled() && needs.look.result == 'success' && needs.look.outputs.tags != '[]'
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix: *tags
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions: {contents: write, actions: read}
+    env: {TAG: "${{ matrix.tag }}", GH_TOKEN: "${{ github.token }}"}
+    steps:
+      - *checkout
+      - run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "mlx-swift-$TAG" --dir "$RUNNER_TEMP/made"
+      - run: python3 scripts/mlx_programs.py publish "$TAG" "$RUNNER_TEMP/made"

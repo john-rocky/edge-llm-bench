@@ -3,7 +3,7 @@ import argparse, errno, hashlib, http.client, json, os, platform, re
 import shutil, stat, subprocess, sys, tarfile, tempfile, zipfile
 from collections import namedtuple
 from contextvars import ContextVar
-from contextlib import contextmanager, suppress
+from contextlib import contextmanager, redirect_stdout, suppress
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from functools import lru_cache
@@ -590,8 +590,12 @@ def available(entry, platform, book=None, dry=True, tell=report, into=None, agai
             own = engines.on(entry, platform, driver.build(r.packages)) if driver else entry
             why = stopped(own, dict(new=r.name, old=None), platform)
         if missing and r.there and not why and not holds(entry, spec, slot(entry, r.name, platform) / "program", r.name, saved):
-            r = r._replace(state="unbuilt")
-            why = transfer_hint(r.name, missing)
+            try: found, why = hosted(spec, r.name), missing
+            except ValueError as error: found, why = None, f"{missing.partition('. ')[0].rstrip('.')}, and {error}"
+            if found: why = None
+            else:
+                r = r._replace(state="unbuilt")
+                why = transfer_hint(r.name, why)
         if (r.state in ("settled", "pinned") and not why and platform != "ios-arm64"
                 and "Package.resolved" not in r.pair and os.getenv("BENCH_SWIFT_RESOLVE") != "1"):
             why = f"{r.name} of {r.day} waits for Package.resolved"
@@ -1151,6 +1155,33 @@ def cannot_run(spec):
     # A missing compiler rules out building MLX Swift, but each release can already be here.
     return needs_macos(spec) if mlx_swift(spec) else cannot_build(spec)
 
+def hosted_name(spec, name, platform="mac-arm64"):
+    """The file of a release that one Mac built for others: the release, the system and the sources it was built from."""
+    return f"mlx-swift-{name}-{platform}-macos{spec['built_from']['macos']}-{contents(code_of(spec))[:16]}.tar.gz"
+
+def hosted(spec, name):
+    """The address and the SHA-256 of a program that GitHub's own Mac built from the sources of this copy, or None."""
+    if not (place := spec["built_from"].get("hosted")): return
+    repo, tag = place.removeprefix("github:").split(":")
+    ask = (_pages.get() or (request,))[0]
+    page = ask(SOURCES["github"][0].format(repo) + "/tags/" + tag)
+    wanted = hosted_name(spec, name)
+    for asset in (page or {}).get("assets") or []:
+        if asset.get("name") == wanted and asset.get("state", "uploaded") == "uploaded":
+            digest = str(asset.get("digest") or "").lower()
+            if not re.fullmatch("sha256:[0-9a-f]{64}", digest): raise ValueError(f"GitHub gives no SHA-256 for {wanted}")
+            return asset["browser_download_url"], digest.removeprefix("sha256:")
+
+def take_hosted(entry, platform, name, found, book):
+    url, digest = found
+    print(f"{name} was built on a Mac of GitHub. Downloading it from {url}", file=sys.stderr)
+    cache().mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=cache()) as temp:
+        archive = Path(temp) / "swift.tar.gz"
+        if (got := request(url, archive)) != digest:
+            raise ValueError(f"The SHA-256 of {url} is {got}. GitHub names {digest}. It was not used.")
+        with redirect_stdout(sys.stderr): take(entry, platform, archive, digest, book, name)
+
 def transfer_hint(name, why):
     return (f"Run python3 next/releases.py pack mlx-swift {name} --into FILE.tar.gz on a Mac with Xcode "
             f"and python3 next/releases.py take FILE.tar.gz --sha256 DIGEST here ({why.partition('. ')[0].rstrip('.')})")
@@ -1199,7 +1230,7 @@ def pack(entry, name, platform, into):
             publish(path, into)
             return digest
 
-def take(entry, platform, path, digest, book):
+def take(entry, platform, path, digest, book, wanted=None):
     spec = entry["programs"][platform]
     cache().mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=cache()) as temp:
@@ -1212,6 +1243,7 @@ def take(entry, platform, path, digest, book):
         if single(fresh / ".ready").exists() or not marked(fresh, ".installing"):
             raise ValueError("The archive contains an installation mark.")
         name = single(fresh / ".said").read_text()
+        if wanted and name != wanted: raise ValueError(f"The archive holds {name}, not {wanted}.")
         pair = book.get("packages", {}).get((entry["id"], name), {})
         check_build(spec, fresh, name, pair)
         home = slot(entry, name, platform)
@@ -1544,6 +1576,14 @@ def fetch(entry, release, platform, again=False):
     if home in NOT_BUILT: raise NOT_BUILT[home]
     unlinked(home).mkdir(parents=True, exist_ok=True)
     folder = home / "program"
+    if mlx_swift(spec) and platform == platform_here() and (why := cannot_build(spec)) and not is_here(entry, name, platform):
+        try:
+            if not (found := hosted(spec, name)): raise ValueError(transfer_hint(name, why))
+            take_hosted(entry, platform, name, found, read_lists.read())
+        except (OSError, ValueError, tarfile.TarError, zipfile.BadZipFile, EOFError) as error:
+            NOT_BUILT[home] = ValueError(str(error) or "The archive is incomplete.")
+            raise NOT_BUILT[home] from None
+        return folder
     with attempt(entry, home, name, again):
         if driver and not cached and (home / "sha256").exists():
             checks = (home / "sha256").read_text().splitlines()
@@ -1554,7 +1594,6 @@ def fetch(entry, release, platform, again=False):
             if again: (folder / ".said").unlink(missing_ok=True)       # it may have broken since its first start
             return folder
         if cached: raise ValueError(f"{folder} changed before it could be used. Try again.")
-        if mlx_swift(spec) and (why := cannot_build(spec)): raise ValueError(transfer_hint(name, why))
         if (folder / ".ready").is_file():
             if not marked(folder, ".ready"):
                 raise ValueError(f"{folder} has no installation mark. Its files were left in place. Move it away and retry.")

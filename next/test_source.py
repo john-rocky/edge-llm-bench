@@ -101,6 +101,7 @@ class Source(unittest.TestCase):
         return datetime.fromisoformat(self.now.replace("Z", "+00:00"))
 
     def request(self, url, *, text=False, fresh=False):
+        if "/mlx-swift-programs" in url: return None       # nobody built one for other Macs
         self.calls.append(url)
         if "pypi.org" in url:
             name = url.split("/")[-2]
@@ -469,6 +470,74 @@ class Transfer(Source):
         self.take()
         old, = self.here.parent.glob("old-*/program/mine")
         self.assertEqual("mine", old.read_text())
+
+    def offer(self, **edit):
+        """This Mac has no Xcode, and the release of this repository holds the program that another one built."""
+        digest, self.asked = self.send(), []
+        asset = dict(dict(name=r.hosted_name(self.spec, self.tag), browser_download_url="https://github.com/swift.tar.gz",
+                          digest="sha256:" + digest, state="uploaded"), **edit)
+        def request(url, target=None, **kw):
+            self.asked.append(url)
+            if target is None: return dict(assets=[dict(asset)])
+            target.write_bytes(self.archive.read_bytes())
+            return sha256(self.archive.read_bytes()).hexdigest()
+        self.stack.enter_context(patch.object(r, "request", request))
+
+    def choice(self):
+        return next(x for x in r.available(self.entry, MAC, self.book, names=[self.tag]) if x.name == self.tag)
+
+    def test_hosted(self):
+        self.offer()
+        one = self.choice()
+        self.assertEqual((True, None, "settled"), (one.there, one.why, one.state))
+        with contextlib.redirect_stdout(io.StringIO()) as out: self.assertEqual(self.here, self.fetch(self.tag))
+        self.assertEqual("", out.getvalue())
+        self.assertIn("built on a Mac of GitHub", self.said)
+        self.assertTrue(r.is_here(self.entry, self.tag, MAC))
+        self.assertEqual((self.folder / ".code").read_text(), (self.here / ".code").read_text())
+        count = len(self.asked)
+        self.assertEqual(self.here, self.fetch(self.tag))
+        self.assertEqual(count, len(self.asked))
+
+    def test_hosted_bytes(self):
+        """GitHub's SHA-256, the download and the archive have to agree before anything is unpacked."""
+        self.offer()
+        offered = r.request
+        for digest in ("sha256:" + "0"*64, "", None):
+            def request(url, target=None, **kw):
+                answer = offered(url, target, **kw)
+                if target is None: answer["assets"][0]["digest"] = digest
+                return answer
+            with self.subTest(digest), patch.object(r, "request", request), \
+                    patch.object(r, "unpack", side_effect=AssertionError("unpacked")), self.assertRaisesRegex(ValueError, "SHA-256"):
+                self.fetch(self.tag)
+            self.assertFalse(self.here.exists())
+
+    def test_hosted_for_others(self):
+        """Another release, other sources or a half-sent file is no program for this copy."""
+        self.offer(name=r.hosted_name(self.spec, "0.33.0"))
+        with self.assertRaisesRegex(ValueError, "pack mlx-swift 0.33.1"): self.fetch(self.tag)
+        self.assertEqual("unbuilt", self.choice().state)
+        self.assertEqual(0, sum("swift.tar.gz" in url for url in self.asked))
+
+    def test_hosted_sources(self):
+        self.offer()
+        (self.code / "main.swift").write_text("different")
+        with self.assertRaisesRegex(ValueError, "pack mlx-swift 0.33.1"): self.fetch(self.tag)
+        self.assertFalse(self.here.exists())
+
+    def test_hosted_name_lies(self):
+        self.offer(name=r.hosted_name(self.spec, "0.33.0"))
+        with patch.object(r, "hosted_name", return_value=r.hosted_name(self.spec, "0.33.0")), \
+                self.assertRaisesRegex(ValueError, "holds 0.33.1, not 0.33.0"):
+            self.fetch("0.33.0")
+        self.assertFalse(r.slot(self.entry, "0.33.0", MAC).joinpath("program").exists())
+
+    def test_hosted_not_reached(self):
+        self.offer()
+        with patch.object(r, "request", side_effect=ValueError("Cannot read GitHub")):
+            self.assertEqual("unbuilt", self.choice().state)
+            self.assertIn("Cannot read GitHub", self.choice().why)
 
 
 class Built(Source):

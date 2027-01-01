@@ -481,7 +481,7 @@ def build_time(a,entry,host,tag):
     import releases
     spec = entry["programs"][host]
     if "built_from" in spec and getattr(a,"end",None) and (a.end-now()).total_seconds()<releases.BUILD_TIME:
-        if not releases.holds(entry,spec,releases.slot(entry,tag,host)/"program",tag):
+        if not releases.holds(entry,spec,releases.slot(entry,tag,host)/"program",tag) and not (releases.mlx_swift(spec) and releases.cannot_build(spec)):
             raise ValueError("too late today to allow 45 minutes for a build")
 
 def release_order(lists,name,r):

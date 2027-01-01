@@ -5,7 +5,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import add, fetch, find_files, nights, read_lists, releases, run, standard, test_source, week
 from test_source import MAC, CHAT, SWIFT
 from next.tests.clock_inputs import setUpModule
@@ -2057,6 +2057,48 @@ class Night(unittest.TestCase):
                          for n in self.lab.view["numbers"].values()})
         self.assertEqual(2,ask.call_count)
         self.assertFalse(self.night(6))
+
+
+class Hosted(Night):
+    """A Mac without Xcode, one whole night: GitHub's own Mac built the MLX Swift program, and getting it can fail."""
+    def hosted(self):
+        self.lab.now = "2026-12-24T12:00:00Z"
+        home, self.packed = self.lab.fetch("0.33.1"), self.lab.root/"hosted.tar.gz"
+        releases.pack(self.lab.entry,"0.33.1",MAC,self.packed); shutil.rmtree(home.parent)
+        name = releases.hosted_name(self.lab.entry["programs"][MAC],"0.33.1"); request, self.fault = self.lab.request, None
+        def ask(url,target=None,**kw):
+            if "/mlx-swift-programs" in url:
+                return dict(assets=[dict(name=name,state="uploaded",browser_download_url="https://files.example/"+name,
+                                         digest="sha256:"+hashlib.sha256(self.packed.read_bytes()).hexdigest())])
+            if url.startswith("https://files.example/"):
+                if self.fault == "network": raise ValueError("Cannot read the file after three tries")
+                data = self.packed.read_bytes()
+                if self.fault == "bytes": data = data[:-1]+b"?"
+                target.write_bytes(data); return hashlib.sha256(data).hexdigest()
+            return request(url,target,**kw) if target else request(url,**kw)
+        for part,value in (("request",ask),("tools",Mock(side_effect=ValueError("Install Xcode.")))):
+            self.lab.stack.enter_context(patch.object(releases,part,value))
+
+    def measured(self, day, *args, **kw):
+        releases.NOT_BUILT.clear()
+        return {name for w in self.night(day,*args,**kw) for name,_ in self.tags(w)}
+
+    def stops_no_other(self, fault):
+        self.hosted(); self.fault = fault
+        self.assertEqual({"mlx"},self.measured(24,error=True))       # something waits
+        self.assertIn(SWIFT,[w["what"] for w in self.answer["waiting"]]); self.assertEqual([],self.answer["errors"])
+        self.assertNotIn(SWIFT,self.measured(25,error=True))
+        self.fault = None
+        self.assertIn(SWIFT,self.measured(26))
+
+    def test_a_fetch_that_breaks_off_stops_no_other_program(self): self.stops_no_other("network")
+    def test_a_file_with_other_bytes_stops_no_other_program(self): self.stops_no_other("bytes")
+
+    def test_a_program_to_fetch_needs_no_time_for_a_build(self):
+        self.hosted()
+        self.assertEqual({"mlx",SWIFT},self.measured(24,"--until","12:30"))
+
+for _name in [n for n in dir(Night) if n.startswith("test_")]: setattr(Hosted,_name,None)      # the nights themselves ran above
 
 
 class Windows(unittest.TestCase):
