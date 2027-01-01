@@ -401,6 +401,27 @@ class Night(unittest.TestCase):
             self.assertEqual([3],attempts)
             self.assertEqual(1,len(self.night(10,"--until","13:06")))
 
+    def test_each_run_removes_only_its_own_plan(self):
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        other = self.root/"orders/run.part"
+        other.parent.mkdir(parents=True)
+        other.write_text("keep")
+        paths = []
+        def start(file,*args,**kw):
+            if "--plan" in args:
+                paths.append(args[args.index("--plan")+1])
+                if len(paths)==1: raise ValueError("cannot start")
+            return self.lab.call(file,*args,**kw)
+        with patch.object(week,"call",start):
+            self.night(1,error=True)
+            self.assertTrue(self.night(2))
+        self.assertTrue(other.exists())
+        self.assertEqual("keep",other.read_text())
+        self.assertEqual(2,len(set(paths)))
+        for path in paths:
+            self.assertEqual(other.parent,path.parent)
+            self.assertFalse(path.exists())
+
     def test_timeout_of_one_plan(self):
         self.book["nights"]["test"] = rule(runtime="mlx")
         tags = self.publish()

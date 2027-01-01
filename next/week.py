@@ -650,11 +650,15 @@ def tick(a,ans,say,idle,moved,stack,night=None):
             job = checked(plan.again(w,fs,tries(o),blocked))
             if "rows" not in job: return
             if dry: say.append("would measure "+o["why"]+" if its files can be had"); return
-            path = store/"run.part"; path.write_text(json.dumps(dict(job,week=o["id"])),encoding="utf8")
-            left = (a.end-now()).total_seconds() if a.end else None
-            if listed: o["left"] = left
-            try: call(HERE/"run.py","--plan",path,*on,"--into",root,timeout=left)
-            finally: scan(False); del o["debt"]; path.unlink(missing_ok=True)
+            stream = tempfile.NamedTemporaryFile("w",encoding="utf8",dir=store,suffix=".part",delete=False)
+            path = Path(stream.name)
+            try:
+                with stream: json.dump(dict(job,week=o["id"]),stream)
+                left = (a.end-now()).total_seconds() if a.end else None
+                if listed: o["left"] = left
+                try: call(HERE/"run.py","--plan",path,*on,"--into",root,timeout=left)
+                finally: scan(False); del o["debt"]
+            finally: path.unlink(missing_ok=True)
         except Exception as exc: errors.append(str(exc))
     with ExitStack() as hold:
         if not dry: machine(hold,a.on)
