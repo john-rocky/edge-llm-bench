@@ -1,0 +1,2 @@
+objc[3430]: Class MATStreamingSessionDelegate is implemented in both cache/releases/id-onnxruntime-genai-ep-webgpu/mac-arm64/tag-0.20.0/program/lib/python3.13/site-packages/onnxruntime/capi/libonnxruntime.1.32.0.dylib (0x10dcf4820) and cache/releases/id-onnxruntime-genai-ep-webgpu/mac-arm64/tag-0.20.0/program/lib/python3.13/site-packages/onnxruntime_ep_webgpu/libonnxruntime_providers_webgpu.dylib (0x110258e98). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+[harness] model.device_type = WebGPU
