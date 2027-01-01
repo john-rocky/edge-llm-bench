@@ -15,7 +15,9 @@ from unittest.mock import patch
 
 import settings
 import this_phone
+import android
 import bench_setup
+import release
 import run_campaign
 import run_cell
 
@@ -325,11 +327,22 @@ class Week(StandIn):
 
     def test_the_week_uses_the_android_order_and_count(self):
         self.options = {"devices": ["this-phone"], "new_releases": False, "models": {"android": 1}}
+        path = ROOT / settings.LISTS["android"]
+
+        def listed(executorch):     # the rows of the day's list, in the order that the week takes them
+            return [row for row in release.taken_first(path, android.rows_of(path, executorch)) if not release.is_second(row)]
+
+        def models(rows):
+            return list(dict.fromkeys(release.label_of(row.strip()) for row in rows if row.strip().startswith("android ")))
+        self.assertEqual(models(self.week("--dry-run").splitlines()), models(listed(False))[:1])
+        names, third = models(listed(True)), models(row for row in listed(True) if row.startswith("android executorch "))
+        if not third:       # every model with an ExecuTorch file can be stopped
+            return
+        count = 1 + names.index(third[0])
+        self.options.update(models=count, executorch=True)
         text = self.week("--dry-run")
-        self.assertIn("turns=gemma-4-e2b", text)
-        self.assertNotIn("turns=qwen3", text)
-        self.options.update(models=6, executorch=True)
-        self.assertIn("android executorch", self.week("--dry-run"))
+        self.assertIn("android executorch", text)
+        self.assertLessEqual(set(models(text.splitlines())), set(names[:count]))
 
 
 if __name__ == "__main__":

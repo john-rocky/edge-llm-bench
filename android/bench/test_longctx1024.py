@@ -346,10 +346,15 @@ class AndroidLaunchContract(unittest.TestCase):
     def test_minicpm5_thinks_on_both_engines(self):
         """The same-bits table compares LiteRT-LM and llama.cpp on one model: both sides think, as the model does by
         itself, and the records of both say so (without the rule LiteRT-LM's file answers at once)."""
-        for name in ("dashboard-samebits-v1-android.cells", "dashboard-tracked-onchange-v1-android.cells"):
+        # a followed model has its rows in the weekly table or in the other one, by the round and the files it has today
+        chat, every = set(), set()
+        for name in ("samebits", "tracked", "tracked-onchange"):
             seen = set()
-            for line, plat, rt, mid, task, opts in rows(ROOT / "matrices" / name):
+            for line, plat, rt, mid, task, opts in rows(ROOT / "matrices" / f"dashboard-{name}-v1-android.cells"):
                 if plat != "android" or "minicpm5" not in (mid + opts.get("file", "")).lower():
+                    continue
+                every.add(rt)
+                if task.startswith("native-benchmark-"):      # no chat, so no thinking
                     continue
                 command, binary, _ = campaign.planned_command(android_cell(line))
                 model = f"{cell.DEV_DIR}/models/{mid.replace('/', '_')}_{os.path.basename(opts['file'])}"
@@ -360,7 +365,12 @@ class AndroidLaunchContract(unittest.TestCase):
                     self.assertTrue(command.endswith(" --enable_thinking=true --speculative_decoding=off"), command)
                     self.assertEqual(cell.litert_chat_conditions(command), {"thinking": True})
                 seen.add(rt)
-            self.assertEqual(seen, {"litert-lm", "llama.cpp"}, name)
+            if name == "samebits":
+                self.assertEqual(seen, {"litert-lm", "llama.cpp"})
+                every.clear()
+            else:
+                chat |= seen
+        self.assertEqual(chat, every, "every engine that measures a followed MiniCPM5 has a chat row of it")
         # a MiniCPM model of another family keeps its template's default
         for other in ("litert-community/MiniCPM-V-4.7-1B", "litert-community/MiniCPM-OCR-1.0", "unsloth/Qwen3-0.6B-GGUF"):
             self.assertEqual((cell.thinking(other), cell.litert_thinking_flag(other)), (None, ""), other)

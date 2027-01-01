@@ -3,11 +3,13 @@
 
 from collections import Counter
 import hashlib
+import os
 from pathlib import Path
 import shutil
 import tempfile
 from unittest.mock import patch
 
+import hold_eta
 import linux_engines
 import validate_cells
 import version_trigger as trigger
@@ -99,21 +101,25 @@ def check(root):
     before = {name: (root / name).read_bytes() for name in files}
     baseline = list_errors(root, files)
     weekly = {(words[1], words[0]) for data in before.values() for raw in data.decode().splitlines()
-              if (words := raw.partition("#")[0].split()) and words[0] in PLATFORMS}
+              if (words := raw.partition("#")[0].split()) and words[0] in PLATFORMS
+              and not any(word.startswith("exclude=") for word in words[4:])}
     lock = read_json(root / "environment.lock.json")
     android_phones = [key for key, device in schedule["devices"].items() if device["platform"] == "android"]
+    # Each phone measures by day too. This asks whether a release gets its lines, not whether the lists of today leave them a night.
+    lengths = {key: {**hold_eta.history(os.devnull, key), "by_day": [[day, 24 * 3600, False] for day in range(7)]}
+               for key in android_phones}
     problems = []
     for runtime, (first, second) in RELEASES.items():
         for tag in (first, second):
             register(root, runtime, tag)
             args = root, runtime, tag, trigger.mac_versions(lock)[runtime], "2000-01-01", root / "logs"
             if tag == first:
-                stats, _, _, _, phones = trigger.queue_twins(*args, lengths={}, mac_pairs=True)
+                stats, _, _, _, phones = trigger.queue_twins(*args, lengths=lengths, mac_pairs=True)
             else:
                 # The Mac replaces the previous release beside each row. Elsewhere the release request makes room first.
-                stats, _, _, _, _ = trigger.queue_twins(*args, on={"mac": None}, lengths={})
+                stats, _, _, _, _ = trigger.queue_twins(*args, on={"mac": None}, lengths=lengths)
                 on = dict.fromkeys(p for p in PLATFORMS if p != "mac")
-                (other, _, _, _, phones), _ = trigger.queue_in_place(*args, {}, over=(first,), on=on)
+                (other, _, _, _, phones), _ = trigger.queue_in_place(*args, lengths, over=(first,), on=on)
                 stats.update({p: other[p] for p in on if p in other})
             after = {name: (root / name).read_bytes() for name in files}
             counts = Counter()

@@ -1384,7 +1384,7 @@ def three_nights(tmp):
     for key, free, there, done in (("s26", 79.6, ("t", "qwen06", "qwen17"), ("t", "qwen06", "qwen17", "stress")), ("pixel8a", 25.0, ("t",), ()), ("pixel11pro", 250.0, ("t",), ("t",))):
         got = {}
         for switch in (0, 60):
-            w = RepeatWeek(tmp, f"three-{key}-{switch}", key, free, there, ROOT, switch)
+            w = RepeatWeek(tmp, f"three-{key}-{switch}", key, free, there, jobtest.night_tree(tmp), switch)
             files = {tag: f for f, tag in w.tags.items()}
             for n, tag in enumerate(done or ("t",)):
                 at = monday + datetime.timedelta(days=1 if done else -6, hours=2, minutes=n)
@@ -1496,6 +1496,7 @@ def switch_cases(tmp):
     ok(p.returncode == 2 and "with a firing of its own" in p.stderr, "plan refuses a device without a firing of its own")
 
 
+@gaptest.fixed_week
 def full_night_cases(tmp):
     """The Galaxy S26 in a night with everything in it: a retake, the week's last list, which takes a quarter of an hour more than planned,
     a wanted pair and the page's open cells. Nothing takes the time of what comes before it, and the phone is free in time."""

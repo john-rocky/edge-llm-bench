@@ -41,8 +41,18 @@ def look(hour, **more):
     return claim(hour, kind="release", **more)
 
 
+def fixed_list():
+    """Both models of a look, whatever is stopped in the published list today."""
+    return mock.patch.dict(settings.LISTS, android="scripts/testdata/cloud-week/ddp-weekly-v1.cells")
+
+
 class Due(unittest.TestCase):
     """The rule alone. Times are hours; the last week without the release began at hour 0."""
+
+    def setUp(self):
+        fixed = fixed_list()
+        fixed.start()
+        self.addCleanup(fixed.stop)
 
     def due(self, now, runs=None, s=S, releases=NEW):
         return first_look.due(s, releases, {"0001": claim(0, {}), **(runs or {})}, now * HOUR)
@@ -192,15 +202,21 @@ class Moved(unittest.TestCase):
 class Lists(unittest.TestCase):
     def test_the_rows_are_those_of_the_week(self):
         """Two models, one task: on the CPU and the GPU for LiteRT-LM, on the CPU for llama.cpp. Each alone in its job."""
+        self.rows_of_a_look()
+        with fixed_list():
+            self.assertEqual(self.rows_of_a_look(), {"gemma-4-e2b", "qwen3.5-0.8b"})
+
+    def rows_of_a_look(self):
         week.check_lists({**S, "devices": ["m1q-36"]})     # even a row outside the look can keep the week from starting
         with open(Path(settings.ROOT, settings.LISTS["android"])) as fh:
             weekly = [line.strip() for line in fh if line.startswith("android ")]
+        followed = {week.release.options(row)["turns"] for row in weekly} & {"gemma-4-e2b", "qwen3.5-0.8b"}
         pins = run_cell.load_pins()["android_pins"]
         plain = lambda row: re.sub(r" turns=\S+", "", row)      # noqa: E731
         for runtime, jobs in (("litert-lm", ["gemma-4-e2b-cpu", "gemma-4-e2b-gpu", "qwen3.5-0.8b-cpu", "qwen3.5-0.8b-gpu"]),
                               ("llama.cpp", ["gemma-4-e2b-cpu", "qwen3.5-0.8b-cpu"])):
             rows = first_look.short(weekly, runtime)
-            self.assertEqual([week.release.options(row)["turns"] for row in rows], jobs)
+            self.assertEqual([week.release.options(row)["turns"] for row in rows], [job for job in jobs if job.rpartition("-")[0] in followed])
             self.assertEqual(set(map(plain, rows)) - set(map(plain, weekly)), set(), "word for word, but for the job")
             for row in week.release.as_pinned(rows, run_cell.load_pins(), lambda line: None):
                 _, name, _, task, opts = parse_line(row)
@@ -209,6 +225,7 @@ class Lists(unittest.TestCase):
                 self.assertEqual(re.sub("-(pregpu|snapdragon)$", "", opts.get("engine-build", pins[runtime])), pins[runtime],
                                  "a row of another build gets no new one beside it")
             self.assertEqual(len(first_look.listed(S, "m1q-36", runtime)), len(rows))
+        return followed
 
 
 class Command(unittest.TestCase):

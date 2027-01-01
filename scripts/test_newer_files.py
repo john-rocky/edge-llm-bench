@@ -34,6 +34,7 @@ class MadeUpHub(unittest.TestCase):
         full = ml.load()
         self.known = json.loads(model_files.BITS_FILE.read_text())
         self.m = newer_files.before(next(m for m in full["models"] if m["id"] == "qwen3.5-0.8b"))
+        self.m.pop("retired", None)     # a stopped one does as well
         self.m["files"] = [f for f in self.m["files"] if f["runtime"] in ("litert-lm", "llama.cpp")]
         self.m["week"] = {k: v for k, v in ml.week_plan(self.m).items() if k not in ("own", "pair")}   # the first job alone
         self.d = {**full, "models": [self.m]}
@@ -328,6 +329,7 @@ class NewerFiles(MadeUpHub):
     def test_a_job_that_also_has_an_executorch_file(self):
         d = ml.load()
         m = next(m for m in d["models"] if ml.week_plan(m).get("also", {}).get("android"))
+        m.pop("retired", None)
         old = ml.week_ran(d, m)[0]
         self.assertEqual({f["runtime"] for f in ml.week_ran(d, m)}, {"litert-lm", "llama.cpp"})
         new = next(f for f in m["files"] if ml.ref_of(f) == ml.ref_of(old))

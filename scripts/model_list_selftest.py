@@ -438,6 +438,8 @@ def choose_cases(d: dict) -> None:
     d = copy.deepcopy(d)
     m = next(x for x in d["models"] if x["base"] == "openbmb/MiniCPM5-2B")
     m.pop("choose", None)
+    m.pop("retired", None)
+    m["weekly_round"] = False       # the table below is the one of the models outside the weekly round
     repo, plain, form, gptq = "litert-community/MiniCPM5-2B/", *(f"MiniCPM5-2B_int4{x}.litertlm" for x in ("", "_v0200", "_gptq_v0200"))
     name = lambda **kw: ml.pick(m, "w4e8", "litert-lm", **kw)["file"]
     eq(name(platform="mac"), form, "the plain recipe before a gptq one")
@@ -876,7 +878,7 @@ def followed(d: dict) -> dict:
     """The list with the models that cases are built on in the weekly round, also when ./bench track has stopped one of them."""
     d = copy.deepcopy(d)
     for m in d["models"]:
-        if m["id"] in ("qwen3.5-0.8b", "qwen3-0.6b", "lfm3-1.7b", "qwen3.8-27b"):
+        if m["id"] in ("qwen3.5-0.8b", "qwen3-0.6b", "lfm3-1.7b", "qwen3.8-27b", "gemma-4-e4b-it"):
             m.pop("retired", None)
             m["weekly_round"] = True
     return d
@@ -1269,6 +1271,12 @@ def week_cases(d: dict) -> None:
     onchange_cases(d)
     d = followed(d)
     e4b = next(m for m in d["models"] if m["id"] == "gemma-4-e4b-it")
+    for m in d["models"]:       # it gets the first place, and the others move one on
+        plan = ml.week_plan(m)
+        if m is e4b:
+            m["week"] = {**{k: v for k, v in plan.items() if k not in ("skip", "first")}, "order": 1, "only": ["android"]}
+        elif "order" in plan:
+            m["week"] = {**plan, "order": plan["order"] + 1}
     eq([bool(ml.week_plan(e4b, where)) for where in ("android", "ios", "mac")], [True, False, False], "week: a place with only android holds there alone")
     without = {**d, "models": [{k: v for k, v in m.items() if k != "week"} if m is e4b else m for m in d["models"]]}
     eq([ml.week(where, without) == ml.week(where, d) for where in ("android", "ios", "mac")], [False, True, True], "week: ... and changes no other list")
@@ -1285,7 +1293,7 @@ def week_cases(d: dict) -> None:
         placed = {m["id"]: ml.week_plan(m, where)["order"] for m in d["models"] if "order" in ml.week_plan(m, where)}
         first = [n for n in sorted(placed, key=placed.get) if n in names]
         if where == "mac":
-            early = {m["id"] for m in d["models"] if ml.awaiting_time(d, m)}
+            early = {m["id"] for m in d["models"] if not m.get("retired") and ml.awaiting_time(d, m)}
             eq(set(names[:len(early)]), early, "week mac: lighter files waiting for their first number go first")
             names_by_place = [n for n in names if n not in early]
             first = [n for n in first if n not in early]
@@ -1297,7 +1305,8 @@ def week_cases(d: dict) -> None:
         eq([j["label"] for j in got["jobs"] if len(j["label"]) > ml.WEEK_LABEL or not j["files"] or not j["rows"]], [],
            f"week {where}: a label fits, and a job has files and rows")
         limit = d["week"]["max_file_bytes"][where]
-        known = {ml.ref_of(f): f for m in d["models"] for f in m["files"]}
+        known = {ml.ref_of(f): f for m in d["models"]
+                 for f in [*m["files"], *(ml.newer_files.aside(p["old"], p["new"]) for p in m.get("beside", []))]}
         known |= {ml.ref_of(f): {**f, "answers": ml.stored_answers(f)} for m in d["models"]
                   for f in ml.week_plan(m).get("also", {}).get(where, [])}
         refs = [(j, known[f["repo"] + ("/" + f["file"] if f["file"] else "")]) for j in got["jobs"] for f in j["files"]]
@@ -1425,14 +1434,16 @@ def week_cases(d: dict) -> None:
     with patch.object(ml, "week_file_table", lambda *_: ""):    # the stored tables have no folder of a model that `followed` brings back
         eq(sum("cloud_sets" in e for e in ml.check(wrong)), 1, "check stops a set of cloud_sets that no cloud week runs")
     eq(ml.week_errors(d), [], "week: the list's own places are right")
-    for bad, what in ((True, "true"), ({"skip": "x", "order": 99}, "skip beside a place"), ({"order": 0}, "place 0"),
-                      ({"order": 99, "all_tasks": False}, "all_tasks that is not true"),
-                      ({"order": 99, "only": ["watch"]}, "only with a device that is none"), ({"order": 99, "only": []}, "only without a device"),
-                      ({"order": 99, "first": 2}, "first for every device"), ({"first": 0, "only": ["android"]}, "first 0"), ({"order": 99, "only": ["android"], "first": 99}, "first that is not before its place"),
+    taken = max(ml.week_plan(m).get("order", 0) for m in d["models"])
+    free = taken + 1
+    for bad, what in ((True, "true"), ({"skip": "x", "order": free}, "skip beside a place"), ({"order": 0}, "place 0"),
+                      ({"order": free, "all_tasks": False}, "all_tasks that is not true"),
+                      ({"order": free, "only": ["watch"]}, "only with a device that is none"), ({"order": free, "only": []}, "only without a device"),
+                      ({"order": free, "first": 2}, "first for every device"), ({"first": 0, "only": ["android"]}, "first 0"), ({"order": free, "only": ["android"], "first": free}, "first that is not before its place"),
                       ({"set": {"ios": "w5"}}, "a set of no list"), ({"files": {"mac": ["example/none"]}, "note": "x"}, "a file that is not listed"),
-                      ({"order": 99, "own": {"files": ["example/none"], "note": "x"}}, "an own file that is not listed"),
-                      ({"order": 99, "pair": one["week"]["pair"]}, "a pair without its second job"),
-                      (1, "a place given twice")):
+                      ({"order": free, "own": {"files": ["example/none"], "note": "x"}}, "an own file that is not listed"),
+                      ({"order": free, "pair": one["week"]["pair"]}, "a pair without its second job"),
+                      (taken, "a place given twice")):
         eq(len(ml.week_errors({**d, "models": [*d["models"], {**late, "week": bad}]})), 1, f"week: {what} is an error")
     moved = copy.deepcopy(d)
     folder = next(f for m in moved["models"] if m["id"] == "lfm3-1.7b" for f in m["files"] if f["repo"] == "LiquidAI/LFM3-1.7B-MLX-8bit")
@@ -1848,7 +1859,8 @@ def main() -> int:
     eq((ran.testsRun > 0, ran.wasSuccessful()), (True, True), "model_bits_selftest.py")
     token_limit_cases()
     # how rows look, on the list as it was before the newer files it may hold just now: test_newest_files.py has the rows of both
-    d = {**d, "models": [ml.newer_files.before(m) for m in d["models"]]}
+    # the cases below name models and take the first one that fits: one that ./bench track has stopped is as good as another
+    d = {**d, "models": [{k: v for k, v in ml.newer_files.before(m).items() if k != "retired"} for m in d["models"]]}
     cut_cases(d)
     native_cases(d)
     rung_cases(d)

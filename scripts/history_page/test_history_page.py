@@ -546,25 +546,38 @@ class HistoryPage(unittest.TestCase):
             self.addCleanup(patch.stop)
 
     def test_a_phone_that_takes_fewer_models_has_a_reason_for_each_one(self):
+        """The lists of the day say which models these are. One with no reason of its own gets the number of models that the phone takes."""
         import track
         from cloud_week import settings
 
         models = track.model_list.load()
         phones = json.loads((track.ROOT / "android/ddp/devices.json").read_text())
         guide = (track.ROOT / "docs/cloud-week.md").read_text()
+        reasons, weeks = dict(settings.NOT_MEASURED), {}
         for device in settings.DEFAULTS["devices"]:
             iphone = settings.kind_of(device) == "iphone"
-            jobs = track.jobs_of(models, "ios" if iphone else "android")
-            phone = "iPhone 16 Pro" if iphone else phones[device]["display"]
+            weeks["iPhone 16 Pro" if iphone else phones[device]["display"]] = device, iphone, track.jobs_of(models, "ios" if iphone else "android")
+        takes = {phone: {job["label"] for job in jobs[:settings.models_of(settings.DEFAULTS, device)]} for phone, (device, _, jobs) in weeks.items()}
+        labels = {name: label for (_, label), (name, _) in settings.NOT_MEASURED.items()}
+        said = {(phone, name) for name, where in re.findall(r"leaves out ([^,]+?) on the ([^,.]+?) because", guide) for phone in where.split(" and ")}
+        self.assertEqual(said, {(phone, name) for (phone, _), (name, _) in settings.NOT_MEASURED.items()}, "the guide and settings.py name the same reasons")
+        for phone, (device, iphone, jobs) in weeks.items():
             count = settings.models_of(settings.DEFAULTS, device)
             for job in jobs[count:5 if iphone else settings.DEFAULTS["models"]["android"]]:
-                label = job["label"]
-                self.assertIn((phone, label), settings.NOT_MEASURED)
-                name, why = settings.NOT_MEASURED[phone, label]
-                self.assertTrue(why.strip(), (phone, label))
-                self.assertTrue(any(all(x in line for x in (name, phone, why)) for line in guide.splitlines()))
                 model = next(m for m in models["models"] if m["id"] == job["model"])
-                self.assertTrue(any(all(x in line for x in (name, phone, why)) for line in track.standing(models, model, False)[0]))
+                words = (phone, *settings.NOT_MEASURED[phone, job["label"]]) if (phone, job["label"]) in settings.NOT_MEASURED else (
+                    "cloud iPhones" if iphone else phone, f"measures the first {count}")
+                self.assertTrue(any(all(x in line for x in words) for line in track.standing(models, model, False)[0]), (words, job["label"]))
+            for label in [label for named, label in settings.NOT_MEASURED if named == phone]:
+                name, why = reasons.pop((phone, label))
+                self.assertTrue(why.strip(), (phone, label))
+                old = f"no longer true (cloud_week/settings.py, docs/cloud-week.md): {name}, {phone}: {why}"
+                self.assertIn(label, {job["label"] for job in jobs} - takes[phone], old)
+                if "on the Galaxy S26" in why:      # the page and the guide say which model this phone measures, and whether it is the only one
+                    about = labels.get(why.partition("keeps room for ")[2].partition(" on the Galaxy S26")[0]) if "keeps room for" in why else label
+                    there = [where for where, taken in takes.items() if about in taken]
+                    self.assertEqual(there if "only" in why else there[:1], ["Galaxy S26"], old)
+                self.assertTrue(any(all(x in line for x in (name, phone, why)) for line in guide.splitlines()))
                 self.fresh()
                 self.results.session("2026-12-23", [("litert-lm-cpu", "v0.21.0", 40, 400)], run="0001",
                                      phone={**PHONE, "modelIdentifier": phone, "ddp": {"deviceId": device}},
@@ -572,6 +585,7 @@ class HistoryPage(unittest.TestCase):
                 page = self.page()
                 self.assertIn(f"{name} was not measured this week because {why}.", page)
                 self.assertEqual(page.count("Raise dollars_per_week."), 1)
+        self.assertEqual(reasons, {}, "a reason for a phone that the default week does not have")
 
     def test_a_row_that_is_not_measured_again_keeps_its_numbers(self):
         """The reason stands under the table. The numbers, order and counts stay the same."""

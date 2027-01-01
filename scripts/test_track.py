@@ -105,8 +105,8 @@ class Names(Case):
             track.find("litert-community/Two", self.d)
 
     def test_a_model_with_its_own_conversion_keeps_its_name(self):
-        base = "HuggingFaceTB/SmolLM2-360M"
-        typed, repo = base + "-Instruct", "litert-community/SmolLM2-360M-Instruct"
+        base = "made-up/Nano-360M"      # a real one can be followed one day
+        typed, repo = base + "-Instruct", "litert-community/Nano-360M-Instruct"
         with hub([card(typed, base), card(repo, typed)]), mock.patch.object(model_files, "listing", return_value={"model.litertlm": {}}) as files:
             self.assertEqual(track.find(typed, self.d), typed)
             files.assert_called_once_with(repo)
@@ -512,6 +512,8 @@ class Processors(Case):
         kept = [entry("gpu", "litert-lm", "made for GPUs"), entry("cpu", "llama.cpp", "the faster one in the answer check")]
         for f in self.m["files"]:
             f["answers"] = PASS
+        for other in self.d["models"]:      # one whose comparison broke off is looked at too
+            other["by_processor"] = [x for x in other.get("by_processor") or [] if not x["why"].startswith(track.NOT_COMPARED)]
         now = entry("cpu", "litert-lm", "the faster one in the answer check")
         for system, words, looks in (("Linux", [], True), ("Linux", ["LFM3-1.7B"], True), ("Linux", ["--no-answers", "LFM3-1.7B"], False),
                                      ("Darwin", ["LFM3-1.7B"], False), ("Darwin", [], False)):
@@ -728,19 +730,19 @@ class Measured(Case):
         self.assertEqual((said[2], without), ("  planned: no row; its model, maker/New-1B-Instruct, is not in the model list", "file"))
 
     def test_a_repo_that_spells_the_name_in_its_own_way_is_found_by_its_card(self):
-        """litert-community/OLMo-2-1B-Instruct holds allenai/OLMo-2-0425-1B-Instruct. A model trained from this one, or made from two, is another."""
-        cards = [card("litert-community/OLMo-2-1B-Instruct", "allenai/OLMo-2-0425-1B-Instruct"), card("litert-community/Mix", "allenai/OLMo-2-0425-1B-Instruct", "x/y"),
-                 {"id": "litert-community/Tuned", "tags": ["base_model:allenai/OLMo-2-0425-1B-Instruct", "base_model:finetune:allenai/OLMo-2-0425-1B-Instruct"]}]
-        cards.append(card("litert-community/OLMo-2-CoreAI", "allenai/OLMo-2-0425-1B-Instruct"))      # files of another program
+        """litert-community/Small-1B-Instruct holds made-up/Small-0425-1B-Instruct. A model trained from this one, or made from two, is another."""
+        cards = [card("litert-community/Small-1B-Instruct", "made-up/Small-0425-1B-Instruct"), card("litert-community/Mix", "made-up/Small-0425-1B-Instruct", "x/y"),
+                 {"id": "litert-community/Tuned", "tags": ["base_model:made-up/Small-0425-1B-Instruct", "base_model:finetune:made-up/Small-0425-1B-Instruct"]}]
+        cards.append(card("litert-community/Small-CoreAI", "made-up/Small-0425-1B-Instruct"))      # files of another program
         files = lambda repo: {"config.json": {}} if repo.endswith("CoreAI") else {"a.litertlm": {}}  # noqa: E731
         with mock.patch.object(track.model_bits, "hub_pages", lambda path: cards if "author=litert-community&" in path else []), \
                 mock.patch.object(model_files, "listing", files):
-            self.assertEqual(track.named_by_card("allenai/OLMo-2-0425-1B-Instruct"), (["litert-community/OLMo-2-1B-Instruct"], ["litert-community/Tuned"]))
+            self.assertEqual(track.named_by_card("made-up/Small-0425-1B-Instruct"), (["litert-community/Small-1B-Instruct"], ["litert-community/Tuned"]))
             asked = {}
             with mock.patch.object(model_list, "add", lambda *_, **more: asked.update(more) or {**copy.deepcopy(self.m), "files": []}), \
-                    mock.patch.object(track, "find", return_value="allenai/OLMo-2-0425-1B-Instruct"), contextlib.redirect_stdout(io.StringIO()):
+                    mock.patch.object(track, "find", return_value="made-up/Small-0425-1B-Instruct"), contextlib.redirect_stdout(io.StringIO()):
                 track.follow(self.d, "OLMo", None, {}, track.argparse.Namespace(licence_read=None, dry_run=True, no_answers=True, again=False, threads=1))
-        self.assertEqual(asked["litert_repos"], ["litert-community/OLMo-2-1B-Instruct"])
+        self.assertEqual(asked["litert_repos"], ["litert-community/Small-1B-Instruct"])
 
 
 class Command(Case):
@@ -749,6 +751,10 @@ class Command(Case):
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             code = track.main(list(args))
         return code, out.getvalue(), err.getvalue()
+
+    def nothing_to_compare(self):
+        """A model of the day whose comparison broke off is taken up by the command without a name: none is for this test."""
+        return mock.patch.object(track, "not_compared", return_value=set())
 
     def test_a_dry_run_writes_nothing_and_names_every_list(self):
         with mock.patch.object(model_list, "write") as write, hub([]):
@@ -908,6 +914,7 @@ class Command(Case):
         """Gemma 4 E4B stands behind the others in the list and is taken second, on Android phones alone. The place that the command names
         has to bring a model into the week there too."""
         e4b = next(m for m in self.d["models"] if m["id"] == "gemma-4-e4b-it")
+        e4b.pop("retired", None)
         e4b["week"] = {**model_list.week_plan(e4b), "order": 7, "first": 2, "only": ["android"]}
         five = list(FIRST[:5])
         self.assertEqual([list(track.measured_first(self.d, w)) for w in track.CLOUD], [[five[0], "gemma-4-e4b-it", *five[1:]], five[:4]])
@@ -930,13 +937,23 @@ class Command(Case):
         self.assertRegex(out, r"the week of Galaxy S26: .*: late \(")
 
     def test_the_hours_by_day_count_for_a_week(self):
-        schedule = json.loads(model_list.SCHEDULE.read_text())
-        self.assertLessEqual(max(track.nights(schedule, "s26").values()), 7)
-        with mock.patch.object(track, "hours_by_day", lambda schedule, key: []):
-            late = [Path(cells).stem for cells, night in track.nights(schedule, "s26").items() if night > 7]
-            (line,) = [x for x in track.too_long(self.d, self.m) if "Galaxy S26" in x]
-        self.assertTrue(late)
-        self.assertIn(", ".join(late), line)
+        schedule, rooms = json.loads(model_list.SCHEDULE.read_text()), hold_eta.PhoneWeek.rooms
+
+        def short(week, kept_back):     # nights of two hours hold no phone's week, whatever its lists are today
+            return [(night, min(seconds, 2 * 3600) if seconds == week.room else seconds) for night, seconds in rooms(week, kept_back)]
+
+        def late(hours):
+            with mock.patch.object(track, "hours_by_day", lambda schedule, key: hours), \
+                    mock.patch.object(hold_eta.PhoneWeek, "rooms", short):
+                nights = track.nights(schedule, "s26")
+                return (nights, [Path(cells).stem for cells, night in nights.items() if night > 7],
+                        [x for x in track.too_long(self.d, self.m) if "Galaxy S26" in x])
+        none, lists, (line,) = late([])
+        self.assertTrue(lists)
+        self.assertIn(", ".join(lists), line)
+        sunday = late([[6, 7 * 3600, False]])[0]        # seven hours of one day bring lists forward too
+        self.assertLess(sum(sunday.values()), sum(none.values()))
+        self.assertEqual(late([[day, 24 * 3600, False] for day in range(7)])[1:], ([], []))
 
     def test_a_newer_release_beside_takes_no_night(self):
         schedule, real = json.loads(model_list.SCHEDULE.read_text()), hold_eta.plan_stages
@@ -954,7 +971,7 @@ class Command(Case):
     def test_the_wanted_file(self):
         with tempfile.TemporaryDirectory() as t:
             path = Path(t) / "wanted.txt"
-            with mock.patch.object(track, "WANTED", path), mock.patch.object(track, "ROOT", Path(t)):
+            with mock.patch.object(track, "WANTED", path), mock.patch.object(track, "ROOT", Path(t)), self.nothing_to_compare():
                 path.write_text("# a remark\n\nLFM3-1.7B place=3  # why\nmaker/New-1B\n")
                 self.assertEqual(track.wanted(), [("LFM3-1.7B", 3), ("maker/New-1B", None)])
                 path.write_text("LFM3-1.7B\n")
@@ -1057,7 +1074,8 @@ class Command(Case):
     def test_a_stopped_model_of_the_wanted_file_stays_out(self):
         self.m["retired"] = {"date": "2026-01-02", "reason": "too slow"}
         with tempfile.TemporaryDirectory() as t, \
-                mock.patch.object(track, "WANTED", Path(t) / "wanted.txt"), mock.patch.object(track, "ROOT", Path(t)), hub([]) as asked:
+                mock.patch.object(track, "WANTED", Path(t) / "wanted.txt"), mock.patch.object(track, "ROOT", Path(t)), hub([]) as asked, \
+                self.nothing_to_compare():
             track.WANTED.write_text("LFM3-1.7B place=1\n")
             code, out, _ = self.main()
         asked.assert_not_called()

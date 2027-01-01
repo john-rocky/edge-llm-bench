@@ -2512,19 +2512,19 @@ class CompareTest(unittest.TestCase):
 
     def test_tracked_matrix_rows(self):
         root = Path(compare.__file__).resolve().parents[1]
-        weekly = root / "matrices/rungs/m4max-k-qwen3-0.6b.cells"
-        onchange = root / "matrices/dashboard-tracked-onchange-v1-mac.cells"
-        # The part holds the model's 4-bit and 8-bit files; --set w8 takes the anchor and the 8-bit ones.
-        anchor, *rows = [line for line in weekly.read_text().splitlines() if line.startswith("mac ")]
-        expected_weekly = [anchor] + [line for line in rows if re.search(r"int8|Q8_0|8bit", line.split()[2])]
-        # The rows of the tracked block itself, whichever files the model list picks for it.
-        block, in_block = [], False
-        for line in onchange.read_text().splitlines():
-            if line.startswith("# --- "):
-                in_block = line == "# --- Qwen3.5 2B w8 ---"
-            elif in_block and line.startswith("mac "):
-                block.append(line)
-        expected_onchange = [model_list.MAC_ANCHOR] + block
+        # The rows of a model's own block of 8-bit files, in the table it is in today and with the files the list picks for it.
+        blocks = {}
+        for table in ("dashboard-tracked-v1-mac.cells", "dashboard-tracked-onchange-v1-mac.cells"):
+            for block in (root / "matrices" / table).read_text().split("\n# --- ")[1:]:
+                title, *lines = block.splitlines()
+                rows = [line for line in lines if line.startswith("mac ")]
+                if len(rows) == 6:      # two tasks for each of the three runtimes
+                    blocks[title] = [model_list.MAC_ANCHOR, *rows]
+        models = json.loads((root / "models/tracked-models.json").read_text())["models"]
+        usual = ("Qwen/Qwen3-0.6B", "Qwen/Qwen3.5-2B")      # another model stands in for one that left the lists
+        cases = sorted(((m["base"], blocks[title]) for m in models if (title := f"{m['name']} w8 ---") in blocks),
+                       key=lambda case: case[0] not in usual)[:2]
+        self.assertEqual(len(cases), 2)
         read, held = build_summary.iter_device_records, {}
 
         def read_once(raw_dirs, *more, **options):   # four runs of the command read the same thousands of records
@@ -2538,9 +2538,8 @@ class CompareTest(unittest.TestCase):
                 patch.object(model_files, "BITS_FILE", root / "models/file-bits.json"), \
                 patch.object(model_list, "compiled_ids", side_effect=FileNotFoundError), \
                 patch.dict(os.environ, {"YS_BIN": str(self.stand_in)}):  # this checkout may have no build
-            for base, expected in (("Qwen/Qwen3-0.6B", expected_weekly), ("Qwen/Qwen3.5-2B", expected_onchange)):
+            for base, expected in cases:
                 with self.subTest(base=base):
-                    self.assertEqual(len(expected), 7)
                     expected = [expected[0], *compare_starts.turn_rows(expected[1:], 3)]
                     rc, output, error = self.cli(base, "--set", "w8", "--dry-run")
                     self.assertEqual(rc, 0, error)
