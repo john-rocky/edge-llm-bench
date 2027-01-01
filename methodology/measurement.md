@@ -107,7 +107,9 @@ The number of an iPhone or Mac row is `phys_footprint` (`task_info(TASK_VM_INFO)
   On Mac and iPhone this wait follows every reply of “Short question” and “Long text”, outside the timed part, so it is also a pause before the next reply.
   The fixed-length tasks skip it. Some Mac runs up to 2 January 2027 had no pause between the replies of a launch, among them those of the Python packages and of ExecuTorch.
   In [a trial on an M4 Max](../results/trials/2027-01-02-reply-pause-m4max-gpu/) 0.2 seconds lowered the prompt speed of a short question by 16% for LiteRT-LM,
-  38% for llama.cpp and 33% for MLX, and that of a long text by 3 to 5%. Decode moved by 2% or less.
+  38% for llama.cpp and 33% for MLX, and that of a long text by 3 to 5%. Decode moved by 2% or less there.
+  On an M5 Max, Decode after this pause was 17 to 20% lower for llama.cpp with Qwen3 0.6B and Qwen3.5 0.8B, 13% lower with Qwen3 1.7B and the short question,
+  and 4% or less with Qwen3 4B. With Qwen3 0.6B and the short question it was 15% lower for ONNX Runtime GenAI and 9% for MLX. LiteRT-LM's changed by less than 1%.
 - `after_unload` — only reported when the runtime exposes an unload API
 
 We **do not** use `os_proc_available_memory()` because it reports a different number on different iOS versions and is not directly comparable to historical data.

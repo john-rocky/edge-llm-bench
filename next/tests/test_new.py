@@ -140,7 +140,7 @@ class NewRecords(unittest.TestCase):
     def test_shipped_text_clocks(self):
         book = support.read_lists.read(support.LISTS)
         for kind in ('Mac', 'iPhone', 'Linux'):
-            data = record(kind=kind, reply_wait=.2)
+            data = record(kind=kind, reply_wait=.2, start_before='same')
             p = data['passes'][0]
             p['values'].update(prefill_tps=timed(200), ttft_ms=timed(95))
             p['outside'] = dict(first_text_ms=125)

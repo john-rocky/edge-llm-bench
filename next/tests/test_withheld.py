@@ -1,6 +1,7 @@
 """Withhold individual readings before making the table and watching releases."""
 import copy
 from datetime import datetime, timezone
+import itertools
 import json
 from pathlib import Path
 import sys
@@ -40,23 +41,30 @@ class Withheld(unittest.TestCase):
     def setUpClass(cls):
         cls.book = read_lists.read(support.LISTS)
 
-    def test_wait_and_files_are_independent(self):
-        for wait in (None, .1, '0.2', .2):
-            for files in (None, 'made', 'none', 'read'):
-                d = question(runtime='litert-lm', asked_replies=2)
-                if wait is not None: d['reply_wait'] = wait
-                if files is not None: d['kept_files'] = files
-                before = copy.deepcopy(d)
-                later, first = new.launches([('x', 'x.json', d)], self.book)
-                for x in (first, later):
-                    self.assertIsNone(x['broken'])
-                    expected = REST.copy()
-                    if wait == .2:
-                        expected.add('total_ms')
-                        if x is later or files in ('none', 'read'): expected.update(PROMPT)
-                    self.assertEqual(set(counted(x)['values']), expected)
-                    self.assertEqual(len(x['notes']), (wait != .2) + (x is first and files not in ('none', 'read')))
-                self.assertEqual(d, before)
+    def test_wait_files_and_order_are_independent(self):
+        for wait, files, order in itertools.product((None, .1, '0.2', .2), (None, 'made', 'none', 'read'), (None, 'same')):
+            d = question(runtime='litert-lm', asked_replies=2)
+            for name, value in dict(reply_wait=wait, kept_files=files, start_before=order).items():
+                if value is not None: d[name] = value
+            before = copy.deepcopy(d)
+            later, first = new.launches([('x', 'x.json', d)], self.book)
+            saved = files in ('none', 'read')
+            for x in (first, later):
+                self.assertIsNone(x['broken'])
+                expected = REST.copy()
+                if wait == .2 and (x is later or order):
+                    expected.add('total_ms')
+                    if x is later or saved: expected.update(PROMPT)
+                self.assertEqual(set(counted(x)['values']), expected)
+                self.assertEqual(len(x['notes']), (wait != .2) + (x is first and not order) + (x is first and not saved))
+            self.assertEqual(d, before)
+
+    def test_first_reply_on_a_mac_keeps_only_decode_for_every_runtime(self):
+        for runtime in ('litert-lm', 'llama.cpp', 'mlx'):
+            for task in ('short-chat', 'long-context-1024-gen256'):
+                later, first = new.launches([('x', 'x.json', dict(question(runtime=runtime, asked_replies=2), task=task, reply_wait=.2, kept_files='read'))], self.book)
+                self.assertEqual(set(counted(first)['values']), REST)
+                self.assertEqual(set(counted(later)['values']), REST | PROMPT | {'total_ms'})
 
     def test_desktop_files(self):
         for kind in ('Linux', 'Windows'):
