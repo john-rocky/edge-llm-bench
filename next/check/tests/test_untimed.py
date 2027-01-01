@@ -11,6 +11,27 @@ from next.check.tests.test_v5 import Witness, RATE, TOTAL, cell, launch, number,
 
 
 class Untimed(Witness):
+    def test_incompatible_other_cannot_supply_a_sentence(self):
+        self.opt.update(orders=False)
+        self.data["files"] = [dict(id="light", mark="name:2", kind="other-kind")]
+        self.data["forms"] = [dict(id="extra", runtime="ru1", file="*", measure=RATE, other="name:2",
+                                   name="a smaller file", says="faster elsewhere")]
+        self.good(launch(1))
+        self.words([])
+
+    def test_counts_precede_older_marks(self):
+        self.opt.update(orders=False)
+        self.data["files"] = [dict(id="light", mark="name:2", also=["name:9", "rev:org/r@v"])]
+        self.data["forms"] = [dict(id="extra", runtime="ru1", file="*", measure=RATE, other="name:2",
+                                   name="a smaller file", says="faster elsewhere")]
+        self.data["answers"][1]["count"] = "results/school-maths/2026-12-31/pass.jsonl"
+        self.data["answers"][2]["count"] = "results/school-maths/2026-12-26/fail.jsonl"
+        self.good(launch(1))
+        self.words([dict(text="another public file may decode faster and was not timed in this task: a smaller file",
+                         measure=RATE, ground="faster elsewhere")])
+        self.good(launch(1), launch(2, file=dict(name="old", mark="rev:org/r@v")))
+        self.words([])
+
     def test_g_one_missing_one_more_name_ground_and_measure(self):
         self.opt.update(orders=False)
         self.data["forms"] = [dict(id="extra", runtime="ru1", machine="*", processor="*", model="*",

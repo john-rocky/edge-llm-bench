@@ -316,7 +316,7 @@ class Morning(unittest.TestCase):
         text = (ROOT / ".github/workflows/page.yml").read_text(encoding="utf-8")
         build, publish = text.split("\n  publish:")
         self.assertEqual(build.split("  build:\n")[1].split("\n")[0], "    if: vars.PUBLISH_PAGE == 'on'")
-        self.assertIn("  push:\n    branches: [main]\n    paths:\n      - 'results/raw/**'\n      - 'next/lists/**'", build)
+        self.assertIn("  push:\n    branches: [main]\n    paths:\n      - 'results/raw/**'\n      - 'next/lists/**'\n      - 'results/school-maths/**'", build)
         self.assertEqual(re.findall(r'cron: "([^"]+)"', build), ["43 18 * * *", "43 0 * * *"])
         self.assertIn("TZ: Asia/Tokyo", build)
         self.assertIn("ref: ${{ inputs.commit || (github.event_name == 'workflow_dispatch' && github.ref) || 'refs/heads/main' }}", build)

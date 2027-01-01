@@ -42,7 +42,7 @@ def fetch(remote,ref,track):
     return git("rev-parse",track)
 
 def advance(tip,branch):
-    if git("status","--porcelain","--untracked-files=normal") or upstream()!=branch:
+    if git("-c","core.fileMode=false","status","--porcelain","--untracked-files=normal") or upstream()!=branch:      # a copy from a Windows disk can be marked as a program
         return "Local changes. Using this copy. Check git status"
     if git("rev-parse","HEAD")!=tip:
         if git("rev-list","-1",tip+"..HEAD"): return "Local commits. Check git status"

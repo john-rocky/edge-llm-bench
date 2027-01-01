@@ -1530,4 +1530,7 @@ jobs:
       - name: The standard release moves only after two good nights.
         if: ${{ !cancelled() }}
         run: python next/test_standard.py
+      - name: Published answer counts support each verdict even when one count is damaged.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_answer_counts.py
       # end of the tests

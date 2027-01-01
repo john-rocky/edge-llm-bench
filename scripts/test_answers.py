@@ -1563,7 +1563,8 @@ class AnswerList(unittest.TestCase):
         for day, (name, score) in enumerate(scores.items(), 1):
             runtime = "mlx-swift" if name.startswith(("mlx", "weights")) else "litert-lm"
             ref = f"org/{name}" + ("" if runtime == "mlx-swift" else f"/{name}.litertlm")
-            one = dict(record, runtime=runtime, ref=ref, sha256=sha[name], right=("1" * score).ljust(300, "0"), path=name, date=f"2026-12-{day:02}")
+            one = dict(record, runtime=runtime, ref=ref, sha256=sha[name], right=("1" * score).ljust(300, "0"), cut=0, cut_replies=[],
+                       path=name, date=f"2026-12-{day:02}")
             counts.setdefault(runtime, []).append(dict(sha256=sha[name], refs=[ref], record=one))
         self.path.write_bytes(b"")
         with patch.object(answers_list, "HERE", self.path.parent), patch.object(answers_list.board, "_known_bits", return_value=(widths, {})), \
@@ -1691,7 +1692,7 @@ class AnswerList(unittest.TestCase):
                     (2, 1319, maths.HOW_TOGETHER, 125, 125), (2, 1319, maths.HOW, 126, 126),
                     (3, 5, maths.HOW, 2, 126)):
                 right = ("1" * score).ljust(min(300, total), "0").ljust(total, "1")
-                one = dict(record, engine=f"llama.cpp (build {version})", how=how, right=right, path=str(score))
+                one = dict(record, engine=f"llama.cpp (build {version})", how=how, right=right, cut=0, cut_replies=[], path=str(score))
                 counts.append(dict(sha256=one["sha256"], refs=[one["ref"]], record=one))
                 self.renew([], self.path)
                 row, = self.read().values()

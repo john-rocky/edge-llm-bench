@@ -1,10 +1,14 @@
 """What the table says beside a reply speed about faster runs and files not timed here."""
+from contextlib import redirect_stderr, redirect_stdout
+import io
+import json
 from pathlib import Path
 import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from next import for_page, read_lists
+from next import for_page, make, read_lists
+from next.check import column
 from next.check.placement import placed
 from next.page import contract
 from next.test_read_lists import Folder
@@ -258,6 +262,36 @@ class Untimed(Plain):
         self.assertIsInstance(where["other"], str)
         self.assertEqual(words(view["rows"][0]["cells"]["reed"], "newest"), [WORD])
 
+    def test_newest_count_overrules_old_names(self):
+        file = self.lists["files"]["frond"]
+        primary, alias = file["mark"], file["also"][0]
+        self.form["other"] = alias
+        old = "results/school-maths/2026-12-26/first.jsonl"
+        new = "results/school-maths/2026-12-31/second.jsonl"
+        for mark, other in ((primary, alias), (alias, primary)):
+            self.lists["answers"][mark] = dict(ok=True, count=new)
+            for older in (dict(ok=False), dict(ok=False, count=old)):
+                self.lists["answers"][other] = older
+                self.expect([WORD])
+            self.lists["answers"][mark].update(ok=False)
+            self.lists["answers"][other].update(ok=True)
+            self.expect([])
+
+    def test_timing_by_name_or_revision_on_a_second_line(self):
+        file = self.lists["files"]["frond"]
+        marks = ["name:org/repo/file", "rev:org/repo@ref/file"]
+        self.lists["files"]["with-draft"] = dict(file, id="with-draft", also=marks, **{"with": {"draft": "helper"}})
+        self.form["other"] = file["also"][0]
+        self.expect([WORD])
+        for mark in marks:
+            self.expect([], run("other", mark=mark))
+
+    def test_wildcard_covers_only_compatible_runtimes(self):
+        self.form.update(runtime="*", other=self.lists["files"]["frond"]["mark"])
+        self.expect([WORD])
+        self.lists["runtimes"]["reed"]["kinds"] = ["branch"]
+        self.expect([])
+
     def test_d_one_name_for_two_models(self):
         self.lists["forms"]["hawk"] = dict(FORM, id="hawk", model="hawk", other=["twig"], says="faster on Tulip")
         view = self.expect([WORD], run("hawk", model="hawk"))
@@ -339,6 +373,32 @@ class Untimed(Plain):
 
 
 class Forms(Folder):
+    def test_bad_forms_leave_a_working_page(self):
+        seed = json.loads((LISTS / "two_macs/mac.json").read_bytes())[0]
+        records, page = self.root / "records", self.root / "page"
+        (records / "one").mkdir(parents=True)
+        self.put("a", seed, folder=records / "one")
+        args = ["--records", str(records), "--out", str(page), "--lists", str(self.mine)]
+        form = next(iter(read_lists.read(NEXT / "lists")["forms"].values()))
+        path = self.put("forms", "{", dict(form, id="bad", file="unknown"), dict(form, id="repeated", also=["repeated"]),
+                        dict(form, id="valid"), folder=self.mine)
+        with redirect_stderr(io.StringIO()) as err, redirect_stdout(io.StringIO()):
+            status = make.main(args)
+        self.assertEqual(status, 0, err.getvalue())
+        self.assertTrue((page / "index.html").is_file())
+        for n in (1, 2, 3):
+            self.assertIn(f"{path}:{n}:", err.getvalue())
+        checked = column.read(NEXT / "lists", self.mine)
+        self.assertNotIn("bad", checked["forms"])
+        self.assertNotIn("repeated", checked["forms"])
+        self.assertIn("valid", checked["forms"])
+        self.put("tasks", "{", folder=self.mine)
+        with redirect_stderr(io.StringIO()) as err, redirect_stdout(io.StringIO()):
+            self.assertNotEqual(make.main(args), 0)
+        self.assertIn("tasks.jsonl:1:", err.getvalue())
+        with self.assertRaisesRegex(ValueError, "tasks.jsonl"):
+            column.read(NEXT / "lists", self.mine)
+
     def test_h_the_bad_line_is_named_and_left_out(self):
         mark = "sha256:" + "1" * 64
         valid = dict(FORM, file="*", other=mark)
@@ -379,6 +439,22 @@ class Forms(Folder):
         lists = read_lists.read(LISTS, self.root)
         self.assertEqual(list(lists["forms"]), [])
         self.assertIn("not public", lists.faults[-1])
+
+    def test_other_must_load_in_the_named_runtime(self):
+        from types import SimpleNamespace
+        shared = read_lists.read(NEXT / "lists")
+        form = next(f for f in shared["forms"].values() if "other" in f and f["runtime"] == "llama.cpp")
+        wrong = next(f for f in shared.files_for("litert-lm", form["model"]) if f.get("public") is not False)
+        path = self.put("forms", dict(form, id="valid"), dict(form, id="bad", other=wrong["mark"]),
+                        dict(form, id="mixed", other=[form["other"][0], wrong["also"][0]]))
+        built = make.lists_for(SimpleNamespace(lists=[self.root]))
+        for lists in (built, column.read(NEXT / "lists", self.root)):
+            self.assertIn("valid", lists["forms"])
+            self.assertNotIn("bad", lists["forms"])
+            self.assertNotIn("mixed", lists["forms"])
+        for n in (2, 3):
+            self.assertTrue(any(f"{path}:{n}:" in s and "other" in s and "llama.cpp" in s and wrong["kind"] in s
+                                for s in built.notes))
 
 
 if __name__ == "__main__":

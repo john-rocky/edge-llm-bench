@@ -55,7 +55,7 @@ def load_registry(path=None):
     path = path or registry_path()
     if not os.path.exists(path):
         return {"recipes": []}
-    with open(path) as fh:
+    with open(path, encoding="utf-8") as fh:
         return json.load(fh)
 
 

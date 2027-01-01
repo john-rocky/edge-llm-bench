@@ -335,7 +335,7 @@ def ordered(ns):
 
 class Evidence:
     def lines(self, name):
-        return read_lists.answers(self.lists) if name == "answers" else self.lists.get(name, {})
+        return self.answers if name == "answers" else self.lists.get(name, {})
 
     def short_name(self, rt, x):
         """The label of a release's line. The text of the line can end in the build, which a launch says in its settings."""
@@ -361,7 +361,7 @@ class Evidence:
 
     def __init__(self, launches, lists, options=None, *, made_at=None):
         self.lists, self.short_names = read(lists), {}
-        self.aside_cache = {}
+        self.aside_cache, self.answers = {}, read_lists.answers(self.lists)
         cautions.validate(self.lines("cautions"))
         self.aside_rank = {k:i for i,k in enumerate(self.lines("asides"))}
         self.kept = {}

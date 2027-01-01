@@ -1626,7 +1626,7 @@ class CountTest(Home):
         self.assertEqual(self.post.call_args.args[1], [line["campaign"]])
         self.assertEqual(json.loads((self.logs / "linux-week.json").read_text())["failures"], {})
 
-    def post_with_list(self, program, edit=False):
+    def post_with_list(self, program, edit=False, mode=0o644):
         self.list_path = "next/lists/answers.jsonl"
         target = self.root / self.list_path
         target.parent.mkdir(parents=True)
@@ -1642,6 +1642,7 @@ class CountTest(Home):
         count = self.root / self.path
         count.parent.mkdir(parents=True, exist_ok=True)
         count.write_text(json.dumps(self.record) + "\n", encoding="utf-8")
+        count.chmod(mode)
         (count.parent / "other.jsonl").write_bytes(b"unfinished")
         result = subprocess.run([sys.executable, dashboard_post.__file__, "--answers", self.path],
                                 cwd=self.root, capture_output=True, text=True)
@@ -1667,6 +1668,30 @@ with Path("next/lists/answers.jsonl").open("a", encoding="utf-8") as out:
         paths, _ = self.post_with_list(self.writer)
         self.assertEqual(paths, {self.path, self.list_path})
         self.assertEqual(json.loads((self.root / self.list_path).read_bytes())["mark"], "sha256:" + self.record["sha256"])
+
+    def test_a_count_marked_as_a_program_goes_out_as_a_plain_file(self):
+        self.post_with_list(self.writer, mode=0o755)
+        self.assertIsNone(dashboard_post.count_fault(self.root, "HEAD", self.path))
+        self.assertEqual((self.root / self.path).stat().st_mode & 0o777, 0o755)
+
+    def test_a_post_leaves_the_marks_of_the_files_alone(self):
+        count = self.root / self.path
+        broken = count.with_name(count.name.replace(".jsonl", "__100000.000000.jsonl"))
+        count.parent.mkdir(parents=True, exist_ok=True)
+        for path, text in ((count, json.dumps(self.record) + "\n"), (broken, "{")):
+            path.write_text(text, encoding="utf-8")
+            path.chmod(0o755)
+        def post(*args):
+            return subprocess.run([sys.executable, dashboard_post.__file__, "--answers", *args], cwd=self.root, capture_output=True, text=True).returncode
+        head = dashboard_post.rev(self.root, "HEAD")
+        self.assertEqual(post(self.path, "--dry-run"), 0)
+        self.assertNotEqual(post(self.path, str(broken.relative_to(self.root))), 0)
+        self.assertEqual([p.stat().st_mode & 0o777 for p in (count, broken)], [0o755, 0o755])
+        self.assertEqual(dashboard_post.rev(self.root, "HEAD"), head)
+        for args in (["config", "user.name", "test"], ["config", "user.email", "test@localhost"], ["add", self.path], ["commit", "-qm", "as a program"]):
+            subprocess.run(["git", *args], cwd=self.root, check=True)
+        self.assertEqual([post(self.path, "--dry-run"), post(self.path)], [0, 0])      # already committed, and left as it is
+        self.assertEqual(count.stat().st_mode & 0o777, 0o755)
 
     def test_the_replayed_count_keeps_the_other_branch_s_new_list_entries(self):
         paths, _ = self.post_with_list(self.writer)

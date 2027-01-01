@@ -14,6 +14,7 @@ on:
     paths:
       - 'results/raw/**'
       - 'next/lists/**'
+      - 'results/school-maths/**'
   schedule:
     # Fallback only. GitHub may start a scheduled run hours late.
     - cron: "43 18 * * *"

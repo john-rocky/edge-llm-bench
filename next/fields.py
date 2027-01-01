@@ -3,6 +3,7 @@ BASE = ("machine", "processor", "model", "task")
 ROW = BASE + ("condition",)
 CELL = ROW + ("runtime",)
 WEAK_MARKS = ("name:", "rev:")
+COUNT, AGAINST = "count", "against"
 REQUIRED = BASE + ("runtime", "file", "day", "passes")
 RESERVED_TOKENS, AUXILIARY_FILE = "context", "draft"
 FIRST, SPEED, TOTAL = "ttft_ms", "decode_tps", "total_ms"
@@ -67,7 +68,7 @@ def identity(x):
     return [x["file"]["mark"]] + [draft_key(x) if f == AUXILIARY_FILE else x.get(f) for f in GROUP] + [bool(x.get("apart"))]
 
 
-def form_error(row, marks):
+def form_error(row, marks, runtimes):
     """Check a line of forms once the files and their other marks are known."""
     if row["file"] != "*" and row["file"] not in marks:
         return f'no file has the mark {row["file"]!r}. Give a "mark" or an "also" of files.jsonl, or "*" for every file.'
@@ -78,6 +79,7 @@ def form_error(row, marks):
     other = row["other"] if isinstance(row["other"], list) else [row["other"]]
     if not other:
         return 'Give "other" at least one mark of files.jsonl.'
+    readers = [r for key, r in runtimes.items() if row["runtime"] in ("*", key)]
     for mark in other:
         file = marks.get(mark) if isinstance(mark, str) else None
         if not file:
@@ -86,6 +88,9 @@ def form_error(row, marks):
             return f'the file {mark!r} in "other" is not of the model {row["model"]!r}. Write a line for each model.'
         if file.get("public") is False:
             return f'the file {mark!r} in "other" is not public.'
+        readers = [r for r in readers if file["kind"] in r["kinds"]]
+        if not readers:
+            return f'Runtime {row["runtime"]!r} cannot load the files in "other" with {mark!r} of kind {file["kind"]!r}.'
     if row["measure"] != SPEED or row["release"] != "*" or "build" in row:
         return f'Use "measure":"{SPEED}", "release":"*" and no "build" with "other".'
     name = row.get("name")
@@ -104,3 +109,11 @@ def stands_behind(machines, machine, shown):
         seen.add(machine)
         found = machine if machine in shown else found
     return found
+
+
+def check_form_values(row):
+    times = row.get("times")
+    if "times" not in row or not (times is None or type(times) in (int, float) and times > 1):
+        raise ValueError('invalid times. Give "times" a number above 1, or null where nobody says how much faster it was.')
+    if row["id"] in row.get("also", ()):
+        raise ValueError(f'"also" repeats {row["id"]!r}.')

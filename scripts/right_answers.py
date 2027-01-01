@@ -1,13 +1,16 @@
 """The stored counts of right answers (results/school-maths), the models that are not asked, and the exact test of two files on the same questions."""
 import csv
 import functools
-import glob
 import json
 import math
 import os
+from pathlib import Path
 import re
+import sys
 
 FOLDER = "results/school-maths"
+PAGE_FILES = "next/lists/files.jsonl"
+CATALOG = "models/public-files.tsv"
 NOT_ASKED = "models/not-asked.tsv"
 RARE = 0.05
 FIRST, FEW = 300, 60      # so many questions each file is asked first (school_maths.COUNT); with fewer right than this a count tells no two files apart
@@ -20,15 +23,76 @@ def _maths():
     return school_maths
 
 
-@functools.lru_cache(None)
-def counted(root):
-    """{runtime: [a counted content]} from results/school-maths, one entry per stored count."""
-    out = {}
-    for path in sorted(glob.glob(os.path.join(root, FOLDER, "*", "*.jsonl"))):
-        with open(path, encoding="utf-8") as fh:
-            record = dict(json.loads(fh.readline()), path=os.path.relpath(path, root))
+class Counts(dict):
+    """Keep the rejected paths so a writer can refuse a partial renewal."""
+    def __init__(self):
+        super().__init__()
+        self.bad = set()
+
+
+class Known:
+    """The files that a count can be of. The page's own list names them too when they have left the model list; the rest costs a look at every speed."""
+    def __init__(self, root):
+        self.root, path = root, root / PAGE_FILES
+        self.listed = set(re.findall(r'"sha256:([0-9a-f]{64})"', path.read_text(encoding="utf-8"))) if path.is_file() else set()
+
+    @functools.cached_property
+    def others(self):
+        return _maths().known_files(self.root)
+
+    def __contains__(self, sha):
+        return sha in self.listed or sha in self.others
+
+
+def _record(path, known):
+    """A published count is scored again from its numbers. Beside no catalog a short trial can lie, which nobody could hold against one."""
+    with open(path, "rb") as stream:
+        data = stream.read()
+    if known is not None:
+        return _maths().checked(data, known)
+    row = json.loads(data)
+    if not isinstance(row, dict) or not all(isinstance(row.get(key), str) for key in ("runtime", "ref", "sha256", "right")):
+        raise ValueError("not a count of right answers")
+    return row
+
+
+def _stamp(path):
+    try:
+        info = path.stat()
+        return info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+    except OSError:
+        return None
+
+
+@functools.lru_cache(maxsize=1)
+def _read(root, files, catalog):
+    out = Counts()
+    known = Known(catalog) if catalog else None
+    for path, _ in files:
+        name = path.relative_to(root).as_posix()
+        try:
+            record = dict(_record(path, known), path=name)
+        except (OSError, ValueError, TypeError, KeyError, RecursionError) as error:
+            out.bad.add(name)
+            reason = getattr(error, "strerror", None) or str(error) or type(error).__name__
+            print(f"{name}: {reason}", file=sys.stderr)
+            continue
         out.setdefault(record["runtime"], []).append({"sha256": record["sha256"], "refs": [record["ref"]], "record": record})
     return out
+
+
+def counted(root, *, refresh=False):
+    """{runtime: [a counted content]}, one entry per stored count. The page and the list writer start fresh and hold every count against the
+    model catalog, that of this checkout where `root` has none. Other readers can also see short trials that lie beside no catalog."""
+    root = Path(root)
+    catalog = root if (root / CATALOG).is_file() else Path(__file__).resolve().parents[1] if refresh else None
+    if refresh:
+        _read.cache_clear()
+    files = tuple((path, _stamp(path)) for path in sorted((root / FOLDER).glob("*/*.jsonl")))
+    return _read(root, files, catalog)
+
+
+counted.cache_clear = _read.cache_clear
 
 
 def _one_model(name):

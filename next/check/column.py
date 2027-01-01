@@ -47,12 +47,10 @@ def read(*folders):
     if len(folders) == 1 and isinstance(folders[0], read_lists.Lists):
         return folders[0]
     if not folders or not hasattr(folders[0], "items"):
-        try:
-            result = read_lists.read(*folders)
-        except read_lists.BrokenList as error:
-            raise ValueError(location(str(error))) from error
-        if result.faults:
-            raise ValueError(location(result.faults[0]))
+        result = read_lists.read(*folders, broken="keep")
+        for error in result.faults:
+            if error not in result.bad_forms:
+                raise ValueError(location(error))
         return result
     # The in-memory API also accepts ordered rows (small synthetic fixtures).
     # Index them for the reader without writing temporary list directories.

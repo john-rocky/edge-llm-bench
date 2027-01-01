@@ -434,6 +434,14 @@ llama-server --host=127.0.0.1, loading model.local.gguf on Windows 10.0.26200.43
         self.assertNotIn("personal",self.public("ls-tree","--name-only",REF))
         self.assertEqual(1,len(self.names()))
 
+    @unittest.skipIf(os.name=="nt","Windows keeps no such mark")
+    def test_a_file_marked_as_a_program_does_not_hold_the_copy_back(self):
+        Path(".gitignore").chmod(0o755)
+        self.rival("new")
+        self.assertNotIn("Local changes",self.fire())
+        self.assertEqual("new",Path("notes").read_text())
+        self.assertEqual(0o755,Path(".gitignore").stat().st_mode&0o777)
+
     def test_wait_and_fast_forward(self):
         self.rival("new")
         code = 'from pathlib import Path; print("x"*10000); Path("mine/waited").write_bytes(Path("notes").read_bytes())'

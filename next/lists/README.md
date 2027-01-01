@@ -439,6 +439,20 @@ The page and the watch compare release speeds only within the program that ran t
 The numbers stay in the table for comparisons between runtimes.
 `"between":false` in a line of `measures` keeps a measure on the page and out of every comparison of two runtimes.
 
+A line of `answers` gives the verdict `ok` for one file `mark`, with the score in `text`.
+The optional `count` is the path from the repository root to the count in `results/school-maths`.
+Where a file was held against an MLX file, `against` is the path to that MLX count.
+Older marks may have neither path. Neither path appears on the page.
+`uncompared` means the file was counted, but no MLX file of its model and size was, or nobody knows its width.
+Run `python3 next/answers_list.py` to renew the list, or add `--check` to check it without writing.
+Both commands report damaged counts and exit with status 1 before writing anything.
+If a count was deleted, renewal leaves lines that still depend on it intact.
+The page uses current counts. If a cited count disappears or is damaged, or if the count of
+another file lies at its path, a count of the same file from a later day can replace it. Otherwise
+a failure keeps its score, a pass needs its own count, and it becomes `uncompared` if only the MLX
+count is missing. To move a count on purpose, take its line out of the list and renew. Without the counts folder
+only failures survive from the shared list. Personal verdicts still take precedence.
+
 A line of `forms` tells of another public form of a runtime that was measured to be faster than the one of a number: the
 `runtime`, `machine`, `processor`, `model`, `task`, `release`, `file` and `measure` (each an id or `*`, `file` the mark of its content),
 how many `times` as fast (null where nobody says it), and in `says` the rest of the sentence "another public form of <the runtime> ...".
@@ -447,8 +461,13 @@ A table without orders reads only the lines of `forms` with `other`, and a table
 faster than `file` and that nobody timed in the same task there: in `other` its mark in `files`, or several marks where any of them would do; in `name` the kind of file, in the same words for
 every model and not beginning with a digit; in `says` the ground, as "on the Mac Studio (M4 Max), with 1,024 tokens in and 256 out, it decoded 1.09 times as fast". It is for one `model`,
 with `"measure":"decode_tps"`, `"release":"*"` and `"times":null`. `machine` can be a kind, as `kind:Windows`.
+Every file in `other` must have a kind the runtime can load. A wildcard covers only
+runtimes that load all of them. The build reports and skips faulty lines of `forms`.
 The sentence stands beside a reply speed while the table has no number of any of these files for the same machine, processor, model, task and runtime, whatever the release and
 also in Details alone. It is not there when all of these files failed the check of their answers. A file whose answers nobody checked can be named.
+Timing under any listed mark, including a revision or a name, counts. The newest count
+across the marks decides whether a file failed. Only where no mark has a count can
+a failure under an older name keep the file out.
 
 The options are `across`, `bounds_asked`, `fastest_by`, `inside`, `links`, `orders`, `title`, `legend` and `source_base`. Each takes one kind of value.
 Another name or another kind breaks the list: a wrong `inside` could show what is not public.

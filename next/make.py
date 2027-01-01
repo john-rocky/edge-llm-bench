@@ -1283,27 +1283,27 @@ class BadInput(Exception):
     """A required file or list could not be used."""
 
 
-def lists_for(args):
+def lists_for(args, source=None):
     paths = list_paths(args.lists)
     for path in paths:
         if not path.is_dir():
             raise BadInput(f"read_lists.read: {path} cannot be read (missing folder)")
     try:
         tables = call("read_lists.read", *paths, broken="keep")
-    except OSError as error:
-        raise BadInput(f"read_lists.read: cannot be read: {error}") from error
-    except ValueError as error:
-        raise BadInput(f"read_lists.read: failed its test: {error}") from error
+    except (OSError, ValueError) as error:
+        reason = "cannot be read" if isinstance(error, OSError) else "failed its test"
+        raise BadInput(f"read_lists.read: {reason}: {error}") from error
     if hasattr(tables, "broken"):
         for name in module("fields").DEPENDENCIES:
             if name not in tables:
                 raise BadInput(f"read_lists.read: required list {name} cannot be read (missing)")
-    # A bad standard affects only the places it covers. All other lists must pass.
-    skipped = {error for _, _, error in getattr(tables, "bad_standards", ())}
+    if bad := getattr(tables, "bad_forms", ()): tables.notes.extend(bad)
+    skipped = {error for _, _, error in getattr(tables, "bad_standards", ())} | set(bad)
     faults = [f for f in getattr(tables, "faults", ()) if f not in skipped]
     if faults:
         reason = "cannot be read" if any("permissions" in x for x in faults) else "failed its test"
         raise BadInput(f"read_lists.read: {reason}: " + "\n".join(faults))
+    if hasattr(source, "published_counts"): tables.published_counts = source.published_counts
     return tables
 
 
@@ -1528,7 +1528,7 @@ def build(args, out, before, began):
                     module("for_page")._machines(view, tables)
             part = TABLE
             progress("checking the table …")
-            apart = lists_for(args)
+            apart = lists_for(args, tables)
             set_links(apart, public, checking=True)
             checked = {PAIRS: encode(pairs), INPUTS: encode(inputs), FOLDERS: encode(folders)}
             check_options = options(apart, quiet=True)
@@ -1574,7 +1574,7 @@ def build(args, out, before, began):
                     written = view.copy()
                     seen.pop("new_releases", None)
                     written.pop("new_releases", None)
-                    run_check(findings, part, call("check.placement.placed", seen, written, lists_for(args)))
+                    run_check(findings, part, call("check.placement.placed", seen, written, lists_for(args, tables)))
                     checks[part] = "ran"
                     del seen, written
                 else:

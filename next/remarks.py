@@ -62,12 +62,31 @@ def here(n):
 
 def marks_of(lists):
     """Each mark of a file, also a name or a revision that it was recorded under: all the marks of that file."""
-    known = defaultdict(set)
+    # A companion can give the same file a second line with different aliases.
+    groups, known = defaultdict(set), defaultdict(set)
     for line in lists.get("files", {}).values():
-        marks = {mark for mark in (line.get("mark"), *(line.get("also") or ())) if mark}
+        if primary := line.get("mark"):
+            groups[primary].update((primary, *line.get("also", ())))
+    for marks in groups.values():
         for mark in marks:
             known[mark] |= marks
     return known
+
+
+def failed(answers, marks):
+    """Count paths start with the day. An undated failure matters only without a count."""
+    verdicts = ((answers[k].get(F.COUNT, ""), answers[k].get("ok") is False) for k in marks if k in answers)
+    return max(verdicts, default=("", False))[1]
+
+
+def loadable(lists, runtime, other):
+    """A wildcard can cover several runtimes with different file kinds."""
+    kinds = lists.get("runtimes", {}).get(runtime, {}).get("kinds", ())
+    if hasattr(lists, "file_of"):
+        files = map(lists.file_of, other)
+    else:
+        files = (f for f in lists.get("files", {}).values() if set(other).intersection([f.get("mark"), *f.get("also", ())]))
+    return all(not f or "kind" not in f or f["kind"] in kinds for f in files)
 
 
 def untimed(table, pick, timed, known):
@@ -79,10 +98,12 @@ def untimed(table, pick, timed, known):
         if table.aliases.get(line["file"], line["file"]) not in ("*", n["file"]["mark"]):
             continue
         other = line["other"] if isinstance(line["other"], list) else [line["other"]]
+        if not loadable(table.lists, n["runtime"], other):
+            continue
         files = [{mark} | known.get(mark, set()) for mark in other]
         if any(marks & timed[here(n)] for marks in files):
             continue
-        if all(any(answers.get(mark, {}).get("ok") is False for mark in marks) for marks in files):
+        if all(failed(answers, marks) for marks in files):
             continue
         text = "another public file may decode faster and was not timed in this task: " + line["name"]
         notes.setdefault(text, dict(text=text, measure=F.SPEED, ground=line["says"]))

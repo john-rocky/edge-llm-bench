@@ -34,6 +34,7 @@ def check_pairs(view, path, folders):
         raise ValueError(f"{path}: expected a list of pairs")
     tables = read_lists.read(*folders, broken="keep")
     skipped = {error for _, _, error in getattr(tables, "bad_standards", ())}
+    skipped.update(getattr(tables, "bad_forms", ()))
     if broken := [error for error in getattr(tables, "broken", ()) if error not in skipped]:
         raise read_lists.BrokenList("\n".join(broken))
     words = list(tables.get("words", {}).values())

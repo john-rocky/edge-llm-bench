@@ -350,7 +350,7 @@ new-table-selftest-2	4	python next/tests/test_elapsed.py	The time of a whole rep
 new-table-selftest-2	1	python next/tests/test_elsewhere.py	Moving records with their logs preserves the measurements read from them.
 new-table-selftest-2	137	python next/tests/test_folders.py	Combining folders gives the same table regardless of input order or duplicate records.
 new-table-selftest-2	1	python next/tests/test_for_page.py	Page preparation adds the correct links, commands, labels and number precision.
-new-table-selftest-2	1	python next/tests/test_untimed.py	A number says that another public file of its runtime was not timed there, until it is.
+new-table-selftest-2	15	python next/tests/test_untimed.py	A number says that another public file of its runtime was not timed there, until it is.
 new-table-selftest-2	30	python next/tests/test_new_releases.py	A wrong line about a new release goes and the page still goes out.
 new-table-selftest-2	2	python next/tests/test_interactions.py	Warnings, answer checks and shared settings work together when choosing results.
 new-table-selftest-2	272	python next/tests/test_make.py	The build command validates output paths and recovers from interrupted or failed stages.
@@ -378,4 +378,5 @@ new-table-selftest-3	20	python next/test_night_files.py	Nightly rules keep the f
 new-table-selftest-3	90	python next/test_nights.py	The nightly list measures the right rows, releases and order within its time.
 new-table-selftest-3	20	python next/test_ortgenai.py	ONNX Runtime programs, model folders and settings go through a measurement.
 new-table-selftest-3	120	python next/test_standard.py	The standard release moves only after two good nights.
+new-table-selftest-3	25	python next/tests/test_answer_counts.py	Published answer counts support each verdict even when one count is damaged.
 new-table-selftest-1	1	python next/tests/test_first_inside.py	A first reply kept inside the record of the second one is timed like one with a record of its own.

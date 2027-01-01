@@ -7,15 +7,25 @@ from urllib.parse import unquote, urlsplit
 from .limits import exact, label, multiplier, value_text
 from .placement import label_releases
 from .rank import REPLY
-from .words import UNCOMPARED
+from .words import COUNT, UNCOMPARED
 
 MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 
 
-def named(files, mark):
-    """A file by every mark of its line. A name alone may be the same file, and then it was timed."""
-    line = files.lookup(mark) or {}
-    return {k for k in (mark, line.get("mark"), *(line.get("also") or ())) if k}
+def named(book, mark):
+    """Include the names of the same content with and without a companion."""
+    primary = (book.files.lookup(mark) or {}).get("mark", mark)
+    names = {primary, mark}
+    for line in book.lines("files").values():
+        if line.get("mark") == primary:
+            names.update(line.get("also", ()))
+    return names
+
+
+def eligible(marks, answers):
+    lines = [answers[k] for k in marks if k in answers]
+    latest = max((row.get(COUNT, "") for row in lines), default="")
+    return all(row.get("ok") is not False for row in lines if row.get(COUNT, "") == latest)
 
 
 def file_name(n):
@@ -32,8 +42,8 @@ def file_name(n):
     return file.get("name")
 
 
-def other_file(files, n, z):
-    if z.variant[2] == n.variant[2] or z.mark in named(files, n.mark):
+def other_file(book, n, z):
+    if z.variant[2] == n.variant[2] or z.mark in named(book, n.mark):
         return
     name = file_name(z)
     if name and name == file_name(n):
@@ -73,7 +83,7 @@ def faster_set(replay, key, n, names):
         return
     if exact(z.values[REPLY]["v"]) <= multiplier(5) * exact(n.values[REPLY]["v"]):
         return
-    file = other_file(b.files, n, z)
+    file = other_file(b, n, z)
     if not file and z.series == n.series:
         return
     version = names[z]
@@ -104,13 +114,17 @@ def untimed(replay):
         if "other" not in line or line.get("measure", "*") not in ("*", REPLY):
             continue
         other = line["other"]
-        files = [named(b.files, k) for k in ([other] if isinstance(other, str) else other)]
-        if not [marks for marks in files if all(answers.get(k, {}).get("ok") is not False for k in marks)]:
+        marks = [other] if isinstance(other, str) else other
+        kinds = {(b.files.lookup(k) or {}).get("kind") for k in marks} - {None}
+        files = [named(b, k) for k in marks]
+        if not any(eligible(marks, answers) for marks in files):
             continue
         tried = {place for marks in files for k in marks for place in places.get(k, ())}
         file = b.files.group(dict(mark=line.get("file", "*")))
         required = {k: line[k] for k in ("runtime", "processor", "model", "task") if line.get(k, "*") != "*"}
         for n in shown:
+            if not kinds.issubset(b.lines("runtimes").get(n.rt, {}).get("kinds", ())):
+                continue
             if (n.row[:4], n.rt) in tried or file not in ("*", n.mark):
                 continue
             if line.get("machine", "*") not in ("*", n.row[0], "kind:" + str(b.kinds.get(n.row[0]))):

@@ -4620,7 +4620,7 @@ def scale_fits(values, heights, baseline, bottom):
     return upper > 0 and (lower <= upper or math.isclose(lower, upper))
 
 
-DETAIL_WIDTH = dict(runtime=120, release=108, day=90, measure=116, runs=60, answers=100,
+DETAIL_WIDTH = dict(runtime=120, release=108, day=90, measure=116, runs=60, answers=180,
                     file=200, bits=170, command=220, settings=192, context=90, draft=160,
                     notes=200, more=220, source=80)
 

@@ -2107,7 +2107,8 @@ def post_counts(top, paths, sw, args, row, tmp):
         return 1
     index = os.path.join(tmp, "counts")
     known, names = maths.known_files(top), maths.known_names(top)
-    for words in (["read-tree", head], ["add", "--", *paths]):
+    # A copy from a Windows disk can be marked as a program. It goes out as a plain file, and the copy here stays as it is.
+    for words in (["read-tree", head], ["-c", "core.fileMode=false", "add", "--", *paths]):
         code, out = git(top, *words, index=index)
         if code:
             raise RuntimeError(short(out, 200))

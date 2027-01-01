@@ -856,7 +856,7 @@ function details(row, runtimes, columns, ctx) {
   const values = chosen => measures.filter(m => ctx.measures.includes(m) === chosen).map(m => [esc(label(m)), 116, true]);
   const heads = [
     [words.runtime, 120, true], [words.release, 108, true], [words.day, 90, true], ...values(true),
-    [words.runs, 60], [words.answers, 100], [words.file, 200], [words.bits, 170],
+    [words.runs, 60], [words.answers, 180], [words.file, 200], [words.bits, 170],
     [words.command, 220], [words.settings, 192], [words.context, 90], [words.draft, 160],
     [words.notes, 200], ...values(false), [words.more, 220], [words.source, 80]
   ];

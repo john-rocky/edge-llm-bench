@@ -4,6 +4,7 @@ import contextlib
 import datetime
 from decimal import Decimal
 import errno
+import functools
 import hashlib
 import importlib.metadata
 import json
@@ -69,6 +70,12 @@ def questions(n):
     rows = map(json.loads, data.splitlines()[:n])
     return [(PROMPT.replace("QUESTION", row["question"]), gsm8k_answer.norm(row["answer"].split("####")[-1].strip()))
             for row in rows]
+
+
+@functools.lru_cache(None)
+def numbers(n):
+    """The right numbers. The page scores every stored count again."""
+    return tuple(number for _, number in questions(n))
 
 
 def engine(runtime, server, nightly=None):
@@ -167,7 +174,7 @@ def known_files(root):
 
     models = Path(root) / "models"
     known = set(public_files.load(models / "public-files.tsv")[0])
-    tracked = json.loads((models / "tracked-models.json").read_text())
+    tracked = json.loads((models / "tracked-models.json").read_text(encoding="utf-8"))
     known.update(f["sha256"] for model in tracked["models"] for f in model["files"])
     known.update(f.get("sha256") for f in measured_files.load_record(models / "measured-files.json").values())
     table = Path(root) / "results/summary/device-runs.csv"
@@ -246,7 +253,7 @@ def checked(data, known):
     if (not isinstance(cuts, list) or type(r["cut"]) is not int or len(cuts) != r["cut"]
             or any(type(i) is not int or i not in range(n) for i in cuts) or len(set(cuts)) != len(cuts)):
         raise ValueError("invalid list of cut replies")
-    answers = [v for _, v in questions(n)]
+    answers = numbers(n)
     cut_indices = set(cuts)
     right = "".join("01"[i not in cut_indices and value == answers[i]] for i, value in enumerate(said))
     if right != r["right"]:

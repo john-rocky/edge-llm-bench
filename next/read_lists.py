@@ -3,7 +3,6 @@
 import argparse
 import csv
 import difflib
-import functools
 import hashlib
 import json
 import os
@@ -57,8 +56,7 @@ _LISTS = {
     "repairs": ("id", {"moved": bool}),
 }
 
-# The other fields that a line may have, beside those that the repository's own lines use. An unknown one is kept and handed on,
-# and named once in the notes, since it may be a slip of the pen.
+# Keep unknown fields for extensions, but name each once in the notes in case it is a typo.
 _EXTRA = {
     "nights": "set trial except_machines",
     "models": "base also link about chat thinking",
@@ -81,7 +79,7 @@ _EXTRA = {
     "words": "about letter",
     "short_names": "program about",
     "forms": "times build about other name",
-    "answers": "text uncompared",
+    "answers": f"text uncompared {fields.COUNT} {fields.AGAINST}",
     "cautions": "unknown percent wide machine processor runtime task measure reply bytes about",
     "bounds": "low high times estimated settle with for takes about",
     "repairs": "about",
@@ -376,6 +374,7 @@ def _check(name, row, needed):
             if type(value) is not bool: raise ValueError("Give keep_litert true or false.")
         else:
             raise ValueError("Use reply_wait, first_text or keep_litert.")
+    if name == "answers": _fields(row, {k: str for k in (fields.COUNT, fields.AGAINST) if k in row}, name)
     if name == "nights":
         if extra := row.keys() - _KNOWN[name]:
             raise ValueError(f"unknown field {min(extra)!r}.")
@@ -449,8 +448,7 @@ def _check(name, row, needed):
             raise ValueError('invalid letter. Use "letter":true only with "place":"head".')
     if name == "notes" and not isinstance(row.get("link", ""), str):
         raise ValueError('invalid link. Give "link" text such as "https://example.org/".')
-    if name == "forms" and not ("times" in row and (row["times"] is None or type(row["times"]) in (int, float) and row["times"] > 1)):
-        raise ValueError('invalid times. Give "times" a number above 1, or null where nobody says how much faster it was.')
+    if name == "forms": fields.check_form_values(row)
     if name == "cautions":
         for key, without in (("percent", "Leave it out for a word alone"), ("wide", "It stands for percent where one side was measured before a repair")):
             if not ((lead := row.get(key, 0)) is None or type(lead) in (int, float) and lead >= 0):
@@ -627,8 +625,7 @@ def swift_line(line, names, pinned=False):
 class Lists(dict):
     def __init__(self):
         self.faults, self.notes, self.broken = [], [], []
-        self.bad_standards = []
-        self.bad_packages = {}
+        self.bad_standards, self.bad_forms, self.bad_packages = [], [], {}
         self._used = {}         # list name -> the fields that the repository's own lines have
         self._locations, self._marks, self._uses, self._repositories = {}, {}, {}, {}
         self._spelled = {}      # a release -> the key of its first line, whatever a later line calls it
@@ -728,10 +725,11 @@ class Lists(dict):
                         self._used.setdefault(name, set()).update(row)
                     field_notes(name, row, at, unknown, text if single else "", self._used.get(name, frozenset()))
                     _check(name, row, needed)
-                    if name not in ("runtimes", "standards") and (twice := {row.get("mark"), row.get("id")} & set(row.get("also", []))):
+                    if name not in ("runtimes", "standards", "forms") and (twice := {row.get("mark"), row.get("id")} & set(row.get("also", []))):
                         row["also"] = [other for other in row["also"] if other not in twice]
                         self.faults.append(f'{at}: "also" repeats {twice.pop()!r}, which the line has already. Take it out of "also".')
                     rows.setdefault(key, []).append((at, row))
+                continue
             except UnicodeDecodeError as e:
                 n += line[:e.start].count(b"\n")
                 failed(f"{path}:{n}: invalid text. Save as UTF-8.")
@@ -743,8 +741,7 @@ class Lists(dict):
                 failed(f"{at}: {e}", row)
             except ValueError as e:
                 failed(f"{at}: {e}", row, broken=False)
-            else:
-                continue
+            if name == "forms": self.bad_forms.append(self.faults[-1])
             if name == "standards":
                 # Report a line without a place, but never treat a missing machine as "*".
                 if not isinstance(row, dict) or not row.get("runtime") or not row.get("machine"):
@@ -799,14 +796,14 @@ class Lists(dict):
                 self.notes.append(msg)
             elif name == "columns" and not ref["apart"]:
                 return f'{at}: {key!r} has "apart":false. Remove it from "when".'
-        if name == "forms" and (error := fields.form_error(row, self._marks)):
+        if name == "forms" and (error := fields.form_error(row, self._marks, self.get("runtimes", {}))):
             return f"{at}: {error}"
         if name == "columns":
             pattern = _signature(row["when"])
             if pattern in patterns:
                 return f'{at}: same "when" as {patterns[pattern]}. Change "when".'
             patterns[pattern] = at
-        elif mark := row.get("mark"):
+        elif name != "forms" and (mark := row.get("mark")):
             # One file may stand twice, alone and with a companion such as a draft. The mark leads to the first.
             use = json.dumps([row.get("with"), row.get("facts")], sort_keys=True)
             other = self._uses.setdefault((mark, use), at)
@@ -855,6 +852,7 @@ class Lists(dict):
                 if name in ("nights", "columns", "files", "tasks", "forms", "cautions", "bounds", "asides", "withheld", "packages") and (error := self._problem(name, row, at, patterns)):
                     self.faults.append(error)
                     if name == "packages": self.bad_packages[error] = key[0]
+                    if name == "forms": self.bad_forms.append(error)
                     continue
                 rows[key], self._locations[name, key] = row, at
                 for old, _ in stack:
@@ -974,30 +972,28 @@ def read(*folders, broken="stop", _changes=None):
         raise BrokenList("\n".join(lists.broken))
     return lists
 
-@functools.cache
 def _counted_answers():
-    """{mark: its line of `answers`} as the published counts of right answers give it today."""
     root = _HERE.parent
     if not (root / "results/school-maths").is_dir():
-        print("results/school-maths is not here. The verdicts on model files are those of next/lists/answers.jsonl, which can be older than the last count.", file=sys.stderr)
-        return {}
-    if str(root) not in sys.path:
-        sys.path.append(str(root))
+        print("results/school-maths is missing. Only failed checks are retained.", file=sys.stderr)
+        return None
+    if str(root) not in sys.path: sys.path.append(str(root))
     try:
         from next import answers_list
-        return {mark: json.loads(line) for mark, line in answers_list.counted_lines()}
+        return answers_list.Published()
     except Exception as e:
         raise BrokenList(f"The verdicts on model files cannot be made from results/school-maths: {type(e).__name__}: {e}") from e
 
 
 def answers(lists):
-    """{mark: its line of `answers`}. Where the repository's own lists are read, its counts speak and not the file, which can be older than they are:
-    a file that failed a count made since would still pass on the page. The user's own line for a mark lies over both."""
+    """The user's own verdicts lie over both the shipped lines and newer counts."""
     rows, shipped = lists.get("answers", {}), _HERE / "lists"
-    if shipped not in [Path(f).resolve() for f in getattr(lists, "_folders", ())]:
-        return rows
-    own = {mark for mark in rows if shipped not in Path(lists.where("answers", mark).rpartition(":")[0]).resolve().parents}
-    return {**rows, **{mark: line for mark, line in _counted_answers().items() if mark not in own}}
+    if shipped not in [Path(f).resolve() for f in getattr(lists, "_folders", ())]: return rows
+    own = {k: v for k, v in rows.items() if shipped not in Path(lists.where("answers", k).rpartition(":")[0]).resolve().parents}
+    if not hasattr(lists, "published_counts"):
+        lists.published_counts = _counted_answers()
+    if lists.published_counts is None: return {k: v for k, v in rows.items() if not v["ok"]} | own
+    return lists.published_counts.overlay({k: v for k, v in rows.items() if k not in own}) | own
 
 
 def aside_of(lists, text):
