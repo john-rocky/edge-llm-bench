@@ -212,6 +212,7 @@ ios llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf
 #   K2 Horizon 7B: its files with the same bits are 5.1 GB; this run takes files of up to 3.4 GB
 #   Ornith-1.5-9B (Q4_K_M): its files with the same bits are 6.1 GB; this run takes files of up to 3.4 GB
 #   Ling 3.0 Tiny: no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
+#   granite-4.2-30b: the answer check of its LiteRT-LM files has not run yet; the smallest is 16.9 GB, over the 3.4 GB of this run
 #   Granite 4.2 8B: its files with the same bits are 5.7 GB; this run takes files of up to 3.4 GB
 #   LFM2.5-8B-A1B: no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
 #   LFM2.5-1.2B-JP-202606: not chosen for the weekly run yet; give it a place with `week`

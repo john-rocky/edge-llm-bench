@@ -82,3 +82,4 @@
 {"id":"smolswarm-9b","label":"SmolSwarm-9B","base":"HuggingFaceSwarms/SmolSwarm-9B"}
 {"id":"minicpm-o-5_5","label":"MiniCPM-o-5_5","base":"openbmb/MiniCPM-o-5_5"}
 {"id":"nvidia-nemotron-labs-dory2.0-4b-bf16","label":"NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16","base":"nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16"}
+{"id":"granite-4.2-30b","label":"granite-4.2-30b","base":"ibm-granite/granite-4.2-30b"}
