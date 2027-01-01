@@ -7,12 +7,14 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 import add, fetch, find_files, nights, read_lists, releases, run, standard, test_source, week
+from test_releases import executorch, response
 from test_source import MAC, CHAT, SWIFT
 from next.tests.clock_inputs import setUpModule
 
 REQUEST = releases.request
 LONG = "long-context-1024-gen256"
 MODEL = "qwen3-0.6b"
+GPU = "executorch-mlx"
 
 def rule(machine="kind:Mac", **when):
     return dict(id="test", machine=machine, days=7, trial=True,
@@ -221,12 +223,12 @@ class Night(unittest.TestCase):
             return (lab.clock()+timedelta(seconds=self.tick)).isoformat()
         lab.stack.enter_context(patch.object(run, "now", stamp))
 
-    def night(self, day, *args, error=False, at="12:00", stop=False):
+    def night(self, day, *args, error=False, at="12:00", stop=False, night=None):
         self.lab.now = f"2026-12-{day:02}T{at}:00Z"
-        night = dict(new=[],finished=set(),end=self.lab.clock()+timedelta(minutes=66),check=lambda:False) if stop else None
+        night = dict(new=[],finished=set(),end=self.lab.clock()+timedelta(minutes=66),check=lambda:False) if stop else night
         with redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()):
             code = week.main(["--results",str(self.root),"--page",str(self.lab.root/"page"),*args],night)
-        self.said = out.getvalue()
+        self.code, self.said = code, out.getvalue()
         self.answer = json.loads(self.said.splitlines()[-1])
         if error is not None: self.assertIn(code,(1,2) if error else (0,10),self.said)
         return [week.read(self.root / sid / "plan.json") for sid in self.answer["measured"]]
@@ -250,6 +252,241 @@ class Night(unittest.TestCase):
             return page
         self.lab.stack.enter_context(patch.object(releases,"request",request))
         return tags
+
+    def mac_packages(self, other="mlx"):
+        lab = self.lab
+        shipped = lab.read(test_source.HERE / "lists")
+        self.book["runtimes"] = {k:shipped["runtimes"][k] for k in (other,GPU)}
+        self.book["nights"] = shipped["nights"]
+        self.book["files"] = {k:f for k,f in shipped["files"].items() if f["kind"]=="pte"}
+        tokenizer = lab.root / "tokenizer.json"
+        tokenizer.write_bytes(b"{}")
+        for f in self.book["files"].values():
+            path = lab.root / Path(f["from"]).name
+            path.write_bytes(path.name.encode())
+            f.update(mark=fetch.mark_of(path), bytes=path.stat().st_size)
+        if other=="mlx":
+            self.book["files"][lab.file["id"]] = lab.file
+            self.book["nights"] = {"test":rule(task=[CHAT,LONG])}
+        def model(f, **kw):
+            if f["kind"]=="mlx": return dict(file=lab.model)
+            return dict(file=lab.root / Path(f["from"]).name, tokenizer=tokenizer)
+        files = {}
+        rows = []
+        def request(url, *args, **kw):
+            if "pypi.org" in url: return lab.request(url, **kw)
+            return test_source.REQUEST(url, *args, **kw)
+        api = "https://api.github.com/repos/john-rocky/edge-llm-bench/releases?per_page=100"
+        def github(req, timeout):
+            return response(rows if req.full_url==api else files[req.full_url])
+        stats = (test_source.HERE / "testdata/executorch-stats.txt").read_bytes().split(b"\n",1)[1]
+        def launch(command, env, folder, limit):
+            program = Path(command[0])
+            if program.name=="python": return lab.launch(command, env, folder, limit)
+            backend = program.read_bytes().decode()
+            self.assertEqual("et_llama_passes" if backend=="mlx" else "llama_main", program.name)
+            self.assertIn("-"+backend+"-", Path(command[2]).name)
+            self.assertEqual(str(tokenizer), command[4])
+            out = Path(command[6]).read_bytes() + stats
+            err = b""
+            if backend=="mlx":
+                self.assertEqual(b"metal", program.with_name("mlx.metallib").read_bytes())
+                err = b"Metadata: get_max_context_len = 2048\n"
+                count = int(command[command.index("--passes")+1])
+                out = b"".join(f"ET_PASS pass={i+1} passes={count} rest_s=0 process_started_at=1.000\n".encode() + out
+                               for i in range(count))
+            return run.places.Done(0, out, err, 1, [(len(out),2)], 30, False, None)
+        def call(file,*args,**kw):
+            if file.name!="releases.py": return lab.call(file,*args,**kw)
+            self.assertTrue(lab.placed)
+            self.assertTrue(list(self.root.glob("*/0001.json")))
+            self.assertTrue(0 < kw["timeout"] <= 120)
+            self.assertFalse(self.night(lab.clock().day))    # a second start while the first still holds the orders
+            self.assertIn("since",self.said)
+            if self.slow: raise week.TimeLimit("releases.py stopped at the time limit")
+            with patch.object(sys,"argv",[str(file),*args]), redirect_stderr(io.StringIO()) as err:
+                if releases.main(): raise ValueError(err.getvalue().strip())
+        self.slow = False
+        lab.stack.enter_context(patch.object(week,"call",call))
+        lab.stack.enter_context(patch.object(releases,"request",request))
+        lab.stack.enter_context(patch.object(releases,"urlopen",side_effect=github))
+        lab.stack.enter_context(patch.object(fetch,"fetch",model))
+        lab.stack.enter_context(patch.object(run.Here,"start",side_effect=launch))
+        return files, rows
+
+    def test_completed_nights_survive_an_empty_cache(self):
+        files, rows = self.mac_packages()
+        self.book["runtimes"]["executorch"] = week.read(test_source.HERE/"lists/runtimes/executorch.json")
+        self.assertEqual([[("mlx","0.32.5")]]*2,[self.tags(w) for w in self.night(1)])
+        rows.append(executorch(files,"mlx"))
+        self.assertEqual([[("mlx","0.32.5")]]*2,[self.tags(w) for w in self.night(6)])
+        first = self.night(7)
+        self.assertEqual([[(GPU,"v1.7.0")]]*2,[self.tags(w) for w in first])
+        rows.append(executorch(files,"mlx",tag="v1.8.0"))
+        shared = self.night(12)
+        self.assertEqual([2,2],[len(w["rows"]) for w in shared])
+        hold = self.lab.root/"standards.hold"
+        hold.touch()
+        trial = self.night(13)+self.night(14)
+        self.assertEqual([[(GPU,"v1.7.0"),(GPU,"v1.8.0")]]*4,[self.tags(w) for w in trial])
+        hold.unlink()
+        self.assertFalse(self.night(15))
+        self.assertIn(GPU+" v1.8.0 waits for",self.said)
+        shutil.rmtree(releases.cache())
+        night = dict(new=[],finished=set(),end=self.lab.clock()+timedelta(days=1,hours=4))
+        releases.urlopen.reset_mock()
+        self.assertFalse(self.night(15,night=night))
+        releases.urlopen.assert_not_called()
+        self.assertIn(GPU+" v1.8.0 waits for",self.said)
+        self.assertNotIn("is the standard",self.said)
+        self.book["files"] = {k:f for k,f in self.book["files"].items() if run.can_be_had(f)}
+        self.assertFalse(self.night(15,night=night))
+        releases.urlopen.assert_not_called()
+        self.assertEqual({w["sitting"] for w in first+shared+trial},
+                         {p.name for p,o in night["ready"] if GPU in o["wanted"]["days"]})
+        self.assertIn("v1.8.0 is the standard",self.said)
+
+    def test_install_only_after_a_measurement_and_page(self):
+        files, rows = self.mac_packages()
+        call = week.call
+        self.book["nights"]["test"] = rule()
+        def no_page(file,*args,**kw):
+            if file.name=="make.py": raise ValueError("the page failed")
+            return call(file,*args,**kw)
+        with patch.object(run,"wait_for",side_effect=KeyboardInterrupt), patch.object(week,"call",wraps=call) as calls:
+            self.assertTrue(self.night(1,error=True))
+            self.assertFalse(any(args[0].name=="releases.py" for args,kw in calls.call_args_list))
+        with patch.object(week,"call",no_page): self.assertTrue(self.night(1,error=True))
+        releases.urlopen.assert_not_called()
+        rows.append(executorch(files,"mlx"))
+        self.book["nights"]["test"] = rule(task=[CHAT,LONG])
+        self.night(1)
+        self.assertTrue(releases.installed_finals(self.book["runtimes"][GPU],MAC))
+
+    def test_private_page_failure_skips_installation(self):
+        self.mac_packages()
+        self.book["machines"]["Mac16,9"]["public"] = False
+        self.book["nights"]["test"] = rule()
+        def damaged(file,*args,**kw):
+            if file.name=="make.py": raise ValueError("the page failed")
+            return self.lab.call(file,*args,**kw)
+        with patch.object(week,"call",side_effect=damaged) as calls:
+            self.assertTrue(self.night(1,error=True))
+        self.assertEqual(["the page failed"],self.answer["errors"])
+        self.assertFalse(any(args[0].name=="releases.py" for args,kw in calls.call_args_list))
+
+    def test_optional_choices(self):
+        files, rows = self.mac_packages()
+        lab, entries = self.lab, self.book["runtimes"]
+        entry = entries[GPU]
+        self.book["tasks"] = {CHAT:self.book["tasks"][CHAT]}
+        self.book["files"] = {k:f for k,f in self.book["files"].items() if f["model"]==MODEL}
+        self.book["nights"]["test"] = rule()
+        self.book["machines"]["Mac16,9"]["launches"] = 1
+        args = ["--model",MODEL,"--processor","gpu","--task",CHAT]
+        def hand(*words):
+            with redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(0,run.main([*words,"--into",str(self.root)]),err.getvalue())
+            return out.getvalue()
+        def week_run(*words):
+            shutil.rmtree(self.root,ignore_errors=True)
+            lab.commands.clear()
+            docs = self.night(1,*words)
+            commands = [[Path(t).name if str(t).endswith(".txt") else str(t).replace(str(releases.cache()),"CACHE") for t in cmd] for cmd in lab.commands]
+            return self.code,commands,[self.tags(doc) for doc in docs]
+        with patch.dict(entries):
+            del entries[GPU]
+            before = week_run()
+        self.assertTrue(before[1])
+        for state in ("nothing","early","damaged","final","older"):
+            for service in ("up","down","slow"):
+                with self.subTest(state=state,service=service), patch.dict(os.environ,BENCH_CACHE=str(lab.root/state/service)):
+                    rows[:] = [dict(executorch(files,"mlx"),prerelease=state=="early")]
+                    if state!="nothing":
+                        folder = releases.fetch(entry,"v1.7.0",MAC)
+                        if state=="damaged": (folder/"mlx.metallib").write_bytes(b"")
+                    rows[0]["prerelease"] = False
+                    if state=="older": rows.append(executorch(files,"mlx",tag="v1.8.0"))
+                    have = state in ("final","older")
+                    self.slow = service=="slow"
+                    with patch.object(releases,"urlopen",side_effect=OSError("offline") if service=="down" else releases.urlopen) as get:
+                        week_run("--dry-run")
+                        for dry in ([],["--dry-run"]):
+                            plan = lab.root/"saved.json"
+                            plan.write_text(hand(*args,*dry,"--plan-only"))
+                            self.assertEqual(have,GPU in week.read(plan)["days"])
+                            hand("--plan",str(plan))
+                        if have:
+                            library = folder/"mlx.metallib"
+                            library.write_bytes(b"")
+                            hand("--plan",str(plan))
+                            library.write_bytes(b"metal")
+                        hand(*args)
+                        for selectors in (args,[]):
+                            with patch.dict(self.book):
+                                del self.book["nights"]
+                                tags = week_run(*selectors)[2]
+                                self.assertEqual(have,any(n==GPU for pairs in tags for n,_ in pairs))
+                        get.assert_not_called()
+                        measured = week_run()
+                        if not have: self.assertEqual(before,measured)
+                        else: self.assertIn((GPU,"v1.7.0"),measured[2][0])
+                        self.assertEqual(service!="up",bool(self.answer.get("notes")),self.said)
+                        installed = releases.installed_finals(entry,MAC)
+                        self.assertEqual(have or service=="up",bool(installed))
+                        if state=="older": self.assertEqual("v1.8.0" if service=="up" else "v1.7.0",installed[0].name)
+
+    def test_optional_repair(self):
+        files, rows = self.mac_packages()
+        rows.append(executorch(files,"mlx"))
+        with patch.object(fetch,"available",lambda source,*args: self.lab.root/Path(source).name), patch.object(releases,"urlopen",side_effect=OSError()):
+            for flag in ("--runtime","--try"):
+                with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as err:
+                    self.assertNotEqual(0,run.main([flag,GPU,"--into",str(self.root)]))
+                self.assertIn("Cannot read https://api.github.com",err.getvalue())
+        rows[0]["assets"][0]["digest"] = "0"*64
+        for day,why in ((1,"SHA-256"),(6,"mlx.metallib"),(11,"mlx.metallib"),(16,None)):
+            self.assertEqual([[("mlx","0.32.5")]]*2,[self.tags(doc) for doc in self.night(day)])
+            if why: self.assertIn(why,self.said)
+            rows[0] = executorch(files,"mlx",b"metal" if day==11 else None)
+            releases.urlopen.reset_mock()
+            if day<16:
+                self.assertFalse(self.night(day+1))
+                releases.urlopen.assert_not_called()
+        self.assertEqual(2,len(self.night(17)))
+
+    def test_executorch_before_and_after_the_first_gpu_release(self):
+        lab = self.lab
+        files, rows = self.mac_packages("executorch")
+        rows.extend(executorch(files, backend) for backend in ("xnnpack","mlx"))
+        row = dict(runtime="executorch",machine="kind:Mac",processor="gpu",release="v1.7.0")
+        with patch.object(releases,"request",return_value=rows[:1]), self.assertRaises(ValueError): standard.check_release(self.book,row)
+        with patch.object(releases,"request",return_value=rows[1:]): standard.check_release(self.book,row)
+        self.standards(dict(runtime="executorch",machine="kind:Mac",release="v1.7.0"))
+        cpu = self.book["nights"]["mac-cpu"]
+        self.book["nights"]["mac-cpu"] = dict(cpu,machine="kind:Mac",when=dict(cpu["when"],model=[MODEL,"qwen3-1.7b","qwen3-4b"]))
+        first = self.night(1)
+        self.assertEqual([("executorch","v1.7.0")]*6, [pair for doc in first for pair in self.tags(doc)])
+        self.assertFalse(self.answer["waiting"] or self.answer["errors"] or self.answer["given_up"])
+        self.assertFalse(self.night(1))
+        second = self.night(2)
+        self.assertEqual([("executorch-mlx","v1.7.0")]*6, [pair for doc in second for pair in self.tags(doc)])
+        self.assertEqual(6,self.answer["orders"]["done"])
+        record = week.read(self.root / second[0]["sitting"] / "0001.json")
+        self.assertEqual(("executorch","executorch-mlx","v1.7.0","gpu"),
+                         (record["runtime"],record["program"],record["release"],record["processor"]))
+        self.assertEqual("mlx",record["settings"]["backend"])
+        self.assertEqual(2048,record["context"])
+        self.assertGreater(len(record["passes"]),1)
+        self.assertEqual(58.6334,record["passes"][0]["values"]["decode_tps"]["v"])
+        seen = set()
+        for row in lab.placed["rows"]:
+            number = row["cells"]["executorch"]["show"]["newest"]["decode_tps"]
+            n = lab.placed["numbers"][str(number)]
+            self.assertEqual("v1.7.0",n["release"])
+            self.assertEqual({"cpu":"llama_main","gpu":"executorch-mlx"}[row["processor"]],n["program"])
+            seen.add((row["processor"],row["model"],row["task"]))
+        self.assertEqual({(cpu,m,t) for cpu in ("cpu","gpu") for m in (MODEL,"qwen3-1.7b","qwen3-4b") for t in (CHAT,LONG)},seen)
 
     def two_builds(self):
         self.book["nights"]["test"] = rule(runtime="mlx")
@@ -2091,6 +2328,19 @@ class Night(unittest.TestCase):
         self.assertNotIn("busy_timeout",stopped[0])
         self.assertEqual(run.WAIT,second["wait"])
 
+    def test_bad_build_in_a_retry(self):
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        with self.broken("0.32.5",CHAT): self.night(1,error=True)
+        path, = (self.root/"orders").glob("*.json")
+        order = week.read(path)
+        for build in ([], "missing"):
+            order["wanted"]["rows"][0]["asked"]["settings"]["build"] = build
+            path.write_text(json.dumps(order))
+            with self.subTest(build=build):
+                self.night(2,"--dry-run",error=True)
+                self.assertIn("First:",self.said)
+                self.assertIn(str(path),self.answer["errors"][0])
+
     def test_helper_replaced_before_retry(self):
         self.lab.stack.enter_context(patch.object(week,"call",self.run_only))
         self.book["nights"]["test"] = rule(runtime="mlx")
@@ -2442,6 +2692,17 @@ class Night(unittest.TestCase):
             tags.append("0.32.6")
             doc, = self.night(2,error=True)
             self.assertEqual({("mlx","0.32.5"),("mlx","0.32.6")},set(self.tags(doc)),self.said)
+
+    def test_an_optional_program_without_a_trial(self):
+        """A rule from before the program does not name it. The other rows stay, and so does its release."""
+        self.book["nights"] = dict(trial=rule(runtime=SWIFT),regular=dict(rule(runtime=["mlx",SWIFT]),trial=False))
+        _, rules = nights.here(self.book,dict(machine="Mac16,9"),MAC)
+        tags = {name:{"v1":None} for name in nights.programs(self.book,rules,MAC)}
+        with self.assertRaisesRegex(ValueError,"no trial row for mlx"): nights.table(self.book,dict(machine="Mac16,9"),MAC,rules,tags,[])
+        self.book["runtimes"]["mlx"]["optional"] = True
+        said = []
+        self.assertTrue(nights.table(self.book,dict(machine="Mac16,9"),MAC,rules,tags,said))
+        self.assertEqual(["mlx: no trial row, so its release stays"],said)
 
     def test_the_rest_of_a_sitting(self):
         """What remains when one program cannot be fetched is a plan of its own."""
@@ -2971,6 +3232,70 @@ class Plans(unittest.TestCase):
                 with self.subTest(machine=machine,row=saved["rows"][0]["asked"]["model"]):
                     self.assertTrue(nights.current(row,dict(wanted=saved,cause=dict(runtime=name,old=None,new="1.0.0",row=k))))
 
+    def test_executorch_exports(self):
+        for name, backend in (("executorch","xnnpack"),("executorch-mlx","mlx")):
+            files = self.book.files_for(name,MODEL)
+            self.assertTrue(files)
+            for f in files:
+                self.assertIn("-"+backend+"-",Path(f["from"]).name)
+                self.assertEqual([name],[e["id"] for e in self.book.runtimes_for(f)])
+            for host in ([MAC] if backend=="mlx" else [MAC,"android-arm64"]):
+                args = run.preview(runtime=[name],model=[MODEL],task=[CHAT],all_files=True)
+                with redirect_stderr(io.StringIO()):
+                    _,doc = run.make_plan(args,{},host,self.book)
+                self.assertTrue(doc["rows"])
+                self.assertTrue(all(r["asked"]["file"] in {f["id"] for f in files} for r in doc["rows"]))
+                doc = json.loads(json.dumps(doc))
+                q = doc["rows"][0]["asked"]
+                doc["lines"]["runtimes"][name].pop("file_names", None)  # a plan from before the name check
+                file = doc["lines"]["files"][q["file"]]
+                for leaf, names in (("mine.pte",["executorch"]),("a-mlx-4.pte",[GPU]),("a-mlx-xnnpack-4.pte",["executorch",GPU])):
+                    file["from"] = f"hf:org/dir-{backend}-file/{leaf}"
+                    self.assertEqual(name in names,run.saved_problem(doc,self.book,q) is None)
+                    self.assertEqual(names,[e["id"] for e in self.book.runtimes_for(file)])
+
+    def test_gpu_release_order(self):
+        old,new = "v1.7.0","v1.8.0"
+        cache = {(GPU,frozenset([None])):list(map(releases.describe,(new,old)))}
+        self.book["releases"] = {("executorch",new):dict(order=None)}
+        tags = nights.versions(self.book,MAC,GPU,{None},old,[],date.today(),True,[],[],cache)
+        self.assertEqual([old,new],list(tags))
+        self.book["releases"][GPU,new] = dict(order=[2])
+        self.assertEqual((2,),week.place(self.book,GPU,new))
+
+    def test_gpu_export_has_no_cpu_gap(self):
+        from collections import defaultdict
+        gaps = defaultdict(set)
+        self.book["files"] = {k:f for k,f in self.book["files"].items() if "revision" in f}
+        rows = nights.table(self.book,dict(machine="Mac16,9"),MAC,[rule(runtime=GPU)],
+                            {GPU:{"v1.7.0":None,"v1.8.0":None}},[],gaps=gaps)
+        row, = rows.values()
+        self.assertIn("-mlx-",next(iter(row.cells))[2])
+        self.assertFalse(gaps)
+
+    def test_fastest_after_a_cache_clear(self):
+        book, facts = self.book, dict(machine="Mac16,9")
+        first, fast = book.files_for(GPU,MODEL)
+        book["files"] = {f["id"]:f for f in (first,fast)}
+        first["from"] = "hf:example/model/first-mlx-4.pte"
+        old,new = "v1.7.0","v1.8.0"
+        rules = [rule(runtime=GPU),rule(runtime=GPU,task=LONG,**{"from":new})]
+        tags = {GPU:dict.fromkeys((old,new))}
+        k, = nights.table(book,facts,MAC,rules,tags,[])
+        cell = dict(all=[1],show=dict(fastest=dict(decode_tps=1)))
+        view = dict(rows=[dict(id=k,cells=dict(executorch=cell))],
+                    numbers={"1":dict(runtime="executorch",program=GPU,file=fast)})
+        row = nights.table(book,facts,MAC,rules,tags,[],view=view)[k]
+        plan = row.plan(GPU)
+        self.assertEqual(4,len(plan["rows"]))
+        group = [week.order(dict(runtime=GPU,old=old,new=new,row=k,rank=[1,8]),"trial",plan,[])]
+        a = run.preview(start=week.now(),local={GPU:[]})
+        with patch.object(nights,"schedule"):
+            checks = nights.follow(a,book,facts,MAC,rules,[(GPU,group,dict(release=old),None)],{GPU:group},
+                                   lambda o:"done",{},{},{},Path("no_saved_row"),None,dict(waiting=[],given_up=[]),[],view=view)
+        self.assertEqual(1,len(checks))
+        self.assertIn(LONG,next(iter(checks[0][3][2])))
+
     def test_the_rest_without_what_is_done(self):
         names = ["llama.cpp","mlx",SWIFT]
         book, started, now = self.book, [], week.now()
@@ -3069,21 +3394,22 @@ class Plans(unittest.TestCase):
         jobs = [(name,[],None,None) for name in names]
         now = week.now()
         a = run.preview(start=now,end=now+timedelta(hours=4),dry_run=True)
-        ans = dict(waiting=[],given_up=[])
         with TemporaryDirectory() as folder, patch.dict(os.environ,BENCH_CACHE=folder):
             with patch.object(releases,"urlopen",return_value=io.BytesIO(b"[]")):
                 releases.known(self.book["runtimes"]["llama.cpp"])
             path, = (Path(folder)/"answers").glob("*.json")
-            path.write_text("[")
             with patch.object(releases,"urlopen",return_value=io.BytesIO(
                     b'{"releases":{"0.21.0":[{"filename":"a.whl","url":""}]}}')):
                 releases.known(self.book["runtimes"]["litert-lm"])
-            with patch.object(releases,"urlopen",side_effect=OSError), redirect_stderr(io.StringIO()):
-                nights.follow(a,self.book,facts,host,rules,jobs,dict.fromkeys(names,[]),None,{},{},{},
-                              Path(folder)/"next",None,ans,[])
-            self.assertTrue(any(line.startswith("First:") for line in a.summary),a.summary)
-            self.assertEqual(str(ans["waiting"]).count(str(path)),1)
-            self.assertEqual("[",path.read_text())
+            for text in ("[","["*10000+"]"*10000):
+                path.write_text(text)
+                ans = dict(waiting=[],given_up=[])
+                with patch.object(releases,"urlopen",side_effect=OSError), redirect_stderr(io.StringIO()):
+                    nights.follow(a,self.book,facts,host,rules,jobs,dict.fromkeys(names,[]),None,{},{},{},
+                                  Path(folder)/"next",None,ans,[])
+                self.assertTrue(any(line.startswith("First:") for line in a.summary),a.summary)
+                self.assertEqual(str(ans["waiting"]).count(str(path)),1)
+                self.assertEqual(text,path.read_text())
 
     def test_an_installed_release_without_its_archive(self):
         host, facts = "linux-x64", dict(machine="PowerEdge R720")

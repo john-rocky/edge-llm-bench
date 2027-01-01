@@ -245,6 +245,15 @@ def _conditions(view, columns):
             condition["under"] = under
 
 
+def _runtimes(view, runtimes):
+    for runtime in view.get("runtimes", ()):
+        line = runtimes.get(runtime["id"])
+        if line is None:
+            runtime["listed"] = False
+        elif "counted_apart" in line:
+            runtime["counted_apart"] = list(line["counted_apart"])
+
+
 def _head(view, lists):
     """What the lists say of the whole page: its title, its links, its notes, which conditions and runtimes a list names and which measures have no order between two runtimes."""
     # A group has the measures that this table has, two at least; one with the name of a measure would be two choices in one.
@@ -271,9 +280,8 @@ def _head(view, lists):
         else:
             view.pop(field, None)
     _conditions(view, lists.get("columns", {}))
-    for runtime in view.get("runtimes", ()) if "runtimes" in lists else ():
-        if runtime["id"] not in lists["runtimes"]:
-            runtime["listed"] = False
+    if "runtimes" in lists:
+        _runtimes(view, lists["runtimes"])
     for measure in view.get("measures", ()):
         line = lists.get("measures", {}).get(measure["id"], {})
         if "measures" not in lists:          # Use default precision only when the entire measures list is missing.
@@ -328,7 +336,7 @@ def _not_yet(view):
 
 def _release_places(view, runtimes, today):
     """First days and release orders from all public numbers, including those in Details."""
-    programs = {r["id"]: runtimes.get(r["id"], {}).get("counted_apart") for r in view["runtimes"]}
+    programs = {r["id"]: runtimes.get(r["id"], {}).get("counted_apart") or () for r in view["runtimes"]}
     withheld = defaultdict(set)
     for entry in view.get("withheld", ()):
         withheld[entry["row"]].add(entry["view"])
@@ -342,7 +350,7 @@ def _release_places(view, runtimes, today):
                 day = n.get("began") or n["day"]
                 if n.get("apart") or day > today:
                     continue
-                program = n.get("program") if programs[runtime] else None
+                program = n.get("program") if n.get("program") in programs[runtime] else None
                 place = row["machine"], row["processor"], runtime, program
                 release, order = n["release"], n.get("order")
                 days[place][release] = min(days[place].get(release, day), day)
@@ -350,7 +358,7 @@ def _release_places(view, runtimes, today):
                     ranked[place][release] = max(ranked[place].get(release, order), order)
 
     for machine, processor, runtime in product(view["machines"], view["processors"], programs):
-        for program in programs[runtime] or (None,):
+        for program in (*programs[runtime], None):
             place = machine["id"], processor["id"], runtime, program
             if place in ranked:
                 yield place, machine.get("kind"), days[place], ranked[place]
@@ -383,7 +391,8 @@ def new_releases(view, lists):
     if lines is None:
         lines = tuple(standard.history(lists))
     entries = []
-    for (m, p, runtime, program), kind, first, orders in _release_places(view, lists.get("runtimes", {}), today):
+    runtimes = lists.get("runtimes", {})
+    for (m, p, runtime, program), kind, first, orders in _release_places(view, runtimes, today):
         entry = dict(machine=m, processor=p, runtime=runtime)
         if program is not None:
             entry["program"] = program
@@ -393,7 +402,9 @@ def new_releases(view, lists):
             if release not in orders:
                 continue
             entry["regular_since"] = move["since"]
+            separate = runtimes.get(runtime, {}).get("counted_apart", ())
             if before and any(n["runtime"] == runtime and n["release"] == before["release"]
+                              and (n.get("program") if n.get("program") in separate else None) == program
                               for n in view["numbers"].values()):
                 entry["before"] = before["release"]
         else:

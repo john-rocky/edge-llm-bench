@@ -28,6 +28,12 @@ class Checks(unittest.TestCase):
         messages = engines.faults_of({**EXAMPLE, **changes}, "example-engine.json:7")
         self.assertIn("example-engine.json:7: " + words, "\n".join(messages))
 
+    def test_export_and_package_rules(self):
+        self.fault("file_names: invalid expression", file_names="[")
+        self.fault("optional: use true or false", optional=1)
+        self.fault("programs.mac-arm64.beside: give a list of file names",
+                   programs={"mac-arm64": dict(program="example", beside=["../bad"])})
+
     def test_a_log_line_with_an_object_of_its_own(self):
         """One object is read: the last one that has a field which the rules name. Another one behind it, in a log for example, hides nothing, and
         what that object lacks is missing: no number of a warm-up and none of the model's own reply stands in for it."""

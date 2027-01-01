@@ -499,6 +499,28 @@ class WatchTests(unittest.TestCase):
         v["rows"][0]["cells"]["rt"]["show"]["newest"][SPEED] = 1
         self.assertEqual(watch(v, lists())["meta"]["unordered"], [])
 
+    def test_shared_and_separate_builds_without_a_place(self):
+        v, book = fixture([[None, 90]]), lists()
+        book["runtimes"]["rt"]["counted_apart"] = ["other"]
+        for n in v["numbers"].values():
+            n["order"] = n["watch"]["order"]
+        v["numbers"]["1"]["program"] = "other"
+        v["numbers"]["25"]["order"] = None
+        count = dict(runtime="rt", numbers=1, of=1)
+        self.assertEqual(watch(v, book)["meta"]["unordered"], [dict(count, program="other"), count])
+
+    def test_changes_identify_the_program_counted_apart(self):
+        v, book = fixture([[2, 100], [2, 100], [3, 90], [3, 90]]), lists()
+        book["runtimes"]["rt"]["counted_apart"] = ["other"]
+        before = watch(v, book)
+        for i in range(1, 5):
+            n = v["numbers"][str(i)]
+            n["program"] = "other"
+            n["watch"]["way"]["runner"] = "next/run.py"
+        after = watch(v, book, before)
+        self.assertEqual(after["changes"][0]["facts"]["program"], "other")
+        self.assertEqual(after["new"], [0])
+
     def test_a_loss_with_another_setting_is_asked_for_again(self):
         v = fixture([[2, 100, {"threads": 6}], [3, 90, {"threads": 4}], [3, 90, {"threads": 4}]])
         entry, = main_rows(watch(v, lists()), "again")

@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from next import make
+from next import leave_out, make
 from next.tests import test_left_out, test_two_macs as mac
 
 GPU = dict(machine=mac.M4, processor="gpu", runtime="llama.cpp", release="b13368",
@@ -54,6 +54,15 @@ class Publication(unittest.TestCase):
         for fault in faults:
             self.assertIn(fault["text"], self.log)
             self.assertNotIn(fault["text"], (self.out / "index.html").read_text())
+
+    def test_leave_out_one_program_at_one_place(self):
+        named = dict(GPU, program="other")
+        for program, kept in [(None, named), ("other", GPU)]:
+            view = dict(new_releases=[GPU, named])
+            journal = leave_out.Journal()
+            journal.collect([dict(of="new_releases", text="bad day", at=[*AT[:3], program])])
+            journal.scrub(view)
+            self.assertEqual(view["new_releases"], [kept])
 
     def test_wrong_day(self):
         self.publish(dict(GPU, since="2026-12-30"))

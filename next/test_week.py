@@ -66,6 +66,7 @@ def trace(*args):
     with open("trace", "a") as f:
         print(*args, file=f)
 def layers(*args): raise AssertionError('engines.py reads no list here')
+def release_id(lists, runtime): return runtime
 def release_of(lists, runtime, text):
     return (text[:-4],"fast") if text.endswith("-fast") else (text.lstrip("v"),None)
 class Lists(dict):
@@ -910,6 +911,18 @@ class Cases(Garden):
         self.assertEqual(len(self.seats()),2)
         self.assertEqual(len((self.home/"engines").read_text().splitlines()),4)
 
+    @unittest.skipIf(os.name=="nt","Unix watcher")
+    def test_installer_ends_with_the_week(self):
+        (self.home/"next/start.py").write_text('import week\nweek.call("next/engine.py","running","--night","2026-12-01")')
+        p = self.running()
+        p.kill()
+        p.communicate(timeout=WAIT)
+        for _ in range(500):
+            try: return self.engines_stopped()
+            except AssertionError: time.sleep(.01)
+        os.kill(int((self.home/"engines").read_text().split()[1]),9)
+        self.fail("installer still running")
+
     @unittest.skipIf(os.name=="nt","Unix signal")
     def test_terminate(self):
         p = self.running(pause=True,deaf=True)
@@ -1545,6 +1558,18 @@ def history(seed):
         g.doCleanups()
 
 class Histories(unittest.TestCase):
+    @unittest.skipIf(os.name=="nt","POSIX watcher")
+    def test_watcher_cannot_start(self):
+        import week
+        from unittest.mock import Mock, patch
+        child = Mock(pid=123)
+        with patch.object(week.sp,"Popen",side_effect=[child,OSError("no watcher")]), \
+                patch.object(os,"killpg") as kill, patch.object(week,"sweep") as sweep:
+            with self.assertRaisesRegex(OSError,"no watcher"): week.call("releases.py","--night","2026-12-01")
+        kill.assert_called_once_with(child.pid,9)
+        child.wait.assert_called_once_with()
+        sweep.assert_called_once()
+
     def test_hundred(self):
         with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
             list(pool.map(history, range(100)))

@@ -354,7 +354,7 @@ class Series:
         self.deciding = []
         self.samples, self.peers = [], peers
         # Keep earlier comparisons intact when only the original programs were measured.
-        self.separate = any(n.variant["program"] == "mlx-swift" and n.way.get("runner") == "next/run.py" for n in self.numbers)
+        self.separate = any(n.variant["program"] in self.counted_apart and n.way.get("runner") == "next/run.py" for n in self.numbers)
         for i, b in enumerate(self.points):
             prior = (a for a in self.points[i+1:] if a.session != b.session
                      and (not self.separate or self.one_count(a, b)) and a.single == b.single and a.order <= b.order)
@@ -628,15 +628,25 @@ def compared(places, runtimes, entries, machines=()):
     return result
 
 
-def unordered(view, listed, runtimes):
-    """For each runtime: how many of the numbers that `newest` shows are of a release whose place among the others nobody told."""
+def unordered(view, listed, runtimes, entries):
+    """Count each shown number once, in its own release order."""
     shown = defaultdict(set)
     for row in view["rows"]:
         if row["condition"] in listed:
             for rt, cell in row["cells"].items():
-                shown[rt].update(i for i in cell.get("show", {}).get("newest", {}).values() if i is not None)
-    counts = ((rt, sum(not view["numbers"][str(i)].get("order") for i in shown[rt]), len(shown[rt])) for rt in runtimes if rt in shown)
-    return [dict(runtime=rt, numbers=n, of=of) for rt, n, of in counts if n]
+                apart = entries.get(rt, {}).get("counted_apart", ())
+                for i in cell.get("show", {}).get("newest", {}).values():
+                    if i is not None:
+                        program = view["numbers"][str(i)].get("program")
+                        shown[rt, program if program in apart else None].add(i)
+    result = []
+    for rt in runtimes:
+        for program in (*entries.get(rt, {}).get("counted_apart", ()), None):
+            ids = shown[rt, program]
+            count = sum(not view["numbers"][str(i)].get("order") for i in ids)
+            if count:
+                result.append(dict(runtime=rt, **(dict(program=program) if program else {}), numbers=count, of=len(ids)))
+    return result
 
 
 def signature(c):
@@ -736,13 +746,14 @@ def watch(view, lists, before=None):
     ways_told = {rt: dict.fromkeys(("slower", "faster"), 0) for rt in sorted(read_lists.catalog(lists, "runtimes"))}
     for c in changes:
         ways_told[c["runtime"]][c["way"]] += 1
+    runtimes = [x["id"] for x in view.get("runtimes", [])] or lists.get("runtimes", {})
     meta = dict(points=count, changes=ways_told, pairs=len(pairs), without_watch=missing, notes=notes,
                 drops=dict.fromkeys(VERDICTS, 0) | dict(Counter(p["drop"] for p in pairs if p["drop"])),
                 calls=dict.fromkeys(CALLS, 0) | dict(Counter(p["call"] for p in pairs)),
-                compared=compared(places, [x["id"] for x in view.get("runtimes", [])] or lists.get("runtimes", {}), lists.get("runtimes", {}),
+                compared=compared(places, runtimes, lists.get("runtimes", {}),
                                   [x["id"] for x in view.get("machines", [])]),
                 unsettled=sorted((loss for *_, loss, _, _ in places if loss), key=lambda c: -c["percent"]),
-                unordered=unordered(view, listed, [x["id"] for x in view.get("runtimes", [])] or lists.get("runtimes", {})))
+                unordered=unordered(view, listed, runtimes, lists.get("runtimes", {})))
     return dict(contract=3, rule=RULE_VERSION, meta=meta, changes=changes, new=new,
                 pairs=pairs, breaks=breaks, again=[dict(x, after=x["after"] and next_noon(*x["after"])) for x in again.values()])
 

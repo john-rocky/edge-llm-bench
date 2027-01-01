@@ -156,6 +156,23 @@ class Releases(unittest.TestCase):
                                   dict(ENTRY, machine="kind:Mac", runtime="mlx-swift")]
         self.check(dict(ENTRY, runtime="mlx", program="mlx-swift", since=OLD, regular_since=NEW))
 
+    def test_line_without_a_program_is_not_for_an_optional_one(self):
+        self.lists["runtimes"] = {"engine": dict(counted_apart=["engine-gpu"]), "engine-gpu": dict(runtime="engine", optional=True)}
+        for processor, program in (("cpu", "engine-cli"), ("gpu", "engine-gpu"), ("gpu", None)):
+            at = dict(processor=processor, **(dict(program=program) if program else {}))
+            self.add("r1", OLD, [1], **at)
+            self.add("r2", NEW, [2], **at)
+        line = dict(runtime="engine", machine="kind:Mac")
+        self.lists["standards"] = [dict(line, release="r1"), dict(line, release="r2", since=NEW)]
+        shared = dict(ENTRY, regular_since=NEW, before="r1")
+        self.check(dict(shared, processor="cpu"), shared, dict(ENTRY, program="engine-gpu"))
+
+    def test_before_measured_by_another_program(self):
+        self.add("r1", OLD, [1], runtime="mlx", program="mlx-swift")
+        self.add("r2", NEW, [2], runtime="mlx", program="other")
+        self.lists["standards"] = [dict(PLACE, runtime="mlx", release="r1"), dict(ENTRY, runtime="mlx")]
+        self.check(dict(ENTRY, runtime="mlx", regular_since=NEW))
+
     def test_programs_not_counted_apart_share_one_release(self):
         self.add("r1", OLD, [1], runtime="mlx", program="a")
         self.add("r2", NEW, [2], runtime="mlx", program="b")

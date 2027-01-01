@@ -165,10 +165,10 @@ class Programs(unittest.TestCase):
             name, cpu = engine["id"], next(iter(engine["processors"]))
             for task in ["short"] + (["native"] if "native" in engine else []):
                 with self.subTest(name=name,task=task):
-                    lines = dict(runtimes={name:entry}, files={"file":{"from":"model"}}, machine={},
+                    lines = dict(runtimes={name:entry}, models={"model":{"chat":"{prompt}"}}, files={"file":{"from":"model","with":{"tokenizer":"tokens"}}}, machine={},
                                  tasks={task:dict(family=task,text="ask",prompt_tokens=20)})
                     q = dict(runtime=name, processor=cpu, release=None, model="model", file="file", file_mark=None,
-                             settings={}, replies=3, task=task)
+                             settings={}, conditions={}, replies=3, task=task)
                     def command(**more):
                         doc = dict(platform=host,lines=lines,**more)
                         with redirect_stdout(io.StringIO()) as out:
@@ -181,7 +181,7 @@ class Programs(unittest.TestCase):
                         self.assertNotIn(":nocache",kept)
                     self.assertNotIn("--rest",usual)
                     delayed = command(reply_wait=.2)
-                    if task=="native":
+                    if task=="native" or name=="executorch-mlx":     # its --rest takes whole seconds
                         self.assertEqual(delayed,usual)
                         continue
                     at = delayed.index("--rest")

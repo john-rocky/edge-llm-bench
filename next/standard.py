@@ -33,9 +33,14 @@ def check_release(lists, row, entry=None, *, offline=False):
         entry = read_lists.program_entry(lists["runtimes"], row)
         machine = row["machine"]
         kind = lists.get("machines", {}).get(machine, {}).get("kind") or machine.removeprefix("kind:")
+        if "processor" in row and "program" not in row:
+            choices = [e for e in lists["runtimes"].values() if e.get("runtime", e["id"]) == name
+                       for h in e.get("programs", {}) if (machine == "*" or read_lists.KINDS.get(h.split("-")[0]) == kind)
+                       and row["processor"] in engines.processors_of(engines.on(e, h))]
+            if len(choices) == 1: entry = choices[0]
         host = next((h for h in entry.get("programs", {}) if read_lists.KINDS.get(h.split("-")[0]) == kind), None)
         if host: entry = engines.on(entry, host)
-    listed = lists.get("releases", {}).get((entry.get("runtime", name), tag))
+    listed = lists.get("releases", {}).get((entry["id"] if entry.get("optional") else entry.get("runtime", name), tag))
     if listed and listed.get("order", ()) is not None: return
     programs = entry.get("programs", {})
     driver = len(programs) == 1 and engines.android_driver(programs.get("android-arm64", {}))
@@ -48,6 +53,7 @@ def check_release(lists, row, entry=None, *, offline=False):
         if __package__: from . import releases
         else: import releases
         try:
+            if entry.get("optional") and any(releases.same(tag, r.name) for h in programs for r in releases.installed_finals(entry, h)): return
             if releases.named(entry, tag): return
         except Exception as exc:
             raise ValueError(f"{where}: cannot verify release {tag!r}: {exc}") from exc
@@ -90,6 +96,8 @@ def history(lists):
         if not hasattr(lists, "where"):
             yield 0, row, None
             continue
+        name = row["runtime"]
+        if name in getattr(lists, "_optional", ()) and not lists.get("runtimes", {}).get(name, {}).get("releases"): continue
         at = lists.where("standards", key)
         path, n = at.rsplit(":", 1)
         layer = lists._folders.index(Path(path).parent)
@@ -110,10 +118,13 @@ def for_place(lists, runtime, machine, today=None, processor=None, program=None,
     today = today or day()
     kind = lists.get("machines", {}).get(machine, {}).get("kind") or kind
     names = (runtime, program) if program and engines.runtime_of(lists, program) == runtime else (runtime,)
+    optional = lists.get("runtimes", {}).get(program, {}).get("optional")
     best, line, fault = (), None, None
     for layer, row, error in history(lists) if lines is None else lines:
         if row.get("runtime") not in names or not read_lists.is_here(row, machine, kind, processor, row["runtime"]): continue
         if row.get("program", program) != program: continue
+        # A standard from before this program existed belongs to the original program.
+        if optional and row["runtime"] != program and not ("program" in row or "processor" in row): continue
         since = row.get("since", "")
         if not error and since > today: continue
         rank = (layer, row.get("machine") == machine, row.get("machine") != "*",
@@ -124,7 +135,7 @@ def for_place(lists, runtime, machine, today=None, processor=None, program=None,
     return line
 
 
-def add(lists, row, *, previous=None, dry=False):
+def add(lists, row, *, previous=None, dry=False, offline=False):
     """Recheck the file under the same folder lock as other list edits."""
     folders = lists._folders
     if not isinstance(row, dict): raise ValueError("Give a JSON object.")
@@ -153,7 +164,7 @@ def add(lists, row, *, previous=None, dry=False):
             start = [dict(r, machine=machine) for _, r, error in lines if not error
                      and read_lists.key_of("standards", r)[:4] == old[:4] and r.get("since", "") <= old[4]]
             if program == old[3]: days = {r.get("since", ""): read_lists.release_of(book, name, r["release"])[0] for r in start}
-        _check(book, row, days, offline=False)
+        _check(book, row, days, offline=offline)
         if dry: return "standards"
         path = folder / "standards.jsonl"
         data = path.read_bytes() if path.exists() else b""
@@ -168,14 +179,14 @@ def held(lists):
     return next((f for folder in lists._folders if (f := Path(folder)/"standards.hold").exists()),None)
 
 
-def advance(lists, previous, release, today, program=None, machine=None):
+def advance(lists, previous, release, today, program=None, machine=None, *, offline=False):
     row = dict(previous, machine=machine or previous["machine"], release=release, since=today)
     entry = lists["runtimes"][previous["runtime"]]
     if "program" not in previous and program in entry.get("counted_apart", ()):
         # Start a history for this program in the file that supplied the shared line.
         row["program"] = program
         del row["since"]
-    add(lists, row, previous=previous)
+    add(lists, row, previous=previous, offline=offline)
 
 
 def runnable(lists,name,group,host,facts,cpus):
@@ -190,7 +201,7 @@ def runnable(lists,name,group,host,facts,cpus):
 
 def withdrawn(lists,name,release):
     """`"order":null` in the list `releases` says that this is no release. Its trial ends there, and a later one takes its turn."""
-    return lists.get("releases",{}).get((engines.runtime_of(lists,name),release),{}).get("order",()) is None
+    return lists.get("releases",{}).get((read_lists.release_id(lists,name),release),{}).get("order",()) is None
 
 
 def judge(lists,line,orders,scores,view,watch,name=None,required=(),selector=None,past=(),cpus=(),omitted=None):

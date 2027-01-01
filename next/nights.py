@@ -20,10 +20,10 @@ def here(book, facts, host):
     return machine, rules
 
 
-def programs(book, rules, host, facts=None, say=None, report=None):
+def programs(book, rules, host, facts=None, say=None, report=None, skip=()):
     """Defer defaults that depend on a release until the publishers answer."""
     tags = {name:{...:None} for name,e in book["runtimes"].items()
-            if host in e.get("programs", {}) and not e.get("runner")}
+            if host in e.get("programs", {}) and not e.get("runner") and name not in skip}
     builds = defaultdict(set)
     for _, _, row in plans(book, facts or {}, host, rules, tags, say if say is not None else [], report=report):
         q = row["asked"]
@@ -109,7 +109,7 @@ def unplanned(book, host, machine, rule, names, tags, rows, reasons, gaps, repor
         processors = {p for p,b in engines.ways(entry,host) if engines.matches(when,dict(processor=p,build=b))
                       and run.on_this_chip(entry,host,b,p,machine.get("chip"))[0]}
         for cpu,model,bits in product(processors,engines.choices(when["model"]),engines.choices(when.get("bits"))):
-            files = [f for f in book["files"].values() if f["model"]==model and f["kind"] in entry["kinds"]
+            files = [f for f in book["files"].values() if f["model"]==model and engines.accepts(entry,f)
                      and not f.get("helper") and (not bits or f.get("facts",{}).get("bits")==bits)]
             if "file" in when:
                 named = set(engines.choices(when["file"]))
@@ -256,7 +256,8 @@ def table(book, facts, host, rules, tags, say, places=None, needed=None, catalog
     missing = {n for row in rows.values() for n,_,_ in row.cells}-trials
     for name in sorted(missing):
         # An ONNX file says which program can read it, so a slip in one line can take the trial away. The other rows stay.
-        if "onnx" in book["runtimes"][name]["kinds"]:
+        # A rule from before an optional program need not name it.
+        if "onnx" in book["runtimes"][name]["kinds"] or book["runtimes"][name].get("optional"):
             missing.remove(name)
             why = f"{name}: no trial row, so its release stays"
             if why not in say: say.append(why)
@@ -457,7 +458,8 @@ def versions(book, host, name, builds, old, orders, today, dry, say, waiting, ca
         # Android asks for named releases only. Another standard of the same night can need others.
         named = {key(t) for t in (old,repeat) if t and releases.android_driver(entry["programs"][host])}
         if lookup not in cache or not named <= {key(r.name) for r in cache[lookup]}:
-            cache[lookup] = week.published(entry,host,some,book,dry,lambda why: say.append(f"{name}: {why}"),(old,repeat))
+            cache[lookup] = (releases.installed_finals(entry,host) if entry.get("optional") else
+                             week.published(entry,host,some,book,dry,lambda why: say.append(f"{name}: {why}"),(old,repeat)))
         return cache[lookup]
     def stopped(tag):
         for build in builds:
@@ -484,6 +486,9 @@ def versions(book, host, name, builds, old, orders, today, dry, say, waiting, ca
                 found.update((r.name,r) for r in known if r.there or r.name not in found)
                 catalogs[name] = list(found.values())
         live = [r for r in known if usable(r)]
+        if entry.get("optional"):
+            if not live: return {}
+            if old and not any(key(r.name)==key(old) for r in live): old = None
         for r in known:
             if r.there: break
             if r.state == "unbuilt":
@@ -713,7 +718,7 @@ def room(doc, a, clean=None):
             e = engines.on(doc["lines"]["runtimes"][q["runtime"]],host,q["settings"].get("build"))
             try:
                 week.build_time(a,e,host,q["release"])
-                files.update(releases.needed(e,q["release"],host))
+                if not e.get("optional"): files.update(releases.needed(e,q["release"],host))
             except (OSError, ValueError) as why:
                 if fetch.shortage(why): raise
                 raise Unavailable(q["runtime"], build_of(doc,q), why) from why
@@ -884,7 +889,10 @@ def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, tim
         if all((last := latest.get((name,cpu,task,f))) and (today-last).days/days < .7 for f in files): return
         item = dict(what=what,why=why,deferred=True)
         if item not in ans["waiting"]: ans["waiting"].append(item)
-    builds = programs(book,rules,host,facts,say,report)
+    local = getattr(a,"local",{})
+    builds = programs(book,rules,host,facts,say,report,{n for n,here in local.items() if not here})
+    for name,here in local.items():
+        cache[name,frozenset([None])] = here
     needed, spelled, together, gone, catalogs = defaultdict(set), defaultdict(set), {}, {}, {}
     with releases.one_run():     # every build of an engine asks the same publisher
         for name,group,line,cpus in jobs:
@@ -942,9 +950,21 @@ def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, tim
             for o in group:
                 if status(o)=="open": yield o["wanted"]
     schedule(a,book,host,rows,pending,late,times,saved,start,ans,state.get("windows",{}),latest,retire,scores,opened,whole)
+    # A cleared cache can stop the next trial, but the page can still judge the last one.
+    checks = {scope:(line,rows,expected[scope].keys(),None) for scope,line in scopes.items()}
+    for name,group,line,cpus in jobs:
+        if name not in local: continue
+        c = next((o["cause"] for o in reversed(group) if "row" in o["cause"] and o["cause"]["old"] and status(o)=="done"),None)
+        if not c or {c["old"],c["new"]} <= {r.name for r in local[name]}: continue
+        scope = name,c["new"],tuple(cpus or ())
+        if scope in scopes: continue
+        pair = dict.fromkeys((c["old"],c["new"]))
+        past = table(book,facts,host,[r for r in rules if r.get("trial")],{name:pair},[],needed=needed,
+                     omitted=omitted,gaps=gaps,view=view)
+        checks[scope] = line,past,{(k,c["old"]) for k,row in past.items() if name in row.trials},pair
     comparisons = []
-    for (name,new,cpus),line in scopes.items():
-        releases_here = {tag for (n,p,b),choices in places.items() if n==name and new in choices for tag in choices}
+    for (name,new,cpus),(line,rows,keys,pair) in checks.items():
+        releases_here = pair or {tag for (n,p,b),choices in places.items() if n==name and new in choices for tag in choices}
         if absent := unavailable(gaps,name,releases_here,cpus):
             note = f"{name} {new} waits for " + ", ".join(sorted(absent))
             ans.setdefault("notes",[]).append(note)
@@ -957,11 +977,10 @@ def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, tim
         ways = {(p,variant(entry,host,b)) for p,b in engines.ways(engines.on(entry,host),host)}
         required |= {way for way in ways if (not cpus or way[0] in cpus)
                      and (when := latest.get((way[0],name,way[1]))) and (way in listed or (today-when).days<28)}
-        missing = [b or "default" for _,b in required if spelled[name,b] and not any(r.name==new and r.there
+        missing = [b or "default" for _,b in required if name not in local and spelled[name,b] and not any(r.name==new and r.there
                    for s in spelled[name,b] for r in cache.get((name,frozenset([s])),()))]
         if missing:
             ans["waiting"].append(dict(what=name,why=f"{new} has no files for {host} ({', '.join(missing)})"))
-        keys = expected[name,new,cpus].keys()
         if missing or not keys: continue
         job = lambda o: (o["cause"].get("row"),o["cause"]["old"])
         group = [o for o in orders[name] if job(o) in keys and o["cause"]["new"]==new and status(o)=="done" and

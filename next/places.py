@@ -456,7 +456,7 @@ def hold_all():
         yield
 
 @contextmanager
-def locked(path, wait=True):
+def locked(path, wait=True, busy="run.py:1: another run is measuring on this machine. Wait until it ends"):
     """The OS releases this lock even when a run or an installation is interrupted."""
     with single(path).open("a+b", buffering=0) as stream:
         stream.seek(0)
@@ -469,8 +469,8 @@ def locked(path, wait=True):
                 fcntl.flock(stream, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
         except OSError:
             if wait: raise
-            raise ValueError("run.py:1: another run is measuring on this machine. Wait until it ends") from None
-        yield stream if wait else None
+            raise ValueError(busy) from None
+        yield stream
 
 def own_name():
     """What this computer and login are called on a phone: sixteen letters made once, which tell nothing of them."""

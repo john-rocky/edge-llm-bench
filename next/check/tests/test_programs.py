@@ -34,6 +34,10 @@ class Programs(Witness):
         self.b = program(2,"two",100,300,10,60)
         self.rival = program(3,"other",150,200,15,55,rt=2)
 
+    def test_missing_release_groups(self):
+        self.good(self.a, self.b)
+        self.spoil(lambda d: d[0]["runtimes"][1].pop("counted_apart"), "counted_apart")
+
     def test_picks_marks_and_pairs(self):
         self.good(self.a,self.b,self.rival)
         for mode in ("newest","fastest","day"):

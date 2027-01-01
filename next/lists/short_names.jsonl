@@ -1,6 +1,7 @@
 {"runtime": "litert-lm", "release": "main@*", "label": "main *"}
 {"runtime": "litert-lm", "release": "main-*-pregpu", "label": "main *"}
 {"runtime": "litert-lm", "release": "main-*", "label": "main *"}
+{"runtime": "executorch", "program": "executorch-mlx", "release": "*", "label": "MLX *"}
 {"runtime": "mlx", "program": "mlx-lm", "release": "*", "label": "py *"}
 {"runtime": "onnxruntime-genai", "program": "onnxruntime-genai-ep-webgpu", "release": "*", "label": "* WebGPU"}
 {"runtime": "onnxruntime-genai", "program": "onnxruntime-genai-cuda", "release": "*", "label": "* CUDA"}

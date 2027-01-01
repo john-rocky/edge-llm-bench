@@ -68,6 +68,17 @@ class Reader(Folder):
                 self.assertEqual(book["withheld"], {"delay":line})
                 self.assertIn("withheld.jsonl:1:", book.faults[0])
 
+    def test_night_without_the_optional_program(self):
+        cpu = json.loads((HERE / "lists/runtimes/executorch.json").read_bytes())
+        del cpu["counted_apart"], cpu["file_names"]
+        cpu["also"]["executorch-mlx"] = "gpu"
+        for line in (cpu, dict(id="executorch-mlx", out=True), dict(RUNTIME, id="executorch-mlx", runner="matrix")):
+            with self.subTest(line=line["id"]):
+                self.put("runtimes", line, folder=self.mine)
+                book = bench.read(HERE / "lists", self.mine)
+                self.assertEqual([], book.faults)
+                self.assertIn("mac-python", book["nights"])
+
     def test_nights(self):
         self.put("models", MODEL)
         self.put("processors", dict(id="cpu", label="CPU"))
@@ -661,6 +672,13 @@ class Reader(Folder):
         self.assertEqual(1 + len(others), len(ids))
         for name in ids:        # an id that the lists themselves would take, and that stands in an address
             self.assertNotRegex(name, r'[\s",~|]')
+
+    def test_optional_release_alias(self):
+        book = bench.read(HERE / "lists")
+        book["releases"] = {("executorch","v1.8.0"):dict(order=[1],label="v1.7.0")}
+        self.assertEqual(("1.8.0",None),bench.release_of(book,"executorch-mlx","v1.8.0"))
+        book["releases"]["executorch-mlx","v1.8.0"] = dict(order=[2],label="v1.8.1")
+        self.assertEqual(("1.8.1",None),bench.release_of(book,"executorch-mlx","v1.8.0"))
 
     def test_one_release_in_two_spellings(self):
         shipped = bench.read(HERE / "lists")

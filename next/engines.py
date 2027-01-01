@@ -12,13 +12,14 @@ import re
 import shlex
 from subprocess import list2cmdline
 import sys
+from urllib.parse import unquote, urlsplit
 
 HERE = Path(__file__).resolve().parent
 PLATFORMS = "mac-arm64 mac-x64 linux-x64 linux-arm64 windows-x64 windows-arm64 android-arm64 ios-arm64".split()
 OVERRIDES = "native run processors settings fixed reads replies version releases warm_up defaults".split()
-FIELDS = "id every runtime label kinds programs runner also release_texts counted_apart system_release no_file".split() + OVERRIDES    # also, release_texts: what old records write
+FIELDS = "id every runtime label kinds file_names programs runner also release_texts counted_apart system_release no_file optional".split() + OVERRIDES    # also, release_texts: what old records write
 COMES = {"archive", "python", "built_from"}
-PROGRAM = ["archive", "python", "extras", "built_from", "program", "environment"]
+PROGRAM = ["archive", "python", "extras", "built_from", "program", "beside", "environment"]
 OF_A_BUILD = PROGRAM + [k for k in OVERRIDES if k != "releases"]    # the builds of one release come from one place
 PLACES = "program python programs folder file cache prompt_file prompt chat_file chat tokens prompt_tokens threads release draft tokenizer".split()
 SLOT = re.compile(r"\{([\w.-]+)\}")
@@ -85,6 +86,15 @@ def source_folder(name):
 
 def runtime_of(book, key):
     return book.get("runtimes", {}).get(key, {}).get("runtime", key)
+
+
+def accepts(entry, file):
+    """Some exports of the same kind require different programs."""
+    if file["kind"] not in entry["kinds"]: return False
+    if "file_names" not in entry: return True
+    path = file["from"]
+    if path.startswith("https:"): path = unquote(urlsplit(path).path)
+    return bool(re.fullmatch(entry["file_names"], Path(path).name))
 
 
 def program_name(entry, path):
@@ -344,6 +354,9 @@ def faults_of(entry, place, source=""):
             fault(path + ".program", 'missing program. Try "bin/example-engine".')
         elif "program" in spec:
             template(path + ".program", spec["program"], [])
+        beside = spec.get("beside", [])
+        if not isinstance(beside, list) or any(not string(n) or not re.fullmatch(r"[\w-][\w.-]*", n) for n in beside):
+            fault(path + ".beside", "give a list of file names beside the program.")
         if spec.get("archive") == []:
             fault(path + ".archive", 'expected a name like "example-{release}.zip".')
         for kind in ("archive", "python"):
@@ -559,14 +572,17 @@ def faults_of(entry, place, source=""):
     if why := default_error(entry):
         fault("defaults", why)
     names(entry, FIELDS)
-    if type(entry.get("system_release", False)) is not bool:
-        fault("system_release", "use true or false.")
+    for key in ("system_release", "optional"):
+        if type(entry.get(key, False)) is not bool:
+            fault(key, "use true or false.")
     for key, example in (("id", "example-engine"), ("label", "Example engine")):
         if not string(entry.get(key)):
             fault(key, f'missing or empty. Try "{key}": "{example}".')
     if not string(entry.get("no_file", "-")):
         fault("no_file", "say in a few words why no listed file fits this program.")
     kinds = entry.get("kinds")
+    if "file_names" in entry:
+        regex("file_names", entry["file_names"], tip='Try ".*[.]gguf".')
     if not isinstance(kinds, list) or not kinds or not all(map(string, kinds)):
         fault("kinds", 'expected a nonempty list like ["gguf"].')
     apart = entry.get("counted_apart", [])

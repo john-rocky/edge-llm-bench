@@ -302,6 +302,14 @@ class NewReleaseTests(unittest.TestCase):
         self.assertEqual(self.lines(machine="book", processor="gpu"), [("3", self.moved)])
         self.assertEqual(self.lines(processor="cpu"), [("4", self.first)])
 
+    def test_shared_notice_without_a_notice_for_the_other_program(self):
+        self.view["runtimes"][0]["counted_apart"] = ["other"]
+        self.view["numbers"]["7"].update(program="other", release="b10", label="Other")
+        self.view["numbers"]["1"]["program"] = "cli"
+        self.assertEqual(self.lines(machine="studio")[0], ("0", self.one.format(**self.llama)))
+        self.view["numbers"]["1"]["program"] = "other"
+        self.assertEqual(self.lines(machine="studio"), [("2", self.swift)])
+
     def test_only_fastest_shows_one_program_and_no_row_shows_llama(self):
         self.assertEqual(self.lines(machine="studio", view="fastest"), [("1", self.py), ("2", self.swift)])
         self.assertEqual(self.lines(machine="book", view="fastest"), [])
@@ -3666,6 +3674,19 @@ class ComparedTests(unittest.TestCase):
         self.assertNotIn("open", fold.attrs)
         self.assertEqual(fold.find("summary")[0].text, "2 more, on machines whose newest release is an older one")
         self.assertEqual(fold.find("table"), [more])
+
+    def test_same_release_in_two_orders(self):
+        self.view["runtimes"][0]["counted_apart"] = ["other"]
+        self.view["numbers"]["0"].update(program="cli", label="Shared")
+        self.view["numbers"]["1"].update(program="other", release="rev-0", label="Separate", began="2026-12-10")
+        self.view["compared"] = [self.first, dict(self.first, program="other")]
+        self.view["unordered"] = [dict(runtime="z", program="other", numbers=1, of=2)]
+        page = self.draw(machine="box", changes=True)
+        table, = page.find("table", "data-compared")
+        heads = table.find("tbody")[0].find("th")
+        self.assertIn("Sharedfirst measured Dec 27", heads[0].text)
+        self.assertIn("Separatefirst measured Dec 10", heads[1].text)
+        self.assertIn("1 of 2 numbers of Zulu (other)", page.text)
 
     def test_program_names_disambiguate_releases_across_machines(self):
         self.first["program"] = "A"

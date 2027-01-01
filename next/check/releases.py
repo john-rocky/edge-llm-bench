@@ -67,8 +67,9 @@ def numbered(lists):
         yield number, dict(line, release=None)
 
 
-def moves(lines, at, kind, today):
-    """`lines` as `numbered` gives them. What a person's own folder says about a place goes before all that the shared one says."""
+def moves(lines, at, kind, today, optional=False):
+    """`lines` as `numbered` gives them. What a person's own folder says about a place goes before all that the shared one says.
+    An optional program needs a line that names it or its processor."""
     machine, processor, runtime, program = at
     machines = ("*", f"kind:{kind}", machine) if kind else ("*", machine)
     runtimes = (runtime, program) if program else (runtime,)
@@ -79,6 +80,8 @@ def moves(lines, at, kind, today):
         if line.get("processor", processor) != processor or line.get("program", program) != program:
             continue
         named = ("processor" in line, "program" in line or line["runtime"] != runtime)
+        if optional and not any(named):
+            continue
         rank = folder, machines.index(line["machine"]), sum(named)
         by_rank[rank].setdefault(named, []).append(line)
 
@@ -110,20 +113,25 @@ def expected(view, lists):
                 program = n.get("program") if n.get("program") in separate else None
                 places[row["machine"], row["processor"], rt, program].append(n)
 
-    measured = {(n["runtime"], n["release"]) for n in view["numbers"].values()}
+    measured = set()
+    for n in view["numbers"].values():
+        rt, program = n["runtime"], n.get("program")
+        if program not in runtimes.get(rt, {}).get("counted_apart", ()):
+            program = None
+        measured.add((rt, program, n["release"]))
     result = {}
     for at, numbers in places.items():
         ranked = [n for n in numbers if n.get("order") is not None]
         if not ranked:
             continue
-        history = moves(standards, at, kinds.get(at[0]), today)
+        history = moves(standards, at, kinds.get(at[0]), today, runtimes.get(at[3], {}).get("optional"))
         entry = {k: v for k, v in zip(PLACE, at) if v is not None}
         if history and since(history[-1]) >= start:
             release = history[-1]["release"]
             if not any(n["release"] == release for n in ranked):
                 continue
             entry["regular_since"] = history[-1]["since"]
-            if len(history) > 1 and (at[2], history[-2]["release"]) in measured:
+            if len(history) > 1 and (at[2], at[3], history[-2]["release"]) in measured:
                 entry["before"] = history[-2]["release"]
         else:
             release = max(ranked, key=lambda n: n["order"])["release"]

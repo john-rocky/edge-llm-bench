@@ -18,7 +18,7 @@ HERE = Path(__file__).resolve().parent
 TREE = HERE.parent
 
 CHIPS = {"SM-S942Q": "SM8850", "SM-S942U1": "SM8850"}
-KINDS = {"litertlm": "x.litertlm", "gguf": "x.gguf", "pte": "x.pte"}
+KINDS = {"litertlm": "x.litertlm", "gguf": "x.gguf", "pte": "x-xnnpack-4w.pte"}
 
 
 def lines():

@@ -59,6 +59,8 @@ repository, such as `Qwen_Qwen3-0.6B`. The plan keeps the forms for later launch
 The record keeps the original `prompt_mark` and adds `way.chat_mark` for the text sent in chat form.
 
 Each file belongs to one model, and `lists.model_of("ORG/REPO")` gives the model of a repository or of an older name. A runtime must read the file's `kind` and may also need a file made for its processor or program.
+If the runtime gives a `file_names` regular expression, the whole file name in `from`, without the folders, must match it.
+This also applies to `--file` and `--all-files`. For ExecuTorch the name alone decides, so put `-mlx-` in the name of your own GPU `.pte` file and leave it out for the CPU (a name with both `-mlx-` and `-xnnpack-` goes to both).
 The order is the order of preference: a run without `--file` takes the first file of each kind and width.
 `add.py file ... --first` puts one before the others of its model and kind. Shared files stay before your own: name yours with `--file`.
 Where another file goes first on some machines only, its line names them: `"first_on":[{"machine":"kind:Mac","processor":"gpu"}]`.
@@ -118,6 +120,11 @@ A runtime may occupy one line of `runtimes.jsonl` or one JSON object in `runtime
 To put a separate file in display order, write just `{"id":"example-engine"}` in
 `runtimes.jsonl` and give the full entry in `runtimes/example-engine.json`.
 Files without an order line follow in name order.
+For a downloaded program, `"beside":["mlx.metallib"]` requires a nonempty file next to the executable. The runner skips this check for your own executable.
+With `"optional":true` a run takes only final releases already installed here, unless you name the program with `--runtime` or `--try`.
+After a night that measured something and built its page, the computer looks once for a final release of each optional
+program in its rules, if a few minutes are left. It installs a complete one for the next night.
+For a shared runtime, name the program in its standard, for example `"runtime":"executorch","program":"executorch-mlx"`, or give `"processor":"gpu"` where that identifies the program.
 `also` maps the names that older records use for this runtime to the processor they stand for.
 `release_texts` takes a text apart that holds a release and a build, as older records write it: the first line whose `names`
 fits the whole text gives the release (its one group) and the build. `read_lists.release_of` asks it, for every reader.

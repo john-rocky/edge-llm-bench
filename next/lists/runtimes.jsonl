@@ -3,6 +3,7 @@
 {"id":"mlx"}
 {"id":"mlx-swift"}
 {"id":"executorch"}
+{"id":"executorch-mlx"}
 {"id":"onnxruntime-genai"}
 {"id":"onnxruntime-genai-ep-webgpu"}
 {"id":"onnxruntime-genai-cuda"}

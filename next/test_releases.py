@@ -39,6 +39,25 @@ def response(data):
     return stream
 
 
+def executorch(files, backend, library=b"metal", tag="v1.7.0"):
+    """Two Mac packages with the same version and different programs."""
+    data = io.BytesIO()
+    with tarfile.open(fileobj=data, mode="w:gz") as archive:
+        parts = {"llama_main": backend.encode(), "et_llama_passes": backend.encode()}
+        if backend == "mlx" and library is not None: parts["mlx.metallib"] = library
+        for name, content in parts.items():
+            member = tarfile.TarInfo("package/" + name)
+            member.mode, member.size = 0o755, len(content)
+            archive.addfile(member, io.BytesIO(content))
+    name = f"executorch-{tag}-macos-arm64-{backend}.tar.gz"
+    url = "https://github.com/" + name
+    files[url] = data.getvalue()
+    asset = dict(name=name, browser_download_url=url, size=len(files[url]),
+                 digest="sha256:" + hashlib.sha256(files[url]).hexdigest())
+    return dict(tag_name="macos-executorch-" + tag + ("-mlx" if backend == "mlx" else ""),
+                published_at="2026-12-01T00:00:00Z", assets=[asset])
+
+
 class Releases(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -67,6 +86,101 @@ class Releases(unittest.TestCase):
 
     def fetch(self, name="v1", platform=HERE):
         return r.fetch(self.entry, name, platform)
+
+    def test_executorch_packages(self):
+        entries = read_lists.read(Path(__file__).with_name("lists"))["runtimes"]
+        cpu, gpu = entries["executorch"], entries["executorch-mlx"]
+        files, host = {}, "mac-arm64"
+        xnn, mlx = (executorch(files, backend) for backend in ("xnnpack", "mlx"))
+        for rows in ([xnn], [mlx], [mlx, xnn], [xnn, mlx]):
+            with self.subTest(rows=[row["tag_name"] for row in rows]), patch.object(r, "urlopen", return_value=response(rows)), r.one_run():
+                for entry, own in ((cpu, xnn), (gpu, mlx)):
+                    page = r.catalog(entry)
+                    if own not in rows:
+                        self.assertFalse(page)
+                        self.assertIsNone(r.named(entry, "v1.7.0"))
+                    else:
+                        self.assertEqual(["v1.7.0"], list(page))
+                        self.assertEqual([own["assets"][0]["name"]], [a[0] for a in page["v1.7.0"][1]])
+                        self.assertTrue(r.there(entry, page["v1.7.0"], host))
+        self.assertNotEqual(r.slot(cpu, "v1.7.0", host), r.slot(gpu, "v1.7.0", host))
+        with patch.object(r, "urlopen", return_value=response([xnn])):
+            self.assertEqual(("no release yet",), r.check({"gpu": gpu}, host)["gpu"])
+
+    def test_executorch_checks_the_archive_and_library(self):
+        entry = read_lists.read(Path(__file__).with_name("lists"))["runtimes"]["executorch-mlx"]
+        files, host = {}, "mac-arm64"
+        for library in (b"metal", None, b""):
+            row = executorch(files, "mlx", library)
+            if library: row["assets"][0]["digest"] = "sha256:" + "0" * 64
+            with self.subTest(library=library), patch.object(r, "urlopen", side_effect=[response([row]), response(next(iter(files.values())))]):
+                with self.assertRaisesRegex(r.BadRelease, "SHA-256" if library else "mlx.metallib"):
+                    r.fetch(entry, None, host, again=True)
+                self.assertFalse(r.is_here(entry, "v1.7.0", host))
+        row = executorch(files, "mlx")
+        with patch.object(r, "urlopen", side_effect=[response([row]), response(next(iter(files.values())))]):
+            folder = r.fetch(entry, None, host, again=True)
+        self.assertTrue(r.is_here(entry, "v1.7.0", host))
+        self.assertEqual("hand", (folder.parent / "final").read_text())
+        (folder / "mlx.metallib").write_bytes(b"other")
+        program = folder / "et_llama_passes"
+        program.chmod(0o644)
+        if os.name!="nt": self.assertFalse(r.installed_finals(entry, host))
+        program.chmod(0o755)
+        program.write_bytes(b"")
+        self.assertFalse(r.is_here(entry, "v1.7.0", host))
+        program.write_bytes(b"mlx")
+        self.assertTrue(r.installed_finals(entry, host))
+        (folder / "mlx.metallib").unlink()
+        self.assertFalse(r.is_here(entry, "v1.7.0", host))
+
+    def test_optional_pages(self):
+        book = read_lists.read(Path(__file__).with_name("lists"))
+        name, host, files = "executorch-mlx", "mac-arm64", {}
+        gpu, cpu = book["runtimes"][name], book["runtimes"]["executorch"]
+        row = executorch(files, "mlx")
+        first = [dict(tag_name="other")]*98 + [executorch(files, "xnnpack"), executorch(files, "mlx", tag="v1.8.0")]
+        first[-1]["assets"][0]["state"] = "starter"
+        for early in (False, True):
+            first[-1].update(prerelease=early)
+            with patch.object(r, "request", side_effect=[first,[row]]):
+                self.assertEqual("v1.7.0", r.check({name:gpu}, host)[name][0])
+            with patch.object(r, "request", side_effect=[first,[row]]):
+                self.assertEqual(["v1.7.0"], [v.name for v in r.known(gpu,None,host) if v.there])
+        def down(url):
+            if "&page=2" in url: raise OSError("second page unavailable")
+            return first
+        book["runtimes"] = {name:gpu, "executorch":cpu}
+        with patch.object(read_lists,"read",return_value=book), patch.object(sys,"argv",["releases.py","check","--platform",host]), \
+                contextlib.redirect_stderr(io.StringIO()) as err, contextlib.redirect_stdout(io.StringIO()) as out:
+            with patch.object(r, "request", down): self.assertEqual(0,r.main())
+            self.assertIn("second page unavailable",err.getvalue())
+            self.assertIn("executorch v1.7.0",out.getvalue())
+            with patch.object(r, "request", side_effect=OSError("offline")): self.assertEqual(1,r.main())
+
+    def test_optional_installation(self):
+        entry = read_lists.read(Path(__file__).with_name("lists"))["runtimes"]["executorch-mlx"]
+        host, files = "mac-arm64", {}
+        row = executorch(files, "mlx")
+        home = r.slot(entry, "v1.7.0", host)
+        home.mkdir(parents=True)
+        def answer(req, timeout):
+            return response(files.get(req.full_url,[row]))
+        with patch.object(r,"urlopen",side_effect=answer) as get:
+            with r.locked(home/"tries"), self.assertRaises(ValueError):
+                r.update(entry,host,"2026-12-01")
+            r.update(entry,host,"2026-12-01")
+            self.assertEqual(1,get.call_count)
+            with patch.object(r.fetch_file,"_room",side_effect=ValueError("full")), self.assertRaisesRegex(ValueError,"full"):
+                r.update(entry,host,"2026-12-02")
+            self.assertEqual(2,get.call_count)
+            with patch.object(r,"unpack",side_effect=r.zlib.error("cut")), self.assertRaisesRegex(r.BadRelease,"cannot be unpacked"):
+                r.update(entry,host,"2026-12-03")
+            r.update(entry,host,"2026-12-04")
+            self.assertEqual("2026-12-04", (home/"final").read_text())
+            self.assertTrue(r.installed_finals(entry,host))
+            with r.locked(home/"tries"): r.update(entry,host,"2026-12-05")
+            self.assertEqual(7,get.call_count)
 
     def test_a_release_without_one_of_its_builds(self):
         """A publisher can give the plain archive of a release and leave out the one of another build. The sentence names what is missing."""
@@ -980,6 +1094,17 @@ class Releases(unittest.TestCase):
                     self.assertRegex(err.getvalue(), r"three tries.*Its answer of \d{4}-\d\d-\d\d \d\d:\d\d is used")
                 else:
                     self.assertRaisesRegex(ValueError, "three tries", r.known, self.entry)
+
+    def test_bad_cached_tag(self):
+        self.entry["releases"] = "github:ORG/example-engine"
+        with patch.object(r, "urlopen", side_effect=[response([]), response(dict(tag_name="v1"))]):
+            r.catalog(self.entry, "v1")
+        path, = (p for p in (self.cache / "answers").iterdir() if "v1" in p.read_text())
+        with patch.object(r, "urlopen", side_effect=OSError), contextlib.redirect_stderr(io.StringIO()):
+            for text in ('{"assets":[]}', '{}', '[]', '[' * 10000 + ']' * 10000):
+                path.write_text(text)
+                with self.subTest(size=len(text)), self.assertRaisesRegex(r.BadAnswer, re.escape(str(path))):
+                    r.catalog(self.entry, "v1")
 
     def test_answer_that_cannot_be_kept(self):
         self.entry["releases"] = "github:ORG/example-engine"

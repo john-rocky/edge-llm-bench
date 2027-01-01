@@ -580,14 +580,16 @@ class Catalogue:
         self.releases = collections.defaultdict(set)
         self.since = {}
         for n in view["numbers"].values():
-            release = n["runtime"], n["release"]
+            rt, program = n["runtime"], n.get("program")
+            separate = self.items["runtime"][rt].get("counted_apart", ())
+            release = rt, n["release"], program if program in separate else None
             self.releases[release].add(n.get("label") or n["release"])
-            # An entry without a program includes every program, even in a single-machine view.
             date = printed_date(n)
-            programs = (None, n["program"]) if isinstance(n.get("program"), str) else (None,)
-            for program in programs:
-                k = release, program
-                self.since[k] = min(self.since.get(k, date), date)
+            # Older tables have no list but may still give a program on a dated line.
+            self.since[release] = min(self.since.get(release, date), date)
+            if isinstance(program, str):
+                named = rt, n["release"], program
+                self.since[named] = min(self.since.get(named, date), date)
         self.yet = {(key(e), model, t) for e in view.get("not_yet", [])
                     for models in e["views"].values() for model, ts in models.items() for t in ts}
         self.parts = list(groups(view))
@@ -2184,6 +2186,7 @@ def changes(report, doc, text, cat, words, pair):
     normalize = lambda x: re.sub(r"\s*([:,·])\s*", r"\1", re.sub(r"(?<=\d),(?=\d)", "", x))
     report.same("changes counts", normalize(actual).strip(" ▸▾▲▼"), normalize(want))
     unordered = [f'{u["numbers"]:,} of {u["of"]:,} numbers of {labels["runtime"][u["runtime"]]}'
+                 + (f' ({u["program"]})' if "program" in u else "")
                  for u in view.get("unordered", []) if not pair or u["runtime"] in pair]
     lead = words.get("noEarlier", "Not compared with an earlier build")
     sentence = lead + ": " + ", ".join(unordered) + ". These builds have no release number."
@@ -2386,6 +2389,8 @@ def shown(row, t, v, m):
 def release_counts(view, entry, mode, withheld):
     """Count shown rows once. Names also come from numbers in Details."""
     hit = total = 0
+    rt = next(r for r in view["runtimes"] if r["id"] == entry["runtime"])
+    separate = rt.get("counted_apart", ())
     names = collections.defaultdict(set)
     today = view["made"]["at"][:10]
     for row in view["rows"]:
@@ -2398,7 +2403,10 @@ def release_counts(view, entry, mode, withheld):
             n = view["numbers"][str(ref)]
             if n.get("apart") or printed_date(n) > today:
                 continue
-            if "program" in entry and n.get("program") != entry["program"]:
+            if "program" in entry:
+                if n.get("program") != entry["program"]:
+                    continue
+            elif n.get("program") in separate:
                 continue
             names[n["release"]].add(release_name(n))
             if ref in picks:
@@ -3446,10 +3454,12 @@ class Grid:
         names = {}
         programs = collections.defaultdict(set)
         for e in entries:
-            k = e["runtime"], e["release"]
+            k = e["runtime"], e["release"], e.get("program")
             labels = self.cat.releases.get(k, set())
-            names[k] = next(iter(labels)) if len(labels) == 1 else e["release"]
-            programs[k[0], names[k]].add(e.get("program"))
+            if "counted_apart" not in self.cat.items["runtime"][k[0]]:
+                labels = self.cat.releases.get((k[0], k[1], None), set())
+            names[k] = next(iter(labels)) if len(labels) == 1 else None
+            programs[k[0], names[k] or e["release"]].add(e.get("program"))
         main, more, seen = [], [], set()
         for e in entries:
             if single and machine not in e["machines"]:
@@ -3466,7 +3476,7 @@ class Grid:
         report.same("compared tables", [t.tag for t in tables], ["table"] * len(groups))
         report.same("compared folds", [f.tag for f in folds], ["details"] if more else [])
         report.same("data-on count", len(doc.origins["data-on"]), len(main) + len(more) if by_machine else 0)
-        dated = sum(((e["runtime"], e["release"]), e.get("program")) in self.cat.since for e in main + more)
+        dated = sum((e["runtime"], e["release"], e.get("program")) in self.cat.since for e in main + more)
         report.same("data-since count", len(doc.origins["data-since"]), dated)
         heading = self.words.get("newReleases", "New releases against older ones")
         report.same("compared heading", sum(e.text() == heading for e in doc.tags["h2"]), int(bool(main)))
@@ -3506,16 +3516,16 @@ class Grid:
         self.spans(heads, [1] * (1 + len(mids)), None)
         for line, entry in zip(lines[1:], entries):
             t, release = entry["runtime"], entry["release"]
-            key = t, release
-            release = names[key]
-            if "program" in entry and (len(self.cat.releases.get(key, ())) != 1 or len(programs[t, release]) > 1):
+            key = t, release, entry.get("program")
+            release = names[key] or release
+            if "program" in entry and (not names[key] or len(programs[t, release]) > 1):
                 release += " (" + entry["program"] + ")"
             cells = columns(line)
             self.spans(cells, [1] * (1 + len(mids)), None)
             if not cells:
                 continue
             self.runtime_tag(cells[0], t)
-            date = self.cat.since.get((key, entry.get("program")))
+            date = self.cat.since.get(key)
             since = [e for e in cells[0].elements() if "data-since" in e.attrs]
             expected = []
             if date:

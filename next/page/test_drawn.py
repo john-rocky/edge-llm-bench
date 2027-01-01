@@ -3845,6 +3845,12 @@ console.log(JSON.stringify([check(true),check(false),check(true,true),check(fals
         data["compared"] = [data["compared"][0]]
         del data["compared"][0]["program"]
         self.plant([("first measured Dec 20", "first measured Dec 24", "compared since")], data)
+        data["runtimes"][0]["counted_apart"] = ["two"]
+        numbers["92"]["label"] = "Separate"
+        data["unordered"] = [dict(runtime="b", program="two", numbers=1, of=2)]
+        self.plant([("first measured Dec 24", "first measured Dec 20", "compared since"),
+                    ("stable release long uncut<small data-since", "Separate<small data-since", "compared release"),
+                    ("Bolt [(]two[)]", "Bolt", "unordered sentence")], data, changes=True)
 
     def test_machine_folds(self):
         data = fixture(True)

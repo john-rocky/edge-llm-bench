@@ -236,10 +236,15 @@ def catalog(lists, name):
     return dict(items)
 
 
+def release_id(lists, runtime):
+    entry = lists.get("runtimes", {}).get(runtime, {})
+    return runtime if entry.get("optional") else entry.get("runtime", runtime)
+
+
 def release_of(lists, runtime, text):
     """(release, build) that a text means, for comparing. A publisher or an old record can write the build into it."""
-    column = engines.runtime_of(lists, runtime)
-    if column != runtime:
+    column = release_id(lists, runtime)
+    if "runtime" in lists.get("runtimes", {}).get(runtime, {}):
         line = lists.get("releases", {}).get((column, text), {})
         if line.get("order"): text = line.get("label", text)
     for line in lists.get("runtimes", {}).get(column, {}).get("release_texts", ()):
@@ -652,6 +657,7 @@ class Lists(dict):
         self.faults, self.notes, self.broken = [], [], []
         self.bad_standards, self.bad_forms, self.bad_packages = [], [], {}
         self._used = {}         # list name -> the fields that the repository's own lines have
+        self._optional = {}     # a night may name a program hidden by a personal list
         self._locations, self._marks, self._uses, self._repositories = {}, {}, {}, {}
         self._spelled = {}      # a release -> the key of its first line, whatever a later line calls it
 
@@ -675,12 +681,12 @@ class Lists(dict):
     def files_for(self, runtime, model=None):
         runtime = self["runtimes"][runtime] if isinstance(runtime, str) else runtime
         model = model["id"] if isinstance(model, dict) else model
-        return [f for f in self.get("files", {}).values() if f["kind"] in runtime["kinds"]
+        return [f for f in self.get("files", {}).values() if engines.accepts(runtime, f)
                 and (model is None or model == f["model"])]
 
     def runtimes_for(self, file):
         file = self["files"][file] if isinstance(file, str) else file
-        return [r for r in self.get("runtimes", {}).values() if file["kind"] in r["kinds"]]
+        return [r for r in self.get("runtimes", {}).values() if engines.accepts(r, file)]
 
     def _load(self, path, data, name=None):
         single = not name and path.suffix == ".json"
@@ -750,6 +756,7 @@ class Lists(dict):
                         self._used.setdefault(name, set()).update(row)
                     field_notes(name, row, at, unknown, text if single else "", self._used.get(name, frozenset()))
                     _check(name, row, needed)
+                    if name == "runtimes" and row.get("optional"): self._optional[key] = row
                     if name not in ("runtimes", "standards", "forms") and (twice := {row.get("mark"), row.get("id")} & set(row.get("also", []))):
                         row["also"] = [other for other in row["also"] if other not in twice]
                         self.faults.append(f'{at}: "also" repeats {twice.pop()!r}, which the line has already. Take it out of "also".')
@@ -779,9 +786,10 @@ class Lists(dict):
             if "file" in row["when"] and row.get("trial"):
                 return f"{at}: a file with its own turn cannot be a trial."
             rule = {k: row[k] for k in ("when", "set") if k in row}
-            if why := engines.default_error(dict(defaults=[rule]), self.get("runtimes", {}), night=True):
+            runtimes = self._optional | self.get("runtimes", {})
+            if why := engines.default_error(dict(defaults=[rule]), runtimes, night=True):
                 return f"{at}: {why}"
-            builds = {b for e in self.get("runtimes", {}).values() for p in e.get("programs", {}).values() for b in (p.get("build"), *p.get("builds", {}))}
+            builds = {b for e in runtimes.values() for p in e.get("programs", {}).values() for b in (p.get("build"), *p.get("builds", {}))}
             for build in engines.choices(row["when"].get("build", [])) + [row.get("set", {}).get("build")]:
                 if build and build not in builds:
                     genai = self.get("runtimes", {}).get("onnxruntime-genai", {})
@@ -809,6 +817,7 @@ class Lists(dict):
                 return f"{at}: Give the listed packages of {row['runtime']} with the engine at {row['release']}."
             return
         for target, key in _references(name, row):
+            if name == "nights" and target == "runtimes" and key in self._optional: continue
             if name == "forms" and target == "machines" and key.startswith("kind:") and any(m.get("kind") == key[5:] for m in self.get(target, {}).values()):
                 continue
             ref = self.get(target, {}).get(key)
@@ -898,7 +907,8 @@ class Lists(dict):
             name = entry["runtime"]
             parent = runtimes.get(name) if isinstance(name, str) else None
             if not parent or "runtime" in parent or key not in parent.get("counted_apart", ()):
-                self.faults.append(f'{self._locations["runtimes", key]}: runtime must name an entry with {key!r} in "counted_apart", received {name!r}.')
+                if key not in self._optional:
+                    self.faults.append(f'{self._locations["runtimes", key]}: runtime must name an entry with {key!r} in "counted_apart", received {name!r}.')
                 del runtimes[key]
         if "nights" in self: self._keep_good("nights", patterns)
         if "withheld" in self: self._keep_good("withheld", patterns)

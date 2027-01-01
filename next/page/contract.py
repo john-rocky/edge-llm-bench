@@ -348,6 +348,11 @@ class _Check:
             self.fields(item, where, ("label",), ("about",))
             if name in ("runtimes", "models"):
                 self.link(item, where)
+            if name == "runtimes" and "counted_apart" in item:
+                path = where + ("counted_apart",)
+                self.strings(item["counted_apart"], path)
+                if isinstance(item["counted_apart"], list):
+                    self.once(item["counted_apart"], path)
             if name == "runtimes" and _text(item.get("label")):
                 self.labels.append(item["label"])
             if name in ("machines", "processors", "tasks") and item.get("id") == "*":
@@ -1134,12 +1139,24 @@ class _Check:
             previous = position
             taken.add(machine)
 
+    def counted_apart(self, runtime):
+        if runtime in self.ids["runtimes"]:
+            _, i = self.ids["runtimes"][runtime]
+            apart = self.root["runtimes"][i].get("counted_apart")
+            if isinstance(apart, list):
+                return apart
+
+    def release_program(self, runtime, program, where):
+        apart = self.counted_apart(runtime)
+        if program and apart is not None and program not in apart:
+            self.error(where + ("program",), "expected a program counted apart")
+
     def releases(self, root):
         """Only the six outcomes of the newest release count toward `of`."""
         six = ("worse", "better", "little", "open", "apart", "alone")
         entries = self.array(root.get("compared", []), ("compared",))
         by_machine = any(isinstance(item, dict) and "machines" in item for item in entries)
-        named, seen, taken = {}, set(), {}
+        seen, taken = set(), {}
         for i, item in enumerate(entries):
             where = ("compared", i)
             if not isinstance(item, dict):
@@ -1153,12 +1170,9 @@ class _Check:
             elif _text(runtime) and _text(release):
                 group = (runtime, program)
                 key = (group, release if by_machine else None)
-                has_program = "program" in item
-                mixed = named.setdefault(runtime, has_program) != has_program
-                if not by_machine and (mixed or key in seen):
-                    self.error(where, "compared has one entry for a runtime, or one for each of its programs")
-                elif mixed:
-                    self.error(where, "name the program on every entry of this runtime or on none")
+                self.release_program(runtime, program, where)
+                if not by_machine and key in seen:
+                    self.error(where, "expected one entry for this runtime and program")
                 elif key in seen:
                     self.error(where + ("release",), "release listed twice for this runtime and program")
                 seen.add(key)
@@ -1190,7 +1204,7 @@ class _Check:
 
     def new_releases(self, root):
         """One entry per place. The first measurement and the move have separate dates."""
-        seen, named = set(), {}
+        seen = set()
         for i, item in enumerate(self.array(root.get("new_releases", []), ("new_releases",))):
             where = ("new_releases", i)
             if not isinstance(item, dict):
@@ -1206,9 +1220,7 @@ class _Check:
                 self.error(where + ("before",), "before requires regular_since")
             place = tuple(item.get(k, "") for k in ("machine", "processor", "runtime", "program"))
             if all(isinstance(k, str) for k in place):
-                runtime = item.get("runtime")
-                if named.setdefault(runtime, "program" in item) != ("program" in item):
-                    self.error(where, "name the program on every entry of this runtime or on none")
+                self.release_program(place[2], place[3], where)
                 if place in seen:
                     self.error(where, "place listed twice")
                 seen.add(place)
@@ -1223,9 +1235,14 @@ class _Check:
                 continue
             runtime, some, whole = item.get("runtime"), item.get("numbers"), item.get("of")
             if self.reference(runtime, "runtimes", where + ("runtime",)):
-                if runtime in seen:
-                    self.error(where + ("runtime",), f"{_name(runtime)} is listed twice")
-                seen.add(runtime)
+                program = item.get("program")
+                if "program" in item and not _text(program):
+                    self.error(where + ("program",), "expected nonempty text")
+                else:
+                    self.release_program(runtime, program, where)
+                    if (runtime, program) in seen:
+                        self.error(where + ("runtime",), f"{_name(runtime)} is listed twice")
+                    seen.add((runtime, program))
             if type(some) is not int or type(whole) is not int or not 0 < some <= whole or not _finite(whole):
                 self.error(where, "numbers and of must be whole numbers, numbers above 0 and not above of")
 
@@ -1297,6 +1314,8 @@ class _Check:
             all_ids = self.referenced_cell(item, where, required=True)
             measure = item.get("measure")
             valid_measure = self.reference(measure, "measures", where + ("measure",))
+            apart = self.counted_apart(item["runtime"]) if all_ids is not None else None
+            groups = set()
             for field in ("from", "to"):
                 path = where + (field,)
                 key = _number_id(item.get(field))
@@ -1310,6 +1329,11 @@ class _Check:
                     values = number.get("values") if isinstance(number, dict) else None
                     if valid_measure and isinstance(values, dict) and measure not in values:
                         self.error(path, f"number {key} has no value for {_name(measure)}")
+                    if apart and isinstance(number, dict):
+                        program = number.get("program")
+                        groups.add(program if _text(program) and program in apart else None)
+            if len(groups) > 1:
+                self.error(where, "the two numbers have separate release orders")
             if "from_value" in item or "to_value" in item:
                 for field in ("from_value", "to_value"):
                     if field not in item:

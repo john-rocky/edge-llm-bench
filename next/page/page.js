@@ -1345,9 +1345,15 @@ function unordered({ view, runtimes, words }) {
   const names = [];
   for (const entry of view.unordered ?? []) {
     const runtime = runtimes.find(rt => rt.id === entry.runtime);
-    if (runtime) names.push(`${count.format(entry.numbers)} ${words.of} ${count.format(entry.of)} ${words.numbersOf} ${esc(runtime.label)}`);
+    if (runtime) names.push(`${count.format(entry.numbers)} ${words.of} ${count.format(entry.of)} ${words.numbersOf} ${esc(runtime.label)}`
+      + (entry.program ? ` (${esc(entry.program)})` : ""));
   }
   return names.length ? `<p data-unordered>${words.noEarlier}: ${names.join(", ")}. ${words.noNumber}</p>` : "";
+}
+
+// An unnamed entry covers the programs that share their release order.
+function inGroup(rt, entry, number) {
+  return entry.program ? number.program === entry.program : !rt.counted_apart?.includes(number.program);
 }
 
 function compared(ctx) {
@@ -1360,10 +1366,14 @@ function compared(ctx) {
   const measures = clockMeasures(view.measures, view.rows).filter(m => view.compared.some(entry => lookup(entry.measures, m.id)));
   // Builds of one release have several short names. Two programs of a runtime can share one, and then each line says whose count it is.
   const shortName = entry => {
-    const names = new Set(Object.values(view.numbers).filter(n => n.runtime === entry.runtime && n.release === entry.release).map(n => n.label ?? n.release));
+    const names = new Set(Object.values(view.numbers).filter(n => n.runtime === entry.runtime && n.release === entry.release)
+      .filter(n => {
+        const rt = view.runtimes.find(r => r.id === entry.runtime);
+        return !rt.counted_apart || inGroup(rt, entry, n);
+      }).map(n => n.label ?? n.release));
     return names.size === 1 ? [...names][0] : null;
   };
-  const nameKey = entry => JSON.stringify([entry.runtime, shortName(entry)]);
+  const nameKey = entry => JSON.stringify([entry.runtime, shortName(entry) ?? entry.release]);
   const programs = new Map();
   for (const entry of view.compared) programs.set(nameKey(entry), (programs.get(nameKey(entry)) ?? new Set()).add(entry.program));
   function cell(m, found) {
@@ -1396,7 +1406,7 @@ function compared(ctx) {
     // Choosing one machine selects the release. Its counts still cover every machine named here.
     const on = byMachine ? `<small data-on>${entry.machines.map(id => esc(machines.get(id).label)).join(", ")}</small>` : "";
     // Which release is new: the day of its first number here.
-    const days = Object.values(view.numbers).filter(n => n.runtime === entry.runtime && n.release === entry.release && (!entry.program || n.program === entry.program))
+    const days = Object.values(view.numbers).filter(n => n.runtime === entry.runtime && n.release === entry.release && inGroup(rt, entry, n))
       .map(dated).filter(Boolean).sort();
     const since = days.length ? `<small data-since>${words.firstMeasured} ${day(days[0], ctx)}</small>` : "";
     return `<tr><th scope="row">${tag(rt, view)} ${esc(name)}${since}${on}</th>${cells.join("")}</tr>`;
@@ -1503,7 +1513,7 @@ function newReleases({ machine, processor }, ctx) {
     const today = view.made.at.slice(0, 10);
     const own = id => {
       const record = view.numbers[id];
-      return !record.apart && dated(record) <= today && (!entry.program || record.program === entry.program);
+      return !record.apart && dated(record) <= today && inGroup(rt, entry, record);
     };
     const names = new Map();
     let total = 0, n = 0;

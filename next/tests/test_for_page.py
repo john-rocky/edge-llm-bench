@@ -140,6 +140,22 @@ class NewReleases(unittest.TestCase):
             self.entry, dict(py, release="b9", since=self.old["day"], regular_since=move["since"]), swift,
             dict(self.entry, processor="cpu"), dict(self.entry, machine="book")])
 
+    def test_a_program_beside_those_counted_apart(self):
+        name = self.entry["runtime"]
+        lists = {"runtimes": {name: {"counted_apart": ["engine-gpu"]}, "engine-gpu": {"runtime": name, "optional": True}}}
+        for processor, program in (("cpu", "engine-cli"), ("gpu", "engine-gpu")):
+            self.row(dict(self.new, program=program), dict(self.old, program=program), processor=processor)
+        main, gpu = dict(self.entry, processor="cpu"), dict(self.entry, program="engine-gpu")
+        self.assertEqual(self.made(**lists).get("new_releases"), [gpu, main])
+        # The line without a program or processor belongs to the first one.
+        self.assertEqual(self.made(**lists, standards=[self.base, self.move]).get("new_releases"),
+                         [gpu, dict(main, regular_since=self.move["since"], before="b9")])
+        # Shared and separate orders can both advance on the same processor.
+        self.row(dict(self.new, day="2026-12-29"), self.old)
+        made = self.made(**lists)
+        self.assertEqual(made["runtimes"][0]["counted_apart"], ["engine-gpu"])
+        self.assertEqual(made["new_releases"], [gpu, dict(self.entry, since="2026-12-29"), main])
+
     def test_regular_move_to_a_release_measured_weeks_ago(self):
         self.row(dict(self.new, day="2026-12-10"), self.old)
         self.assertEqual(self.made(standards=[self.base, self.move]).get("new_releases"),
@@ -156,7 +172,7 @@ class NewReleases(unittest.TestCase):
         self.row(self.old, processor="cpu")
         self.assertEqual(self.made(standards=lines)["new_releases"], [dict(moved, before="b9")])
 
-    def test_program_move_looks_for_before_in_its_runtime(self):
+    def test_program_move_looks_for_before_in_its_own_release_order(self):
         self.row(self.old)
         self.row(dict(self.new, program="mlx-swift"), runtime="mlx")
         runtimes = {"mlx": {"counted_apart": ["mlx-lm", "mlx-swift"]}, "mlx-swift": {"runtime": "mlx"}}
@@ -164,6 +180,8 @@ class NewReleases(unittest.TestCase):
         moved = dict(self.entry, runtime="mlx", program="mlx-swift", regular_since=self.move["since"])
         self.assertEqual(self.made(runtimes=runtimes, standards=lines)["new_releases"], [moved])
         self.row(dict(self.old, program="mlx-lm"), runtime="mlx")
+        self.assertEqual(self.made(runtimes=runtimes, standards=lines)["new_releases"], [moved])
+        self.row(dict(self.old, program="mlx-swift"), runtime="mlx", machine="book")
         self.assertEqual(self.made(runtimes=runtimes, standards=lines)["new_releases"], [dict(moved, before="b9")])
 
     def test_own_standard_holds_while_the_kind_moves(self):
@@ -639,6 +657,13 @@ class ForPage(unittest.TestCase):
         self.assertEqual([(line["text"], lost(line)) for line in lines if lost(line)], [])
         planted = {"text": "{runtime}: another form may be faster *", "short": "faster in another form"}, {"text": "another form was up to * times as fast", "short": "another form"}
         self.assertEqual([lost(line) for line in planted], [["only perhaps", "whose"], ["faster"]])
+
+    def test_executorch_short_names(self):
+        path = Path(for_page.__file__).parent / "lists/short_names.jsonl"
+        lines = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+        release = dict(runtime="executorch", release="v1.7.0")
+        self.assertIsNone(for_page._listed_name(dict(release, program="llama_main"), lines))
+        self.assertEqual(for_page._listed_name(dict(release, program="executorch-mlx"), lines), "MLX v1.7.0")
 
     def test_short_names(self):
         lines = [("a", "main@*", "main *"), ("a", "main@b7*", "never read"), ("a", "1.2.3", "1.2"), ("b", "*-dev", "* dev")]

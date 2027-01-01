@@ -195,7 +195,26 @@ class ComparedTests(unittest.TestCase):
                                       dict(self.entry, release="old", machines=self.ids[1:])])
         self.assertEqual(faults(self.view), [])
         del self.entry["program"]
+        self.view["runtimes"][0]["counted_apart"] = ["one", "two"]
+        self.assertEqual(faults(self.view), [])
+        self.entry["program"] = "other"
         self.assert_fault("program")
+
+    def test_shared_and_named_releases(self):
+        rt = self.view["runtimes"][0]
+        rt["counted_apart"] = ["one"]
+        note = dict(machine=self.ids[0], processor=self.view["processors"][0]["id"],
+                    runtime=rt["id"], release="r1", since="2027-01-02")
+        count = dict(runtime=rt["id"], numbers=1, of=2)
+        for key, entry in (("compared", self.entry), ("new_releases", note), ("unordered", count)):
+            self.view[key] = [entry, dict(entry, program="one")]
+            self.assertEqual(faults(self.view), [])
+            self.view[key].append(dict(entry))
+            self.assert_fault(key + "[2]")
+            self.view[key].pop()
+        for bad in ("one", [None], ["one", "one"]):
+            rt["counted_apart"] = bad
+            self.assert_fault("counted_apart")
 
     def test_machines_on_every_entry(self):
         other = dict(self.entry, runtime=self.view["runtimes"][1]["id"])
@@ -1158,6 +1177,14 @@ class VersionEdits(unittest.TestCase):
         entry.update(to_value=shown[1], percent=100 * abs(shown[1] / shown[0] - 1))
         self.assertEqual([x.split(":")[0] for x in faults(dict(view, unsettled=[late]))], ["unsettled[0].clock"])
         self.assertEqual(faults(dict(view, unsettled=[dict(late, clock="engine")])), [])
+
+    def test_change_with_two_release_orders(self):
+        view = load(SAMPLES / "16-changes.json")
+        entry = view["changes"][0]
+        rt = next(r for r in view["runtimes"] if r["id"] == entry["runtime"])
+        rt["counted_apart"] = ["other"]
+        view["numbers"][str(entry["to"])]["program"] = "other"
+        self.assertIn("changes[0]: the two numbers have separate release orders", faults(view))
 
     def test_values_used_for_changes(self):
         for name in ("changes", "unsettled"):

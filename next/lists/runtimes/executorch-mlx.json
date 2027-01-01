@@ -1,0 +1,78 @@
+{
+  "id": "executorch-mlx",
+  "runtime": "executorch",
+  "optional": true,
+  "label": "ExecuTorch MLX",
+  "kinds": [
+    "pte"
+  ],
+  "file_names": "(?is).*-mlx-.*",
+  "releases": {
+    "from": "github:john-rocky/edge-llm-bench",
+    "names": "macos-executorch-(v[0-9]+[.][0-9]+[.][0-9]+)-mlx"
+  },
+  "programs": {
+    "mac-arm64": {
+      "archive": "executorch-{release}-macos-arm64-mlx.tar.gz",
+      "program": "et_llama_passes",
+      "beside": [
+        "mlx.metallib"
+      ]
+    }
+  },
+  "run": [
+    "{program}",
+    "--model_path",
+    "{file}",
+    "--tokenizer_path",
+    "{tokenizer}",
+    "--prompt_file",
+    "{chat_file}",
+    "--temperature",
+    "0",
+    "--max_new_tokens",
+    "{tokens}"
+  ],
+  "processors": {
+    "gpu": []
+  },
+  "settings": {
+    "threads": [
+      "--cpu_threads",
+      "{value}"
+    ]
+  },
+  "replies": {
+    "add": [
+      "--passes",
+      "{value}"
+    ],
+    "each": "^ET_PASS pass=[0-9]+ ",
+    "anew": "The runner resets the token position and counters before each later pass and reads the full prompt again."
+  },
+  "reads": {
+    "context_tokens": "Metadata: get_max_context_len = (\\d+)",
+    "prefill_tps": "(?:\"prefill_token_per_sec\":\\s*|^ +Prefill: .* tokens, )([\\w.,+-]+)",
+    "decode_tps": "(?:\"decode_token_per_sec\":\\s*|^ +Generation: .* tokens, )([\\w.,+-]+)",
+    "prompt_tokens": "(?:\"prompt_tokens\":\\s*|^ +Prefill: .*\\()(\\d+)",
+    "reply_tokens": [
+      {
+        "find": "\"generated_tokens\":\\s*(\\d+)",
+        "plus": 1
+      },
+      "^ +Generation: .*\\((\\d+)"
+    ],
+    "ttft_ms": {
+      "find": "(?:Time to first generated token|TTFT):\\s*([\\w.,+-]+) (?:\\(seconds\\)|s\\b)",
+      "times": 1000
+    },
+    "reply": "\\A{chat}(.*?)\\r?\\nPyTorchObserver "
+  },
+  "also": {
+    "executorch-mlx": "gpu"
+  },
+  "fixed": {
+    "backend": "mlx",
+    "sampler": "greedy"
+  }
+}

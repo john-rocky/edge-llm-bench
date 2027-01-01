@@ -103,6 +103,13 @@ class DrawnReleases(unittest.TestCase):
         self.check()
         self.check(FIRST + ALL, bad=True)
 
+    def test_shared_notice_does_not_count_a_separate_program(self):
+        self.view["runtimes"][0]["counted_apart"] = ["other"]
+        self.view["numbers"]["1"].update(program="other", label="Other")
+        self.table()
+        self.check(FIRST + ALL.replace("5", "4"))
+        self.check(FIRST + ALL, bad=True)
+
     def test_two_programs_of_one_runtime(self):
         self.view["runtimes"][0]["label"] = "MLX"
         for n in self.view["numbers"].values():

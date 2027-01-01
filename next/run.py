@@ -505,7 +505,12 @@ def file_problem(f, platform, listed=None, mark=None):
 
 def saved_problem(doc, book, q):
     key = q["file"]
-    return file_problem(doc["lines"]["files"][key], doc["platform"], book.get("files", {}).get(key), q["file_mark"])
+    file = doc["lines"]["files"][key]
+    entry = doc["lines"]["runtimes"][q["runtime"]]
+    entry = book.get("runtimes", {}).get(q["runtime"], entry)
+    if "file_names" in entry and not engines.accepts(entry, file):
+        return f"{entry['id']} cannot read {Path(file['from']).name}."
+    return file_problem(file, doc["platform"], book.get("files", {}).get(key), q["file_mark"])
 
 def file_fits(f, *here, listed=False):
     return (listed or can_be_had(f)) and not read_lists.left_out(f, *here)
@@ -598,6 +603,16 @@ def ready_plan(a, facts, platform, book):
     # --dry-run starts nothing on a phone, not even adb, so nobody can say which phone it is.
     if doc["platform"] != platform or doc["unit"] != facts.get("unit") and not (a.on and a.dry_run):
         raise ValueError(f"{path.name}:1: different machine. Use the one that the plan was made on")
+    # A saved choice cannot turn an implicit run into a request to install a program.
+    local = {k:{r.name for r in releases.installed_finals(e, platform)}
+             for k,e in doc["lines"]["runtimes"].items() if e.get("optional") and k not in doc.get("named", ())}
+    if local:
+        def keep(q):
+            return q["runtime"] not in local or q["release"] in local[q["runtime"]]
+        doc["rows"] = [r for r in doc["rows"] if keep(r["asked"])]
+        if not doc["rows"]: return None, None
+        doc["base"] = [r["id"] for r in doc["rows"] if r["id"] in doc["base"]]
+        for i, (_, launch, _) in enumerate(plan._order(doc["rows"]), 1): launch["at"] = i
     into, name = a.into, "-".join(a.name)
     if a.again:
         into, name = a.again.resolve().parent, name or re.sub(r"^\d{4}-\d\d-\d\d-|-\d{6}(?:\.\d+)?$", "", a.again.name)
@@ -713,6 +728,14 @@ def make_plan(a, facts, platform, book, releases_here=None, machine=None, catalo
     if catalogs is None: catalogs = {}
     if a.wait is None: a.wait = WAIT
     entries = selection(a, book, platform)
+    local = {}
+    if not (a.runtime or a.trial) or getattr(a, "installed_only", False):
+        for e in entries:
+            if not e.get("optional"): continue
+            here = {r.name:r.day for r in releases.installed_finals(e, platform)}
+            tags = (next(iter(here), None) if t == "newest" else releases.spelled(t, here) for t in a.release or ["newest"])
+            local[e["id"]] = {t:here[t] for t in tags if t}
+        entries = [e for e in entries if local.get(e["id"], True)]
     machine = machine or machine_of(book, a.machine or facts.get("machine", platform))
     name = machine["id"]
     lines = dict(machine=machine, facts=book.get("facts", {}), runtimes={}, files={}, tasks={})
@@ -787,9 +810,11 @@ def make_plan(a, facts, platform, book, releases_here=None, machine=None, catalo
     requested = {k: v for k, v in given.items() if k != "build"}
     for entry in entries:
         rid = entry["id"]
-        files = [f for f in choices if f["kind"] in entry["kinds"]]
+        files = [f for f in choices if engines.accepts(entry, f)]
         if not files:
-            if "no_file" in entry or a.model and not a.file:
+            if "file_names" in entry and any(f["kind"] in entry["kinds"] for f in choices):
+                other_kind[rid] = f"{rid}: none of these file names identifies an export for this program. Try another --file."
+            elif "no_file" in entry or a.model and not a.file:
                 other_kind[rid] = no_file(entry, a.model, book, a)
             else:
                 other_kind[rid] = f"{rid} reads {', '.join(entry['kinds'])}, and {choices[0]['id']} is {choices[0]['kind']}. Try another --file"
@@ -947,7 +972,9 @@ def make_plan(a, facts, platform, book, releases_here=None, machine=None, catalo
         tags, days[rid] = {}, {}
         for some, teller in tellers(entry, platform, builds):
             try:
-                if releases_here is None:
+                if rid in local:
+                    found = local[rid]
+                elif releases_here is None:
                     found = versions(teller, a, book.where("runtimes", rid), platform, set(some), catalogs)
                 else:
                     found = releases_here.get((rid, some[0]), releases_here[rid])
@@ -1039,7 +1066,7 @@ def make_plan(a, facts, platform, book, releases_here=None, machine=None, catalo
             return f"{key} is not measured: it belongs to {of_it[0]['model']}."
         if len(entries) == 1 and "no_file" in entries[0]:
             return f"{key}: " + no_file(entries[0], [key], book)
-        read = any(f["kind"] in entry["kinds"] for entry in entries for f in of_it)
+        read = any(engines.accepts(entry, f) for entry in entries for f in of_it)
         if kind == "model" and not read:
             return f"{key} is not measured: no engine here reads it, no file in a supported format."
         return f"{key} is not measured: " + ("no combination matches the other options." if read else "no engine here reads it.")
@@ -1063,6 +1090,8 @@ def make_plan(a, facts, platform, book, releases_here=None, machine=None, catalo
     # Keep these defaults with the plan, outside the row identity used for retries and trials.
     options = read_lists.platform_settings(book, name, machine.get("kind") or KINDS.get(platform.split("-")[0]))
     launch = {k: options[k] for k in ("reply_wait", "keep_litert") if options.get(k)}
+    if releases_here is None and not local and (a.runtime or a.trial) and any(x.get("optional") for x in entries):
+        launch["named"] = [a.trial] if a.trial else a.runtime
     doc = dict(form=2, sitting=folder.name, made=stamp, why="compare", machine=name, rows=rows, base=[],
                lines=lines, platform=platform, unit=facts.get("unit"), wait=a.wait, limit=a.limit, rest=rest(platform, a.rest, machine), days=days, **launch)
     return folder, plan.for_machine(doc)
@@ -1224,7 +1253,10 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready, left_out=Non
             if ("built_from" in spec and not (a.runtime or a.trial or a.plan or a.again)
                     and not releases.holds(entry, spec, releases.slot(entry, tag, platform) / "program", tag)):
                 raise SelectionError(f"To build this program, name --runtime {rid}")
-            folder = releases.fetch(entry, tag, platform)
+            if entry.get("optional") and rid not in doc.get("named", ()):
+                folder = releases.slot(entry, tag, platform) / "program"
+            else:
+                folder = releases.fetch(entry, tag, platform)
             path = releases.program_of(entry, folder, platform)
             if bench: path = path.with_name(bench["program"])
         program_mark = None if a.trial and platform != "ios-arm64" else releases.mark(path, folder, own)
@@ -1495,7 +1527,7 @@ def again_line(book, row):
              for cpu, build in engines.ways(e, platform) if cpu == row["processor"]]
     kinds = {kind for e in asked for kind in e["kinds"]}
     by_files, fit = fitting([f for f in book.get("files", {}).values() if f["model"] == row["model"] and f["kind"] in kinds], said)
-    asked = [e for e in asked if any(f["kind"] in e["kinds"] for f in fit)]
+    asked = [e for e in asked if any(engines.accepts(e, f) for f in fit)]
     able = dict.fromkeys(e["id"] for e in asked if said.keys() - by_files <= e.get("settings", {}).keys()
                          and role in reply_roles(e, 2))
     if role != "first" or any(e.get("warm_up") for e in asked):
@@ -1614,7 +1646,8 @@ def execute(a, place, installed=None):
         if not (left or a.dry_run or entry.get("runner")):
             try:
                 where = f"{lines['runtimes_at'][rid]}: {rid}"
-                program = costs(releases.needed(entry, q["release"], place.platform), sizes, a.download)
+                program = {} if entry.get("optional") and rid not in doc.get("named", ()) else costs(
+                    releases.needed(entry, q["release"], place.platform), sizes, a.download)
                 if key not in files:
                     where = f"{lines['files_at'][key]}: {key}"
                     file = fetch.planned(lines["files"][key], q["file_mark"])
@@ -1892,6 +1925,7 @@ def main(argv=None):
     parser.add_argument("--all-files", action="store_true", help="take every copy, not only the first of each width")
     parser.add_argument("--dry-run", action="store_true", help="show commands and columns without launching")
     parser.add_argument("--plan-only", action="store_true", help="print the plan as JSON without measuring")
+    parser.add_argument("--installed-only", action="store_true", help=argparse.SUPPRESS)
     a = parser.parse_args(argv)
     if a.make_room_on_iphone and not (a.on and a.plan and os.getenv("BENCH_WEEK_RUN")):
         parser.error("Use --make-room-on-iphone with clock.py on")

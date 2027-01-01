@@ -375,6 +375,32 @@ class Verdict(unittest.TestCase):
         self.assertIn("slower",self.decide(past={lost},cpus=(processor,))[1])
         self.assertEqual("v2",self.decide(past={lost},cpus=("other",))[0])
 
+    def test_loss_of_a_hidden_program(self):
+        class Overlay(dict):
+            _optional = {"other":dict(runtime="rt",optional=True)}
+        self.book = Overlay(self.book)
+        for day in (4,5): self.night(day)
+        self.night(6,80)
+        lost = self.orders.pop()["debt"]["g"]["by"]
+        fixture = test_watch.fixture
+        def hidden(*args,**kw):
+            view = fixture(*args,**kw)
+            for n in view["numbers"].values():
+                if n["session"]==lost: n["program"] = "other"
+            return view
+        self.assertIn("slower",self.decide(past={lost})[1])
+        with patch.object(test_watch,"fixture",hidden):
+            self.assertEqual("v2",self.decide(past={lost})[0])
+
+    def test_optional_release_order(self):
+        self.book["runtimes"]["other"] = dict(id="other",runtime="rt",optional=True)
+        self.book["releases"] = {("rt","v2"):dict(order=None)}
+        for day in (5,6): self.night(day)["cause"]["runtime"] = "other"
+        with patch.object(standard,"comparison",return_value=(1,None)):
+            self.assertEqual("v2",self.decide(name="other")[0])
+            self.book["releases"]["other","v2"] = dict(order=None)
+            self.assertIsNone(self.decide(name="other")[0])
+
     def test_withdrawn_rank(self):
         for day in (5,6): self.night(day)
         line = dict(label="test build")

@@ -1,6 +1,6 @@
 """Find releases and keep checked programs in BENCH_CACHE."""
 import argparse, errno, hashlib, http.client, json, os, platform, re
-import shutil, stat, subprocess, sys, tarfile, tempfile, zipfile
+import shutil, stat, subprocess, sys, tarfile, tempfile, zipfile, zlib
 from collections import namedtuple
 from contextvars import ContextVar
 from contextlib import contextmanager, redirect_stdout, suppress
@@ -79,17 +79,20 @@ class BadAnswer(ValueError):
 class Unreachable(ValueError):
     """No reply from the package index."""
 
+_night = ContextVar("evening of installation", default=None)
+
 def request(url, target=None, part=None, fresh=False, text=False, head=False):
     """The answer of an address, or its digest with the file in target. part names the file when a download limit stops it."""
     if fresh: before = time()
     req = Request(url, method="HEAD" if head else None)
     kept = cache() / "answers" / (hashlib.sha256(url.encode()).hexdigest()[:16] + ".json")
-    why = f"Cannot read {url} after three tries. Check the network or file"
+    once = _night.get()
+    why = f"Cannot read {url}" + ("" if once else " after three tries. Check the network or file")
     failure = ValueError
     token = os.getenv("GITHUB_TOKEN") or os.getenv("GH_TOKEN")
     if token and url.startswith("https://api.github.com/"):
         req.add_unredirected_header("Authorization", "Bearer " + token)
-    for attempt in range(3):
+    for attempt in range(1 if once else 3):
         still_wanted()
         try:
             with urlopen(req, timeout=30) as response:
@@ -110,11 +113,12 @@ def request(url, target=None, part=None, fresh=False, text=False, head=False):
                             answer.before, answer.date = before, headers.get("Date")
                         return answer
                     answer = json.load(response)
-                    if url.startswith("https:"): keep(kept, answer)
+                    if not once and url.startswith("https:"): keep(kept, answer)
                     return answer
                 digest = hashlib.sha256()
                 with target.with_name(target.name + "." + str(attempt)).open("xb") as out:
                     while chunk := fetch_file.read_block(response, part, out.tell()):
+                        if once: fetch_file._room(target, len(chunk))
                         digest.update(chunk)
                         out.write(chunk)
                     if out.tell() != int(response.headers.get("Content-Length", out.tell())):
@@ -133,7 +137,7 @@ def request(url, target=None, part=None, fresh=False, text=False, head=False):
                 why = full
                 break
     # The last answer stands in for a week: what is here can then be measured without the network.
-    if not fresh and target is None:
+    if not once and not fresh and target is None:
         try:
             modified = unlinked(kept).stat().st_mtime
         except FileNotFoundError:
@@ -147,7 +151,7 @@ def request(url, target=None, part=None, fresh=False, text=False, head=False):
             if isinstance(data, dict): answer = Page(data)
             elif isinstance(data, list): answer = Releases(data)
             else: raise ValueError
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError, RecursionError) as exc:
             raise BadAnswer(kept) from exc
         answer.path = kept
         old_answers[url] = f"{why}. Its answer of {strftime('%Y-%m-%d %H:%M', localtime(modified))} is used"
@@ -232,13 +236,15 @@ def source(entry):
 _pages = ContextVar("release pages", default=None)
 
 @contextmanager
-def one_run():
+def one_run(evening=None):
     # Keep the publisher's answers from selection through installation, even for an older tag.
     token = _pages.set((lru_cache(None)(request), lru_cache(None)(package_page)))
+    night = _night.set(evening)
     try:
         yield
     finally:
         _pages.reset(token)
+        _night.reset(night)
         tool_versions.cache_clear()
 
 def catalog(entry, name=None):
@@ -249,9 +255,9 @@ def catalog(entry, name=None):
     template, parse = SOURCES[kind]
     url, names, found = template.format(address), re.compile(spec.get("names", ".*")), {}
     android = kind == "github" and android_driver(entry.get("programs", {}).get("android-arm64", {}))
-    def take(rows, **options):
+    def take(rows, single=False, **options):
         try:
-            return collect(rows, options)
+            return collect([rows] if single else rows, options)
         except (AttributeError, KeyError, TypeError, ValueError) as exc:
             if hasattr(rows, "path"): raise BadAnswer(rows.path) from exc
             raise
@@ -287,13 +293,19 @@ def catalog(entry, name=None):
         found.before, found.date = getattr(rows, "before", time()), getattr(rows, "date", None)
     page, full = 1, take(rows) == 100
     if name and not spelled(name, found) and not names.groups:
-        if row := page_of(url + "/tags/" + quote(name, safe="")):
-            take([row])
+        row = page_of(url + "/tags/" + quote(name, safe=""))
+        if row or hasattr(row, "path"): take(row, single=True)
     # A release inside a longer tag cannot be asked for by its tag.
-    while name and name not in found and names.groups and full:
+    while full and (name and names.groups and name not in found
+                    or not name and entry.get("optional") and not final_archive(entry, found)):
         page += 1
         full = take(page_of(f"{url}?per_page=100&page={page}", **options)) == 100
     return found
+
+def final_archive(entry, page):
+    """The newest complete upload for the optional program, even when checking on another machine."""
+    host = next(iter(entry["programs"]))
+    return next((r.name for r in ordered(page) if not r.early and there(entry, page[r.name], host)), None)
 
 def spelled(name, names):
     """The name as its publisher writes it: 0.21.0 and v0.21.0 are one release."""
@@ -852,6 +864,7 @@ def unpack(path, folder):
             elif directory:
                 dest.mkdir(exist_ok=True)
             else:
+                if _night.get(): fetch_file._room(dest, m.file_size if zipped else m.size)
                 with (packed.open if zipped else packed.extractfile)(m) as src, dest.open("xb") as out:
                     shutil.copyfileobj(src, out)
                 dest.chmod(0o644 | mode & 0o111)
@@ -886,6 +899,16 @@ def script(folder, name):
 
 def program(spec, folder):
     return script(folder, spec["program"]) if "python" in spec else folder / spec["program"]
+
+def program_problem(spec, folder, optional=False):
+    path = program(spec, folder)
+    if not path.is_file(): return f"lacks {spec['program']}"
+    if (optional or spec.get("beside")) and (not path.stat().st_size or not os.access(path, os.X_OK)):
+        return f"lacks a nonempty executable {spec['program']}"
+    for name in spec.get("beside", ()):
+        other = path.with_name(name)
+        if not other.is_file() or not other.stat().st_size:
+            return f"lacks a nonempty {name} beside {spec['program']}"
 
 def slot(entry, name, platform, book=None):
     spec = entry["programs"][platform]
@@ -994,7 +1017,18 @@ def has_python(folder):
     path = script(folder, "python")
     return path.is_file() and (os.name == "nt" or os.access(path, os.X_OK))
 
+def whole(spec, folder, tonight=None, early=False):
+    """A final release installed after measurements enters the following night."""
+    with suppress(OSError, ValueError, RuntimeError):
+        if not marked(unlinked(folder), ".ready") or program_problem(spec, folder, optional=True): return False
+        when = single(folder.parent / "final").read_text(encoding="utf-8")
+        if when == "early": return early
+        return when == "hand" or datetime.fromisoformat(when).date().isoformat() == when and (not tonight or when < tonight)
+    return False
+
 def holds(entry, spec, folder, name, saved=None):
+    if entry.get("optional"): return whole(spec, folder, early=not _night.get())
+    if spec.get("beside") and program_problem(spec, folder): return False
     if driver := android_driver(spec):
         with suppress(OSError, ValueError, KeyError):
             if saved is None: saved = read_lists.read().get("packages", {})
@@ -1042,6 +1076,14 @@ def network_failure(said):
 def is_here(entry, name, platform):
     folder = slot(entry, name, platform) / "program"
     return (folder / ".ready").is_file() and holds(entry, entry["programs"][platform], folder, name)
+
+def installed_finals(entry, platform, tonight=None):
+    if platform not in entry.get("programs", {}): return []
+    with suppress(OSError, ValueError, RuntimeError):
+        homes = slot(entry, "", platform).parent.glob("tag-*")
+        found = (describe(unquote(p.name[4:])) for p in homes if whole(entry["programs"][platform], p / "program", tonight))
+        return sorted(found, key=lambda r: r.order or [], reverse=True)
+    return []
 
 def packaged(wanted, folder, home, end, pip=PIP, extras={}):
     """Install the packages with the first Python that takes them."""
@@ -1331,7 +1373,7 @@ def built(entry, spec, pair, home, folder):
     replace_note(folder / ".files", contents(folder))
 
 
-def install(entry, spec, name, home, files, stage, day=None, pair=None):
+def install(entry, spec, name, home, files, stage, day=None, pair=None, early=False):
     folder = home / "program"
     if "archive" in spec:
         wanted, pin, sums = archives(spec, name, files, pair), home / "sha256", []
@@ -1340,10 +1382,11 @@ def install(entry, spec, name, home, files, stage, day=None, pair=None):
             compiler = driver.compiler(name)
         package = wanted[0][0]
         if is_app(spec) and not wanted[0][2]: raise BadRelease(f"No SHA-256 for {package}")
-        for n, (part, url, digest, _) in enumerate(wanted):
+        for n, (part, url, digest, size) in enumerate(wanted):
             if not (url.startswith("https://") or url.startswith("file:") and source(entry)["from"].startswith("file:")):
                 raise ValueError("Use an HTTPS archive URL")
             packed, own = stage / f"archive{n}", stage / f"files{n}"
+            if _night.get(): fetch_file._room(packed, size or 0)
             sums.append(request(url, packed, Path(part)))
             if driver and pin.exists() and pin.read_text(encoding="utf-8").splitlines()[:n+1] != sums:
                 raise BadRelease(f"{part} changed since the first fetch")
@@ -1357,7 +1400,7 @@ def install(entry, spec, name, home, files, stage, day=None, pair=None):
                     read_lists.lock_packages(pair, report, ort_sha256=sums[1])
                 if not pin.exists(): replace_note(pin, "\n".join(sums))
             try: unpack(packed, own)
-            except (ValueError, tarfile.TarError, zipfile.BadZipFile, EOFError) as error:
+            except (ValueError, tarfile.TarError, zipfile.BadZipFile, zlib.error, EOFError) as error:
                 raise BadRelease(f"{part} cannot be unpacked. {error}") from None
             roots = list(own.iterdir()) if own.is_dir() else []
             if len(roots) == 1 and roots[0].is_dir() and (n or not program(spec, own).is_file()):
@@ -1405,13 +1448,15 @@ def install(entry, spec, name, home, files, stage, day=None, pair=None):
         several = "python" in spec and len(wanted) > 1
         if "python" in spec and not has_python(folder):
             raise (ValueError if several else BadRelease)(f"{package} lacks python with execute permission")
-        if not program(spec, folder).is_file():
-            raise (ValueError if several else BadRelease)(f"{package} lacks {spec['program']}")
+        if why := program_problem(spec, folder, entry.get("optional")):
+            raise (ValueError if several else BadRelease)(f"{package} {why}")
         if several:
             if installed(spec, folder) != wanted: raise ValueError(f"{folder} has different packages than requested")
             replace_note(folder / ".packages", json.dumps(wanted))
             if spec.get("extras"): replace_note(folder / ".extras", json.dumps(spec["extras"]))
             replace_note(home / "requirements.txt", versions(folder))
+        if entry.get("optional"):
+            replace_note(home / "final", "early" if early else _night.get() or "hand")
         if "python" not in spec and not pin.exists():
             replace_note(pin, actual)
         finish(folder)
@@ -1451,7 +1496,7 @@ def stop_reason(entry, home, count=None):
 @contextmanager
 def attempt(entry, home, name, again=False):
     folder = unlinked(home / "program")
-    with locked(home / "tries") as tries:
+    with locked(home / "tries", wait=not _night.get(), busy="Another installation is in progress") as tries:
         for note in (home / "pip.log", home / "sha256", folder / ".ready", folder / ".installing"):
             single(note)
         if folder.exists() and not (folder / ".ready").is_file() and not marked(folder, ".installing"):
@@ -1640,7 +1685,8 @@ def fetch(entry, release, platform, again=False):
                     NOT_BUILT[home] = why
                     raise
             else:
-                install(entry, spec, key, home, page[key][1], Path(temp), page[key][0].day, pair=release.pair if driver else None)
+                chosen, files = page[key]
+                install(entry, spec, key, home, files, Path(temp), chosen.day, pair=release.pair if driver else None, early=chosen.early)
         return folder
 
 def word(entry, path, folder, spec):
@@ -1732,7 +1778,10 @@ def check(entries, platform):
                     results[key] = (chosen.name, platform, assets, *notes)
                     continue
                 page = catalog(entry)
-                name = newest(page, entry)
+                name = final_archive(entry, page) if entry.get("optional") else newest(page, entry)
+                if not name:
+                    results[key] = ("no release yet",)
+                    continue
                 for build in dict.fromkeys([spec.get("build"), *spec.get("builds", {})]):
                     own = engines.on(entry, platform, build)["programs"].get(platform, {})
                     assets += [found[0] for found in archives(own, name, page[name][1])] if "archive" in own else [" + ".join(engines.packages(own)) or f"no program for {platform} in this release"]
@@ -1743,6 +1792,23 @@ def check(entries, platform):
     for t in threads: t.start()
     for t in threads: t.join(max(0, deadline - monotonic()))
     return results
+
+def update(entry, platform, evening):
+    """One look after the page, shared by starts on the same evening."""
+    if not entry.get("optional"): raise ValueError("This program is not optional")
+    home = unlinked(slot(entry, "", platform).parent)
+    home.mkdir(parents=True, exist_ok=True)
+    with locked(home / "night", wait=False, busy="Another installation is in progress") as note, one_run(evening):
+        last = note.read(11)
+        if last == evening.encode(): return
+        if last and not re.fullmatch(rb"\d{4}-\d\d-\d\d", last): raise ValueError(f"{note.name} holds something else")
+        note.truncate(0)
+        note.write(evening.encode())
+        page = catalog(entry)
+        if name := final_archive(entry, page):
+            if not is_here(entry, name, platform): fetch(entry, name, platform, again=True)
+        elif any(not r.early for r in ordered(page)):
+            raise ValueError(f"No final release has all its files for {platform} yet")
 
 def main():
     parser = argparse.ArgumentParser()
@@ -1764,6 +1830,7 @@ def main():
     get.add_argument("runtime")
     get.add_argument("release", nargs="?")
     get.add_argument("--again", action="store_true")
+    get.add_argument("--night", help=argparse.SUPPRESS)
     get.add_argument("--build", help="the program of this build of the release (default: the platform's own)")
     for one in (ask, show, get, write): one.add_argument("--platform", default=platform_here())
     args = parser.parse_args()
@@ -1820,6 +1887,9 @@ def main():
                             if r.why: report(r.why)
             elif args.command == "fetch":
                 entry = engines.on(listed[key], args.platform, args.build)
+                if args.night:
+                    update(entry, args.platform, args.night)
+                    return 0
                 folder = fetch(entry, args.release, args.platform, args.again)
                 print(program_of(entry, folder, args.platform))
             elif entry.get("runner") == "matrix":
@@ -1838,11 +1908,14 @@ def main():
                 if isinstance(result, Exception): raise result
                 print(key, *result)
         except Exception as error:
+            if args.command == "fetch" and args.night:
+                print(" ".join(str(error).split()) or "Installation failed", file=sys.stderr)
+                return 1
             where = book.where("runtimes", key)
             said = str(error)
             if "--again" not in said: said = f"{said.rstrip('.')}. Try python3 next/releases.py list {key} --platform {args.platform}"
             print(f"{where}: {key} {said}", file=sys.stderr)
-            failed = True
+            if args.command != "check" or not entry.get("optional"): failed = True
     return int(failed)
 
 if __name__ == "__main__":

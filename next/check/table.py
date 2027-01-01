@@ -223,7 +223,7 @@ class Audit:
             self.errors.append(f"Page expected notes list, got {view['notes']}")
 
     def catalog_fields(self, name, key):
-        fields = {"label","unit","kind","digits","better","link","about","listed","under","worse","improved"}
+        fields = {"label","unit","kind","digits","better","link","about","listed","under","worse","improved","counted_apart"}
         if name == "measures":
             fields.update(("first_text", "mixed_clocks"))
         if name == "views":

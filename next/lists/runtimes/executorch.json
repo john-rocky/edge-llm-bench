@@ -1,6 +1,8 @@
 {
   "id": "executorch",
   "label": "ExecuTorch",
+  "counted_apart": ["executorch-mlx"],
+  "file_names": "(?is)(?:(?!.*-mlx-).*|.*-xnnpack-.*)",
   "kinds": [
     "pte"
   ],
@@ -61,7 +63,6 @@
     "reply": "\\A{chat}(.*?)\\r?\\nPyTorchObserver "
   },
   "also": {
-    "executorch-mlx": "gpu",
     "executorch-xnnpack": "cpu"
   },
   "fixed": {

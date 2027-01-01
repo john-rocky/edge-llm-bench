@@ -45,14 +45,17 @@ def call(*args, timeout=1800, ok=(0,), said=None, night=False):
         mark = "BENCH_WEEK_RUN="+env["BENCH_WEEK_RUN"]
         if night: env["BENCH_NIGHT"] = "1"
         p = sp.Popen([sys.executable,*args],stdout=out,stderr=err,start_new_session=not WIN,creationflags=512*WIN,env=env)
+        watch = not WIN and ("--plan" in args or "--night" in args)
         if WIN: close = windows_job(p)
-        elif "--plan" in args:   # A separate watcher gets EOF even on SIGKILL.
-            code = ("import os,sys;sys.path.insert(0,sys.argv[3]);sys.stdin.read()\n"
-                    "try: os.killpg(int(sys.argv[1]),9)\n"
-                    "except OSError: pass\nimport week;week.sweep(sys.argv[2])")
-            guard = sp.Popen([sys.executable,"-S","-c",code,str(p.pid),mark,str(HERE)],
-                             stdin=sp.PIPE,stdout=out,stderr=sp.DEVNULL)
-        try: p.wait(timeout)
+        guard = None
+        try:
+            if watch:   # A separate watcher gets EOF even on SIGKILL.
+                code = ("import os,sys;sys.path.insert(0,sys.argv[3]);sys.stdin.read()\n"
+                        "try: os.killpg(int(sys.argv[1]),9)\n"
+                        "except OSError: pass\nimport week;week.sweep(sys.argv[2])")
+                guard = sp.Popen([sys.executable,"-S","-c",code,str(p.pid),mark,str(HERE)],
+                                 stdin=sp.PIPE,stdout=out,stderr=sp.DEVNULL)
+            p.wait(timeout)
         except (sp.TimeoutExpired, KeyboardInterrupt) as exc:
             with suppress(OSError,sp.TimeoutExpired):
                 p.send_signal(signal.CTRL_BREAK_EVENT if WIN else signal.SIGTERM); p.wait(GRACE)
@@ -62,9 +65,9 @@ def call(*args, timeout=1800, ok=(0,), said=None, night=False):
             if WIN: close()
             else:
                 with suppress(ProcessLookupError): os.killpg(p.pid,9)
-                if "--plan" in args: guard.stdin.close(); guard.wait()
+                if guard: guard.stdin.close(); guard.wait()
             p.wait()
-            if "--plan" in args and not WIN: sweep(mark)
+            if watch: sweep(mark)
             err.seek(0); bad = err.read().decode(errors="replace").strip()
             if said is not None: said[:] = dict.fromkeys(bad.splitlines())
         out.seek(0); msg = out.read().decode(errors="replace").strip()
@@ -163,10 +166,11 @@ def sentence(c):
     return f"{c['runtime']} {c['way']} by {c['percent']:.0f} percent, {c['measure']}: "+", ".join(map(str,said))
 def shown(v): return f"{v:.0f}" if v>=99.95 else f"{v:.3g}"
 def belongs(lists,name,runtime,numbers):
-    entry = lists.get("runtimes",{}).get(name,{})
+    entries = getattr(lists,"_optional",{}) | lists.get("runtimes",{})
+    entry = entries.get(name,{})
     if entry.get("runtime",name)!=runtime: return False
     if "runtime" in entry: return all(n.get("program")==name for n in numbers)
-    return not any(lists.get("runtimes",{}).get(n.get("program"),{}).get("runtime")==name for n in numbers)
+    return not any(entries.get(n.get("program"),{}).get("runtime")==name for n in numbers)
 def speed(name,o,again,watch,view,lists,sittings=()):   # Summarize the speed comparison for one measurement order run during this invocation.
     new,old = (t and t[:19] for t in (o["cause"]["new"],o["cause"]["old"]))
     if not old:
@@ -224,6 +228,11 @@ def validate(o):
         if "platform" in w:
             plan._require(isinstance(entry["programs"][w["platform"]],dict) and isinstance(lines["machine"],dict)
                           and q["task"] in lines["tasks"] and isinstance(q["conditions"],dict), "invalid saved plan")
+            if "build" in q["settings"]:
+                import engines
+                build = q["settings"]["build"]
+                plan._require(plan._name(build),"invalid saved build")
+                engines.on(entry,w["platform"],build)
     for g,rows in groups.items():
         if rows[0]["id"] in w["base"]: continue
         if "row" in c and not c["old"]:
@@ -310,7 +319,8 @@ def planned(cmd,lists,a,waiting,idle,say,baseline=None):   # Replan if fetching 
     said,odd,name = [],[],cmd[cmd.index("--runtime")+1]
     asked = cmd[cmd.index("--release")+1:] if "--release" in cmd else []      # always the last words
     def ask():
-        w,groups = json.loads(call(HERE/"run.py",*cmd,"--plan-only",timeout=300,said=said)[0]),defaultdict(list)
+        local = ["--installed-only"] if name in getattr(a,"local",{}) else []
+        w,groups = json.loads(call(HERE/"run.py",*local,*cmd,"--plan-only",timeout=300,said=said)[0]),defaultdict(list)
         for r in w["rows"]:
             if r["id"] not in w["base"] and "program_mark" not in r["asked"]: groups[r["group"]].append(r["asked"])
         odd[:] = []
@@ -373,8 +383,8 @@ def one(lists,name,text):   # one release may be written in two ways, and with i
 def pin_order(day,line):
     return [*map(int,day.split("-")), *((line or {}).get("order") or [])]
 def place(lists,name,text):   # which of two releases is the later one
-    import engines
-    line = lists.get("releases",{}).get((engines.runtime_of(lists,name),text))
+    from read_lists import release_id
+    line = lists.get("releases",{}).get((release_id(lists,name),text))
     pins = lists.get("packages",{})
     pin = pins.get((name,text)) or pins.get((name,one(lists,name,text)),{})
     if pin.get("state")=="pinned": return tuple(pin_order(pin["day"],line))
@@ -455,7 +465,8 @@ def wished(name,entry,last,orders,cutoff,a,on,lists,idle,say,waiting,baseline=No
                        all(said(q["settings"].get(k,v if k!="context" else None))==v for k,v in want.items())
                 return [c for c in some if same and c[:4]==mine and kind(c[4]) and content(c[5])]
             try:
-                gone = [t for t in (old,new) if not (release := releases.named(entry,t)) or not getattr(release,"there",True)]
+                if name in getattr(a,"local",{}): gone = [t for t in (old,new) if all(t!=one(lists,name,r.name) for r in a.local[name])]
+                else: gone = [t for t in (old,new) if not (release := releases.named(entry,t)) or not getattr(release,"there",True)]
                 if gone: raise ValueError(f"there is no {gone[0]}")
                 w,_,said_ = planned([*on,"--runtime",name,*picked,*(["--fact",*facts] if facts else []),"--release",old,new],
                               lists,a,waiting,idle,say,baseline)
@@ -492,8 +503,8 @@ def build_time(a,entry,host,tag):
             raise ValueError("too late today to allow 45 minutes for a build")
 
 def release_order(lists,name,r):
-    import engines
-    line = lists.get("releases",{}).get((engines.runtime_of(lists,name),r.name))
+    from read_lists import release_id
+    line = lists.get("releases",{}).get((release_id(lists,name),r.name))
     if getattr(r,"state",None) == "pinned":
         return pin_order(r.day,line)
     return line.get("order") if line else r.order       # what a list says goes before the name
@@ -531,7 +542,9 @@ def discover(name,entry,last,orders,cutoff,args,lists,idle,a,host,waiting,builds
         spec = entry["programs"][host]
         several = engines.has_sets(spec)
         def tell(why): say.append(f"{name}: {why}")
-        known = published(entry,host,builds,lists,a.dry_run,tell,(old,))
+        known = getattr(a,"local",{}).get(name)
+        if known is None: known = published(entry,host,builds,lists,a.dry_run,tell,(old,))
+        elif old and not any(key(old)==key(r.name) for r in known): old = baseline = None
         early = isinstance(source,dict) and source.get("early")      # as run.py takes them
         known = [r for r in known if early or not r.early]
         if not known: raise ValueError(name+" has no releases")
@@ -659,7 +672,7 @@ def work(lists,host,a,orders,errors,machine=None):
         for line,cpus in scopes.values():
             selected = [p for p in cpus if not a.processor or p in a.processor]
             if not selected: continue
-            if line and (not a.runtime or name in a.runtime or group):
+            if line and name not in getattr(a,"local",{}) and (not a.runtime or name in a.runtime or group):
                 try: standard.check_release(lists,line,entry)
                 except Exception as exc:
                     errors.append(str(exc))
@@ -671,7 +684,7 @@ def work(lists,host,a,orders,errors,machine=None):
             yield name,relevant,line,None if len(cpus)==len(processors) else cpus
 
 def tick(a,ans,say,idle,moved,stack,night=None):
-    import read_lists, engines, fetch
+    import read_lists, engines, fetch, releases
     from places import replace_note
     root,dry,errors,cutoff = a.results,a.dry_run,ans["errors"],now().timestamp()-28*86400
     store = root/"orders"
@@ -699,9 +712,10 @@ def tick(a,ans,say,idle,moved,stack,night=None):
     listed = "nights" in lists and not (a.runtime or a.model or a.task or a.processor or a.fact)
     if "nights" in lists: import nights
     if listed:
-        import run
+        import run, standard
         a.other_orders = []
         if not hasattr(a,"start"): a.start = now()
+        evening = standard.night(a.start).isoformat()
         if a.end is None: a.end = a.start+timedelta(minutes=270)
         device = iphone.phone(a.on,True) if a.on else run.Here()
         try: facts = device.facts()
@@ -709,6 +723,15 @@ def tick(a,ans,say,idle,moved,stack,night=None):
         local,rules = nights.here(lists,facts,host)
         def ours(doc): return doc["machine"]==local["id"] and doc.get("unit")==facts.get("unit")
 
+    a.local = {n:releases.installed_finals(e,host,evening if listed else None) for n,e in runtimes.items()
+               if e.get("optional") and n not in (a.runtime or [])}
+    def available(w):
+        for q in (r["asked"] for r in w["rows"]):
+            name = q["runtime"]
+            if name in (a.runtime or ()): continue
+            if name in a.local or w["lines"].get("runtimes",{}).get(name,{}).get("optional"):
+                if not any(v.name==q["release"] for v in a.local.get(name,())): return False
+        return True
     short_wait,a.stopped = False,False
     def scan(current=None,timed_out=None):
         nonlocal short_wait
@@ -805,7 +828,7 @@ def tick(a,ans,say,idle,moved,stack,night=None):
                         e = engines.on(lines["runtimes"][ask["runtime"]],host,build)
                         if own:
                             if own_mark(e,host)!=ask["program_mark"]: o["stop"] = "its program changed"; return
-                        elif not dry:
+                        elif not dry and ask["runtime"] not in a.local:
                             import releases
                             build_time(a,e,host,ask["release"])
                             releases.program_of(e,releases.fetch(e,ask["release"],host),host)
@@ -831,6 +854,7 @@ def tick(a,ans,say,idle,moved,stack,night=None):
                     return
             job = checked(plan.again(w,fs,tries(o),blocked))
             if "rows" not in job: return
+            if o["cause"]["runtime"] in a.local: job.pop("named",None)
             if dry: say.append("would measure "+o["why"]+" if its files can be had"); return
             if short_wait: job["wait"] = .5
             stream = tempfile.NamedTemporaryFile("w",encoding="utf8",dir=store,suffix=".part",delete=False)
@@ -897,6 +921,9 @@ def tick(a,ans,say,idle,moved,stack,night=None):
                     if "platform" not in o["wanted"] or status(o)!="open": continue
                     doc = checked(plan.again(o["wanted"],seats[o["id"]],tries(o)))
                     if "rows" not in doc: continue
+                    if not available(doc):
+                        group.remove(o)
+                        continue
                     run.find_again(doc,lists)
                     for r in doc["rows"]:
                         if why := run.saved_problem(doc,lists,r["asked"]):
@@ -972,6 +999,7 @@ def tick(a,ans,say,idle,moved,stack,night=None):
         for o in sorted((g[-1] for _,g,_,_ in jobs if g),key=lambda o:stamp(o["made"])): measure(o)
     for name,group,line,processors in ([] if listed else jobs):
         if a.gone or a.stopped: break
+        if not a.local.get(name,True): continue
         if a.processor: processors = [p for p in a.processor if not processors or p in processors]
         e = runtimes.get(name,{})
         if (a.runtime and name not in a.runtime) or host not in e.get("programs",{}): continue
@@ -1003,7 +1031,7 @@ def tick(a,ans,say,idle,moved,stack,night=None):
             # a wish takes the place of no order that waits, and what this start measured is not in the page yet
             if not o and not (group and status(group[-1])=="open") and not any(x["id"] in fresh for x in group):
                 o = wished(name,entry,last,group,cutoff,options,on,lists,idle,say,ans["waiting"],baseline)
-            if not o: continue
+            if not o or not available(o["wanted"]): continue
             if host=="ios-arm64" or engines.has_sets(entry["programs"][host]):
                 import releases
                 if why := releases.stopped(entry,o["cause"],host):
@@ -1036,7 +1064,8 @@ def tick(a,ans,say,idle,moved,stack,night=None):
                                                             why=o.get("stop") or why or d["why"]))
     # A release that is given up is said once, with the way to have it back: the next order goes on without it.
     for name,e in runtimes.items():
-        if (a.runtime and name not in a.runtime) or host not in e.get("programs",{}): continue
+        if name in a.local: continue
+        if (a.runtime and name not in a.runtime) or host not in e.get("programs",{}) or e.get("optional"): continue
         import releases
         try:
             for build in dict.fromkeys(b for _,b in engines.ways(e,host)):
@@ -1049,11 +1078,13 @@ def tick(a,ans,say,idle,moved,stack,night=None):
     if night is not None and not dry:
         night["ready"] = [(f,o) for group in orders.values() for o in group
                           if status(o)!="open" for f in seats[o["id"]] if f in night["finished"]]
+    built = False
     try:
         if not dry and (not rebuilt or fresh):
             try:
                 aside(a.page,say)
                 call(HERE/"make.py","--records",root,"--out",a.page)
+                built = True
             except (OSError,ValueError) as exc:
                 if not a.private: raise
                 errors.append(str(exc))
@@ -1091,11 +1122,11 @@ def tick(a,ans,say,idle,moved,stack,night=None):
                         why = f"{name} {new} passed. The standard already moved today and can move again tomorrow."
                     elif new and not dry:
                         if listed and read_lists.key_of("standards",line) not in lists.get("standards",{}):
-                            standard.add(lists,dict(target,release=new))
+                            standard.add(lists,dict(target,release=new),offline=name in a.local)
                         else:
                             entry = runtimes[name]
                             program = engines.counted_by(entry,entry["programs"][host])
-                            standard.advance(lists,line,new,standard.day(now()),program,target["machine"])
+                            standard.advance(lists,line,new,standard.day(now()),program,target["machine"],offline=name in a.local)
                     if new and omitted:
                         note = f"{name} {new} left out {', '.join(sorted(omitted))} because the standard could not run there."
                         ans.setdefault("notes",[]).append(note)
@@ -1103,6 +1134,19 @@ def tick(a,ans,say,idle,moved,stack,night=None):
                     if why: moved.insert(0,why)
                 except Exception as exc: errors.append(str(exc))
     except Exception as exc: errors.append(str(exc))
+    if listed and built and any(r["good"] for sid in ans["measured"] for r in scores[sid]["rows"].values()):
+        for name in a.local:
+            if host not in runtimes[name].get("programs",{}): continue
+            try:
+                # The page is through. Leave a minute even if the child needs its grace period.
+                if not next(nights.plans(lists,facts,host,rules,{name:{...:None}},[]),None): continue
+                seconds = min(120,(a.end-now()).total_seconds()-GRACE-60)
+                if seconds<=0: raise ValueError("too late to check for a release tonight")
+                call(HERE/"releases.py","fetch",name,"--platform",host,"--night",evening,timeout=seconds)
+            except Exception as exc:
+                note = f"{name}: {' '.join(str(exc).split()) or 'installation failed'}"
+                ans.setdefault("notes",[]).append(note)
+                a.summary.insert(0,note)
     return 1 if any(not w.get("deferred") for w in ans["waiting"]) or ans["given_up"] else 10 if ans["measured"] and ans["moved"] else 0
 def old_answers():
     """What each copy of releases.py went by instead of an answer of today. The checks import it under a second name."""
