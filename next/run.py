@@ -79,7 +79,7 @@ def find_again(doc, book):
                          f"Add it again: {add.ADD} file {add.join(['FOLDER/' + place, '--id', key, '--model', f['model']])}")
     for key, entry in lines["runtimes"].items():
         spec = entry.get("programs", {}).get(doc["platform"], {})
-        if not ("archive" in spec or "python" in spec) and gone(spec.get("program")):
+        if not engines.COMES.intersection(spec) and gone(spec.get("program")):
             lost[key] = (f"{key} was measured with {spec['program']}, a program of this computer, and no line of the lists names it now. "
                          f"Add it again: {add.ADD} runtime ENGINE.json")
     return lost
@@ -144,7 +144,7 @@ def read_pass(entry, done, part, texts, n, replies, notes, trial):
     values = {k: dict(v, how="estimate") if isinstance(v, dict) else dict(v=v, how="outside" if k in clock else "timed") for k, v in numbers.items()}
     return dict(fields, values=values, reply=text if "reply" in entry["reads"] else None)
 
-def measure(entry, cpu, done, tokens, notes, trial, changed=False, question="", answer=True, replies=1, chat=None, rests=0):
+def measure(entry, cpu, done, tokens, notes, trial, changed=False, question="", answer=True, replies=1, chat=None, rests=0, prompt_tokens=None):
     notes = list(notes)
     proof = engines.ran_on(entry, cpu, done.out, done.err)
     broken = None
@@ -171,6 +171,8 @@ def measure(entry, cpu, done, tokens, notes, trial, changed=False, question="", 
             one = read_pass(entry, done, parts[n - 1], texts, n, replies, notes, trial)
             count = one.get("reply_tokens")
             why = problem(one["reply"], count) if answer and one["reply"] is not None else None
+            if prompt_tokens is not None:
+                why = engines.native_error(one, prompt_tokens, tokens)
             if replies > 1 and count is None and not why:
                 why = "The program gave no reply token count."
         else:
@@ -216,9 +218,14 @@ def for_one(words, rid, *without):
 def versions(entry, a, where, platform, builds):
     source = entry.get("releases")
     spec = entry.get("programs", {}).get(platform, {})
-    if source and not a.dry_run and len(engines.packages(spec)) > 1:
+    code = "built_from" in spec
+    named = not code or a.runtime or a.trial
+    if not named and not fetched(entry, platform):
+        raise SelectionError(f"To build this program, name --runtime {entry['id']}")
+    if code and (why := releases.cannot_build(spec)): raise SelectionError(why)
+    if source and (code or not a.dry_run) and len(engines.packages(spec)) > 1:
         names = a.release or ["newest"]
-        install = "newest" in names and not a.plan_only and bool(a.download)
+        install = named and "newest" in names and not (a.plan_only or a.dry_run) and bool(a.download)
         choices = releases.known(entry, None, platform, builds, dry=not install, tell=say, names=names)
         try:
             newest = getattr(a, "installed", {}).get(entry["id"])
@@ -230,6 +237,8 @@ def versions(entry, a, where, platform, builds):
             picked = [newest if tag == "newest" else releases.requested(choices, tag) for tag in names]
         except ValueError as why:
             raise SelectionError(str(why)) from None
+        if not named and any(not releases.holds(entry, spec, releases.slot(entry, r.name, platform) / "program", r.name) for r in picked):
+            raise SelectionError(f"To build this program, name --runtime {entry['id']}")
         return {r.name: r.display_day or r.day for r in picked}
     try:
         known = releases.known(entry, None, platform, builds) if not a.dry_run and (source or "version" in entry) else []
@@ -336,7 +345,7 @@ def conditions(book, engine, machine, file, given, need, cores, cpu, replies, de
             values[name] = facts[name]["usual"]     # told to the program, so that the record needs no belief in its default
     # How the question is put to this model. Nobody asked for it, so an engine that cannot be told runs all the same.
     model = book.get("models", {}).get(file["model"], {})
-    by_list = read_lists.told_about_thinking(model, rid) if "thinking" not in values else None
+    by_list = read_lists.told_about_thinking(model, rid, engine.get("runtime")) if "thinking" not in values else None
     if by_list is not None:
         values["thinking"] = by_list
     if "thinking" in known and values.get("thinking") is not None:
@@ -346,7 +355,7 @@ def conditions(book, engine, machine, file, given, need, cores, cpu, replies, de
             known = {k: v for k, v in known.items() if k != "thinking"}
 
     def usual(name):
-        line = next((usuals[key] for key in itertools.product([name], [rid, "*"], [machine["id"], "*"]) if key in usuals), {})
+        line = next((usuals[key] for key in itertools.product([name], [rid, engine.get("runtime", rid), "*"], [machine["id"], "*"]) if key in usuals), {})
         found = line.get("usual", facts.get(name, {}).get("usual", "usual"))
         return found if isinstance(found, list) else [found]
 
@@ -610,7 +619,11 @@ def make_plan(a, facts, platform, book):
             continue
         where = book.where("tasks", key) if book.get("tasks") else "tasks.jsonl:1"
         path = ROOT / (task.get("prompt") or "")
-        if why := elsewhere(task):
+        if (task.get("family") == "native" and any(e.get("native") and platform in e["programs"] for e in entries)
+                and task.get("prompt_tokens") and (a.task or not a.trial)):
+            tasks[key] = dict(task, text="", answer=False)
+            marks[key] = "sha256:" + sha256(b"").hexdigest()
+        elif why := elsewhere(task):
             omitted.append(f"{where}: {key} is not measured here, {why}. {tip}")
         elif type(task.setdefault("tokens", 128)) is not int or task["tokens"] < 1:
             omitted.append(f"{where}: tokens is {task['tokens']!r}. Give a whole number such as 128. Check {key}.")
@@ -717,6 +730,9 @@ def make_plan(a, facts, platform, book):
             if not ways:
                 continue
         def proposal(engine, f, cpu, build, task, tag):
+            if task.get("family") == "native":
+                if not engine.get("native"): return
+                engine = dict(engine, run=engine["native"], settings={})
             defaults, count = engines.defaults(engine, machine, cpu, build, f["model"], tag), facts.get("cores", 1)
             if cpu == "cpu" and linux:
                 own = engines.words_of(given.get("before", defaults.get("before", shlex.join(machine.get("before") or []))))
@@ -771,7 +787,7 @@ def make_plan(a, facts, platform, book):
         tellers = {}
         for build in builds:
             engine = engines.on(entry, platform, build)
-            if "releases" not in entry or not {"archive", "python"} & engine["programs"][platform].keys():
+            if "releases" not in entry or not engines.COMES.intersection(engine["programs"][platform]):
                 tellers[build,] = {k: v for k, v in engine.items() if k != "releases"}
         if listed := tuple(build for build in builds if (build,) not in tellers): tellers[listed] = entry
         tags, days[rid] = {}, {}
@@ -790,7 +806,7 @@ def make_plan(a, facts, platform, book):
         for build, extra in builds.items():
             spec = engines.on(entry, platform, build)["programs"][platform]
             path = Path(spec["program"]).expanduser().absolute()
-            if not ("archive" in spec or "python" in spec or a.dry_run) and path.is_file():
+            if not (engines.COMES.intersection(spec) or a.dry_run) and path.is_file():
                 # A program of one's own may have no release: its content tells it apart.
                 extra["program_mark"] = releases.mark(path, path.parent, True)
         for (f, cpu, build, task), tag in ((one, tag) for one in candidates for tag in tags.get(one[2], ())):
@@ -916,7 +932,11 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready):
     if isinstance(inputs, str):
         raise ValueError(inputs)
     spec = entry["programs"][platform]
-    own = not ("archive" in spec or "python" in spec)
+    native = task.get("family") == "native"
+    if native:
+        reads = {k:v for k,v in entry["reads"].items() if k != "reply"}
+        entry = dict(entry, run=entry["native"], reads=reads, settings={})
+    own = not engines.COMES.intersection(spec)
     path = Path(spec["program"].replace("{release}", tag or "")).expanduser().absolute()
     folder, program = path.parent, path
     tokens = min(int(task.get("tokens", 128)), 16 if a.trial else math.inf)
@@ -934,6 +954,9 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready):
     paths = {"file": file["from"], **file.get("with", {}), **questions}
     if not a.dry_run:
         if not own:
+            if ("built_from" in spec and not (a.runtime or a.trial or a.plan or a.again)
+                    and not releases.holds(entry, spec, releases.slot(entry, tag, platform) / "program", tag)):
+                raise SelectionError(f"To build this program, name --runtime {rid}")
             folder = releases.fetch(entry, tag, platform)
             path = releases.program_of(entry, folder, platform)
         program_mark = None if a.trial else releases.mark(path, folder, own)
@@ -953,7 +976,7 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready):
             if "{programs}" in str(entry):
                 paths["programs"] = place.put(engines.HERE / "programs")
     values = dict(paths, program=program, platform=platform, release=tag or "", tokens=tokens, replies=replies,
-                  threads=q["settings"].get("threads", 1), prompt=task["text"])
+                  threads=q["settings"].get("threads", 1), prompt=task["text"], prompt_tokens=task.get("prompt_tokens"))
     if chat is not None:
         values["chat"] = chat
     first = engines.words_of(q["settings"]["before"]) if "before" in q["settings"] else lines["machine"].get("before") or []
@@ -979,12 +1002,13 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready):
     with sign_of_life():
         done = place.start(command, env, str(folder), limit)
     after = place.state()
-    if (said := read_lists.told_about_thinking(line, rid)) is not None and "thinking" not in q["conditions"]:
+    if (said := read_lists.told_about_thinking(line, rid, entry.get("runtime"))) is not None and "thinking" not in q["conditions"]:
         notes.append(f'The list of models says "thinking": {json.dumps(said)}, and this program has no words for it.')
     if own and tag and "version" not in entry:
         notes.append(f"The release {tag} was given by hand. The entry of {rid} has no version to ask the program for.")
     record = measure(entry, cpu, done, tokens, notes, a.trial, changed=not fetch.same(stamps),
-                     question=task["text"], chat=chat, answer=task.get("answer", True), replies=replies, rests=pauses)
+                     question=task["text"], chat=chat, answer=task.get("answer", True), replies=replies, rests=pauses,
+                     prompt_tokens=task["prompt_tokens"] if native else None)
     fixed = {k: v for k, v in {**entry.get("fixed", {}), **q["settings"]}.items() if k not in q["conditions"]}
     if q["conditions"]["draft"]:
         draft = dict(draft or {}, mode="on", **({"most": fixed.pop("draft_most")} if "draft_most" in fixed else {}))
@@ -996,7 +1020,7 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready):
             name = Path(word).name
             break
     packages = engines.packages(spec)
-    counted = next((p for p in packages if p in entry.get("counted_apart", ())), name)
+    counted = engines.counted_by(entry, spec) or name
     way = {"runner": "next/run.py", "program": name, "release file": "a path" if own else " + ".join(releases.names_of(spec, "{release}")) if "archive" in spec else "a package",
            "prompt version": task.get("version") or "original"}
     if chat is not None:
@@ -1015,13 +1039,21 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready):
         beside["during"] = {"clock_limit": lowest}
     record.update(start=start, state=dict(before=before, after=after, **beside), command=command,
                   model=q["model"], task=q["task"], prompt=task.get("version") or "original", prompt_mark=prompt_mark,
-                  runtime=rid, program=counted, program_mark=program_mark, builds=[program_mark], program_from="path" if own else "release",
+                  runtime=entry.get("runtime", rid), program=counted, program_mark=program_mark, builds=[program_mark], program_from="path" if own else "release",
                   release=tag, order=list(map(int, re.findall(r"\d+", tag or ""))) or None,
                   release_day=datetime.fromtimestamp(path.stat().st_mtime).date().isoformat() if own else doc["days"][rid].get(tag),
                   file=info, draft=draft if q["conditions"]["draft"] else None,
                   conditions=q["conditions"], settings=fixed, way=way,
                   asked_context=told_length, context=record["context"] or told_length)     # a program may reserve more than it is asked for
-    if len(packages) > 1:
+    if "built_from" in spec:
+        record["packages"], record["commits"] = releases.swift_installation(spec, folder)
+        record["MACOSX_DEPLOYMENT_TARGET"] = releases.macos_target(path)
+        repeat = ["python3", "next/run.py", "--runtime", rid, "--release", tag, "--file", q["file"],
+                  "--task", q["task"], "--processor", cpu, "--replies", str(replies)]
+        facts = [f"{k}={str(v).lower() if isinstance(v,bool) else v}" for k,v in q["settings"].items() if v is not None]
+        if facts: repeat += ["--fact", *facts]
+        record["repeat"] = repeat
+    elif len(packages) > 1:
         record["packages"] = releases.installed(spec, folder)
     return record, done
 
@@ -1276,6 +1308,8 @@ def execute(a, place, installed=None):
                 record.update(form=1, id=doc["sitting"] + "/" + stem, set=doc["sitting"], launch=key,
                               machine=doc["machine"], maker_name=facts.get("machine"), unit=doc["unit"],
                               chip=chip, system=facts.get("system"), kind=KINDS.get(place.platform.split("-")[0]), purpose="cell")
+                if match := read_lists.package_release(book, record):
+                    record["order"] = match["order"]
                 record["way"]["system"] = record["system"]
                 path = folder / (stem + ".json")
                 save_record(path, record, done, a.on, paths)

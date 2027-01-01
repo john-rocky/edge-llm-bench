@@ -74,6 +74,8 @@ class Number:
         w = self.w = n["watch"]
         self.id = ident
         self.day, self.session, self.label = n["day"], n["session"], n["release"]
+        if n.get("program") == "mlx-swift" and w.get("way", {}).get("runner") == "next/run.py":
+            self.label = n.get("label", self.label)
         self.own = set(w.get("own") or ())      # the measures whose launches give the engine's own value: nobody timed them
         self.unit, self.reply = n.get("unit"), n.get("conditions", {}).get("reply")
         self.file, self.name = n["file"]["mark"], n["file"].get("name")
@@ -325,9 +327,11 @@ class Series:
         self.links, self.inside, self.breaks = {}, [], []
         self.deciding = []
         self.samples, self.peers = [], peers
+        # Keep earlier comparisons intact when only the original programs were measured.
+        self.separate = any(n.variant["program"] == "mlx-swift" and n.way.get("runner") == "next/run.py" for n in self.numbers)
         for i, b in enumerate(self.points):
             prior = (a for a in self.points[i+1:] if a.session != b.session
-                     and a.single == b.single and a.order <= b.order)
+                     and (not self.separate or self.one_count(a, b)) and a.single == b.single and a.order <= b.order)
             for j, a in enumerate(prior):
                 cuts = ways.cuts(a, b)
                 if cuts:
@@ -349,7 +353,7 @@ class Series:
         for n in self.numbers:
             sets[n.session, n.unit, n.single].append(n)
         for group in sets.values():
-            self.inside.extend((a, b) for a in group for b in group if a.order < b.order
+            self.inside.extend((a, b) for a in group for b in group if (not self.separate or self.one_count(a, b)) and a.order < b.order
                                and a.release != b.release and not ways.cuts(a, b))
 
     def one_count(self, a, b):
@@ -458,6 +462,8 @@ class Series:
             if words:
                 entry.update(variant=words, shown=False)
                 entry["facts"]["variant"] = words
+            if self.separate and b.variant["program"] in self.counted_apart:
+                entry["facts"]["program"] = b.variant["program"]
             return entry
 
     def together(self, turns):
@@ -688,7 +694,7 @@ def watch(view, lists, before=None):
     changes.sort(key=lambda c: (c["way"] != "slower", -c["percent"]))      # equal ones stay in the order of the cells, the shown variant first
     previous = [signature(c) for c in before["changes"]] if before is not None else []
     new = [i for i, c in enumerate(changes) if signature(c) not in previous]
-    ways_told = {rt: dict.fromkeys(("slower", "faster"), 0) for rt in sorted(lists.get("runtimes", {}))}
+    ways_told = {rt: dict.fromkeys(("slower", "faster"), 0) for rt in sorted(read_lists.catalog(lists, "runtimes"))}
     for c in changes:
         ways_told[c["runtime"]][c["way"]] += 1
     meta = dict(points=count, changes=ways_told, pairs=len(pairs), without_watch=missing, notes=notes,

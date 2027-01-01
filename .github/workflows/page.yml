@@ -60,7 +60,12 @@ jobs:
           persist-credentials: false
       # The rule gives every computer the same packages for a release. Without an answer the records of a new release wait a day.
       - name: Settle the packages that a new release of MLX runs with
-        run: python3 -B next/releases.py packages mlx --into next/lists/packages.jsonl || echo "::warning::The packages of MLX are settled tomorrow."
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          for runtime in mlx mlx-swift; do
+            python3 -B next/releases.py packages "$runtime" --into next/lists/packages.jsonl || echo "::warning::The packages of $runtime are settled tomorrow."
+          done
       - name: Build and check the page
         env:
           BEFORE: ${{ !inputs.first && steps.pages.outputs.url || '' }}

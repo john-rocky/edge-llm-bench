@@ -285,12 +285,18 @@ class Reader(unittest.TestCase):
         self.assertIn('does not name', omitted.get('script',''))
         self.assertFalse(found)
 
-    def test_swift_packages(self):
+    def test_a_count_named_repeat(self):
+        """An older record counts its turns under the word that names the command in a new one."""
+        for turn in (1, [], None):
+            with self.subTest(turn=turn): self.assertTrue(self.load(record(repeat=turn), lists=read_lists.read(LISTS)))
+        self.assertTrue(self.load(record(repeat=None, way='gpu'), lists=read_lists.read(LISTS)))
+
+    def test_swift_with_python_packages(self):
         row = modern(runtime='mlx', program='mlx-swift', release='0.33.0',
                      packages={'mlx':'0.33.0','mlx-lm':'0.33.1'})
         lists = read_lists.read(LISTS)
-        launch, = self.load(row, lists=lists)
-        self.assertFalse(read_lists.package_set(lists, launch))
+        self.assertFalse(self.load(row, lists=lists))
+        self.assertFalse(read_lists.package_set(lists, row))
 
     def test_other_packages(self):
         lists = read_lists.read(LISTS)
@@ -371,6 +377,130 @@ class Reader(unittest.TestCase):
             if version:
                 self.assertEqual(n['packages'], {'mlx':n['release'], 'mlx-lm':version})
             self.assertEqual([s for s in n['words'] if s.startswith('with ')],['with mlx-lm '+version] if version else [])
+
+    def test_swift_releases(self):
+        from next.choose import choose
+        from next.check.table import faults
+        from next.for_page import place
+        from next.read import went
+        from next.watch import watch
+        lists = read_lists.read(LISTS)
+        pins = {'mlx-swift':'0.33.0','mlx-swift-lm':'3.33.0'}
+        commit = 'ca661dc6885f8603e911746838b60d312439a368'
+        earlier = '60bd0d7880c82980f9481f8be78862e9b63c58a3'
+        d = record(runtime=APPLE,timestamp='2026-03-03T11:00:00Z')
+        d['conditions']['processor'] = 'gpu'
+        d['device'].update(systemName='macOS',modelIdentifier='Mac16,9')
+        d['model']['sha256'] = '1'*64
+        for tag in (commit, earlier, '0.33.1'):
+            artifact = 'mlx-swift 0.33.1 with mlx-swift-lm '+commit if tag=='0.33.1' else ''
+            self.put(tag+'.json',dict(d,engineVersion=tag,engineArtifact=artifact))
+        xs,records = read(self.root,lists)
+        view,_,_ = choose(xs,lists)
+        before = watch(view,lists)
+        numbers = view['numbers']
+        self.assertEqual({commit:[0,33,0,3], earlier:None, '0.33.1':[0,33,1]},
+                         {n['release']:n['order'] for n in numbers.values()})
+        original = dict(lists, runtimes={k:v for k,v in lists['runtimes'].items() if k != APPLE})
+        old,_ = read(self.root,original)
+        table,_,_ = choose(old,original)
+        self.assertEqual(watch(table,original),before)
+        for row in view['rows']:
+            for words in row['cells']['mlx'].get('beside',{}).values():
+                if 'with mlx-swift-lm 3.33.0' in words: words.remove('with mlx-swift-lm 3.33.0')
+        self.assertEqual(table['rows'],view['rows'])
+        for key,n in numbers.items():
+            for field in ('release','program','order','runtime','file','watch'):
+                self.assertEqual(table['numbers'][key].get(field),n.get(field))
+        self.assertNotIn(APPLE,before['meta']['changes'])
+        for n in numbers.values():
+            if n['release']!=earlier: self.assertIn('with mlx-swift-lm 3.33.0',n['words'])
+            else: self.assertFalse(any(w.startswith('with mlx') for w in n['words']))
+        self.put('new.json',modern(runtime='mlx',program=APPLE,release='0.33.0',order=[0,33,0],packages=pins,
+                 commits=lists['packages'][APPLE,'0.33.0']['commits'], MACOSX_DEPLOYMENT_TARGET='27.0',
+                 way={'runner':'next/run.py','program':'replies','sampler':'greedy'},asked_replies=1,builds=['new'],
+                 machine='Mac16,9',processor='gpu',model='new/model',task='short-chat',file={'mark':'sha256:'+'1'*64},
+                 conditions=dict(bits='4',reply='first'),settings={'sampler':'greedy'},context=2048,
+                 passes=[dict(n=1,role='first',counts=True,prompt_tokens=80,reply_tokens=41,
+                              values={k:dict(v=v,how='timed') for k,v in [('decode_tps',21),('ttft_ms',700),('prefill_tps',110)]})]))
+        xs,records = read(self.root,lists)
+        self.assertEqual(4,len(xs))
+        self.assertEqual('2026-10-27', next(x['release_day'] for x in xs if x.get('commits')))
+        view,pairs,where = choose(xs,lists,made=dict(at='2026-03-03T11:00:00Z'))
+        self.assertEqual([],faults(xs,lists,view,pairs,list(went(records,where)),where=where,records=records,today=False))
+        self.assertNotIn(APPLE,[r['id'] for r in view['runtimes']])
+        nums = list(place(view,lists,pairs)['numbers'].values())
+        self.assertEqual(4,len(nums))
+        both = [n for n in nums if n['order']==[0,33,0,3]]
+        self.assertEqual(2,len(both))
+        self.assertEqual({'0.33.0'},{n.get('label',n['release']) for n in both})
+        for n in both: self.assertIn('with mlx-swift-lm 3.33.0',n['words'])
+
+    def test_swift_packages(self):
+        lists = read_lists.read(LISTS)
+        lm = 'mlx-swift-lm'
+        commit = lists['packages'][APPLE,'0.33.1']['commits'][lm]
+        d = record(runtime=APPLE, engineVersion='0.33.1')
+        self.put('good.json', dict(d,engineArtifact='mlx-swift 0.33.1 with mlx-swift-lm '+commit+'; beside mlx-swift 0.33.0'))
+        self.put('wrong.json', dict(d,engineArtifact='mlx-swift 0.33.1 with mlx-swift-lm '+'a'*40))
+        self.put('old.json', dict(d,engineArtifact='mlx-swift 0.33.1 with mlx-swift-lm 3.32.3'))
+        self.put('commit.json', dict(d,engineVersion=commit))
+        new = modern(runtime='mlx', program=APPLE, release='0.33.1', way={'runner':'next/run.py','program':'replies'})
+        self.put('absent.json', new)
+        self.put('bad.json', dict(new, id='bad', packages={APPLE:'0.33.1', lm:'3.32.3'}))
+        found, inputs = read(self.root, lists)
+        omitted = {Path(x['source']).stem:x['why'] for x in inputs if x['went']=='left-out' and not x['to']}
+        self.assertEqual({'wrong','old','absent','bad'}, set(omitted))
+        for k in ('wrong','old','bad'): self.assertIn('mlx-swift-lm 3.33.0', omitted[k])
+        self.assertIn('does not name', omitted['absent'])
+        self.assertEqual({x['release']:x['packages'] for x in found},
+                         {commit:{APPLE:'0.33.0',lm:'3.33.0'},'0.33.1':{APPLE:'0.33.1',lm:'3.33.0'}})
+        lists.pop('packages')
+        found, inputs = read(self.root, lists)
+        self.assertEqual([commit], [x['release'] for x in found])
+        self.assertNotIn('packages', found[0])
+
+    def test_swift_evidence(self):
+        lists = read_lists.read(LISTS)
+        line = lists['packages'][APPLE,'0.33.1']
+        way = dict(runner='next/run.py',program='replies',sampler='greedy')
+        good = modern(runtime='mlx', program=APPLE, release='0.33.1', way=way, commits=line['commits'],
+                      MACOSX_DEPLOYMENT_TARGET='27.0', settings=dict(sampler='greedy'), packages=line['packages'])
+        cases = dict(absent={'program':None}, alias={'program':'replies'}, runtime={'runtime':'other'},
+                     suffix={'program':'mlx-swift package'}, other={'program':'mlx-lm'}, missing=dict(way=None),
+                     runner=dict(way=dict(way,runner='elsewhere')),
+                     executable=dict(way=dict(way,program='other')), target=dict(MACOSX_DEPLOYMENT_TARGET='14.0'),
+                     sampler=dict(settings=dict(sampler='random')), commits=dict(commits={}))
+        for package in line['commits']:
+            cases[package] = dict(commits={**line['commits'],package:'a'*40})
+        for key, fields in cases.items():
+            obj = {k:v for k,v in dict(good, id=key, launch=key, **fields).items() if v is not None}
+            self.put(key+'.json', obj)
+            exported = record(runtime=APPLE, engineVersion='0.33.1')
+            exported['conditions']['next'] = dict(launch=obj)
+            self.put('embedded-'+key+'.json', exported)
+        self.put('empty.json', record(runtime=APPLE, engineVersion='0.33.1', provenance={'harness':'next/run.py'}))
+        self.put('good.json', good)
+        launches, inputs = read(self.root, lists)
+        omitted = {Path(x['source']).stem for x in inputs if x['went']=='left-out' and 'mlx-swift' in x['why']}
+        self.assertEqual({'empty'} | set(cases) | {'embedded-'+k for k in cases}, omitted)
+        self.assertEqual([x['commits'] for x in launches], [line['commits']])
+
+    def test_swift_declarations(self):
+        lists = read_lists.read(LISTS)
+        line = lists['packages'][APPLE,'0.33.0']
+        commit = line['commits']['mlx-swift-lm']
+        right = 'mlx-swift 0.33.0 and mlx-swift-lm 3.33.0'
+        d = record(runtime=APPLE,engineVersion=commit,engineArtifact=right)
+        self.put('right.json',d)
+        self.put('duplicate.json',dict(d,engineArtifact=right+' + MLX_SWIFT_LM 3.30.0'))
+        self.put('another.json',dict(d,engine_artifact='mlx-swift 0.34.0'))
+        self.put('wheel.json',dict(d,engineArtifact=right.replace('3.33.0','3.29.0')+' one.whl'))
+        self.put('suffix.json',dict(d,program='mlx-swift package',engineArtifact=right.replace('3.33.0','3.29.0')))
+        found,inputs = read(self.root, lists)
+        self.assertEqual([x['packages'] for x in found], [line['packages']])
+        self.assertEqual({'duplicate','another','wheel','suffix'},
+                         {Path(x['source']).stem for x in inputs if x['went']=='left-out'})
 
     def test_release(self):
         rows=[dict(runtime='future',release='60bd0d78',order=[0,3,1,3],day='2026-01-01',label='tag')]

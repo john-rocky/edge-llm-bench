@@ -66,7 +66,7 @@ python3 next/week.py --model qwen3-0.6b --runtime llama.cpp litert-lm --processo
 python3 next/week.py --model qwen3-0.6b --runtime llama.cpp litert-lm --processor cpu --task short-chat --clock "Fri 05:30"
 ```
 
-The first command downloads the programs and model files that it needs and measures the newest available release of each engine. On the first run
+The first command downloads the programs and model files that it needs and measures the newest available release of each engine. On a Mac `--runtime mlx mlx-swift --processor gpu` does the same for MLX. MLX needs Python 3.11 or newer. MLX Swift needs Xcode and macOS 27, and the first run builds it. On the first run
 there is nothing to compare. Run it again to check for a newer release. When it finds one, it measures
 old and new in turns in one set and says what got faster or slower.
 When the last complete measurement was started 28 days ago or more, it measures the newest release alone, whether it is new or not. Each run builds `mine/page` again from `mine/results` alone. To keep a page with other records there, add `--page mine/weekly`.

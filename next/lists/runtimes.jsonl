@@ -1,6 +1,7 @@
 {"id":"litert-lm"}
 {"id":"llama.cpp"}
 {"id":"mlx"}
+{"id":"mlx-swift"}
 {"id":"executorch"}
 {"id":"onnxruntime-genai","label":"ONNX Runtime","kinds":["onnx"],"runner":"matrix","also":{"onnxruntime-genai-cpu":"cpu","onnxruntime-genai-webgpu":"gpu"}}
 {"id":"core-ai","label":"Core AI","kinds":["coreai"],"runner":"matrix","also":{"core-ai":"gpu","core-ai-ane":"npu"}}

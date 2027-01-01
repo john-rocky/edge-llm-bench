@@ -1,4 +1,5 @@
 {"text": "with mlx-lm *", "place": "details"}
+{"text": "with mlx-swift-lm *", "place": "details"}
 {"text": "a newer one is not shown: *", "place": "details"}
 {"text": "a newer set of runs, of *", "place": "details"}
 {"text": "a faster one is not shown: {runtime} *", "place": "head", "holds": "always"}

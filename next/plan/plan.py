@@ -163,7 +163,20 @@ def _records(root, ends, sitting, notes):
                 records[lid].append((rec, passes))
     return records, ids
 
-def _differences(rec, asked):
+def _differences(rec, asked, entry):
+    # The plan names the entry. Two entries may write the same runtime in a record.
+    if "runtime" in entry:
+        if rec.get("program") != asked["runtime"]:
+            yield f"the record says program {rec.get('program')}, the plan {asked['runtime']}"
+        asked = dict(asked, runtime=entry["runtime"])
+    elif entry.get("counted_apart"):
+        if __package__ == "next.plan":
+            from .. import engines
+        else:
+            import engines
+        programs = {engines.counted_by(entry, spec) for spec in entry.get("programs", {}).values()}
+        if programs and None not in programs and rec.get("program") not in programs:
+            yield f"the record says program {rec.get('program')}, the plan names another program"
     own = ("program_mark",) if "program_mark" in asked else ()      # a program of one's own has no release
     for key in ("form", "runtime", "release", *own, "model", "task", "prompt_mark", "tokens", "file", "file_mark"):
         field = {"file": "id", "file_mark": "mark", "tokens": "asked_tokens"}.get(key, key)
@@ -174,10 +187,10 @@ def _differences(rec, asked):
         if not present or json.dumps(actual, sort_keys=True) != json.dumps(expected, sort_keys=True):
             yield f"the record says {key} {actual}, the plan {expected}"
 
-def _passes(records, row, limit, ids):
+def _passes(records, row, limit, ids, entry):
     slots, reasons, wants = {}, [], row["wants"]
     for rec, passes in records:
-        wrong = list(_differences(rec, row["asked"]))
+        wrong = list(_differences(rec, row["asked"], entry))
         if rec.get("broken"): wrong.append(str(rec["broken"]))
         reasons.extend(wrong)
         position, own = 0, any("reply" in p for _, p in passes)     # a launch with several replies tells them pass by pass
@@ -212,6 +225,7 @@ def _score(folder):
     records, ids = _records(root, ends, doc["sitting"], notes)
     rows, groups, tried, never, chip = {}, {}, set(), {}, {}
     for row in doc["rows"]:
+        entry = doc.get("lines", {}).get("runtimes", {}).get(row["asked"]["runtime"], {})
         rid, asked, good, reasons, status = row["id"], 0, 0, [], "not-reached"
         for i, (_, x, _) in enumerate(_order([row]), 1):
             lid, limit = x["id"], x["passes"]
@@ -224,7 +238,7 @@ def _score(folder):
                 if status == "not-reached": status = "left-out"
             elif end or lid in began:
                 status = "short"
-                passed, issues = _passes(records[lid], row, limit, ids)
+                passed, issues = _passes(records[lid], row, limit, ids, entry)
                 good += passed
                 reasons.extend(issues)
                 if passed < limit and not issues:

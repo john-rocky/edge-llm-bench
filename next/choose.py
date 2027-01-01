@@ -41,7 +41,7 @@ class Table:
         self.orders = self.options.get("orders", True)      # false: no two numbers are compared
         self.view = dict(contract=3, made=made or {}, left_out=[],
                          numbers={}, rows=[], notes=[], views=list(lists.get("views", {}).values()) or F.VIEWS)
-        self.catalog = {f: dict(lists.get(f + "s", {})) for f in F.CELL + ("measure",)}
+        self.catalog = {f: read_lists.catalog(lists, f + "s") for f in F.CELL + ("measure",)}
         if not self.options.get("inside"):
             self.catalog["machine"] = {k: v for k, v in self.catalog["machine"].items() if v.get("public") is not False}
         self.catalog["condition"] = {k: dict(v, listed=True) for k, v in lists.get("columns", {}).items()}
@@ -72,7 +72,7 @@ class Table:
                     self.catalog["machine"][name] = dict(id=name, label=name, kind=x["kind"])
 
     def normalize(self, x):
-        line = self.lists.get("releases", {}).get((x.get("runtime"), x.get("release")), {})
+        line = read_lists.release_line(self.lists, x)
         x = {k: None if v == "" else v for k, v in x.items()}
         if "order" in line:
             x["order"] = line["order"]

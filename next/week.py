@@ -1,6 +1,8 @@
 import argparse, ctypes, io, json, os, platform, plistlib, re, shlex, signal, socket
 import shutil, statistics, subprocess as sp, sys, tempfile, uuid
+from multiprocessing import TimeoutError as TooSlow
 from multiprocessing.pool import ThreadPool
+from threading import Event, current_thread
 from collections import defaultdict
 from contextlib import ExitStack, redirect_stdout, suppress
 from datetime import datetime
@@ -95,7 +97,12 @@ def sentence(c):
     said = [x for v in c["facts"].values() for x in (v if isinstance(v,list) else [v]) if x is not None]
     return f"{c['runtime']} {c['way']} by {c['percent']:.0f} percent, {c['measure']}: "+", ".join(map(str,said))
 def shown(v): return f"{v:.0f}" if v>=99.95 else f"{v:.3g}"
-def speed(name,o,again,watch,view,lists):   # Summarize the speed comparison for one measurement order run during this invocation.
+def belongs(lists,name,runtime,numbers):
+    entry = lists.get("runtimes",{}).get(name,{})
+    if entry.get("runtime",name)!=runtime: return False
+    if "runtime" in entry: return all(n.get("program")==name for n in numbers)
+    return not any(lists.get("runtimes",{}).get(n.get("program"),{}).get("runtime")==name for n in numbers)
+def speed(name,o,again,watch,view,lists,sittings=()):   # Summarize the speed comparison for one measurement order run during this invocation.
     new,old = (t and t[:19] for t in (o["cause"]["new"],o["cause"]["old"]))
     if not old:
         return f"{name} {new}: "+("started a run for the previously missing files" if o["cause"].get("only") else
@@ -104,8 +111,14 @@ def speed(name,o,again,watch,view,lists):   # Summarize the speed comparison for
     numbers,kinds,found = view["numbers"],{m["id"]:n for n,m in enumerate(view.get("measures",[]))},[]
     rows = {r["id"]:n for n,r in enumerate(view["rows"]) if r["machine"]==o["wanted"]["machine"]}
     same = lambda i,t: one(lists,name,numbers[str(i)]["release"])==one(lists,name,t)
+    def measured(n):
+        way = n.get("watch",{}).get("way",n.get("way",{}))
+        runner = way.get("runner")=="next/run.py" if way else str(n.get("command","")).startswith("python3 next/run.py --runtime "+name+" ")
+        return runner and n.get("session") in sittings
     for p in watch.get("pairs",[]):
-        if p["runtime"]!=name or p["measure"] not in kinds or p["row"] not in rows: continue
+        if p["measure"] not in kinds or p["row"] not in rows: continue
+        if not belongs(lists,name,p["runtime"],(numbers[str(p[k])] for k in ("old","new"))): continue
+        if name=="mlx-swift" and not all(measured(numbers[str(p[k])]) for k in ("old","new")): continue
         if not (same(p["old"],o["cause"]["old"]) and same(p["new"],o["cause"]["new"])): continue
         a,b = (numbers[str(p[k])]["values"].get(p["measure"],{}).get("v") for k in ("old","new"))
         if not (a and b): continue
@@ -224,7 +237,8 @@ def one(lists,name,text):   # one release may be written in two ways, and with i
     from read_lists import release_of
     return text and release_of(lists,name,text)[0]
 def place(lists,name,text):   # which of two releases is the later one
-    line = lists.get("releases",{}).get((name,text))
+    import engines
+    line = lists.get("releases",{}).get((engines.runtime_of(lists,name),text))
     if line: return tuple(line.get("order") or ())
     told = re.match(r"b?(\d+(?:\.\d+)*)",one(lists,name,text))
     return tuple(map(int,told[1].split("."))) if told else ()
@@ -245,7 +259,8 @@ def wished(name,entry,last,orders,cutoff,a,on,lists,idle,say,waiting):
     said = lambda v: str(v).lower() if isinstance(v,bool) else str(v)
     for e in again:
         row = rows[e["row"]]
-        if e["runtime"]!=name or row["machine"]!=last["wanted"]["machine"]: continue
+        if row["machine"]!=last["wanted"]["machine"]: continue
+        if not belongs(lists,name,e["runtime"],(view["numbers"][str(i)] for i in (e["new"],*e["olds"].values()))): continue
         if any(getattr(a,k) and row[k] not in getattr(a,k) for k in ("model","task","processor")): continue
         nights,after = e.get("nights",0),e.get("after")     # two nights in turns are all that is ever asked for
         if nights>1: continue
@@ -283,7 +298,7 @@ def wished(name,entry,last,orders,cutoff,a,on,lists,idle,say,waiting):
                        all(said(q["settings"].get(k,v if k!="context" else None))==v for k,v in want.items())
                 return [c for c in some if same and c[:4]==mine and kind(c[4]) and content(c[5])]
             try:
-                gone = [t for t in (old,new) if not releases.named(entry,t)]
+                gone = [t for t in (old,new) if not (release := releases.named(entry,t)) or not getattr(release,"there",True)]
                 if gone: raise ValueError(f"there is no {gone[0]}")
                 w,_,said_ = planned([*on,"--runtime",name,*picked,*(["--fact",*facts] if facts else []),"--release",old,new],
                               lists,a,waiting,idle,say)
@@ -301,6 +316,13 @@ def wished(name,entry,last,orders,cutoff,a,on,lists,idle,say,waiting):
         except Exception as exc: idle.append(f"{name} {old} -> {new} not once more, {exc}")
     if lost: say.append(f"{name}: {len(lost)} not once more, run.py cannot measure "+lost[0]+", ..."*(len(lost)>1))
     return o
+def build_time(a,entry,host,tag):
+    import releases
+    spec = entry["programs"][host]
+    if "built_from" in spec and getattr(a,"end",None) and (a.end-now()).total_seconds()<releases.BUILD_TIME:
+        if not releases.holds(entry,spec,releases.slot(entry,tag,host)/"program",tag):
+            raise ValueError("too late today to allow 45 minutes for a build")
+
 def discover(name,entry,last,orders,cutoff,args,lists,idle,a,host,waiting,builds,status,say):
     import engines, releases
     old,extra,rank,source = last and last["cause"]["new"],"",None,entry.get("releases")
@@ -309,19 +331,30 @@ def discover(name,entry,last,orders,cutoff,args,lists,idle,a,host,waiting,builds
         spec = entry["programs"][host]
         several = len(engines.packages(spec))>1
         def tell(why): say.append(f"{name}: {why}")
-        options = dict(book=lists,dry=a.dry_run,tell=tell) if several else {}
-        with ThreadPool(1) as pool: known = pool.apply_async(releases.known,(entry,None,host,builds),options).get(NET)
+        late = Event(); options = dict(book=lists,dry=a.dry_run,tell=tell) if several else {}
+        with ThreadPool(1,lambda: setattr(current_thread(),"late",late)) as pool:
+            try: known = pool.apply_async(releases.known,(entry,None,host,builds),options).get(NET)
+            except TooSlow:
+                late.set()
+                names = releases.settled(entry,lists) if "built_from" in spec else []
+                if not names: raise
+                tell("GitHub answers slowly. This start goes by the releases that the shared list has settled")
+                known = releases.known(entry,None,host,builds,names=names,**options)
         early = isinstance(source,dict) and source.get("early")      # as run.py takes them
         known = [r for r in known if early or not r.early]
         if not known: raise ValueError(name+" has no releases")
-        line = lambda r: lists.get("releases",{}).get((name,r.name))
+        line = lambda r: lists.get("releases",{}).get((engines.runtime_of(lists,name),r.name))
         order_of = lambda r: line(r).get("order") if line(r) else r.order       # what a list says goes before the name
         known.sort(key=lambda r: order_of(r) or [],reverse=True)
         if several:
             with ExitStack() as hold:
                 if not a.dry_run: machine(hold,a.on)
-                try: chosen,_ = releases.first_usable(entry,known,host,tell,install=not a.dry_run)
-                except releases.BadRelease as why: return waiting.append(dict(what=name,why=str(why)))
+                try:
+                    chosen,_ = releases.first_usable(entry,known,host,tell,install=not a.dry_run,
+                                                     before=lambda tag: build_time(a,entry,host,tag))
+                except (ValueError, OSError) as why:
+                    if "built_from" not in spec and not isinstance(why,releases.BadRelease): raise
+                    return waiting.append(dict(what=name,why=str(why)))
             top = known.index(chosen)
             for note in chosen.notes: tell(note)
             live = {key(r.name):r for r in known if r.there}
@@ -422,6 +455,7 @@ def tick(a,ans,say,idle,moved,stack):
                             if own_mark(e,host)!=ask["program_mark"]: o["stop"] = "its program changed"; return
                         elif not dry:
                             import releases
+                            build_time(a,e,host,ask["release"])
                             releases.program_of(e,releases.fetch(e,ask["release"],host),host)
                         if not dry: import fetch; fetch.fetch(dict(lines["files"][ask["file"]],mark=ask["file_mark"]))
                     except Exception as exc:
@@ -463,9 +497,17 @@ def tick(a,ans,say,idle,moved,stack):
                       if (not a.processor or p in a.processor) and (not told or b in told)}
             if not builds: continue
             if a.model and hasattr(lists,"files_for") and not any(lists.files_for(name,m) for m in a.model): continue
+            if "built_from" in entry["programs"][host]:
+                import releases
+                if hasattr(lists,"files_for") and not lists.files_for(name): continue
+                if why := releases.cannot_build(entry["programs"][host]):
+                    ans["waiting"].append(dict(what=name,why=why))
+                    continue
             if group and seats[group[-1]["id"]] and status(group[-1])=="open": continue
             last = next((o for o in reversed(group) if "again" not in o["cause"] and status(o)=="done"),None)
+            pending = len(ans["waiting"])
             o = discover(name,entry,last,group,cutoff,args,lists,idle,a,host,ans["waiting"],builds,status,say)
+            if "built_from" in entry["programs"][host] and len(ans["waiting"])>pending: continue
             # a wish takes the place of no order that waits, and what this start measured is not in the page yet
             if not o and not (group and status(group[-1])=="open") and not any(x["id"] in fresh for x in group):
                 o = wished(name,entry,last,group,cutoff,a,on,lists,idle,say,ans["waiting"])
@@ -491,8 +533,19 @@ def tick(a,ans,say,idle,moved,stack):
                         (r["group"]==g or r["id"] in w["base"])),None)
             lost = o.get("stop") or d["state"]=="given-up"
             if dry and not lost and not why: continue
+            if "--again" in o.get("stop",""): continue      # said below
             ans["given_up" if lost else "waiting"].append(dict(what=name+" "+o["cause"]["new"]+" "+g,
                                                             why=o.get("stop") or why or d["why"]))
+    # A release that is given up is said once, with the way to have it back: the next order goes on without it.
+    for name,e in runtimes.items():
+        if (a.runtime and name not in a.runtime) or host not in e.get("programs",{}): continue
+        import releases
+        try:
+            for build in dict.fromkeys(b for _,b in engines.ways(e,host)):
+                for home,(tag,why) in releases.spent(engines.on(e,host,build),host).items():
+                    if not any(d["why"].endswith(why) for d in ans["given_up"]+ans["waiting"]): ans["given_up"].append(dict(what=f"{name} {tag}",why=why))
+                    if not dry: (home/"told").touch()
+        except (OSError,ValueError) as exc: errors.append(f"{name}: {exc}")
     if not dry:
         try:
             call(HERE/"make.py","--records",root,"--out",a.page)
@@ -501,7 +554,7 @@ def tick(a,ans,say,idle,moved,stack):
                 for name,group in orders.items():
                     for n,o in enumerate(group):
                         if o["id"] in fresh: moved.append(speed(name,o,any(seats[x["id"]] for x in group[:n]),w,
-                                                                read(a.page/"view.json"),lists))
+                                                                read(a.page/"view.json"),lists,{read(f/"plan.json")["sitting"] for f in seats[o["id"]]}))
                 moved += [sentence(w["changes"][n]) for n in w["new"]]
         except Exception as exc: errors.append(str(exc))
     return 1 if ans["waiting"] or ans["given_up"] else 10 if ans["measured"] and ans["moved"] else 0

@@ -278,6 +278,7 @@ new-table-selftest-1	5	python next/test_keeps_fields.py	Each runner preserves th
 new-table-selftest-1	4	python next/test_programs.py	The bundled benchmark programs report each counted reply and its timing.
 new-table-selftest-1	8	python next/test_releases.py	Release selection handles missing builds and chooses compatible packages.
 new-table-selftest-1	3	python next/test_packages.py	Python releases settle their packages before installation and measurement.
+new-table-selftest-1	15	python next/test_source.py	Swift package sets, builds and weekly comparisons use the published releases.
 new-table-selftest-1	55	python next/test_run.py	The runner checks model parts, starts engines and stops overdue processes.
 new-table-selftest-1	10	python next/test_settings.py	Each launch records the settings actually passed to the engine.
 new-table-selftest-1	429	python next/test_week.py	The weekly job handles upgrades, skipped runs, deadlines and interrupted work.

@@ -84,7 +84,7 @@ class Packages(unittest.TestCase):
             self.generate()
             data = target.read_bytes()
             self.assertTrue(data.startswith(seed))
-            self.assertEqual(self.expected, {r["release"]:r["packages"]["mlx-lm"] for r in map(json.loads, data.splitlines())})
+            self.assertEqual(self.expected, {r["release"]:r["packages"]["mlx-lm"] for r in map(json.loads, data.splitlines()) if r["runtime"] == "mlx"})
             target.write_bytes(seed)
             self.generate()
             self.assertEqual(data, target.read_bytes())
@@ -132,7 +132,8 @@ class Packages(unittest.TestCase):
 
     def test_failed_answer(self):
         self.mine.mkdir()
-        seed = (HERE / "lists/packages.jsonl").read_bytes()
+        seed = b"".join(row for row in (HERE / "lists/packages.jsonl").read_bytes().splitlines(True)
+                        if json.loads(row)["runtime"] == "mlx")
         for bad, field in [(OSError("offline"), "network"), (b'{"releases":', "read"), ({}, "releases"),
                            (dict(releases={"1":[{}]}), "upload_time"),
                            (dict(releases={"1":[dict(upload_time_iso_8601="2026-12-21", upload_time="2026-12-21T00:30:00")]}), "upload_time")]:
@@ -258,6 +259,7 @@ class Packages(unittest.TestCase):
             self.look()
             fetch.assert_not_called()
         self.assertFalse(self.listed())
+        self.assertIn("2026-10-17 00:00 UTC", str(self.waiting))
         self.now = end
         self.pages["mlx-lm"]["0.32.3"] = [dict(upload_time="2026-10-16T23:45:00Z")]
         self.pages["mlx-lm"]["0.32.4"] = [dict(upload_time="2026-10-17T00:30:00Z")]

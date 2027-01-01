@@ -28,7 +28,7 @@ def metadata(x, lists):
         x = dict(x, processor=key)
     if not x.get("release"):
         x = dict(x, release="not told")
-    line = lists.get("releases",{}).get((x.get("runtime"),x.get("release")), {})
+    line = read_lists.release_line(lists, x)
     if line:
         x = dict(x, order=line.get("order",x.get("order")),
                  release_day=line.get("day",x.get("release_day")))
@@ -428,7 +428,7 @@ class Evidence:
         sets.find_turns(self.numbers, sequence_only, self.files)
 
     def build_catalog(self):
-        self.catalog = {k:dict(self.lines(k)) for k in ("machines","processors","models","tasks","runtimes","measures")}
+        self.catalog = {k:read_lists.catalog(self.lists,k) for k in ("machines","processors","models","tasks","runtimes","measures")}
         if not self.options.get("inside"):
             self.catalog["machines"] = {k:v for k,v in self.catalog["machines"].items() if v.get("public") is not False}
         self.catalog.update(conditions=catalog(self.lists, self.numbers), views=self.views)

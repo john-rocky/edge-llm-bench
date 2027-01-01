@@ -1326,6 +1326,18 @@ class PageTests(unittest.TestCase):
             self.assertEqual(head.attrs["aria-sort"], order)
             self.assertIn(f'[aria-sort={order}] .rt::after {{ content: "{arrow}" / ""', css)
 
+    def test_swift_package(self):
+        word = "with mlx-swift-lm 3.33.0"
+        self.view["numbers"]["0"].update(program="mlx-swift", release="0.33.1", words=[word], packages={"mlx-swift":"0.33.1","mlx-swift-lm":"3.33.0"})
+        row = next(r for r in self.view["rows"] if r["id"] == "z")
+        row["cells"]["z"]["beside"]["now"] = [dict(text=word, details=True)]
+        page = self.draw(view="now", measure="speed", open=["z"])
+        cell = page.places()["z", "z"]
+        self.assertIn(word, cell.attrs["title"])
+        self.assertNotIn("*", cell.text)
+        self.assertIn(word, page.find("tr", "data-details")[0].text)
+        self.assertNotIn(word, self.draw(view="peak").places()["z", "z"].attrs["title"])
+
     def test_details(self):
         ids = [0, 1, 2, 10, 11, 12]
         result = self.draw(view="peak", open=["z"])

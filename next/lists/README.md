@@ -17,6 +17,12 @@ includes these errors in `.faults` and keeps the first entry for a repeated key.
 For Python programs with several packages, `week`, `fetch` and `run` save missing sets in the personal `packages.jsonl` once it is 00:00 UTC on the third day after the engine's first upload date, using the highest final companion versions uploaded by then.
 Before each offline page build, run `python3 -B next/releases.py packages mlx --into next/lists/packages.jsonl` with network access to fill gaps among the ten newest releases, then rebuild to include records that lacked a line.
 
+Run `python3 -B next/releases.py packages mlx-swift --into next/lists/packages.jsonl` to save Swift sets.
+The first package in `built_from.packages` is the engine. A wait can become a pair of commits or a decision to pass over an engine.
+Where several Macs share their records, one of them settles the exact packages of a new set: set `BENCH_SWIFT_RESOLVE=1` on it for the first fetch, and share its
+`mine/lists/packages.jsonl` with the records. The other Macs use the newest set with a saved `Package.resolved`.
+Builds must keep every pin's identity, location, revision and version.
+
 ## Models and files
 
 `{"id":"qwen3-0.6b","label":"Qwen3-0.6B","base":"Qwen/Qwen3-0.6B"}`

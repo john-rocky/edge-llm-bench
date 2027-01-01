@@ -1206,6 +1206,9 @@ jobs:
       - name: Python releases settle their packages before installation and measurement.
         if: ${{ !cancelled() }}
         run: python next/test_packages.py
+      - name: Swift package sets, builds and weekly comparisons use the published releases.
+        if: ${{ !cancelled() }}
+        run: python next/test_source.py
       - name: The runner checks model parts, starts engines and stops overdue processes.
         if: ${{ !cancelled() }}
         run: python next/test_run.py

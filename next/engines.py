@@ -15,10 +15,11 @@ import sys
 HERE = Path(__file__).resolve().parent
 PLATFORMS = "mac-arm64 mac-x64 linux-x64 linux-arm64 windows-x64 windows-arm64 android-arm64".split()
 OVERRIDES = "run processors settings fixed reads replies version releases warm_up defaults".split()
-FIELDS = "id label kinds programs runner also release_texts counted_apart".split() + OVERRIDES    # also, release_texts: what old records write
-PROGRAM = "archive python program environment".split()
+FIELDS = "id runtime native label kinds programs runner also release_texts counted_apart".split() + OVERRIDES    # also, release_texts: what old records write
+COMES = {"archive", "python", "built_from"}
+PROGRAM = ["archive", "python", "built_from", "program", "environment"]
 OF_A_BUILD = PROGRAM + [k for k in OVERRIDES if k != "releases"]    # the builds of one release come from one place
-PLACES = "program python programs folder file prompt_file prompt chat_file chat tokens threads release draft tokenizer".split()
+PLACES = "program python programs folder file prompt_file prompt chat_file chat tokens prompt_tokens threads release draft tokenizer".split()
 SLOT = re.compile(r"\{([\w.-]+)\}")
 
 
@@ -34,9 +35,32 @@ def string(value):
 
 
 def packages(spec):
-    """The first Python package gives the release its name."""
+    """The first package gives the release its name."""
+    if "built_from" in spec:
+        code = spec["built_from"]
+        if not isinstance(code, dict) or not isinstance(code.get("packages"), dict) or len(code["packages"]) != 2:
+            raise ValueError("Give built_from the engine and its companion package in that order")
+        return list(code["packages"])
     names = spec.get("python", [])
     return names if isinstance(names, list) else [names]
+
+
+def source_folder(name):
+    if string(name) and re.fullmatch(r"[\w-][\w.-]*", name):
+        folder = HERE / "programs" / name
+        maker = folder / "make.py"
+        if maker.is_file() and maker.resolve() == maker:
+            return folder
+
+
+def runtime_of(book, key):
+    return book.get("runtimes", {}).get(key, {}).get("runtime", key)
+
+
+def counted_by(entry, spec):
+    if "runtime" in entry:
+        return entry["id"]
+    return next((p for p in packages(spec) if p in entry.get("counted_apart", ())), None)
 
 
 def package_name(name):
@@ -65,8 +89,8 @@ def on(entry, platform, build=None):
             others = [name for name in (spec.get("build"), *spec.get("builds", {})) if name]
             raise ValueError(f"{entry['id']} has no build {build} for {platform}. It has: {', '.join(others) or 'one program without a name'}")
         # A path of this computer is no part of the archive that the other builds come in.
-        here = "archive" not in own and "python" not in own and Path(own.get("program", "")).expanduser().is_absolute()
-        spec = {**{k: v for k, v in spec.items() if k != "builds" and not (here and k in ("archive", "python"))}, **own, "build": build}
+        replace = not COMES.intersection(own) and Path(own.get("program", "")).expanduser().is_absolute()
+        spec = {**{k: v for k, v in spec.items() if k != "builds" and not (replace and k in COMES)}, **own, "build": build}
     overrides = {key: spec[key] for key in OVERRIDES if key in spec}
     return {**entry, **overrides, "programs": {platform: spec}}
 
@@ -143,7 +167,8 @@ def defaults(entry, machine, processor, build, model, tag):
             result["threads"] = machine["threads"]
         for rule in line.get("defaults", []):
             when, put = rule.get("when", {}), rule["set"]
-            if any(here[k] not in choices(when[k]) for k in here.keys() & when.keys()):
+            if any(here[k] not in choices(when[k]) and (k != "runtime" or entry.get("runtime") not in choices(when[k]))
+                   for k in here.keys() & when.keys()):
                 continue
             if tag is ... and ("through" in when or "from" in when):
                 for key in put:
@@ -252,6 +277,20 @@ def faults_of(entry, place, source=""):
             if (not group or any(not string(p) or not re.fullmatch(r"[\w.-]+", p) for p in group)
                     or len(set(map(package_name, group))) != len(group) or source != "pypi:" + group[0]):
                 fault(path + ".python", 'name each package once, starting with the one in "releases". Try ["example", "example-tool"] with "pypi:example".')
+        if "built_from" in spec:
+            code = spec["built_from"] if isinstance(spec["built_from"], dict) else {}
+            sources = code.get("packages") if isinstance(code.get("packages"), dict) else {}
+            source = spec.get("releases", entry.get("releases"))
+            if isinstance(source, dict): source = source.get("from")
+            product = Path(str(spec.get("program", inherited)))
+            names(code, ["folder", "packages", "macos"], path + ".built_from.")
+            if ({"archive", "python"} & spec.keys() or product.is_absolute() or ".." in product.parts or str(product).startswith("~")
+                    or not source_folder(code.get("folder")) or not string(code.get("macos"))
+                    or not re.fullmatch(r"\d+\.\d+", code["macos"])
+                    or len(sources) != 2 or next(iter(sources.values())) != source
+                    or any(not re.fullmatch(r"[\w-][\w.-]*", k) or not re.fullmatch(r"github:[\w.-]+/[\w.-]+", str(v))
+                           for k,v in sources.items())):
+                fault(path + ".built_from", 'Give a folder in next/programs with make.py, a macOS version and two GitHub packages starting with the release source.')
         for var, word in items(spec, "environment", path + "."):
             template(path + ".environment." + var, word)
 
@@ -416,6 +455,8 @@ def faults_of(entry, place, source=""):
         return faults
     if "runner" in entry:
         fault("runner", 'use "matrix" or remove runner.')
+    if "native" in entry:
+        arguments("native", entry["native"], required=True)
     fields(entry)
     for platform, spec in items(entry, "programs"):
         platform_of(platform, spec)
@@ -545,6 +586,15 @@ def at_first_token(prompt, reply, read_tps, write_tps, clock):
     return found
 
 
+def native_error(p, prompt, tokens):
+    end = (p.get("outside") or {}).get("end_ms")
+    if p.get("prompt_tokens") != prompt or p.get("reply_tokens") != tokens:
+        return "The benchmark did not process the requested token counts."
+    if (type(end) not in (int, float) or not 0 < end < math.inf or
+            not all((p["values"].get(k) or {}).get("v") for k in ("ttft_ms", "prefill_tps", "decode_tps"))):
+        return "The benchmark did not give both speeds, the first token time and the call time."
+
+
 def outside_clock(value):
     if not isinstance(value, dict):
         return None
@@ -604,7 +654,9 @@ def reads(entry, out, err, question="", chat=None, log=b""):
             value, _ = found(rule, key, missing=...)
             if value is ...:
                 continue
-            if clock := outside_clock(value):
+            if entry.get("native") and isinstance(value, dict) and value.keys() == {"end_ms"}:
+                fields[key] = value
+            elif clock := outside_clock(value):
                 fields[key] = clock
             else:
                 notes.append("outside: ignored an invalid clock. Expected a positive count of texts and finite times in order from zero.")
@@ -663,7 +715,8 @@ def ran_on(entry, processor, out, err):
     """True or False when the entry has a proof for this processor, else None."""
     spec = entry.get("processors", {}).get(processor)
     if isinstance(spec, dict) and "proof" in spec:
-        return bool(re.search(spec["proof"], (out + b"\n" + err).decode("utf-8", "replace"), re.MULTILINE))
+        log = err if entry.get("id") == "mlx-swift" else out + b"\n" + err
+        return bool(re.search(spec["proof"], log.decode("utf-8", "replace"), re.MULTILINE))
     return None
 
 

@@ -5,10 +5,10 @@ from datetime import datetime, timedelta
 from .elapsed import current_total, finish_totals
 from .fields import UNUSABLE, SHORT_REPLY
 from .identity import quantization
-from .tables import say_made_for
+from .tables import say_made_for, read_lists
 
 FIELDS = """id source day details set start machine unit system kind processor model task runtime
-program packages release order release_day file draft conditions context settings passes asides broken
+program packages commits MACOSX_DEPLOYMENT_TARGET release order release_day file draft conditions context settings passes asides broken
 way builds out guest refused lab known purpose prompt notes command asked_context""".split()
 REQUIRED = dict(machine=str, processor=str, model=str, task=str, runtime=str, file=dict, day=str, passes=list)
 FILE = "name mark repository revision path bytes public bits".split()
@@ -86,6 +86,9 @@ def enrich(a, lists, files):
     rt, m, tag, ctx = (a.get(k) for k in ('runtime','machine','release','context'))
     known, c = a['known'], a['conditions']
     rel = next((x for x in rows(lists,'releases') if (x['runtime'],x['release']) == (rt,tag)), {})
+    if match := read_lists.package_release(lists, a):
+        a['release'] = match['release']
+        rel = read_lists.release_line(lists, a)
     version = re.match(r'(?!\d{4}-\d\d-\d\d)(?:[vb]\d+|\d{1,6})(?:\.\d+)*(?=$|[+ -])', tag or '')
     stamp = re.search(r'(?<!\d)(20\d\d)-?(\d\d)-?(\d\d)(?!\d)', tag or '')
     if stamp: stamp = parse('-'.join(stamp.groups()))
@@ -171,6 +174,8 @@ def launches(objects, lists):
 
 def prepare(a, rid, d, early, said, no_launch):
     a.update(deepcopy({k:v for k,v in d.items() if k not in ('form','id','source')}))
+    if a.get('program') == 'mlx-swift' and a.get('repeat'):
+        a['command'] = a.pop('repeat')
     extract(a, FIELDS, a.setdefault('details',{}))
     if d.get('id',rid)!=rid: a['details']['id'] = d['id']
     a['builds'] = sorted(a['builds']) if isinstance(a.get('builds'),list) else []
@@ -181,6 +186,16 @@ def prepare(a, rid, d, early, said, no_launch):
             for k in ('prefill_tps','decode_tps','ttft_ms','total_ms'): mapping(mapping(p).get('values')).pop(k, None)
         a['broken'] = a.get('broken') or 'Its speeds were taken before they were parted at the first token. Measure it again'
     a['notes'], a['broken'] = [*(a.get('notes') or ()), *said], no_launch or a.get('broken')
+
+
+def whole_native(a, lists):
+    """A native reply of MLX Swift counts when it has the length of its task."""
+    if a.get('program') != 'mlx-swift' or (a.get('way') or {}).get('runner') != 'next/run.py': return
+    task = next((t for t in rows(lists, 'tasks') if t['id']==a['task']), {})
+    if task.get('family') != 'native': return
+    for p in a['passes']:
+        if why := read_lists.engines.native_error(p, task['prompt_tokens'], task['tokens']):
+            p.update(counts=False, why=why, values={})
 
 
 def converted(prepared, times, kinds, lists):
@@ -211,6 +226,7 @@ def converted(prepared, times, kinds, lists):
             elif missing=='passes' and a.get('passes') is not None: a['broken'] = 'The passes of the record are not a list'
             elif missing: a['broken'] = a['broken'] or 'The record does not say its '+missing
             if not isinstance(a.get('passes'),list): a['passes'] = []
+            whole_native(a, lists)
             made = list(split(a))
             # The full reader validates the launches once more before adding their totals.
             if not full_reader:

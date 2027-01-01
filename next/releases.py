@@ -1,5 +1,5 @@
 """Find releases and keep checked programs in BENCH_CACHE."""
-import argparse, hashlib, http.client, json, os, platform, re
+import argparse, errno, hashlib, http.client, json, os, platform, re
 import shutil, stat, subprocess, sys, tarfile, tempfile, zipfile
 from collections import namedtuple
 from contextvars import ContextVar
@@ -8,7 +8,8 @@ from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from functools import lru_cache
 from importlib.metadata import distributions
-from threading import Thread
+from multiprocessing.pool import ThreadPool
+from threading import Thread, current_thread
 from time import localtime, monotonic, strftime, time
 from pathlib import Path
 from urllib.parse import quote, unquote
@@ -23,8 +24,8 @@ else:
     from places import locked, publish, replace_note, single
     from read_lists import release_text
 
-Release = namedtuple("Release", "name order day early there display_day why notes packages",
-                     defaults=(True, None, None, (), None))
+Release = namedtuple("Release", "name order day early there display_day why notes packages pair state",
+                     defaults=(True, None, None, (), None, None, None))
 
 def platform_here():
     system = {"Darwin": "mac", "Windows": "windows", "Linux": "linux"}.get(platform.system(), sys.platform)
@@ -52,14 +53,26 @@ def keep(path, answer):
         replace_note(path, json.dumps(answer))
 
 class Page(dict):
-    """The time we asked and the time PyPI answered, when supplied."""
+    """The time we asked and the time the publisher answered, when supplied."""
     date = None
+
+class Releases(list):
+    date = None
+
+class Manifest(str):
+    date = None
+
+def still_wanted():
+    """A thread outlives the one who waited for it. From then on it asks nothing and decides nothing."""
+    late = getattr(current_thread(), "late", None)
+    if late and late.is_set(): raise OSError("The answers came too late")
 
 class Unreachable(ValueError):
     """No reply from the package index."""
 
-def request(url, target=None, part=None, fresh=False):
+def request(url, target=None, part=None, fresh=False, text=False):
     """The answer of an address, or its digest with the file in target. part names the file when a download limit stops it."""
+    if fresh: before = time()
     req = Request(url)
     kept = cache() / "answers" / (hashlib.sha256(url.encode()).hexdigest()[:16] + ".json")
     why = f"Cannot read {url} after three tries. Check the network or file"
@@ -68,6 +81,7 @@ def request(url, target=None, part=None, fresh=False):
     if token and url.startswith("https://api.github.com/"):
         req.add_unredirected_header("Authorization", "Bearer " + token)
     for attempt in range(3):
+        still_wanted()
         try:
             with urlopen(req, timeout=30) as response:
                 if target is None:
@@ -76,10 +90,11 @@ def request(url, target=None, part=None, fresh=False):
                         data = response.read()
                         if len(data) != int(headers.get("Content-Length", len(data))):
                             raise ValueError("incomplete reply")
-                        answer = json.loads(data)
-                        if isinstance(answer, dict):
-                            answer = Page(answer)
-                            answer.date = headers.get("Date")
+                        answer = Manifest(data.decode()) if text else json.loads(data)
+                        if isinstance(answer, dict): answer = Page(answer)
+                        if isinstance(answer, list): answer = Releases(answer)
+                        if isinstance(answer, (Page, Releases, Manifest)):
+                            answer.before, answer.date = before, headers.get("Date")
                         return answer
                     answer = json.load(response)
                     if url.startswith("https:"): keep(kept, answer)
@@ -176,6 +191,7 @@ def one_run():
         yield
     finally:
         _pages.reset(token)
+        tool_versions.cache_clear()
 
 def catalog(entry, name=None):
     page_of, packages = _pages.get() or (request, package_page)
@@ -221,12 +237,47 @@ def spelled(name, names):
     return next((n for n in names if release_text(n) == release_text(name)), None)
 
 def named(entry, name):
+    host = package_platform(entry)
+    if host and "built_from" in entry["programs"][host]:
+        return requested(available(entry, host, names=[name]), name)
     page = catalog(entry, name)
     return page[key][0] if (key := spelled(name, page)) else None
 
 def end_of(day):
     """Midnight UTC after the two whole days following the engine upload."""
     return datetime.fromisoformat(day).replace(tzinfo=timezone.utc) + timedelta(days=3)
+
+def requirement(text, repo):
+    """The literal requirement of a Swift package, with comments and other dependencies excluded."""
+    if not isinstance(text, str) or not text.strip(): raise ValueError("missing manifest")
+    text = re.sub(r'"(?:\\.|[^"\\])*"|//[^\n]*|/\*.*?\*/', lambda m: m[0] if m[0].startswith('"') else " ", text, flags=re.S)
+    path = re.escape(repo.split(":")[1])
+    name = re.escape(repo.split("/")[-1])
+    if not re.search(rf'(?<![\w-]){name}(?![\w-])', text, re.I):
+        return None
+    pattern = rf'\.package\s*\(\s*url\s*:\s*"https://github\.com/{path}(?:\.git)?"\s*,\s*((?:[^()]|\([^()]*\))*)\)'
+    matches = re.findall(pattern, text, re.I)
+    if re.search(r'#(?:if|elseif|else|endif)\b', text) or len(re.findall(rf'/{name}(?:\.git)?(?=["/])', text, re.I)) != 1:
+        raise ValueError("unknown conditional or ambiguous package declaration")
+    if len(matches) == 1:
+        rule = matches[0].strip()
+        literal = r'"(\d+\.\d+\.\d+)"'
+        if m := re.fullmatch(literal + r'\s*(\.\.<|\.\.\.)\s*' + literal, rule):
+            low, high = map(engines.release_number, (m[1], m[3]))
+            return rule, low, high, m[2] == "..."
+        if m := re.fullmatch(r'(from|exact)\s*:\s*' + literal, rule):
+            kind, low = m[1], engines.release_number(m[2])
+        elif m := re.fullmatch(r'\.exact\(\s*' + literal + r'\s*\)', rule):
+            kind, low = "exact", engines.release_number(m[1])
+        elif m := re.fullmatch(r'\.(upToNextMinor|upToNextMajor)\(\s*from\s*:\s*' + literal + r'\s*\)', rule):
+            kind, low = m[1], engines.release_number(m[2])
+        else:
+            raise ValueError("unknown version requirement")
+        a,b,_ = low
+        high = low if kind == "exact" else (a,b+1,0) if kind == "upToNextMinor" else (a+1,0,0)
+        return rule, low, high, kind == "exact"
+    raise ValueError("unknown package declaration")
+
 
 def companions(spec, name, day, notes=None, pages=None, settled=None):
     """Take the highest final version of each other package at the cutoff."""
@@ -249,24 +300,223 @@ def companions(spec, name, day, notes=None, pages=None, settled=None):
             if had in page and all(f.get("yanked") for f in page[had]): notes.append(f"{package} {had}, measured with {name}, was withdrawn")
     return found
 
+def stamp(seconds):
+    return datetime.fromtimestamp(seconds, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+def instant(text):
+    return datetime.fromisoformat(text.replace("Z", "+00:00")).timestamp()
+
+def swift_sets(entry, platform, book=None, tell=None, errors=None, names=()):
+    """Take the highest compatible version at the cutoff, then the first compatible arrival."""
+    if book is None: book = read_lists.read()
+    if errors is None: errors = []
+    sources = entry["programs"][platform]["built_from"]["packages"]
+    engine, other = sources
+    now = time()
+    saved = {v:line for (key,v),line in book.get("packages", {}).items() if key == entry["id"]}
+    names = set(map(release_text, names))
+    if names and all(saved.get(v, {}).get("state") == "settled" and instant(saved[v]["settled_at"]) <= now for v in names):
+        return {v:describe(v, saved[v]["published_at"][engine])._replace(
+                pair=saved[v], packages=saved[v]["packages"], state="settled") for v in names}
+    line = (_pages.get() or (request,))[0]
+    def ask(url, **kw):
+        still_wanted()
+        return line(url, **kw)
+    def github(package, url, **kw):
+        nonlocal now
+        reply = ask(url, fresh=True, **kw)
+        now = earlier(now, reply, package, tell or report, "GitHub")
+        return reply
+    def url(package):
+        return SOURCES["github"][0].format(sources[package].split(":")[1])
+    def published(package):
+        found, page = {}, 1
+        while True:
+            items = github(package, url(package) + "?per_page=100" + (f"&page={page}" if page > 1 else ""))
+            if not isinstance(items, list): raise ValueError(f"Invalid releases for {package}")
+            for x in items:
+                tag = x.get("tag_name") or ""
+                if x.get("draft") or x.get("prerelease") or not x.get("published_at") or not re.fullmatch(r"\d+\.\d+\.\d+", tag):
+                    continue
+                found.setdefault(tag, instant(x["published_at"]))
+            if len(items) < 100: return found
+            page += 1
+    def commit(package, tag, get=github):
+        reply = get(package, url(package).rsplit("/", 1)[0] + "/commits/" + tag)
+        if not isinstance(reply, dict) or not re.fullmatch("[a-f0-9]{40}", str(reply.get("sha"))):
+            raise ValueError(f"No commit for {package} {tag}")
+        return reply["sha"]
+
+    versions, companions = published(engine), published(other)
+    rules, commits, missing = {}, {}, {}
+    repo = sources[other].split(":")[1]
+    def both(tag):
+        """The commit of a companion and its Package.swift, with every answer on the way."""
+        said = []
+        def get(package, url, **kw):
+            said.append(ask(url, fresh=True, **kw))
+            return said[-1]
+        try:
+            sha = commit(other, tag, get)
+            return said, sha, get(other, f"https://raw.githubusercontent.com/{repo}/{sha}/Package.swift", text=True), None
+        except (OSError, ValueError) as why: return said, None, None, why
+    due = [tag for tag in companions if companions[tag] <= now]
+    helper = lambda late: setattr(current_thread(), "late", late)
+    with ThreadPool(5, helper, [getattr(current_thread(), "late", None)]) as pool: looked = pool.map(both, due)      # one after the other, a slow line takes longer than a start allows
+    for tag, (said, sha, text, trouble) in zip(due, looked):
+        try:
+            for reply in said: now = earlier(now, reply, other, tell or report, "GitHub")
+            if trouble: raise trouble
+            commits[tag], rules[tag] = sha, requirement(text, sources[engine])
+        except (OSError, ValueError) as why:
+            missing[tag] = f"Cannot determine what {other} {tag} accepts from Package.swift ({why})"
+            errors.append(missing[tag])
+    live = set(versions)
+    kept = {v:p for v,p in saved.items() if instant(p.get("settled_at", p["published_at"][engine])) <= now}
+    versions.update({v:instant(p["published_at"][engine]) for v,p in kept.items()})
+    latest = max(map(engines.release_number, kept), default=None)
+    found, first, uncertain = {}, None, None
+    for name in sorted(versions, key=engines.release_number, reverse=True):
+        number, date = engines.release_number(name), versions[name]
+        if date > now: continue
+        day = stamp(date)[:10]
+        hour = end_of(day).timestamp()
+        pair, notes, why = kept.get(name), [], None
+        def accepts(tag):
+            rule = rules.get(tag)
+            return rule and rule[1] <= number and (number < rule[2] or rule[3] and number == rule[2])
+        if pair and pair["state"] != "waiting":
+            state = pair["state"]
+            if state == "settled":
+                for package, page in ((engine, live), (other, companions)):
+                    if pair["packages"][package] not in page:
+                        notes.append(f'{package} {pair["packages"][package]} is gone from GitHub')
+        elif hour > now:
+            state, pair = "early", None
+            why = f"{name} of {day} is out. Its packages are due at {stamp(hour)[:16].replace('T',' ')} UTC"
+        else:
+            state, pair = "unknown", None
+            # A higher engine closes the wait, but never before this engine's own cutoff.
+            stop = max(hour, first) if first else now
+            candidates = sorted((tag for tag,t in companions.items() if t <= stop),
+                                key=lambda v: (max(hour, companions[v]), tuple(-n for n in engines.release_number(v))))
+            for tag in candidates:
+                settled = max(hour, companions[tag])
+                if uncertain and settled > max(hour, uncertain):
+                    why = errors[0]
+                    break
+                if tag in missing:
+                    uncertain = min(uncertain or settled, settled)
+                    why = missing[tag]
+                    break
+                if accepts(tag):
+                    try:
+                        revision = commit(engine, name)
+                        if settled > now: raise ValueError(f"Check the clock before settling {name}")
+                    except (OSError, ValueError) as error:
+                        why = f"Cannot get the commit for {engine} {name} ({error})"
+                        errors.append(why)
+                        uncertain = min(uncertain or settled, settled)
+                        break
+                    state = "settled"
+                    pair = dict(runtime=entry["id"], release=name, state=state, packages={engine:name, other:tag},
+                                published_at={engine:stamp(date), other:stamp(companions[tag])}, range=rules[tag][0],
+                                settled_at=stamp(settled), commits={engine:revision, other:commits[tag]})
+                    break
+            else:
+                state = "passed" if first else "waiting"
+                pair = dict(runtime=entry["id"], release=name, state=state, published_at={engine:stamp(date)})
+                if not first: why = f"{name} of {day} waits for {other}"
+                elif tell and latest and (name in kept or number > latest): tell(f"{name} of {day} was passed over")
+        if state == "settled":
+            settled = instant(pair["settled_at"])
+            first = min(first or settled, settled)
+            for tag,t in companions.items():
+                if settled < t <= now and accepts(tag):
+                    notes.append(f"{other} {tag} of {stamp(t)[:10]} came after {name} was settled")
+        found[name] = describe(name, day)._replace(there=state=="settled", pair=pair, state=state,
+                                                   packages=pair and pair.get("packages"), notes=notes, why=why)
+    return found
+
 def report(message):
     print(message, file=sys.stderr)
 
 def package_platform(entry):
     return next((p for p, spec in entry.get("programs", {}).items() if len(engines.packages(spec)) > 1), None)
 
+def earlier(before, answer, package, tell, publisher):
+    """Do not decide a release with answers from before its cutoff."""
+    asked = getattr(answer, "before", before)
+    if (date := getattr(answer, "date", None)) is None: return min(before, asked)
+    if isinstance(date, str):
+        try: date = parsedate_to_datetime(date).timestamp()
+        except (ValueError, TypeError, OverflowError):
+            raise ValueError(f"{publisher} sent an invalid Date for {package}. Try again.") from None
+    if abs(date - asked) > 3600:
+        tell(f"The local clock and {publisher}'s Date for {package} differ by more than an hour")
+    return min(before, asked, date)
+
+def settled(entry, book):
+    """The releases whose packages the shared list names. Nobody has to be asked for these."""
+    return [v for (key, v), line in book.get("packages", {}).items()
+            if key == entry["id"] and line.get("state") == "settled" and instant(line["settled_at"]) <= time()]
+
 def available(entry, platform, book=None, dry=True, tell=report, into=None, again=False, page=None, names=()):
-    """Settle the ten newest releases together. A named older release can also be requested."""
+    """Check release times, saved decisions, pins and refusals before making any offer."""
+    runtime, spec = entry["id"], entry["programs"][platform]
+    if book is None: book = read_lists.read()
+    saved = book.setdefault("packages", {})
+    entries = {**book.get("runtimes", {}), runtime:entry}
+    errors, pages = [], {}
+    if "built_from" in spec:
+        if into and into.exists():
+            for key, line in read_lists.append_packages(into, (), entries).items():
+                if key not in saved or read_lists.can_extend(saved[key], line): saved[key] = line
+        choices = swift_sets(entry, platform, book, tell, errors, names).values()
+    else:
+        choices = python_sets(entry, platform, saved, tell, page, names, pages, into, again)
+    choices = list(choices)
+    written = {}
+    if not dry:
+        lines = []
+        for r in reversed(choices):
+            old = saved.get((runtime, release_text(r.name)))
+            if r.pair and (into or old != r.pair) and (not old or read_lists.can_extend(old, r.pair)):
+                lines.append(r.pair)
+        if lines:
+            path = into or read_lists.layers()[1] / "packages.jsonl"
+            winners = read_lists.append_packages(path, lines, entries, tell, still_wanted)
+            for line in lines:
+                key = runtime, release_text(line["release"])
+                saved[key] = written[key] = winners[key]
+    if errors and into: raise ValueError(". ".join(errors))
+    for i, r in enumerate(choices):
+        line = written.get((runtime, release_text(r.name)))
+        if line and r.pair and line != r.pair and line.get("state") != "waiting":
+            if "pip" in line:
+                r.notes.clear()
+                companions(spec, r.name, r.day, r.notes, pages, line["packages"])
+            r = r._replace(pair=line, packages=line.get("packages"), state=line.get("state"), why=None, there="packages" in line)
+        if r.state == "settled":
+            record = dict(runtime=entry["runtime"], program=runtime, release=r.name, packages=r.packages)
+            if match := read_lists.package_release(book, record): r = r._replace(order=match["order"])
+        why = r.why
+        if r.there and not again: why = stopped(entry, dict(new=r.name, old=None), platform)
+        if r.state == "settled" and not why and "Package.resolved" not in r.pair and os.getenv("BENCH_SWIFT_RESOLVE") != "1":
+            why = f"{r.name} of {r.day} waits for Package.resolved"
+        choices[i] = r._replace(there=r.there and not why, why=why)
+    return choices
+
+def python_sets(entry, platform, saved, tell, page, names, pages, into, again):
     runtime, spec = entry["id"], entry["programs"][platform]
     first, *others = engines.packages(spec)
-    if book is None: book = read_lists.read()
-    saved = book.get("packages", {})
     wanted = set(map(release_text, names))
     before = time()
     try:
         if page is None: page = catalog(entry)
         _, packages = _pages.get() or (request, package_page)
-        pages = {p: packages(p) for p in others}
+        still_wanted()
+        pages.update((p, packages(p)) for p in others)
     except (Unreachable, OSError) as error:
         if into: raise
         here = []
@@ -280,14 +530,10 @@ def available(entry, platform, book=None, dry=True, tell=report, into=None, agai
                 here.append(describe(name)._replace(there=not why, why=why, packages=line["packages"]))
         if not here: raise
         tell(f"{error}. Using the settled packages on this computer.")
-        return sorted(here, key=lambda r: r.order or [], reverse=True)
+        yield from sorted(here, key=lambda r: r.order or [], reverse=True)
+        return
     for package, answer in [(first, page), *pages.items()]:
-        before = min(before, getattr(answer, "before", before))
-        if (date := getattr(answer, "date", None)) is not None:
-            if abs(date - answer.before) > 3600:
-                tell(f"The local clock and PyPI's Date for {package} differ by more than an hour")
-            before = min(before, date)
-    lines, choices = [], []
+        before = earlier(before, answer, package, tell, "PyPI")
     limit = 0 if into and wanted else 10
     for i, r in enumerate(r for r in ordered(page) if r.order and not r.early):
         tag = release_text(r.name)
@@ -304,20 +550,8 @@ def available(entry, platform, book=None, dry=True, tell=report, into=None, agai
                 why = str(error)
             else:
                 versions = {first: version(r.name), **companions_of}
-                if not dry and (not line or into):
-                    lines.append(line or dict(runtime=runtime, release=r.name, packages=versions, pip=PIP.split("==")[1]))
-                if not again:
-                    why = stopped(entry, dict(new=r.name, old=None), platform)
-        choices.append(r._replace(there=not why, why=why, notes=notes, packages=versions))
-    if lines:
-        path = into or read_lists.layers()[1] / "packages.jsonl"
-        changed = read_lists.append_packages(path, reversed(lines), {**book.get("runtimes", {}), runtime: entry}, tell)
-        for r in choices:
-            if line := changed.get((runtime, release_text(r.name))):
-                r.packages.update(line["packages"])
-                r.notes.clear()
-                companions(spec, r.name, r.day, r.notes, pages, line["packages"])
-    return choices
+                line = line or dict(runtime=runtime, release=r.name, packages=versions, pip=PIP.split("==")[1])
+        yield r._replace(there=not why, why=why, notes=notes, packages=versions, pair=line if versions else None)
 
 def ordered(page):
     return sorted((r for r, _ in page.values()), key=lambda r: (r.order or [], r.day or ""), reverse=True)
@@ -335,6 +569,8 @@ def there(entry, found, platform, builds=(None,)):
 
 def known(entry, limit=10, platform=None, builds=(None,), **options):
     if "releases" in entry:
+        if not platform and (host := package_platform(entry)) and "built_from" in entry["programs"][host]:
+            platform = host
         if platform and len(engines.packages(entry["programs"][platform])) > 1:
             return available(entry, platform, **options)[:limit]
         page = catalog(entry)
@@ -486,8 +722,31 @@ def versions(folder):
 def pinned(lines):
     return engines.package_versions(line.split("==", 1) for line in lines.splitlines())
 
+def resolved(folder, pair):
+    with suppress(FileNotFoundError, KeyError, TypeError, ValueError, AttributeError):
+        if result := read_lists.resolved_set(pair, single(folder / "Package.resolved").read_bytes()):
+            return result
+    raise BadRelease("Package.resolved does not contain the requested versions and commits")
+
+
+def macos_target(path):
+    try:
+        text = subprocess.check_output(["xcrun", "vtool", "-show-build", path], text=True, stderr=subprocess.STDOUT, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        raise ValueError("Check the Xcode tools to read the macOS target") from None
+    if match := re.search(r"(?m)^\s*minos\s+(\d+\.\d+(?:\.\d+)?)\s*$", text):
+        return match[1]
+    raise BadRelease(f"No macOS deployment target in {path}")
+
+
+def swift_installation(spec, folder):
+    name = unquote(folder.parent.name[4:])
+    return resolved(folder, read_lists.read()["packages"][engines.packages(spec)[0], name])
+
 def installed(spec, folder):
     """Read only the listed packages from this environment."""
+    if "built_from" in spec:
+        return swift_installation(spec, folder)[0]
     found = pinned(versions(folder))
     return {p: found.get(engines.package_name(p)) for p in engines.packages(spec)}
 
@@ -504,6 +763,16 @@ def selection(entry, spec, name):
 
 def holds(entry, spec, folder, name):
     names = engines.packages(spec)
+    if "built_from" in spec:
+        with suppress(OSError, ValueError, KeyError, TypeError):
+            pair = read_lists.read()["packages"][entry["id"], name]
+            return (marked(folder, ".ready") and program(spec, folder).is_file()
+                    and (folder / ".code").read_text() == source_mark(spec)
+                    and (folder / ".files").read_text() == contents(folder)
+                    and "Package.resolved" in pair and os.access(program(spec, folder), os.X_OK)
+                    and resolved(folder, pair)[0][names[0]] == name
+                    and macos_target(program(spec, folder)) == spec["built_from"]["macos"])
+        return False
     if len(names) < 2: return True
     try:
         settled = json.loads(single(folder / ".packages").read_text(encoding="utf-8"))
@@ -572,9 +841,107 @@ def packaged(wanted, folder, home, end, pip=PIP):
         why = f". Its pip needs Python {'.'.join(map(str, PIP_PYTHON))}, this is {platform.python_version()}. Install a newer one, such as python3.13"
     raise ValueError(f"Cannot install {package}{why}. See {log}")
 
-def install(entry, spec, name, home, files, stage, day=None):
+def code_of(spec):
+    folder = engines.source_folder(spec["built_from"].get("folder"))
+    if not folder: raise ValueError("Give built_from a folder of next/programs with make.py")
+    return folder
+
+
+def cannot_build(spec):
+    target = spec["built_from"]["macos"]
+    system = platform.mac_ver()[0]
+    if not system or engines.release_number(system) < engines.release_number(target):
+        return f"This program needs macOS {target} or later"
+    try: tools(spec)
+    except ValueError as why: return str(why)
+
+def tools(spec):
+    probe = tool_versions if _pages.get() else tool_versions.__wrapped__
+    return probe(code_of(spec))
+
+
+@lru_cache(None)
+def tool_versions(folder):
+    code, output = run_builder([sys.executable, "-I", "-B", folder / "make.py", "--check"], subprocess.PIPE)
+    message = output.decode(errors="replace").strip()
+    if code: raise ValueError(message or "Cannot run the build tools")
+    return message
+
+
+def contents(folder):
+    digest = hashlib.sha256()
+    for path in sorted(folder.rglob("*")):
+        if path.is_file() and path.name not in (".ready", ".installing", ".said", ".files", "Package.resolved") and "__pycache__" not in path.parts:
+            digest.update(path.relative_to(folder).as_posix().encode() + b"\0")
+            file = hashlib.sha256()
+            with path.open("rb") as stream:
+                while chunk := stream.read(1024 * 1024): file.update(chunk)
+            digest.update(file.digest())
+    return digest.hexdigest()
+
+
+def source_mark(spec):
+    return " ".join((contents(code_of(spec)), spec["built_from"]["macos"], tools(spec)))
+
+BUILD_TIME = 45 * 60
+NOT_BUILT = {}      # why, by folder: one start tries each release once, however many rows ask for it
+
+TRY_LATER = 75      # make.py: something on this computer explains the failure
+
+def build_error(log, wanted, code):
+    if code == TRY_LATER or code < 0:
+        said = log.read_text(encoding="utf-8", errors="replace").split("\n")
+        why = f"Signal {-code} ended the build." if code < 0 else next((s.strip() for s in reversed(said) if s.strip()), "").removeprefix("error: ")
+        raise ValueError(f"{why} The next run tries again. See {log}")
+    raise BadRelease(f"Cannot build {wanted}. See {log}")
+
+def run_builder(args, output):
+    process = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
+    try:
+        log, _ = process.communicate(timeout=BUILD_TIME)
+        if process.returncode < 0:      # what it had started may still run
+            with suppress(ProcessLookupError): os.killpg(process.pid, 9)
+        return process.returncode, log
+    except BaseException as error:
+        with suppress(ProcessLookupError): os.killpg(process.pid, 9)
+        process.wait()
+        if isinstance(error, subprocess.TimeoutExpired):
+            raise BadRelease("The build exceeded 45 minutes.") from None
+        raise
+
+def built(entry, spec, pair, home, folder):
+    pin, log = folder / "Package.resolved", single(home / "build.log")
+    wanted = " and ".join(f"{p} {v}" for p,v in pair["packages"].items())
+    stamp = source_mark(spec)
+    if "Package.resolved" in pair:
+        pin.write_bytes(pair["Package.resolved"].encode())
+    target = spec["built_from"]["macos"]
+    report(f"Building a program with {wanted}. See {log}")
+    with log.open("wb") as stream:
+        code, _ = run_builder([sys.executable, "-I", "-B", code_of(spec) / "make.py", folder, target, json.dumps(pair)], stream)
+    if code: build_error(log, wanted, code)
+    path = program(spec, folder)
+    if not path.is_file() or not os.access(path, os.X_OK): raise BadRelease(f"The build lacks an executable {path.name}")
+    if macos_target(path) != target: raise BadRelease(f"The program must be built for macOS {target}")
+    resolved(folder, pair)
+    said = checked_version(entry, spec, folder, pair["release"])
+    if stamp != source_mark(spec): raise ValueError("The sources or tools changed during the build. Try again.")
+    if "Package.resolved" not in pair:
+        book = read_lists.read()
+        path = read_lists.layers()[1] / "packages.jsonl"
+        pinned = dict(pair, **{"Package.resolved":pin.read_text(encoding="utf-8")})
+        key = pair["runtime"], pair["release"]
+        winner = read_lists.append_packages(path, [pinned], book["runtimes"], report)[key]
+        book["packages"][key] = winner
+        if not read_lists.can_extend(pinned, winner): raise ValueError("The saved set differs. Try the build again.")
+    replace_note(folder / ".said", said)
+    replace_note(folder / ".code", stamp)
+    replace_note(folder / ".files", contents(folder))
+
+
+def install(entry, spec, name, home, files, stage, day=None, pair=None):
     folder = home / "program"
-    if "python" not in spec:
+    if "archive" in spec:
         wanted, pin, sums = archives(spec, name, files), home / "sha256", []
         package = wanted[0][0]
         for n, (part, url, digest, _) in enumerate(wanted):
@@ -604,6 +971,13 @@ def install(entry, spec, name, home, files, stage, day=None):
     # Before the try: from there on, whatever is marked as unfinished was begun by this call and may be deleted.
     if marked(unlinked(folder), ".installing"):
         print(f"{set_aside(folder)} was cut off. Delete it by hand if nothing in it is yours", file=sys.stderr)
+    if "built_from" in spec:
+        fresh = stage / "program"
+        reserve(fresh)
+        built(entry, spec, pair, home, fresh)
+        (fresh / ".installing").rename(fresh / ".ready")
+        fresh.rename(folder)
+        return
     try:
         if "python" in spec:
             wanted, pip = selection(entry, spec, name)
@@ -627,6 +1001,12 @@ def install(entry, spec, name, home, files, stage, day=None):
     finally:
         drop(folder)
 
+def advice(entry, home):
+    name = unquote(home.name[4:])
+    there, _, build = home.parent.name.partition("+")
+    return (f"Stopped after three attempts at {name}. Try python3 next/releases.py fetch {entry['id']} {name} --again"
+            + (f" --platform {there}" if there != platform_here() else "") + (f" --build {unquote(build)}" if build else ""))
+
 @contextmanager
 def attempt(entry, home, name, again=False):
     folder = unlinked(home / "program")
@@ -638,12 +1018,11 @@ def attempt(entry, home, name, again=False):
         count = tries.read(4)
         if count.strip(b"."):
             raise ValueError(f"{home / 'tries'} is not a retry count. Move it away and retry.")
-        if again: tries.truncate(0)
-        advice = f"Stopped after three attempts at {name}. Try python3 next/releases.py fetch {entry['id']} {name} --again"
-        there, _, build = home.parent.name.partition("+")
-        if there != platform_here(): advice += f" --platform {there}"
-        if build: advice += f" --build {unquote(build)}"
-        if not again and len(count) >= 3: raise BadRelease(advice)
+        if again:
+            tries.truncate(0)
+            tries.seek(0)
+            (home / "told").unlink(missing_ok=True)
+        if not again and len(count) >= 3: raise BadRelease(advice(entry, home))
         try:
             yield
         except BadRelease as error:
@@ -651,13 +1030,13 @@ def attempt(entry, home, name, again=False):
                 (home / "sha256").unlink(missing_ok=True)
                 print(f"{set_aside(folder)} does not work. Delete it by hand if nothing in it is yours", file=sys.stderr)
             tries.write(b".")
-            if tries.tell() >= 3: raise BadRelease(f"{error}. {advice}") from None
+            if tries.tell() >= 3: raise BadRelease(f"{error}. {advice(entry, home)}") from None
             raise
 
 def needed(entry, name, platform):
     spec = entry["programs"][platform]
-    if "archive" not in spec and "python" not in spec:
-        return {}
+    if not engines.COMES.intersection(spec): return {}
+    if "built_from" in spec and (why := cannot_build(spec)): raise ValueError(why)
     several = len(engines.packages(spec)) > 1
     if several:
         choices = available(entry, platform, names=[name] if name else ())
@@ -684,24 +1063,35 @@ def stopped(entry, cause, platform):
     """The same count that prevents another installation also ends an unfinished order."""
     for tag in filter(None, (cause["new"], cause["old"])):
         count = slot(entry, tag, platform) / "tries"
-        if count.is_file() and count.read_bytes() == b"...":
-            return f"Stopped after three attempts at {tag}. Try python3 next/releases.py fetch {entry['id']} {tag} --again"
+        if count.is_file() and count.read_bytes() == b"...": return advice(entry, count.parent)
+
+def spent(entry, platform):
+    """The releases that were given up on this computer and that nobody has been told of, by their folders. `told` there ends it, --again takes it away."""
+    found = {f.parent: unquote(f.parent.name[4:]) for f in slot(entry, "", platform).parent.glob("tag-*/tries")}
+    return {home: (tag, why) for home, tag in found.items()
+            if not (home / "told").exists() and (why := stopped(entry, dict(new=tag, old=None), platform))}
 
 def requested(choices, name):
     for r in choices:
         if release_text(name) == release_text(r.name):
             if r.why: raise ValueError(r.why)
+            if not r.there: raise ValueError(f"{r.name} was passed over")
             return r
     raise ValueError(f"No release named {name} has live files")
 
-def first_usable(entry, candidates, platform, tell, again=False, install=True):
+def first_usable(entry, candidates, platform, tell, again=False, install=True, before=None):
     """Try eligible releases in order before committing to one in a plan."""
-    reasons = [r.why for r in candidates if r.why]
+    reasons = {}
+    for r in candidates:
+        if r.state and r.there: break
+        if r.why: reasons[r.why] = None
+        if r.state == "settled" and "Package.resolved" not in r.pair and not r.there: break
     if reasons and not any(r.there for r in candidates): raise BadRelease(". ".join(reasons))
     if reasons: tell(". ".join(reasons))
     for r in candidates:
         if not r.there: continue
         try:
+            if install and before: before(r.name)
             folder = fetch(entry, r, platform, again) if install else None
         except BadRelease as why:
             tell(str(why))
@@ -714,6 +1104,9 @@ def fetch(entry, release, platform, again=False):
     if platform not in entry["programs"]:
         raise ValueError(f"No program for {platform}. Choose from {', '.join(entry['programs'])}")
     spec = entry["programs"][platform]
+    if "built_from" in spec:
+        if platform != platform_here(): raise ValueError(f"Build on {platform}")
+        if why := cannot_build(spec): raise ValueError(why)
     if "python" in spec and platform != platform_here():
         raise ValueError(f"A Python package is installed on the machine that runs it. Run this command on {platform}")
     path = Path(spec["program"])
@@ -732,6 +1125,8 @@ def fetch(entry, release, platform, again=False):
         if other is None: raise ValueError(f"No release named {name}")
         name = other
     home = slot(entry, name, platform)
+    if again: NOT_BUILT.pop(home, None)
+    if home in NOT_BUILT: raise NOT_BUILT[home]
     unlinked(home).mkdir(parents=True, exist_ok=True)
     folder = home / "program"
     with attempt(entry, home, name, again):
@@ -742,7 +1137,14 @@ def fetch(entry, release, platform, again=False):
         page = {name: (release, [])} if several else page or catalog(entry, name)
         if not (key := spelled(name, page)): raise ValueError(f"No release named {name}")
         with tempfile.TemporaryDirectory(dir=home) as temp:
-            install(entry, spec, key, home, page[key][1], Path(temp), page[key][0].day)
+            if "built_from" in spec:
+                pair = read_lists.read()["packages"][entry["id"], key]
+                try: install(entry, spec, key, home, [], Path(temp), pair=pair)
+                except (ValueError, OSError) as why:
+                    NOT_BUILT[home] = why
+                    raise
+            else:
+                install(entry, spec, key, home, page[key][1], Path(temp), page[key][0].day)
         return folder
 
 def word(entry, path, folder, spec):
@@ -753,13 +1155,24 @@ def word(entry, path, folder, spec):
     try:
         out = subprocess.check_output(args, stdin=subprocess.DEVNULL, stderr=subprocess.STDOUT,
                                       timeout=30, env=env, encoding="utf-8", errors="replace")
-    except (OSError, subprocess.SubprocessError):
+    except (OSError, subprocess.SubprocessError) as error:
+        if "built_from" in spec:
+            if isinstance(error, OSError) and error.errno != errno.ENOEXEC:
+                raise ValueError(f"Cannot check {path} ({error}). Try again") from None
+            if getattr(error, "returncode", 0) in (-1, -2, -9, -15):
+                raise ValueError(f"Something ended {path}. Try again") from None
         advice = ("If trusted, use Open Anyway in System Settings > Privacy & Security"
                   if platform_here().startswith("mac-") else "Check permissions and libraries")
         raise BadRelease(f"Cannot start {path}. {advice}") from None
     found = re.findall(entry["version"]["read"], out, re.M)
     if not found: raise BadRelease(f"No version from {path}. Check version.read")
     return found[-1]
+
+def checked_version(entry, spec, folder, name):
+    path = program(spec, folder)
+    said = word(entry, path, folder, spec)
+    if not same(name, said): raise BadRelease(f"{path} says {said}, expected {name}")
+    return said
 
 def program_of(entry, folder, platform):
     spec = entry["programs"][platform]
@@ -777,14 +1190,15 @@ def program_of(entry, folder, platform):
     asked = folder / ".said"
     if asked.is_file() and path.is_file(): return path
     with attempt(entry, folder.parent, name):
-        said = word(entry, path, folder, spec)
-        if not same(name, said): raise BadRelease(f"{path} says {said}, expected {name}")
+        said = checked_version(entry, spec, folder, name)
     asked.write_text(said, encoding="utf-8")
     return path
 
 def mark(path, folder, own=False):
     """One digest for what runs: the program and its libraries, or what a package installed. Those of a package are read as well, so that
     the first launch benefits from caching. Check local file metadata before each launch in case a build changed."""
+    if not own and (folder / ".code").is_file():
+        return "sha256:" + contents(folder)
     stats = sorted((p, p.stat()) for p in {path, *libraries(path.parent.iterdir())}) if own else ()
     return digest(path, folder, own, tuple((p, s.st_size, s.st_mtime_ns, s.st_ctime_ns, s.st_ino) for p, s in stats))
 
@@ -812,16 +1226,16 @@ def check(entries, platform):
                 if "releases" not in entry:
                     results[key] = (known(entry)[0].name, "local")
                     continue
-                page = catalog(entry)
                 spec, assets = entry.get("programs", {}).get(platform, {}), []
                 host = platform if spec else package_platform(entry)
                 if host and len(engines.packages(entry["programs"][host])) > 1:
                     notes = [] if spec else [f"no program for {platform} in this release"]
-                    choices = available(entry, host, tell=notes.append, page=page)
+                    choices = available(entry, host, tell=notes.append)
                     chosen, _ = first_usable(entry, choices, host, notes.append, install=False)
                     assets = " + ".join(f"{p} {v}" for p, v in chosen.packages.items())
                     results[key] = (chosen.name, platform, assets, *notes)
                     continue
+                page = catalog(entry)
                 name = newest(page, entry)
                 for build in dict.fromkeys([spec.get("build"), *spec.get("builds", {})]):
                     own = engines.on(entry, platform, build)["programs"].get(platform, {})

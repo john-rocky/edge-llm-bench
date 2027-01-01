@@ -109,6 +109,7 @@ def fetch(entry, release, platform):
     if cfg.get("archive") == release: raise OSError("archive not ready")
     return Path(".")
 def program_of(entry, folder, platform): return folder / "engine"
+def spent(entry, platform): return {}
 '''
 FETCH = '''
 from read_lists import *
@@ -1220,6 +1221,17 @@ class More(Garden):
         new.write_bytes(b"three")
         self.go()
         self.assertIsNone(self.orders()[-1]["cause"]["old"])
+
+    def test_two_builds_given_up(self):
+        """The line of one build begins like that of the other. Both are said."""
+        code = self.home/"next/releases.py"; homes = [self.home/"cpu",self.home/"cpu-fast"]
+        for home in homes: home.mkdir()
+        why = [f"Stopped. Try fetch --again --build {home.name}" for home in homes]
+        code.write_text(code.read_text().replace("def spent(entry, platform): return {}",
+            f"from pathlib import Path\ndef spent(entry, platform): return {{Path(h): ('v1', w) for h, w in {list(zip(map(str,homes[::-1]),why[::-1]))!r}}}"))
+        self.go("--runtime","pear",code=(0,1,10))
+        self.assertEqual(sorted(why),sorted(g["why"] for g in self.answer["given_up"]))
+        self.assertTrue(all((home/"told").exists() for home in homes))
 
     def test_dry_and_selection(self):
         self.rules.update(names=["pear","nut"])

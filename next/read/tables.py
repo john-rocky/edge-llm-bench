@@ -70,8 +70,9 @@ def index(lists):
     tables['devices'] = {k:x for x in entries(lists,'machines') for k in x.get('also',[])}
     tables['devices'].update({x['id']:x for x in entries(lists,'machines')})
     tables['arms'] = {k:(x['id'],v) for x in entries(lists,'runtimes') for k,v in x.get('also',{}).items()}
-    tables['engines'] = {x['id']:x for x in entries(lists,'runtimes')}
-    tables['aliases'] = {(rt, p):p for rt, entry in tables['engines'].items() for p in read_lists.package_names(entry)}
+    tables['runtimes'] = tables['engines'] = {x['id']:x for x in entries(lists,'runtimes')}
+    tables['aliases'] = {(entry.get('runtime',rt), p):p for rt, entry in tables['engines'].items() for p in read_lists.package_names(entry)}
+    tables['aliases'].update({(rt, p+' package'):p for rt,p in tables['aliases']})
     for line in entries(lists,'today_names'):
         rt, name = line.get('runtime'), line.get('name')
         if (rt,name) in tables['aliases'] and (alias := line.get('when',{}).get('program')):
@@ -91,41 +92,93 @@ def index(lists):
     return tables
 
 
+def runner_error(record, launch, entry):
+    """Check identity before treating an incomplete launch as an app record."""
+    way = launch.get('way') or {}
+    name, runtime = entry['id'], entry['runtime']
+    spec = entry['programs']['mac-arm64']
+    program = spec['program']
+    if not (launch.get('program') == name or record.get('program') == name or launch.get('runtime') == name
+            or name in (launch.get('packages') or {}) or name in (launch.get('commits') or {})
+            or name in (launch.get('repeat') or []) or launch.get('runtime') == runtime and
+            (launch.get('program') == program or isinstance(way,dict) and way.get('program') == program)):
+        return
+    if (launch.get('program') != name or record.get('program') != name
+            or launch.get('runtime') != runtime or record.get('runtime') != runtime
+            or launch.get('release') != record.get('release') or not isinstance(way,dict)
+            or way.get('runner') != 'next/run.py' or way.get('program') != program):
+        return f"The {name} program, runtime, release and runner must agree with next/run.py."
+
+
+def declared(original, names, swift, found):
+    pattern = r'(?<![\w.-])([\w.-]+)\s+(\d[\w.+!-]*)'
+    if swift:
+        pattern = r'(?i)(?<![\w.-])(mlx[-_.]swift(?:[-_.]lm)?)\s+([\w.+!-]+)'
+    pairs = []
+    for data in (original, original.get('details')):
+        for key in ('engineArtifact', 'engine_artifact') if isinstance(data,dict) else ():
+            artifact = str(data.get(key, ''))
+            pairs.extend(re.findall(pattern, artifact.split('; beside')[0] if swift else artifact))
+    for versions in (found, None if swift else (original.get('conditions') or {}).get('engines')):
+        if isinstance(versions,dict): pairs.extend(versions.items())
+    listed = set(map(engines.package_name, names))
+    versions = engines.package_versions((p,v) for p,v in pairs if engines.package_name(p) in listed)
+    return {p:versions.get(engines.package_name(p)) for p in names}
+
+
 def package_error(tables, record, original):
     """Check each record before any passes are joined into a launch."""
     runtime = record.get('runtime')
-    entry = tables['engines'].get(runtime, {})
     arm, aliases = record.get('_', {}).get('arm'), tables['aliases']
     if name := (arm != runtime and aliases.get((runtime, arm))) or aliases.get((runtime, record.get('program'))):
         record['program'] = name
+    launch = ((original.get('conditions') or {}).get('next') or {}).get('launch')
+    way = original.get('way')
+    if original.get('form') == 1 or isinstance(original.get('repeat'),list) or isinstance(way,dict) and way.get('runner') == 'next/run.py':
+        launch = original
+    elif (original.get('provenance') or {}).get('harness') == 'next/run.py' and not launch:
+        launch = {}
+    swift = tables['engines'].get('mlx-swift')
+    if swift and launch is not None and (why := runner_error(record, launch if isinstance(launch,dict) else {}, swift)): return why
+    entry = read_lists.program_entry(tables['engines'], record)
     names = read_lists.package_names(entry, record)
-    if not names:
-        return
-    tag = read_lists.release_text(record.get('release'))
+    if not names: return
+    runtime = entry['id']
+    tag = read_lists.release_of(tables, runtime, record.get('release'))[0]
     line = tables['packages'].get((runtime, tag))
-    if not line:
-        return (f"{runtime} {tag} has no settled packages yet. "
-                f"Run python3 -B next/releases.py packages {runtime} --release {tag} --into next/lists/packages.jsonl and rebuild.")
-    listed = set(map(engines.package_name, names))
-    said = []
-    for source in (original, original.get('details')):
-        if isinstance(source, dict):
-            for key in ('engineArtifact', 'engine_artifact'):
-                said.extend(re.findall(r'(?<![\w.-])([\w.-]+)\s+(\d[\w.+!-]*)', str(source.get(key))))
-    for versions in (original.get('packages'), (original.get('conditions') or {}).get('engines')):
-        if isinstance(versions, dict):
-            said.extend(versions.items())
+    companion = 'runtime' in entry
+    found = (launch or original).get('packages')
     try:
-        versions = engines.package_versions((p,v) for p,v in said if engines.package_name(p) in listed)
+        versions = declared(original, names, companion, found)
     except ValueError as why:
         return str(why)
-    found = {p:versions.get(engines.package_name(p)) for p in names}
-    if not all(isinstance(v,str) and v for v in found.values()):
+    if launch is None or not companion:
+        found = versions
+        if companion and not all(found.values()):
+            if not line or line.get('commits',{}).get(names[1]) != record.get('release'): return
+            found = {p:v or line['packages'][p] for p,v in found.items()}
+    if not line or 'packages' not in line:
+        return (f"{runtime} {tag} has no settled packages yet. "
+                f"Run python3 -B next/releases.py packages {runtime} --release {tag} --into next/lists/packages.jsonl and rebuild.")
+    if not isinstance(found,dict) or not all(isinstance(found.get(p),str) and found[p] for p in names):
         return f"The record does not name all the packages of {runtime} {tag}."
+    found = {p:found[p] for p in names}
+    if companion and launch is None and found[names[1]] == line['commits'][names[1]]:
+        found[names[1]] = line['packages'][names[1]]
     if found != line['packages']:
         def show(versions):
             return ' and '.join(f"{p} {versions[p]}" for p in names)
         return f"The record names {show(found)} but {runtime} {tag} uses {show(line['packages'])}."
+    if companion and launch is not None:
+        if launch.get('commits') != line['commits']:
+            return f"The commits do not match the saved set for {runtime} {tag}."
+        target = entry['programs']['mac-arm64']['built_from']['macos']
+        if launch.get('MACOSX_DEPLOYMENT_TARGET') != target:
+            return f"The program for {runtime} {tag} must target macOS {target}."
+        if any((launch.get('settings') or {}).get(k) != v or launch['way'].get(k) != v for k,v in entry.get('fixed',{}).items()):
+            return f"The settings of {runtime} {tag} do not match its sampler."
+        record['commits'] = launch['commits']
+        record['release_day'] = line['published_at'][names[0]][:10]
     record['packages'] = found
 
 
@@ -138,7 +191,7 @@ def complete(tables,row):
     facts['context']=ctx if ctx and base is not None and ctx not in common else 'usual'
     if base and ctx:
         known['context']='list'
-    match = tables['releases'].get((rt,row.get('release')),{})
+    match = read_lists.release_line(tables,row)
     for k,j in [('order','order'),('release_day','day')]:
         if j in match:
             row[k],known[k]=match[j],'list'

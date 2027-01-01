@@ -37,7 +37,7 @@ _LISTS = {
     "answers": ("mark", {"ok": bool}),
     "reasons": ("machine processor runtime model", {"text": str}),
     "releases": ("runtime release", {}),
-    "packages": ("runtime release", {"packages": dict, "pip": str}),
+    "packages": ("runtime release", {}),
     "sets": ("set", {}),
     "options": ("id", {"value": object}),
     "notes": ("title", {"text": str}),
@@ -63,6 +63,7 @@ _EXTRA = {
     "asides": "views compare when measures also_at wrong spoiled order",
     "widths": "least",
     "releases": "day order label",
+    "packages": "packages pip state published_at range settled_at commits Package.resolved",
     "sets": "conditions purpose",
     "publishers": "",
     "notes": "link table about",
@@ -156,9 +157,21 @@ def release_text(name):
     b13368 and b13368-snapdragon are two, and v0.19.1-qnn247 and 0.19.1-qnn247 as well: nobody numbered those builds."""
     return re.sub(r"(?i)^v(?=\d+(\.\d+)*([._-]?(rc|a|b|alpha|beta|dev|pre|preview|nightly)[._-]?\d*)*$)", "", str(name or ""))
 
+def catalog(lists, name):
+    """Only entries that have a column of their own appear in the runtime catalog."""
+    items = lists.get(name, {})
+    if name == "runtimes":
+        return {key: entry for key, entry in items.items() if "runtime" not in entry}
+    return dict(items)
+
+
 def release_of(lists, runtime, text):
     """(release, build) that a text means, for comparing. A publisher or an old record can write the build into it."""
-    for line in lists.get("runtimes", {}).get(runtime, {}).get("release_texts", ()):
+    column = engines.runtime_of(lists, runtime)
+    if column != runtime:
+        line = lists.get("releases", {}).get((column, text), {})
+        if line.get("order"): text = line.get("label", text)
+    for line in lists.get("runtimes", {}).get(column, {}).get("release_texts", ()):
         if match := re.fullmatch(line["names"], str(text or "")):
             return release_text(match[1]), line["build"]
     return release_text(text), None
@@ -171,9 +184,29 @@ def package_names(entry, record=None):
         return ()
     return names
 
+def program_entry(entries, record):
+    program = entries.get(record.get("program"))
+    if program and program.get("runtime") and program["runtime"] == record.get("runtime"): return program
+    return entries.get(record.get("runtime"), {})
+
+def package_release(lists, record):
+    """Match the numbered build to the original app's companion commit and engine label."""
+    if record.get("program") != "mlx-swift": return
+    tag = record.get("release")
+    pair = lists.get("packages", {}).get(("mlx-swift", tag))
+    if pair and pair.get("packages") == record.get("packages") and "commits" in pair:
+        line = lists.get("releases", {}).get((record["runtime"], pair["commits"]["mlx-swift-lm"]))
+        if line and line.get("order") and line.get("label") == tag: return line
+
+def release_line(lists, x):
+    line = lists.get("releases", {}).get((x.get("runtime"), x.get("release")), {})
+    if x.get("program") == "mlx-swift" and x.get("commits") and "day" in line:
+        return dict(line, day=x.get("release_day"))
+    return line
+
 def package_set(lists, record):
     """Only listed packages, in the order of the runtime entry."""
-    entry = lists.get("runtimes", {}).get(record["runtime"], {})
+    entry = program_entry(lists.get("runtimes", {}), record)
     found = record.get("packages")
     return {p: found[p] for p in package_names(entry, record) if p in found} if isinstance(found, dict) else {}
 
@@ -255,14 +288,15 @@ def check_thinking(value):
     if isinstance(say, dict) and (wrong := next((k for k, v in say.items() if not isinstance(v, bool)), None)) is not None:
         raise ValueError(f'invalid say in thinking. Give {wrong!r} true or false.')
 
-def told_about_thinking(model, runtime):
+def told_about_thinking(model, runtime, column=None):
     """What a runtime is told about thinking when nobody asks for anything: true, false, or None for nothing. model: its line."""
     say = model.get("thinking", {}).get("say")
-    return say.get(runtime) if isinstance(say, dict) else say
+    return say.get(runtime, say.get(column)) if isinstance(say, dict) else say
 
 def _check(name, row, needed):
     _fields(row, needed, name)
-    if name == "packages":
+    if name == "packages" and "state" not in row:
+        _fields(row, {"packages": dict, "pip": str}, name)
         versions = row["packages"]
         if len(versions) < 2 or not all(isinstance(v, str) and re.fullmatch(r"\d[\w.+!-]*", v)
                                         for v in [row["pip"], *versions.values()]):
@@ -425,6 +459,55 @@ class Releases(dict):
     def __contains__(self, key):
         return self.get(key) is not None
 
+def swift_pins(text):
+    """Only these fields identify a dependency. SwiftPM writes a manifest hash of its own."""
+    pins = {}
+    for pin in json.loads(text)["pins"]:
+        name, state = pin["identity"], pin["state"]
+        if name in pins or not re.fullmatch("[a-f0-9]{40}", state["revision"]):
+            raise ValueError("Invalid or repeated package pin")
+        pins[name] = pin.get("location"), state["revision"], state.get("version")
+    return pins
+
+def resolved_set(pair, text):
+    pins = swift_pins(text)
+    if "Package.resolved" in pair and pins != swift_pins(pair["Package.resolved"]): return
+    versions = {}
+    for name, tag in pair["packages"].items():
+        _, commit, version = pins[name]
+        if commit != pair["commits"][name] or version not in (None, tag): return
+        versions[name] = version or tag
+    return versions, {name:pins[name][1] for name in versions}
+
+def can_extend(old, new):
+    """A wait can end. A decision can only gain its first lock."""
+    if "state" not in old: return "state" not in new and all(old.get(k) == new.get(k) for k in ("pip", "packages"))
+    if old["state"] == "waiting": return True
+    key = "Package.resolved"
+    if {k:v for k,v in old.items() if k != key} != {k:v for k,v in new.items() if k != key}: return False
+    try: return key not in old or key in new and swift_pins(old[key]) == swift_pins(new[key])
+    except (ValueError, KeyError, TypeError, AttributeError): return False
+
+def swift_line(line, names):
+    from datetime import datetime
+    def date(t):
+        return datetime.strptime(t, "%Y-%m-%dT%H:%M:%SZ")
+    try:
+        tag = line["release"]
+        if not re.fullmatch(r"\d+\.\d+\.\d+", tag): return False
+        times = line["published_at"]
+        date(times[names[0]])
+        if line["state"] in ("waiting", "passed"):
+            return set(times) == {names[0]} and set(line) == {"runtime","release","state","published_at"}
+        if line["state"] != "settled" or not engines.string(line["range"]): return False
+        if not set(names) == times.keys() == line["packages"].keys() == line["commits"].keys(): return False
+        if line["packages"][names[0]] != tag or not all(re.fullmatch(r"\d+\.\d+\.\d+", v) for v in line["packages"].values()): return False
+        if not all(re.fullmatch("[a-f0-9]{40}", c) for c in line["commits"].values()): return False
+        if "Package.resolved" in line and not resolved_set(line, line["Package.resolved"]): return False
+        return date(line["settled_at"]) >= max(map(date, times.values()))
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return False
+
 class Lists(dict):
     def __init__(self):
         self.faults, self.notes, self.broken = [], [], []
@@ -489,7 +572,12 @@ class Lists(dict):
                     key = self._spelled.setdefault((key[0], release_text(key[1])), key)
                 if name == "packages":
                     key = key[0], release_text(key[1])
-                    if row.get("out") or key in rows and any(rows[key][0][1].get(k) != row.get(k) for k in ("pip", "packages")):
+                    if key in rows and (name, key) not in self._local and not row.get("out"):
+                        prior = rows[key][-1][1]
+                        if prior.get("state") in ("settled", "passed") and row.get("state") == "waiting": continue
+                        # The list that everybody has decides the smaller packages too. This computer builds the release once more.
+                        if "Package.resolved" in prior and can_extend({k:v for k,v in row.items() if k != "Package.resolved"}, prior): continue
+                    if row.get("out") or key in rows and not can_extend(rows[key][-1][1], row):
                         raise BrokenList(f"The packages and pip for {key!r} cannot be changed.")
                 if single and key != path.stem:
                     raise ValueError(f'wrong runtime id. Use "id":"{path.stem}".')
@@ -534,7 +622,9 @@ class Lists(dict):
     def _problem(self, name, row, at, patterns):
         if name == "packages":
             names = package_names(self.get("runtimes", {}).get(row["runtime"], {}))
-            if set(names) != row["packages"].keys() or row["packages"][names[0]] != release_text(row["release"]):
+            if names and "runtime" in self["runtimes"][row["runtime"]]:
+                if not swift_line(row, names): return f"{at}: Invalid Swift package set for {row['release']}."
+            elif "state" in row or not names or set(names) != row["packages"].keys() or row["packages"][names[0]] != release_text(row["release"]):
                 return f"{at}: Give the listed packages of {row['runtime']} with the engine at {row['release']}."
             return
         for target, key in _references(name, row):
@@ -609,6 +699,14 @@ class Lists(dict):
         for name in sorted(self, key=lambda name: name in ("columns", "files", "cautions", "bounds", "asides", "machines", "packages")):        # what a line names is there before it
             if name != "forms":
                 self._keep_good(name, patterns)
+        runtimes = self.get("runtimes", {})
+        for key, entry in list(runtimes.items()):
+            if "runtime" not in entry: continue
+            name = entry["runtime"]
+            parent = runtimes.get(name) if isinstance(name, str) else None
+            if not parent or "runtime" in parent or key not in parent.get("counted_apart", ()):
+                self.faults.append(f'{self._locations["runtimes", key]}: runtime must name an entry with {key!r} in "counted_apart", received {name!r}.')
+                del runtimes[key]
         columns = self.get("columns", {})
         for nested in (False, True):        # a line whose own "under" was wrong can still have others under it
             for key, row in list(columns.items()):
@@ -728,6 +826,7 @@ def row_id(machine, processor, model, task, facts):
     return "r" + hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()[:10]
 
 def column_of(lists, conditions, runtime=None, machine=None):
+    runtime = engines.runtime_of(lists, runtime)
     definitions, usuals = lists.get("facts", {}), lists.get("usuals", {})
     facts = {}
     for key, fact in definitions.items():
@@ -821,10 +920,13 @@ def _replace(path, data):
     finally:
         Path(tmp.name).unlink(missing_ok=True)
 
-def append_packages(path, lines, runtimes, tell=print):
-    """Keep earlier lines byte for byte, including ones written during lookup."""
+def append_packages(path, lines, runtimes, tell=print, still_wanted=None):
+    """Keep earlier lines byte for byte, including ones written during lookup. still_wanted raises when nobody waits for these any more."""
     def show(line):
-        return ", ".join(f"{p} {v}" for p, v in line["packages"].items()) + ", pip " + line["pip"]
+        if line.get("state") in ("waiting", "passed"): return line["release"] + " " + line["state"]
+        versions = ", ".join(f"{p} {v}" for p, v in line["packages"].items())
+        if "pip" in line: return versions + ", pip " + line["pip"]
+        return versions + " at " + ", ".join(line["commits"].values())
     def checked(data):
         book = Lists()
         book._local, book._slots = {}, {}
@@ -833,24 +935,36 @@ def append_packages(path, lines, runtimes, tell=print):
         book._keep_good("packages", {})
         if book.faults:
             raise BrokenList(book.faults[0])
-        return book["packages"]
+        return book
     with _locked(path.parent):
+        if still_wanted: still_wanted()
         data = path.read_bytes() if path.exists() else b""
-        saved = checked(data)
-        more, changed = [], {}
+        book = checked(data)
+        saved = book["packages"]
+        parts = data.splitlines(keepends=True)
+        positions = {key:int(book.where("packages", key).rsplit(":", 1)[1])-1 for key in saved}
         for line in lines:
             key = line["runtime"], release_text(line["release"])
-            if key not in saved:
-                more.append(json.dumps(line) + "\n")
-            elif any(saved[key][k] != line[k] for k in ("packages", "pip")):
-                changed[key] = saved[key]
-                tell(f"The sets differ. Keeping {show(saved[key])} instead of {show(line)}")
-        if more:
-            gap = b"\n" if data and not data.endswith(b"\n") else b""
-            result = data + gap + "".join(more).encode()
+            old = saved.get(key)
+            if old:
+                if old == line: continue
+                if not can_extend(old, line):
+                    if line.get("state") != "waiting" and not can_extend(line, old):
+                        tell(f"The sets differ. Keeping {show(old)} instead of {show(line)}")
+                    continue
+                if old.get("state") != "waiting" and ("Package.resolved" in old or "Package.resolved" not in line):
+                    continue
+            else:
+                if parts and not parts[-1].endswith(b"\n"): parts[-1] += b"\n"
+                positions[key] = len(parts)
+                parts.append(b"")
+            saved[key] = line
+            parts[positions[key]] = (json.dumps(line) + "\n").encode()
+        result = b"".join(parts)
+        if result != data:
             checked(result)
             _replace(path, result)
-        return changed
+        return saved
 
 def add_line(folder, name, entry):
     return add_lines(folder, [(name, entry)])[0]
