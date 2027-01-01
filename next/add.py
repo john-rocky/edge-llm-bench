@@ -7,6 +7,7 @@ import os
 import re
 import sys
 from collections import Counter
+from functools import cache
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -43,6 +44,8 @@ def arguments():
         p.add_argument("--label", help="table name (default: the id)")
         return p
 
+    nights = options("nights", "add nightly rows for a listed model", "qwen3-0.6b")
+    nights.add_argument("id", metavar="MODEL_ID", help="model id in the lists")
     model = options("model", "find Hub files or name a local model", 'example --label "Example 2B"')
     model.add_argument("base", help="ORG/NAME on the Hub or a local model id with --label")
     model.add_argument("--id", help="model id (default: existing id or lower-case model name)")
@@ -449,6 +452,9 @@ def untold(name, told, usual, beside):
                          f"or show it next to the number with {beside}")
 
 def changes(a, lists, folder):
+    if a.command == "nights":
+        if a.id not in lists.get("models", {}): stop(f"No model named {a.id} in the lists.", 1)
+        return list(new_nights(lists, [], a.id)), None
     if a.command == "runtime":
         from engines import faults_of
         source = sys.stdin.read() if a.entry == "-" else Path(a.entry).read_text(encoding="utf-8")
@@ -572,6 +578,8 @@ def check(lists):
     print("The lists are in order.")
 
 def remove(a, folder, lists):
+    if a.name == "standards":
+        raise ValueError("A standard cannot be removed. Add a line for its successor.")
     if a.line is not None:
         # A broken line may have no key, or share one with an entry we must keep.
         path = folder / (a.name + ".jsonl")
@@ -595,6 +603,53 @@ def remove(a, folder, lists):
 
 def own(folder, place):
     return folder.resolve() in Path(place.rsplit(":", 1)[0]).resolve().parents
+
+@cache
+def file_limits():
+    tracked = HERE.parent / "models/tracked-models.json"
+    return json.loads(tracked.read_bytes())["week"]["max_file_bytes"] if tracked.exists() else {}
+
+def new_nights(lists, rows, listed=None):
+    """Where the files can run. Phones have a weekly limit even when none is plugged in."""
+    import engines
+    tasks = [k for k in ("short-chat", "long-context-1024-gen256", "native-benchmark-1024x256") if k in lists.get("tasks", {})]
+    limits = file_limits()
+    nights = lists.get("nights", {})
+    files = [f for name, f in rows if name == "files"]
+    known = lists.get("files", {}).values()
+    for model in [listed] if listed else {f["model"] for f in files}:
+        # A local model can acquire its first file in a separate command.
+        if not listed and any(f["model"] == model for f in known): continue
+        choices = [f for f in (known if listed else files) if f["model"] == model and f.get("facts", {}).get("bits") in ("4", "8")]
+        if listed and not choices: stop(f"{model} has no 4 or 8 bit file.", 1)
+        ways, large = {}, set()
+        for f in choices:
+            bits = f["facts"]["bits"]
+            for entry in lists.runtimes_for(f):
+                if entry.get("runner"): continue
+                for host in entry.get("programs", {}):
+                    system = host.split("-")[0]
+                    if not (kind := read_lists.KINDS.get(system)): continue
+                    if system in ("android", "ios") and not 0 < (f.get("bytes") or 0) <= limits.get(system, 0):
+                        large.add((kind, bits))
+                        continue
+                    for cpu, build in engines.ways(entry, host):
+                        if read_lists.made_elsewhere(f, "", kind, cpu) or engines.held(engines.on(entry, host, build), host, cpu): continue
+                        ways.setdefault(kind, {}).setdefault(cpu, set()).add(bits)
+        if listed and not ways: stop(f"No machine can run a 4 or 8 bit file of {model}.", 1)
+        if not tasks:
+            if listed: stop("The lists have no nightly tasks.", 1)
+            continue
+        covered = {place for r in nights.values() if model in engines.choices(r["when"]["model"])
+                   for place in engines.choices(r["machine"])}
+        for kind, cpus in ways.items():
+            key = f"new-{model}-{kind.lower()}"
+            if key in nights or "kind:" + kind in covered: continue
+            prefer = ("cpu", "gpu") if kind in ("Linux", "Android") else ("gpu", "cpu")
+            cpu = next((p for p in prefer if p in cpus), next(iter(cpus)))
+            bits = [b for b in ("4", "8") if (kind, b) not in large or b in cpus[cpu]]
+            when = dict(model=model, processor=cpu, task=tasks, bits=bits)
+            yield "nights", dict(id=key, machine="kind:" + kind, when=when, days=28)
 
 def main(a):
     folder = SHARED if getattr(a, "shared", False) else read_lists._mine()
@@ -622,6 +677,7 @@ def main(a):
                 local = own(folder, lists.where(name, key))
                 if local or not a.mine:
                     label = row.get("label", "")
+                    if name == "standards": label = json.dumps(row, ensure_ascii=False)
                     if name == "files":
                         engines = ", ".join(r["id"] for r in lists.runtimes_for(row))
                         label = row["from"] + "  " + (engines or "no engines")
@@ -633,7 +689,15 @@ def main(a):
     entries, run = (discover(a, lists, folder), None) if a.command in ("model", "file") else changes(a, lists, folder)
     if entries is None:
         return
-    rows, known = [], {name: dict(lists.get(name, {})) for name in {n for n, _ in entries}}
+    if a.command == "nights" and not entries:
+        return print("Already listed. Nothing added.")
+    if a.command == "line" and a.name == "standards":
+        import standard
+        row = entries[0][1]
+        at = standard.add(lists, row, dry=a.dry_run)
+        if a.dry_run: print("Dry run. Nothing written.")
+        return print(at, json.dumps(row, ensure_ascii=False, separators=(",", ":")))
+    rows, known = [], {name: dict(lists.get(name, {})) for name, _ in entries}
     for name, row in entries:
         if a.command == "model" and "note" in row:
             row = {k: v for k, v in row.items() if k != "note"}
@@ -679,6 +743,8 @@ def main(a):
         elif existing != row:
             at = lists.where(name, key) if key in lists.get(name, {}) else "new files"
             raise ValueError(f"{at} id {key} already used. Pick another id")
+    if a.command in ("model", "file"):
+        rows += list(new_nights(lists, rows))
     if not rows or a.dry_run:
         print("Dry run. Nothing written." if a.dry_run else "Already listed. Nothing added.")
     locations = [name for name, _ in rows] if a.dry_run else read_lists.add_lines(folder, rows, getattr(a, "first", False))
@@ -705,10 +771,7 @@ def proposal(args, lists):
     from contextlib import redirect_stderr
     # Ask the runner which questions it can measure without fetching or launching anything.
     here, tasks = run.Here(), lists.get("tasks", {})
-    options = argparse.Namespace(dry_run=True, model=[], file=[], runtime=[], processor=[], fact=[], task=[], release=[],
-                                 trial=None, machine=None, replies=None, launches=None, all_files=False, name=[], into=Path("mine/results"),
-                                 wait=0, limit=None, rest=None)
-    setattr(options, args[0][2:], [args[1]])
+    options = run.preview(wait=0, words=args, **{args[0][2:]: [args[1]]})
     try:
         with redirect_stderr(io.StringIO()):
             _, plan = run.make_plan(options, here.facts(), here.platform, lists)

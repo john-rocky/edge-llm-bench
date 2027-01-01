@@ -265,6 +265,17 @@ class FetchTests(unittest.TestCase):
             self.get(mark='sha256:bad')
         self.assertEqual(path.read_bytes(), DATA)
 
+    def test_both_marks_of_an_mlx_snapshot(self):
+        path = self.home / 'hub/models--example--model/snapshots/main'
+        path.mkdir(parents=True)
+        names = ('model.safetensors', 'config.json', 'metadata.json')
+        for name in names:
+            (path / name).write_bytes(DATA)
+        for files in (names, names[:2]):
+            mark = 'sha256:' + fetch.model_bits.content_key(dict.fromkeys(files, MARK[7:]))
+            self.assertEqual(self.get('hf:example/model/', mark=mark), path)
+        self.assertFalse(self.calls)
+
     def test_half_a_snapshot(self):
         """Another program fetched only the settings of a model. The whole folder is fetched beside it."""
         path = self.home / 'hub/models--example--model/snapshots/main/config.json'
@@ -401,6 +412,13 @@ class FetchTests(unittest.TestCase):
         self.answers = [Reply(b'[{"path":"../outside","type":"file"}]')]
         with self.assertRaisesRegex(ValueError, 'Unsafe tree path'):
             self.get('hf:example/model/')
+
+    def test_space_to_keep_free(self):
+        with patch.object(fetch.shutil, 'disk_usage', return_value=SimpleNamespace(free=70*10**9)):
+            fetch._room(Path('x'), 6*10**9)
+            with patch.dict(os.environ, BENCH_KEEP_FREE='68.5'):
+                fetch._room(Path('x'), 10**9)
+                with self.assertRaisesRegex(ValueError, 'plus 68.5 GB'): fetch._room(Path('x'), 6*10**9)
 
     def test_free_and_progress(self):
         self.disk.return_value.free = 5_000_000_005

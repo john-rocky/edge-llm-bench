@@ -2,6 +2,7 @@
 
 import argparse
 from dataclasses import dataclass, field
+from decimal import Decimal
 from difflib import get_close_matches
 import json
 import math
@@ -13,13 +14,13 @@ from subprocess import list2cmdline
 import sys
 
 HERE = Path(__file__).resolve().parent
-PLATFORMS = "mac-arm64 mac-x64 linux-x64 linux-arm64 windows-x64 windows-arm64 android-arm64".split()
-OVERRIDES = "run processors settings fixed reads replies version releases warm_up defaults".split()
-FIELDS = "id runtime native label kinds programs runner also release_texts counted_apart".split() + OVERRIDES    # also, release_texts: what old records write
+PLATFORMS = "mac-arm64 mac-x64 linux-x64 linux-arm64 windows-x64 windows-arm64 android-arm64 ios-arm64".split()
+OVERRIDES = "native run processors settings fixed reads replies version releases warm_up defaults".split()
+FIELDS = "id every runtime label kinds programs runner also release_texts counted_apart system_release".split() + OVERRIDES    # also, release_texts: what old records write
 COMES = {"archive", "python", "built_from"}
 PROGRAM = ["archive", "python", "built_from", "program", "environment"]
 OF_A_BUILD = PROGRAM + [k for k in OVERRIDES if k != "releases"]    # the builds of one release come from one place
-PLACES = "program python programs folder file prompt_file prompt chat_file chat tokens prompt_tokens threads release draft tokenizer".split()
+PLACES = "program python programs folder file cache prompt_file prompt chat_file chat tokens prompt_tokens threads release draft tokenizer".split()
 SLOT = re.compile(r"\{([\w.-]+)\}")
 
 
@@ -38,7 +39,8 @@ def packages(spec):
     """The first package gives the release its name."""
     if "built_from" in spec:
         code = spec["built_from"]
-        if not isinstance(code, dict) or not isinstance(code.get("packages"), dict) or len(code["packages"]) != 2:
+        sizes = (1, 2) if isinstance(code, dict) and code.get("folder") == "iphone" else (2,)
+        if not isinstance(code, dict) or not isinstance(code.get("packages"), dict) or len(code["packages"]) not in sizes:
             raise ValueError("Give built_from the engine and its companion package in that order")
         return list(code["packages"])
     names = spec.get("python", [])
@@ -55,6 +57,10 @@ def source_folder(name):
 
 def runtime_of(book, key):
     return book.get("runtimes", {}).get(key, {}).get("runtime", key)
+
+
+def program_name(entry, path):
+    return next((Path(word).name for word in entry.get("run", ()) if word.startswith("{programs}/")), Path(path).name)
 
 
 def counted_by(entry, spec):
@@ -91,8 +97,34 @@ def on(entry, platform, build=None):
         # A path of this computer is no part of the archive that the other builds come in.
         replace = not COMES.intersection(own) and Path(own.get("program", "")).expanduser().is_absolute()
         spec = {**{k: v for k, v in spec.items() if k != "builds" and not (replace and k in COMES)}, **own, "build": build}
+    if platform == "ios-arm64":
+        entry = {k:v for k,v in entry.items() if k not in ("native", "version")}
     overrides = {key: spec[key] for key in OVERRIDES if key in spec}
     return {**entry, **overrides, "programs": {platform: spec}}
+
+
+def for_task(entry, task):
+    if task.get("family") != "native":
+        return entry
+    reads = {k:v for k,v in entry["reads"].items() if k != "reply"}
+    mode = entry["native"]
+    if isinstance(mode, list):
+        return dict(entry, run=mode, reads=reads, settings={})
+    entry = {**entry, "settings":{}, "reads":reads, **mode}
+    if devices := mode.get("llama_bench"):
+        build = next(iter(entry["programs"].values())).get("build")
+        processors = {}
+        for cpu, spec in entry["processors"].items():
+            device = devices.get(build, devices.get(cpu))
+            if not device: raise ValueError(f"No llama-bench device for {build} on {cpu}.")
+            add = [] if device == "auto" else ["--device", device, "-ngl", "0" if device == "none" else "99"]
+            if device == "HTP0": add += ["-ub", "1024"]
+            processors[cpu] = dict(spec, add=add, device=device, prepare=False)
+            processors[cpu].pop("proof", None)   # The two JSON tests prove the device.
+        entry.update(processors=processors, fixed={"sampler":"n/a (llama-bench)"},
+                     replies={"add":[], "anew":"Separate tests. Each decode starts at the requested prompt depth."},
+                     reads={k:reads[k] for k in ("prefill_tps", "decode_tps")})
+    return entry
 
 
 def processors_of(entry):
@@ -124,7 +156,9 @@ def choices(value):
     return value if isinstance(value, list) else [value]
 
 
-def default_error(row, runtimes=None, inherited=None):
+def default_error(row, runtimes=None, inherited=None, night=False):
+    if "every" in row and (type(row["every"]) is not int or row["every"] < 1):
+        return "every needs a positive whole number of days."
     known = row.get("settings", inherited or {})
     for field in ("programs", "builds"):
         for spec in row[field].values() if isinstance(row.get(field), dict) else ():
@@ -132,11 +166,12 @@ def default_error(row, runtimes=None, inherited=None):
                 return why
     rules = row.get("defaults", [])
     names = {"processor", "model", "build"} | ({"runtime"} if runtimes is not None else set())
+    if night: names.update(("task", "bits"))
     for rule in rules if isinstance(rules, list) else [None]:
         if not isinstance(rule, dict) or rule.keys() - {"when", "set"}:
             return f"Each defaults rule requires set and optionally accepts when. Received {rule!r}."
-        when, put = rule.get("when", {}), rule.get("set")
-        if not isinstance(when, dict) or not isinstance(put, dict) or not put:
+        when, put = rule.get("when", {}), rule.get("set", {} if night else None)
+        if not isinstance(when, dict) or not isinstance(put, dict) or not put and "set" in rule:
             return "defaults needs an object for when and a nonempty set."
         for key, value in when.items():
             if key in ("from", "through"):
@@ -153,9 +188,18 @@ def default_error(row, runtimes=None, inherited=None):
             elif key == "build":
                 valid = value is None or string(value)
             else:
-                valid = not isinstance(value, (list, dict)) and all(isinstance(t, dict) and t.get(key) for t in targets)
+                valid = not isinstance(value, (list, dict)) and (any if night else all)(isinstance(t, dict) and t.get(key) for t in targets)
             if not valid:
                 return f"defaults cannot set {key} to {value!r}."
+
+
+def matches(when, here, parent=None):
+    return all(here[k] in choices(when[k]) or k == "runtime" and parent in choices(when[k])
+               for k in here.keys() & when.keys())
+
+
+def in_range(when, tag):
+    return release_number(when.get("from", "0")) <= release_number(tag) and not_after(tag, when.get("through"))
 
 
 def defaults(entry, machine, processor, build, model, tag):
@@ -167,13 +211,12 @@ def defaults(entry, machine, processor, build, model, tag):
             result["threads"] = machine["threads"]
         for rule in line.get("defaults", []):
             when, put = rule.get("when", {}), rule["set"]
-            if any(here[k] not in choices(when[k]) and (k != "runtime" or entry.get("runtime") not in choices(when[k]))
-                   for k in here.keys() & when.keys()):
+            if not matches(when, here, entry.get("runtime")):
                 continue
             if tag is ... and ("through" in when or "from" in when):
                 for key in put:
                     result.pop(key, None)
-            elif release_number(when.get("from", "0")) <= release_number(tag) and not_after(tag, when.get("through")):
+            elif in_range(when, tag):
                 result.update(put)
                 result.update(result.pop("environment", {}))
     if result.get("before"):
@@ -283,14 +326,25 @@ def faults_of(entry, place, source=""):
             source = spec.get("releases", entry.get("releases"))
             if isinstance(source, dict): source = source.get("from")
             product = Path(str(spec.get("program", inherited)))
-            names(code, ["folder", "packages", "macos"], path + ".built_from.")
-            if ({"archive", "python"} & spec.keys() or product.is_absolute() or ".." in product.parts or str(product).startswith("~")
-                    or not source_folder(code.get("folder")) or not string(code.get("macos"))
-                    or not re.fullmatch(r"\d+\.\d+", code["macos"])
-                    or len(sources) != 2 or next(iter(sources.values())) != source
+            names(code, ["folder", "packages", "macos", "pinned"], path + ".built_from.")
+            if type(code.get("pinned", False)) is not bool:
+                fault(path + ".built_from.pinned", "use true or false.")
+            if path == "programs.ios-arm64":
+                expected = [entry.get("id")]
+                if expected == ["mlx-swift"]: expected.append("mlx-swift-lm")
+                valid = (code.get("folder") == "iphone" and "macos" not in code and list(sources) == expected
+                         and str(product) == "BenchmarkAppDDP.app" and ("archive" in spec) == (expected == ["llama.cpp"]))
+                hint = "Use the iphone folder and the engine's GitHub packages."
+            else:
+                valid = ("archive" not in spec and len(sources) == 2 and code.get("folder") != "iphone"
+                         and source_folder(code.get("folder")) and string(code.get("macos"))
+                         and re.fullmatch(r"\d+\.\d+", code["macos"]))
+                hint = "Give a folder in next/programs with make.py, a macOS version and two GitHub packages starting with the release source."
+            if (not valid or "python" in spec or product.is_absolute() or ".." in product.parts or str(product).startswith("~")
+                    or next(iter(sources.values())) != source
                     or any(not re.fullmatch(r"[\w-][\w.-]*", k) or not re.fullmatch(r"github:[\w.-]+/[\w.-]+", str(v))
                            for k,v in sources.items())):
-                fault(path + ".built_from", 'Give a folder in next/programs with make.py, a macOS version and two GitHub packages starting with the release source.')
+                fault(path + ".built_from", hint)
         for var, word in items(spec, "environment", path + "."):
             template(path + ".environment." + var, word)
 
@@ -331,6 +385,20 @@ def faults_of(entry, place, source=""):
                 fault(path, f"expected exactly {('one group', 'two groups')[capture - 1]}, found {groups}. {example}")
 
     def fields(row, prefix=""):
+        if "native" in row:
+            path, mode = prefix + "native", row["native"]
+            if isinstance(mode, dict):
+                names(mode, ["run", "settings", "replies", "llama_bench", "benchmark_info"], path + ".")
+                fields(mode, path + ".")
+                if "run" not in mode: fault(path, "missing run.")
+                if "llama_bench" in mode:
+                    bench = mode["llama_bench"]
+                    if not isinstance(bench, dict) or bench.get("program") not in ("llama-bench", "llama-bench.exe"):
+                        fault(path, "give the program and devices for llama-bench.")
+                if "benchmark_info" in mode and "replies" not in mode:
+                    fault(path, "give replies to read each BenchmarkInfo.")
+            else:
+                arguments(path, mode, required=True)
         if "releases" in row:
             path, spec = prefix + "releases", row["releases"]
             if isinstance(spec, dict):
@@ -392,6 +460,10 @@ def faults_of(entry, place, source=""):
                 fault(prefix + "reads.outside", 'use a JSON field like {"json": "outside"} for the clock around the engine.')
             elif name == "reply" and isinstance(rule, list):
                 fault(prefix + "reads.reply", 'use one rule, or "stdout". The clock follows the place of the reply.')
+            elif name == "prefill_tps" and isinstance(rule, dict) and rule.keys() == {"per_ms"}:
+                regex(prefix + "reads.prefill_tps.per_ms", rule["per_ms"], capture=True)
+            elif name in ("ttft_ms", "total_ms") and isinstance(rule, dict) and rule.keys() == {"sum"} and isinstance(rule["sum"], list):
+                expression(prefix + "reads." + name + ".sum", rule["sum"])
             elif name != "reply" or rule != "stdout":
                 expression(prefix + "reads." + name, rule)
         for name, words in items(row, "settings", prefix):
@@ -442,6 +514,8 @@ def faults_of(entry, place, source=""):
     if why := default_error(entry):
         fault("defaults", why)
     names(entry, FIELDS)
+    if type(entry.get("system_release", False)) is not bool:
+        fault("system_release", "use true or false.")
     for key, example in (("id", "example-engine"), ("label", "Example engine")):
         if not string(entry.get(key)):
             fault(key, f'missing or empty. Try "{key}": "{example}".')
@@ -455,8 +529,6 @@ def faults_of(entry, place, source=""):
         return faults
     if "runner" in entry:
         fault("runner", 'use "matrix" or remove runner.')
-    if "native" in entry:
-        arguments("native", entry["native"], required=True)
     fields(entry)
     for platform, spec in items(entry, "programs"):
         platform_of(platform, spec)
@@ -499,16 +571,25 @@ def json_fields(rules):
 
 def last_object(text, wanted):
     """The last JSON object in it that has one of these fields. Some programs put a log prefix before an object, others pretty-print it."""
-    decoder, found = json.JSONDecoder(), {}
+    decoder, found = json.JSONDecoder(), ({}, 0, 0)
     start = text.find("{")
     while start >= 0:
         try:
             one, end = decoder.raw_decode(text, start)
-            if not wanted.isdisjoint(one): found = one
+            if not wanted.isdisjoint(one): found = one, start, end
         except ValueError:
             end = start + 1
         start = text.find("{", end)
     return found
+
+
+def json_field(value, path, missing=None):
+    for part in path.split("."):
+        if isinstance(value, list) and part.isdigit():
+            value = value[int(part)] if int(part) < len(value) else missing
+        else:
+            value = value.get(part, missing) if isinstance(value, dict) else missing
+    return value
 
 
 def told(find, question, chat=None):
@@ -521,22 +602,95 @@ def told(find, question, chat=None):
     return re.sub(r"\{(prompt|chat)\}", echo, find)
 
 
-def parts(entry, out, err, question="", chat=None):
+def parts(entry, out, err, question="", chat=None, replies=None):
     """Each reply's byte offset in stdout for the clock, its output and its matching messages."""
     if "replies" not in entry:
         return [(0, out, err)]
-    marker = re.compile(entry["replies"]["each"])
+    marker = re.compile(entry["replies"]["each"], re.M)
+
+    if entry.get("benchmark_info"):
+        # A median ends its own stream. Only the timestamps can order two streams.
+        streams = [re.split(r"(?m)^(?:[IWEF]\d{4} .*?\] )?Aggregated BenchmarkInfo\b", s.decode("utf-8", "replace"))[0]
+                   for s in (out, err)]
+        streams = [(s, list(marker.finditer(s))) for s in streams]
+        # A continuation before the first header belongs to the unfinished turn on the other stream.
+        fixed = 0
+        for (data, marks), (other, more) in (streams, streams[::-1]):
+            tail = other[:more[0].start()] if more else other
+            if not marks or not re.search(r"(?m)^\s*(Prefill|Decode) (Turn |Speed:)", tail): continue
+            ends = [m.start() for m in marks[1:]] + [len(data)]
+            gaps = [end for m, end in zip(marks, ends) if "Decode Speed:" not in data[m.end():end]]
+            if len(gaps) != 1: return []
+            fixed = ends.index(gaps[0]) + 1
+            joined = data[:gaps[0]] + "\n" + tail + "\n" + data[gaps[0]:]
+            streams = [(joined, list(marker.finditer(joined))), (other, more)]
+            break
+        streams = [(s, marks) for s, marks in streams if marks]
+        # Through the split turn the order is known, even without a timestamp.
+        both = len(streams) > 1 and len(streams[0][1]) > fixed
+        pieces = []
+        times = set()
+        for data, marks in streams:
+            for i, mark in enumerate(marks):
+                if both and len(pieces) >= fixed:
+                    stamp = re.match(r"[IWEF](\d{4} \d\d:\d\d:)(\d+\.\d+) ", mark[0])
+                    if not stamp: return []
+                    at = stamp[1], Decimal(stamp[2])
+                    if at in times: return []
+                    times.add(at)
+                else:
+                    at = i
+                start = marks[i-1].end() if i else 0
+                end = marks[i+1].start() if i+1 < len(marks) else len(data)
+                block = re.split(r"(?m)^.*\] Creating conversation", data[mark.start():end], 1)[0]
+                if any(len(re.findall(name + r" Turn \d+:", block)) != 1 for name in ("Prefill", "Decode")):
+                    return []
+                asked = re.findall(r"(?m)^.*\] Creating conversation.*$", data[start:mark.start()])
+                pieces.append((at, "\n".join(asked[-1:] + [block]).encode()))
+        prefix, pieces = pieces[:fixed], pieces[fixed:]
+        pieces.sort()
+        if {stamp[0][:2] for stamp in times} == {"12", "01"}:
+            pieces.sort(key=lambda piece: piece[0][0][:2], reverse=True)
+        return [(0, b"", block) for _, block in prefix + pieces]
+
+    rule = entry["reads"].get("reply", "stdout")
+    if isinstance(rule, str):
+        rule = told(rule, question, chat)
+    streamed = isinstance(rule, str) and rule.startswith(r"\A")
 
     def split(data):
         """(the line of the mark, where it begins, where the reply begins, where it ends)"""
-        at, mark = 0, None
+        at, mark, number = 0, None, 0
         for line in data.splitlines(keepends=True):
             name = line.rstrip(b"\r\n")
-            if marker.search(name.decode("utf-8", "replace")):
-                if mark:
-                    yield (*mark, at)
-                mark = name, at, at + len(line)
-            at += len(line)
+            start, at = at, at + len(line)
+            if not marker.search(name.decode("utf-8", "replace")):
+                continue
+            android = name.startswith(b"ORTGENAI_PASS ")
+            if android:
+                if not mark and b"[OUTPUT BEGIN]" in data[:start]:
+                    continue        # a single pass has no header
+                if not data.startswith(b"ORTGENAI prompt_tokens=", at):
+                    continue
+            if mark and data is out and (streamed or android):
+                stdout = data[mark[2]:start].decode("utf-8", "replace")
+                errors = messages.get(mark[0])
+                text = stdout + "\n" + (errors[0].decode("utf-8", "replace") if errors else "")
+                value, _, (_, end, _) = answer(entry, stdout, text, question, chat)
+                if value is None:
+                    continue
+                if streamed and name.startswith(b"<<< reply "):
+                    if name not in (mark[0], b"<<< reply %d >>>" % (number+1)):
+                        continue
+                    # GenAI ends every reply with all the listed fields except the optional outside clock.
+                    if number == replies and entry.get("id", "").startswith("onnxruntime-genai"):
+                        fields = json_fields(entry["reads"]) - {"outside"}
+                        if not fields.issubset(last_object(text[end:], fields)[0]):
+                            continue
+            if mark:
+                yield (*mark, start)
+            mark = name, start, at
+            number += 1
         if mark:
             yield (*mark, at)
 
@@ -547,9 +701,6 @@ def parts(entry, out, err, question="", chat=None):
         return found
     # Some programs print one reply after the other without a mark, and tell them apart among their messages, with each reply once more.
     # Then only the first one has a place in the output that is known.
-    rule = entry["reads"].get("reply", "stdout")
-    if isinstance(rule, str):
-        rule = told(rule, question, chat)
     held = [err[mark:end] for _, mark, _, end in split(err) if isinstance(rule, str) and rule != "stdout"
             and re.search(rule, err[mark:end].decode("utf-8", "replace"), re.MULTILINE | re.DOTALL)]
     return [(len(out), b"", part) if k else (0, out, part) for k, part in enumerate(held)]
@@ -586,13 +737,14 @@ def at_first_token(prompt, reply, read_tps, write_tps, clock):
     return found
 
 
-def native_error(p, prompt, tokens):
+def native_error(p, prompt, tokens, console=False):
     end = (p.get("outside") or {}).get("end_ms")
     if p.get("prompt_tokens") != prompt or p.get("reply_tokens") != tokens:
         return "The benchmark did not process the requested token counts."
-    if (type(end) not in (int, float) or not 0 < end < math.inf or
-            not all((p["values"].get(k) or {}).get("v") for k in ("ttft_ms", "prefill_tps", "decode_tps"))):
-        return "The benchmark did not give both speeds, the first token time and the call time."
+    if not console and (type(end) not in (int, float) or not 0 < end < math.inf):
+        return "The benchmark did not give the call time."
+    if not all((p["values"].get(k) or {}).get("v") for k in ("ttft_ms", "prefill_tps", "decode_tps")):
+        return "The benchmark did not give both speeds and the first token time."
 
 
 def outside_clock(value):
@@ -604,14 +756,43 @@ def outside_clock(value):
         return dict(first_text_ms=first, last_text_ms=last, texts=texts, end_ms=end)
 
 
+def answer(entry, stdout, text, question, chat):
+    """Reply, selected JSON object if any, and the span and replacement for the log without model text."""
+    rule = entry["reads"].get("reply")
+    if rule == "stdout":
+        return stdout, None, (0, len(stdout), "")
+    if isinstance(rule, dict) and "json" in rule:
+        result, start, end = last_object(text, json_fields(entry["reads"]))
+        value = json_field(result, rule["json"])
+        # A prompt or model name can quote the same words. Keep keys and numbers for the other rules.
+        clean = re.sub(r'"(?:\\.|[^"\\])*"(\s*:)?', lambda m: m[0] if m[1] else '""', text[start:end])
+        return value, result, (start, end, clean)
+    if rule:
+        find = told(rule if isinstance(rule, str) else rule["find"], question, chat)
+        match = None
+        for match in re.finditer(find, text, re.MULTILINE | re.DOTALL):
+            pass
+        if match and match[1] is not None:
+            if match.end(1) > len(stdout) and find.startswith(r"\A"):
+                # The closing report was on stderr. Its marker is not part of the streamed answer.
+                start = min(match.start(1), len(stdout))
+                value = stdout[start:].removesuffix("\n").removesuffix("\r")
+                return value, None, (start, start + len(value), "")
+            return match[1], None, (*match.span(1), "")
+    return None, None, (0, 0, "")
+
+
 def reads(entry, out, err, question="", chat=None, log=b""):
     """What the entry finds in the output and the messages of one reply: measures, pass fields (counts and outside), the reply and notes.
     A measure is a number, or an estimate as {"v", "low", "high"}. log: the messages of the whole launch, for a clock that began before its first reply."""
     stdout = out.decode("utf-8", "replace")
     text = stdout + "\n" + err.decode("utf-8", "replace")
-    measures, fields, reply = {}, {}, ""
+    measures, fields = {}, {}
     notes = [] if "reply" in entry["reads"] else ["the program does not show its reply"]
-    result = None
+    value, result, (begin, end, keep) = answer(entry, stdout, text, question, chat)
+    reply = "" if value is None else str(value)
+    if "replies" in entry:
+        text = text[:begin] + keep + text[end:]
 
     def found(rule, key, missing=None):
         """The last match and the rule that found it. Of several rules the first that finds something."""
@@ -621,48 +802,59 @@ def reads(entry, out, err, question="", chat=None, log=b""):
         spec, value = rule if isinstance(rule, dict) else {"find": rule}, None
         if "json" in spec:
             # All JSON lookups use the last object with any requested field. Never merge objects.
-            value = result = last_object(text, json_fields(entry["reads"])) if result is None else result
-            for part in spec["json"].split("."):
-                if isinstance(value, list) and part.isdigit():      # a place in a list, from 0
-                    value = value[int(part)] if int(part) < len(value) else missing
-                else:
-                    value = value.get(part, missing) if isinstance(value, dict) else missing
+            if result is None:
+                result = last_object(text, json_fields(entry["reads"]))[0]
+            value = json_field(result, spec["json"], missing)
         else:
-            flags = re.MULTILINE | (re.DOTALL if key == "reply" else 0)
             within = log.decode("utf-8", "replace") if key == "began" else text
-            for match in re.finditer(told(spec["find"], question, chat) if key == "reply" else spec["find"], within, flags):
+            for match in re.finditer(spec["find"], within, re.MULTILINE):
                 value = match[1]
         return value, spec
 
-    def number(rule, key):
+    def number(rule, key, zero=False):
+        if isinstance(rule, dict) and "sum" in rule:
+            parts = [number(one, key, zero=True) for one in rule["sum"]]
+            total = sum(parts) if None not in parts else 0
+            return total if 0 < total < math.inf else None
         value, spec = found(rule, key)
         if value is None:
             return None
         try:
             result = float(str(value).replace(",", "")) * spec.get("times", 1) + spec.get("plus", 0)
-            if not math.isfinite(result) or result <= 0:
+            if not math.isfinite(result) or result < 0 or result == 0 and not zero:
                 raise ValueError
             return result
         except (ValueError, OverflowError):
             notes.append(f"{key}: ignored {value!r}. Expected a finite number above zero, like 1.5.")
 
+    prefill_ms = None
     for key, rule in entry["reads"].items():
         if key == "reply":
-            value = stdout if rule == "stdout" else found(rule, key)[0]
-            reply = "" if value is None else str(value)
+            continue
         elif key == "outside":
             value, _ = found(rule, key, missing=...)
             if value is ...:
                 continue
-            if entry.get("native") and isinstance(value, dict) and value.keys() == {"end_ms"}:
+            native = entry.get("native")
+            if (native and (isinstance(native, list) or "reply" not in entry["reads"]) and
+                    isinstance(value, dict) and value.keys() == {"end_ms"} and
+                    type(value["end_ms"]) in (int, float) and 0 < value["end_ms"] < math.inf):
                 fields[key] = value
             elif clock := outside_clock(value):
                 fields[key] = clock
             else:
                 notes.append("outside: ignored an invalid clock. Expected a positive count of texts and finite times in order from zero.")
+        elif key == "prompt_split":
+            value, _ = found(rule, key)
+            if isinstance(value, str) and re.fullmatch(r"[0-9]+(\+[0-9]+)*", value): fields[key] = value
+            elif value is not None: notes.append("prompt_split: ignored an invalid value. Expected lengths like 512+511+1.")
+        elif key == "prefill_tps" and isinstance(rule, dict) and "per_ms" in rule:
+            prefill_ms = number(rule["per_ms"], "prefill_ms")
         elif key != "first_token" and (value := number(rule, key)) is not None:
             target = fields if key.endswith("_tokens") else measures
             target[key] = int(value) if target is fields and value.is_integer() else value
+    if prefill_ms and fields.get("prompt_tokens"):
+        measures["prefill_tps"] = fields["prompt_tokens"] * 1000 / prefill_ms
     if rule := entry["reads"].get("first_token"):
         # The engine's own two speeds do not part at the first token, so they never stand for themselves.
         own = [fields.get("prompt_tokens"), fields.get("reply_tokens"), measures.pop("prefill_tps", None), measures.pop("decode_tps", None)]
@@ -686,23 +878,17 @@ def where(entry, out, err, question="", chat=None):
         return "the program does not show its reply"
     # Bytes that are no text keep their number, so a place in the text leads back to the bytes.
     stdout = out.decode("utf-8", "surrogateescape")
-    begin, end = 0, len(stdout)
-    if rule != "stdout":
-        if isinstance(rule, dict) and "json" in rule:
-            return "the reply stands in an object that is printed when all is over"
-        found = None
-        find = told(rule if isinstance(rule, str) else rule["find"], question, chat)
-        for found in re.finditer(find, stdout + "\n" + err.decode("utf-8", "replace"), re.MULTILINE | re.DOTALL):
-            pass
-        if found is None or found[1] is None:
-            return "the program does not show its reply here"
-        begin, end = found.span(1)
-        if begin > len(stdout):     # among the messages, which have no times. The output may hold the same words
-            words = found[1].strip()
-            begin = stdout.find(words) if words else -1
-            if begin < 0:
-                return "the reply is not in the output but among the messages, which have no times"
-            end = begin + len(words)
+    if isinstance(rule, dict) and "json" in rule:
+        return "the reply stands in an object that is printed when all is over"
+    value, _, (begin, end, _) = answer(entry, stdout, stdout + "\n" + err.decode("utf-8", "replace"), question, chat)
+    if value is None:
+        return "the program does not show its reply here"
+    if begin > len(stdout):     # among the messages, which have no times. The output may hold the same words
+        words = value.strip()
+        begin = stdout.find(words) if words else -1
+        if begin < 0:
+            return "the reply is not in the output but among the messages, which have no times"
+        end = begin + len(words)
     text = stdout[begin:end]
     if not text.strip():
         return "the reply is empty"
@@ -711,11 +897,37 @@ def where(entry, out, err, question="", chat=None):
     return size(stdout[:begin]), size(stdout[:begin] + text.strip())
 
 
+def messages(entry, out, err, parts, question="", chat=None):
+    """Keep the banner, markers and logs between answers in both streams."""
+    if "replies" not in entry or "reply" not in entry["reads"]:
+        return out, err
+    captured = []
+    for offset, output, errors in reversed(parts or [(0, out, err)]):
+        stdout = output.decode("utf-8", "surrogateescape")
+        text = stdout + "\n" + errors.decode("utf-8", "surrogateescape")
+        _, result, (begin, end, keep) = answer(entry, stdout, text, question, chat)
+        if begin == end: continue
+        if begin > len(stdout):
+            clean = text[len(stdout)+1:begin] + keep + text[end:]
+            err = err.replace(errors, clean.encode("utf-8", "surrogateescape"), 1)
+            if result is None:
+                captured.append(text[begin:end].encode("utf-8", "surrogateescape"))
+        else:
+            clean = stdout[:begin] + keep + stdout[end:]
+            out = out[:offset] + clean.encode("utf-8", "surrogateescape") + out[offset+len(output):]
+    # LiteRT can print the captured replies back to back. A match inside a log line is no such copy.
+    if captured and out == b"".join(reversed(captured)):
+        out = b""
+    return out, err
+
+
 def ran_on(entry, processor, out, err):
     """True or False when the entry has a proof for this processor, else None."""
     spec = entry.get("processors", {}).get(processor)
     if isinstance(spec, dict) and "proof" in spec:
-        log = err if entry.get("id") == "mlx-swift" else out + b"\n" + err
+        # Both Swift drivers stream arbitrary model text to stdout.
+        swift = entry.get("id") in ("mlx-swift", "core-ai")
+        log = err if swift else out + b"\n" + err
         return bool(re.search(spec["proof"], log.decode("utf-8", "replace"), re.MULTILINE))
     return None
 

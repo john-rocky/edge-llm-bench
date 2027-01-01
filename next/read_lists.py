@@ -10,6 +10,7 @@ import re
 import unicodedata
 from collections import namedtuple
 from contextlib import contextmanager
+from datetime import datetime
 from decimal import Context, Decimal
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -28,6 +29,7 @@ Column = namedtuple("Column", "id label listed facts")
 _BY_ID = ("id", {})
 _LISTS = {
     **dict.fromkeys("models tasks machines processors measures views asides".split(), ("id", {"label": str})),
+    "nights": ("id", {"machine": (str, list), "when": dict, "days": (int,)}),
     "files": ("id", {"model": str, "kind": str, "from": str}),
     "runtimes": ("id", {"label": str, "kinds": list}),
     "facts": ("id", {"label": str, "apart": bool}),
@@ -37,6 +39,7 @@ _LISTS = {
     "answers": ("mark", {"ok": bool}),
     "reasons": ("machine processor runtime model", {"text": str}),
     "releases": ("runtime release", {}),
+    "standards": ("runtime machine", {"release": str}),
     "packages": ("runtime release", {}),
     "sets": ("set", {}),
     "options": ("id", {"value": object}),
@@ -52,8 +55,9 @@ _LISTS = {
 # The other fields that a line may have, beside those that the repository's own lines use. An unknown one is kept and handed on,
 # and named once in the notes, since it may be a slip of the pen.
 _EXTRA = {
+    "nights": "set trial",
     "models": "base also link about chat thinking",
-    "files": "mark also revision bytes facts make_up told_by with first_on made_for public about label",
+    "files": "mark also revision bytes facts make_up told_by with first_on made_for public about label mark_of",
     "facts": "words usual about",
     "usuals": "about",
     "columns": "under about",
@@ -63,7 +67,8 @@ _EXTRA = {
     "asides": "views compare when measures also_at wrong spoiled order",
     "widths": "least",
     "releases": "day order label",
-    "packages": "packages pip state published_at range settled_at commits Package.resolved",
+    "standards": "processor program since",
+    "packages": "packages pip state day published_at range settled_at commits Package.resolved",
     "sets": "conditions purpose",
     "publishers": "",
     "notes": "link table about",
@@ -83,7 +88,8 @@ _KNOWN["runtimes"].update(engines.FIELDS)
 _KNOWN["programs"] = {*engines.PROGRAM, *engines.OVERRIDES, "build", "builds"}
 _KNOWN["builds"] = set(engines.OF_A_BUILD)
 
-MACHINES = ("Mac", "Linux", "Windows", "Android", "iPhone")
+KINDS = {"mac": "Mac", "linux": "Linux", "windows": "Windows", "android": "Android", "ios": "iPhone"}
+MACHINES = tuple(KINDS.values())
 
 def system_builds():
     """Builds by device and version, dated as in the original timestamps."""
@@ -102,6 +108,12 @@ def system_builds():
 def is_here(place, machine, kind, processor):
     """Whether a place that a line names is this one: {"machine": "kind:Mac", "processor": "gpu"}. What it leaves out may be anything."""
     return place.get("machine", "*") in ("*", machine, f"kind:{kind}") and place.get("processor", "*") in ("*", processor)
+
+def machine_id(lists, name):
+    machines = lists.get("machines", {})
+    if name in machines: return name
+    return next((k for k, m in machines.items() if name in m.get("also", [])), name)
+
 
 def made_elsewhere(file, machine, kind, processor):
     """The processors that a file's own page names instead of this one, or () where the file fits. Its places on this machine decide,
@@ -155,7 +167,7 @@ def layers(*extra):
 def release_text(name):
     """How a release is compared: v0.21.0 and 0.21.0 are the same one, and so are v0.22.0-rc1 and 0.22.0-rc1.
     b13368 and b13368-snapdragon are two, and v0.19.1-qnn247 and 0.19.1-qnn247 as well: nobody numbered those builds."""
-    return re.sub(r"(?i)^v(?=\d+(\.\d+)*([._-]?(rc|a|b|alpha|beta|dev|pre|preview|nightly)[._-]?\d*)*$)", "", str(name or ""))
+    return re.sub(r"(?i)^v(?=\d+(\.\d+)*([._-]?(rc|a|b|c|alpha|beta|dev|pre|preview|nightly)[._-]?\d*)*$)", "", str(name or ""))
 
 def catalog(lists, name):
     """Only entries that have a column of their own appear in the runtime catalog."""
@@ -227,7 +239,7 @@ def _fields(row, needed, name=None):
         if not valid or v is None or (kind is str and not v):
             word = "invalid" if field in row else "missing"
             use = {str: "text", list: "a list", dict: "an object", bool: "true or false",
-                   object: "a value", (int, float): "a number"}
+                   object: "a value", (int, float): "a number", (int,): "a whole number", (str, list): "a name or list"}
             if name == "packages":
                 raise ValueError(f'Give "{field}" {use[kind]}.')
             raise ValueError(f'{word} {field}. Give "{field}" {use[kind]}.')
@@ -295,6 +307,16 @@ def told_about_thinking(model, runtime, column=None):
 
 def _check(name, row, needed):
     _fields(row, needed, name)
+    if name == "nights":
+        if extra := row.keys() - _KNOWN[name]:
+            raise ValueError(f"unknown field {min(extra)!r}.")
+        if row["days"] < 1 or type(row.get("trial", False)) is not bool:
+            raise ValueError("Give positive days and true or false for trial.")
+        if not row["machine"] or not _names(engines.choices(row["machine"])):
+            raise ValueError("Give a machine or kind.")
+        for field in ("model", "processor", "task", "bits"):
+            if field not in row["when"]:
+                raise ValueError(f"missing {field} in when.")
     if name == "packages" and "state" not in row:
         _fields(row, {"packages": dict, "pip": str}, name)
         versions = row["packages"]
@@ -314,6 +336,9 @@ def _check(name, row, needed):
         if not _names(row.get("counted_apart", [])):
             raise ValueError('invalid counted_apart. Supply the names of programs that count their releases by themselves, such as ["mlx-lm", "mlx-swift"].')
     if name == "files":
+        if "mark_of" in row and (row["kind"] != "coreai" or row["mark_of"] != "main.mlirb"
+                                 or not re.fullmatch("sha256:[a-f0-9]{64}", str(row.get("mark")))):
+            raise ValueError("Use mark_of with main.mlirb and its SHA-256 for a Core AI bundle.")
         if not isinstance(row.get("facts", {}), dict):
             raise ValueError('invalid facts. Supply an object of fact names and values.')
         if not (isinstance(row.get("mark", "-"), str) and row.get("mark", "-")):
@@ -419,6 +444,11 @@ def _entry(entry):
             and (_names(entry["measures"]) and bool(entry["measures"]) if "measures" in entry else True) and isinstance(entry.get("against", {}), dict))
 
 def _references(name, row):
+    if name == "nights":
+        for key in engines.choices(row["machine"]):
+            if key not in [f"kind:{kind}" for kind in MACHINES]: yield "machines", key
+        for field in ("model", "processor", "task", "runtime"):
+            for key in engines.choices(row["when"].get(field, [])): yield field + "s", key
     if name == "cautions":
         yield from ((k + "s", row[k]) for k in _PLACES if row.get(k, "*") != "*" and not (k == "machine" and row[k] in [f"kind:{kind}" for kind in MACHINES]))
     if name == "asides":
@@ -488,12 +518,21 @@ def can_extend(old, new):
     try: return key not in old or key in new and swift_pins(old[key]) == swift_pins(new[key])
     except (ValueError, KeyError, TypeError, AttributeError): return False
 
-def swift_line(line, names):
-    from datetime import datetime
+def swift_line(line, names, pinned=False):
     def date(t):
         return datetime.strptime(t, "%Y-%m-%dT%H:%M:%SZ")
     try:
         tag = line["release"]
+        if pinned:
+            # A checkout between tags has a git describe and a commit day, no release timestamp.
+            date(line["day"] + "T00:00:00Z")
+            match = re.fullmatch(r"\d+\.\d+\.\d+(?:-\d+-g([a-f0-9]{7,40}))?", tag)
+            if not match or line["state"] != "pinned": return False
+            if not set(names) == line["packages"].keys() == line["commits"].keys(): return False
+            if line["packages"][names[0]] != tag or not re.fullmatch(r"\d+\.\d+\.\d+", line["packages"][names[1]]): return False
+            if not all(re.fullmatch("[a-f0-9]{40}", c) for c in line["commits"].values()): return False
+            if not line["commits"][names[0]].startswith(match[1] or ""): return False
+            return "Package.resolved" not in line or bool(resolved_set(line, line["Package.resolved"]))
         if not re.fullmatch(r"\d+\.\d+\.\d+", tag): return False
         times = line["published_at"]
         date(times[names[0]])
@@ -511,6 +550,7 @@ def swift_line(line, names):
 class Lists(dict):
     def __init__(self):
         self.faults, self.notes, self.broken = [], [], []
+        self.bad_standards = []
         self._used = {}         # list name -> the fields that the repository's own lines have
         self._locations, self._marks, self._uses, self._repositories = {}, {}, {}, {}
         self._spelled = {}      # a release -> the key of its first line, whatever a later line calls it
@@ -583,6 +623,9 @@ class Lists(dict):
                     raise ValueError(f'wrong runtime id. Use "id":"{path.stem}".')
                 _check_key(name, key)
                 ordered = name == "runtimes" and not single
+                if name == "standards" and (name, key) in self._local:
+                    # Keep both lines. Only places they both cover lose their move.
+                    key = (*key, at)
                 if (name, key) in self._local or (ordered and key in self._slots):
                     raise BrokenList(f"duplicate key {key!r}. Use a different key.")
                 if ordered and len(row) == 1:
@@ -613,6 +656,9 @@ class Lists(dict):
                 self._break(f"{at}: {e}")
             except ValueError as e:
                 self.faults.append(f"{at}: {e}")
+                if name == "standards" and row.get("runtime") and row.get("machine"):
+                    # A missing release still rules out this place.
+                    self.bad_standards.append((self._folders.index(path.parent), row, self.faults[-1]))
         self.notes.extend(unknown.values())
 
     def _break(self, fault):
@@ -620,10 +666,22 @@ class Lists(dict):
         self.faults.append(fault)
 
     def _problem(self, name, row, at, patterns):
+        if name == "nights":
+            rule = {k: row[k] for k in ("when", "set") if k in row}
+            if why := engines.default_error(dict(defaults=[rule]), self.get("runtimes", {}), night=True):
+                return f"{at}: {why}"
+            builds = {b for e in self.get("runtimes", {}).values() for p in e.get("programs", {}).values() for b in (p.get("build"), *p.get("builds", {}))}
+            for build in engines.choices(row["when"].get("build", [])) + [row.get("set", {}).get("build")]:
+                if build and build not in builds: return f"{at}: unknown build {build!r}."
+            for bits in engines.choices(row["when"]["bits"]):
+                if not re.fullmatch(r"[1-9][0-9]*", bits): return f"{at}: unknown bits {bits!r}."
         if name == "packages":
-            names = package_names(self.get("runtimes", {}).get(row["runtime"], {}))
-            if names and "runtime" in self["runtimes"][row["runtime"]]:
-                if not swift_line(row, names): return f"{at}: Invalid Swift package set for {row['release']}."
+            entry = self.get("runtimes", {}).get(row["runtime"], {})
+            names = package_names(entry)
+            built = [s["built_from"] for s in entry.get("programs", {}).values() if "built_from" in s]
+            pinned = any(b.get("pinned") for b in built)
+            if names and built:
+                if not swift_line(row, names, pinned): return f"{at}: Invalid Swift package set for {row['release']}."
             elif "state" in row or not names or set(names) != row["packages"].keys() or row["packages"][names[0]] != release_text(row["release"]):
                 return f"{at}: Give the listed packages of {row['runtime']} with the engine at {row['release']}."
             return
@@ -684,7 +742,7 @@ class Lists(dict):
                 if name in ("machines", "runtimes") and (why := engines.default_error(row, self.get("runtimes", {}) if name == "machines" else None)):
                     self.faults.append(f"{at}: {why}")
                     continue
-                if name in ("columns", "files", "tasks", "forms", "cautions", "bounds", "asides", "packages") and (error := self._problem(name, row, at, patterns)):
+                if name in ("nights", "columns", "files", "tasks", "forms", "cautions", "bounds", "asides", "packages") and (error := self._problem(name, row, at, patterns)):
                     self.faults.append(error)
                     continue
                 rows[key], self._locations[name, key] = row, at
@@ -697,7 +755,7 @@ class Lists(dict):
     def _validate(self):
         patterns = {}
         for name in sorted(self, key=lambda name: name in ("columns", "files", "cautions", "bounds", "asides", "machines", "packages")):        # what a line names is there before it
-            if name != "forms":
+            if name not in ("forms", "nights"):
                 self._keep_good(name, patterns)
         runtimes = self.get("runtimes", {})
         for key, entry in list(runtimes.items()):
@@ -707,6 +765,7 @@ class Lists(dict):
             if not parent or "runtime" in parent or key not in parent.get("counted_apart", ()):
                 self.faults.append(f'{self._locations["runtimes", key]}: runtime must name an entry with {key!r} in "counted_apart", received {name!r}.')
                 del runtimes[key]
+        if "nights" in self: self._keep_good("nights", patterns)
         columns = self.get("columns", {})
         for nested in (False, True):        # a line whose own "under" was wrong can still have others under it
             for key, row in list(columns.items()):
@@ -781,6 +840,7 @@ def read(*folders, broken="stop", _changes=None):
     """Overlay folders in order. Use broken="keep" for repairs."""
     folders = tuple(map(Path, folders)) or tuple(layers())
     lists = Lists()
+    lists._folders = folders
     for folder in folders:
         lists._local, lists._slots = {}, {}
         if not folder.is_dir():
@@ -890,6 +950,10 @@ def _list_name(folder, name):
 def key_of(name, row):
     """What tells the entries of a list apart: one field, or several together."""
     fields = _LISTS.get(name, _BY_ID)[0].split()
+    if name == "standards":
+        optional = ("processor", "program", "since")
+        _fields(row, {k: str for k in optional if k in row})
+        return tuple(row.get(k, "") for k in (*fields, *optional))
     if name == "short_names" and "program" in row:
         _fields(row, {"program": str})
         fields.append("program")
@@ -1029,7 +1093,8 @@ def add_lines(folder, rows, first=False):
             else:
                 changes[path], at = b"".join([*lines[:i], encoded, *lines[i:]]), f"{path}:{i + 1}"
             places.append(at)
-        faults = read(*folders, broken="keep", _changes=changes).faults
+        checked = read(*folders, broken="keep", _changes=changes)
+        faults = checked.faults
         if faults and (new := set(faults) - set(read(*folders, broken="keep").faults)):
             raise ValueError(min(new))
         # Nobody else writes here until the last file is in its place or the first one is back.

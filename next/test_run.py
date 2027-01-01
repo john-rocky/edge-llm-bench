@@ -873,6 +873,18 @@ class Runner(unittest.TestCase):
             self.assertRegex(before, f"{RID}.*{tag}.*{self.platform}.*--release v1")
         self.assertEqual(["v1", "v1"], [r["release"] for r in self.records()])
 
+    def test_phone_file_limit(self):
+        host, limit = "android-arm64", 4_535_463_776
+        self.engine["programs"][host] = self.engine["programs"][self.platform]
+        self.files["4"].update(bytes=limit+1)
+        self.files["8"].update(bytes=limit)
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            _, doc = run.make_plan(run.preview(), FACTS, host, self.book)
+        self.assertEqual({"8"}, set(doc["lines"]["files"]))
+        self.assertEqual(1, err.getvalue().count(str(limit)))
+        with self.assertRaisesRegex(run.SelectionError, str(limit)):
+            run.make_plan(run.preview(file=["4"]), FACTS, host, self.book)
+
     def test_phone_release(self):
         phone = Mock()
         place = phone.Phone.return_value
@@ -1222,7 +1234,7 @@ class Runner(unittest.TestCase):
             with self.subTest(kind=row["kind"], task=row["task"], conditions=row["conditions"]):
                 line = run.again_line(book, row)
                 self.assertEqual(row["again"] and engines.join(shlex.split(row["again"])), line)        # each system has its own quotes
-                if not line or row["kind"] == "Android":
+                if not line or row["kind"] in ("Android", "iPhone"):
                     continue
                 platform = {"Mac": "mac-arm64", "Linux": "linux-x64", "Windows": "windows-x64"}[row["kind"]]
                 known = [releases.Release("v1", [1], "2026-12-01", False)]
@@ -2477,6 +2489,18 @@ if os.path.exists(sys.argv[1]):
 
 
 class Reading(unittest.TestCase):
+    def test_processor_log_between_replies(self):
+        data = ENGINE.parents[1] / "testdata"
+        out = (data / "several-replies/in/out.txt").read_bytes()
+        cpu, gpu = ((data / f"llama-{name}.txt").read_bytes() for name in ("cpu", "gpu"))
+        entry = engines.on(load(ENGINE.parents[1] / "lists/runtimes/llama.cpp.json"), "linux-x64")
+        for log, err, count in ((out + gpu, cpu, 0), (out + cpu, b"", 4),
+                                (out.replace(b"<think>", gpu), cpu, 4), (out.replace(b"<think>", cpu), b"", 0)):
+            with self.subTest(count=count, err=bool(err)):
+                done = places.Done(0, log, err, 0, [(len(log), 1)], 6, False, None)
+                result = run.measure(entry, "cpu", done, 128, [], False, replies=5)
+                self.assertEqual(count, sum(p["counts"] for p in result["passes"]))
+
     def test_a_try_without_a_clock_of_the_first_token(self):
         """The ends of an estimate are told, and its middle is what stands beside the clock outside."""
         reads = dict(reply="stdout", prompt_tokens=r"read (\d+)", prefill_tps=r"at (\S+)", reply_tokens=r"wrote (\d+)", decode_tps=r"with (\S+)")

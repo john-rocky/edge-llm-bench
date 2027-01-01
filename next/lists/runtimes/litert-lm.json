@@ -5,6 +5,17 @@
     "litertlm"
   ],
   "releases": "pypi:litert-lm",
+  "native": {
+    "run": ["{program}", "{programs}/litert_lm_replies.py", "{file}", "--prompt-tokens", "{prompt_tokens}", "--tokens", "{tokens}", "--cache-dir", "{cache}"],
+    "settings": {
+      "context": ["--context", "{value}"], "threads": ["--threads", "{value}"],
+      "prompt": {"text": ["--prompt-file", "{prompt_file}"]}
+    },
+    "replies": {
+      "add": ["--replies", "{value}"], "each": "^<<< reply [0-9]+ >>>$",
+      "anew": "Each Benchmark.run starts a new conversation on the same engine."
+    }
+  },
   "programs": {
     "mac-arm64": {
       "python": "litert-lm",
@@ -45,6 +56,20 @@
     "android-arm64": {
       "archive": "litert-lm-{release}-android-arm64.tar.gz",
       "program": "litert_lm_advanced_main",
+      "native": {
+        "run": ["{program}", "--model_path={file}", "--benchmark", "--benchmark_prefill_tokens={prompt_tokens}", "--benchmark_decode_tokens={tokens}", "--async=false"],
+        "benchmark_info": true,
+        "settings": {
+          "context": ["--max_num_tokens={value}"], "threads": ["--num_cpu_threads={value}"],
+          "rest": ["--sleep_between_iterations={value}s"],
+          "ynnpack": {"0": ["--enable_ynnpack=false"], "1": ["--enable_ynnpack=true"]},
+          "prompt": {"text": ["--input_prompt_file={prompt_file}"]}
+        },
+        "replies": {
+          "add": ["--num_iterations={value}"], "each": "^(?:[IWEF][0-9]{4} .*?\\] )?BenchmarkInfo:\\s*$",
+          "anew": "Each iteration uses a fresh conversation on the same engine."
+        }
+      },
       "environment": {
         "LD_LIBRARY_PATH": "{folder}"
       },
@@ -135,6 +160,29 @@
         {"when": {"through": "v0.20"}, "set": {"thinking": null, "rest": null}},
         {"when": {"processor": "cpu", "from": "v0.21.0"}, "set": {"rest": 120}}
       ]
+    },
+    "ios-arm64": {
+      "program": "BenchmarkAppDDP.app",
+      "built_from": {"folder": "iphone", "packages": {"litert-lm": "github:google-ai-edge/LiteRT-LM"}},
+      "releases": {"from": "github:google-ai-edge/LiteRT-LM", "names": "v[0-9]+\\.[0-9]+\\.[0-9]+"},
+      "run": ["{program}", "--runtime", "litert-lm", "--release", "{release}", "--model", "{file}", "--prompt", "{prompt_file}", "--tokens", "{tokens}"],
+      "processors": {"cpu": ["--backend", "cpu"], "gpu": ["--backend", "gpu"]},
+      "settings": {"thinking": ["--thinking", "{value}"], "context": ["--context", "{value}"]},
+      "defaults": [],
+      "replies": {"add": ["--replies", "{value}"], "each": "^<<< reply [0-9]+ >>>$", "anew": "Each question opens a new conversation."},
+      "reads": {
+        "reply": {"json": "outputSample"},
+        "prompt_tokens": {"json": "metrics.promptTokenCount"},
+        "reply_tokens": {"json": "metrics.generatedTokenCount"},
+        "prefill_tps": {"json": "metrics.promptTokensPerSecond"},
+        "decode_tps": {"json": "metrics.decodeTokensPerSecond"},
+        "memory_mb": {"json": "metrics.memoryPeakDuringDecodeMB"},
+        "memory_steady_mb": {"json": "metrics.memoryMedianMB"},
+        "total_ms": {"json": "total_ms"},
+        "outside": {"json": "outside"},
+        "context_tokens": {"json": "metrics.contextTokensConfigured"},
+        "first_token": {"first": {"json": "first_s"}, "ended": {"json": "metrics.totalGenerationTimeSeconds"}}
+      }
     }
   },
   "run": [

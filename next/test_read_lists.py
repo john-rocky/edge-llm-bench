@@ -45,6 +45,35 @@ class Folder(unittest.TestCase):
 
 
 class Reader(Folder):
+    def test_nights(self):
+        self.put("models", MODEL)
+        self.put("processors", dict(id="cpu", label="CPU"))
+        self.put("tasks", dict(id="ask", label="Ask"))
+        self.put("machines", *(dict(id=k, label=k, kind="Linux") for k in ("one", "two")))
+        engine = dict(RUNTIME, runner="matrix", settings=dict(context=["-c", "{value}"]))
+        self.put("runtimes", engine)
+        when = dict(model=["m"], bits="4", task="ask", processor=["cpu"])
+        good = dict(id="own", machine="kind:Linux", when=when, days=7, trial=True, set=dict(context=2048))
+        self.put("nights", good)
+        own = dict(good, machine=["one"], days=3)
+        self.put("nights", own, folder=self.mine)
+        self.assertEqual({"own":own}, bench.read(self.root, self.mine)["nights"])
+        bad = [dict(good, when={k:v for k,v in when.items() if k != missing}) for missing in when]
+        bad += [dict(good, when=dict(when, **change)) for change in (
+            dict(file="f"), dict(model="unknown"), dict(task=[]), dict(bits=4), dict(bits="four"), dict(build="fake"), dict(runtime="none"), dict(processor=True))]
+        bad += [dict(good, **change) for change in (dict(days=0), dict(days=True), dict(days=1.5),
+                dict(trial=1), dict(machine="twoo"), dict(machine=[]), dict(set=dict(contex=1)), dict(extra=1))]
+        bad.append({k:v for k,v in good.items() if k!="days"})
+        for line in bad:
+            with self.subTest(line=line):
+                self.put("nights", line, folder=self.mine)
+                book = bench.read(self.root, self.mine)
+                self.assertIn("nights.jsonl:1:", book.faults[0])
+                self.assertEqual(good, book["nights"]["own"])
+        for every in (0, 0.1, "7", True):
+            self.put("runtimes", dict(engine, every=every))
+            self.assertIn("every", bench.read(self.root).faults[0])
+
     def test_packages(self):
         names = {"mlx":"1", "mlx-lm":"2"}
         line = dict(runtime="mlx", release="1", packages=names, pip="26.3.1")
@@ -307,6 +336,17 @@ class Reader(Folder):
         self.assertIn("a", lists["answers"])
         self.assertIn(("a", "b", "c", "d"), lists["widths"])
         self.assertIn(("a", "b", "c", "d"), lists["reasons"])
+
+    def test_standards_keep_same_day_lines_for_each_place(self):
+        base = dict(runtime="mlx", machine="kind:Mac", release="1")
+        move = dict(base, processor="gpu", program="mlx-lm", release="2", since="2026-12-30")
+        clash = dict(move, release="3")
+        self.put("standards", base, move, clash)
+        local = dict(base, release="0")
+        self.put("standards", local, folder=self.mine)
+        lists = bench.read(self.root, self.mine)
+        self.assertFalse(lists.faults)
+        self.assertEqual(list(lists["standards"].values()), [local, move, clash])
 
     def test_kinds(self):
         self.put("models", MODEL, dict(MODEL, id="n"), folder=self.mine)
@@ -755,7 +795,7 @@ class Columns(unittest.TestCase):
         self.assertEqual("8bit", self.column(bits=8).id)
 
     def test_first_content(self):
-        self.assertEqual("bits bits_told draft reply context thinking kv_cache gpu_help cooled own_build prompt threads rest draft_kind draft_most build system unit".split(),
+        self.assertEqual("bits bits_told draft reply context thinking kv_cache gpu_help cooled own_build prompt ynnpack threads rest draft_kind draft_most build system unit".split(),
                          list(self.lists["facts"]))
         columns = []
         kinds = [({}, "", ""), (dict(draft=True), "+draft", ", with a draft model"),

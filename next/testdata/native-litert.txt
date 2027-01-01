@@ -1,0 +1,17 @@
+BenchmarkInfo:
+  Time to first token: 1.07 s
+    Prefill Turn 1: Processed 1024 tokens in 1.024s duration.
+      Prefill Speed: 1000.00 tokens/sec.
+    Decode Turn 1: Processed 256 tokens in 12.8s duration.
+      Decode Speed: 20.00 tokens/sec.
+I0000 00:00:1792000016.500000   20000 litert_lm_lib.cc:429] BenchmarkInfo:
+  Time to first token: 1.06 s
+    Prefill Turn 1: Processed 1024 tokens in 1.024s duration.
+      Prefill Speed: 1000.00 tokens/sec.
+    Decode Turn 1: Processed 256 tokens in 10.24s duration.
+      Decode Speed: 25.00 tokens/sec.
+I0000 00:00:1792000016.500100   20000 litert_lm_lib.cc:584] Aggregated BenchmarkInfo (median of 2 iterations):
+    Prefill Turn 1: Processed 1024 tokens in 1.024s duration.
+      Prefill Speed: 1000.00 tokens/sec.
+    Decode Turn 1: Processed 256 tokens in 11.52s duration.
+      Decode Speed: 22.50 tokens/sec.

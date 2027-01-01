@@ -45,16 +45,42 @@ def ready(server, port, deadline):
     raise SystemExit(f"llama-server did not get ready, exit code {server.poll()}")
 
 
+def native_body(port, count, tokens):
+    ids = [1] * count
+    if sys.platform == "darwin":
+        # Match the Mac app's seed-zero sequence over the model's vocabulary.
+        link = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+        link.request("GET", "/v1/models")
+        try:
+            vocab = json.load(link.getresponse())["data"][0]["meta"]["n_vocab"]
+            if type(vocab) is not int or vocab < 1: raise ValueError
+        except (LookupError, TypeError, ValueError):
+            raise SystemExit("llama-server did not give the vocabulary size.") from None
+        finally:
+            link.close()
+        mask = (1 << 64) - 1
+        for i in range(count):
+            z = ((i + 2) * 0x9E3779B97F4A7C15) & mask
+            z = ((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9) & mask
+            z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & mask
+            ids[i] = (z ^ (z >> 31)) % vocab
+    return dict(prompt=ids, n_predict=tokens, temperature=0, ignore_eos=True, cache_prompt=False, stream=False)
+
+
 def ask(port, body, limit):
     """Print one reply while it comes. Gives the server's timings and our own."""
     link = http.client.HTTPConnection("127.0.0.1", port, timeout=limit)
     question = json.dumps(body)
     texts = pieces = 0
     asked = time.monotonic()
-    link.request("POST", "/v1/chat/completions", question, {"Content-Type": "application/json"})
+    native = "n_predict" in body
+    link.request("POST", "/completion" if native else "/v1/chat/completions", question, {"Content-Type": "application/json"})
     answer, timings = link.getresponse(), None
     if answer.status != 200:
         raise SystemExit(f"llama-server refused the question: {answer.status} {answer.read()[:300]!r}")
+    if native:
+        timings = json.load(answer)["timings"]
+        return timings, dict(end_ms=1000 * (time.monotonic() - asked))
     for line in answer:
         if not line.startswith(b"data: "):
             continue
@@ -82,15 +108,19 @@ def ask(port, body, limit):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, allow_abbrev=False)
     parser.add_argument("server")
-    parser.add_argument("--prompt-file", required=True)
+    prompt = parser.add_mutually_exclusive_group(required=True)
+    prompt.add_argument("--prompt-file")
+    prompt.add_argument("--prompt-tokens", type=int)
     parser.add_argument("--tokens", type=int, default=128)
     parser.add_argument("--replies", type=int, default=1)
     parser.add_argument("--rest", type=float, default=0)
     parser.add_argument("--thinking", choices=("true", "false"))
     parser.add_argument("--limit", type=float, default=600, help="seconds for loading and for each reply")
     a, words = parser.parse_known_args()       # every other word is the server's, wherever it stands
-    with open(a.prompt_file, encoding="utf-8", newline="") as file:
-        question = file.read()
+    question = None
+    if a.prompt_file:
+        with open(a.prompt_file, encoding="utf-8", newline="") as file:
+            question = file.read()
     body = {"messages": [{"role": "user", "content": question}], "max_tokens": a.tokens, "temperature": 0, "cache_prompt": False, "stream": True}
     if a.thinking:
         body["chat_template_kwargs"] = {"enable_thinking": a.thinking == "true"}
@@ -107,6 +137,8 @@ def main():
             note = high_power(server) if report else None
             with monitor(server) if report else nullcontext() as readings:
                 ready(server, port, time.monotonic() + a.limit)
+                if a.prompt_tokens:
+                    body = native_body(port, a.prompt_tokens, a.tokens)
                 for n in range(1, a.replies + 1):
                     if n > 1 and a.rest: time.sleep(a.rest)
                     say(f"<<< reply {n} >>>\n")

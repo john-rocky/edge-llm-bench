@@ -277,6 +277,24 @@ class Releases(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "No final release"):
             self.fetch(None)
 
+    def test_final_with_commit(self):
+        self.publish("v1.0.0")
+        tag = "v2.0.0+git.bd3c539"
+        self.publish(tag)
+        self.assertEqual(self.fetch(None), self.fetch(tag))
+        self.assertTrue(r.describe("2.0rc1+git.bd3c539").early)
+
+    def test_pypi_pre_releases(self):
+        for kind in ("a", "b", "c", "rc", "alpha", "beta", "pre", "preview", "dev"):
+            for suffix in (kind + "1", "." + kind, "-" + kind.upper() + "_2"):
+                with self.subTest(suffix=suffix):
+                    release = r.describe("1.0" + suffix)
+                    self.assertTrue(release.early)
+                    self.assertEqual([1, 0], release.order)
+                    self.assertTrue(r.same("v" + release.name, release.name))
+        for tag in ("b13793", "1.0.post1", "1.0-cpu", "1.0+build.2"):
+            self.assertFalse(r.describe(tag).early, tag)
+
     def test_builds(self):
         for tag in ("b13793", "b13795", "b13797", "b13800-extra", "xb13801"):
             self.publish(tag, "--prerelease")

@@ -56,8 +56,6 @@ def ten():
     data[2]['draft'] = dict(mark='name:helper', mode='adaptive', most=3)
     data[2]['conditions']['draft'] = True
     data[3]['conditions']['reply'] = 'later'
-    first = data[3]['passes'][0]
-    first.update(counts=False, why='Only the later replies count')
     for n in (2, 3):
         data[3]['passes'].append(dict(n=n, role='later', counts=True, values={'speed': timed(n)}))
     del data[4]['start']
@@ -90,6 +88,17 @@ TABLES = {
 
 
 class NewRecords(unittest.TestCase):
+    def test_short_native_first_pass(self):
+        task = dict(id='native-benchmark-1024x256', family='native', prompt_tokens=1024, tokens=256)
+        first = dict(n=1, role='first', counts=False, prompt_tokens=1024, reply_tokens=255,
+                     values=dict(prefill_tps=timed(1024), decode_tps=timed(25), ttft_ms=timed(1000)))
+        data = record(task=task['id'], program='litert_lm_advanced_main', way=dict(runner='next/run.py'),
+                      conditions={}, passes=[first, dict(first, n=2, role='later', counts=True, reply_tokens=256)])
+        row = one(data, dict(tasks=[task]))
+        self.assertIsNone(row['broken'])
+        self.assertEqual(row['conditions']['reply'], 'later')
+        self.assertFalse(row['passes'][0]['values'])
+
     def test_example(self):
         d = record()
         self.assertTrue(is_new(d))
@@ -215,10 +224,29 @@ class NewRecords(unittest.TestCase):
         d['passes'][0].update(role='first',counts=False,why='No reply',reply_tokens=0)
         d['passes'].append(dict(n=2,role='later',counts=True,values={'novel':timed(5)}))
         self.assertEqual(one(d)['conditions']['reply'],'later')
+        for role in ('first','after start-up run'):
+            for count in (None,12):
+                d['passes'][0].update(role=role,reply_tokens=count)
+                row = one(d)
+                self.assertEqual(row['conditions']['reply'],'later')
+                self.assertEqual(row['passes'][0]['why'],'No reply')
         d['passes'][0].update(reply_tokens=12,counts=True)
         del d['passes'][0]['why']
         rows = launches([('x','file',d)],{})
         self.assertEqual([[p['counts'] for p in r['passes']] for r in rows],[[False,True],[True,False]])
+
+    def test_later_after_failure(self):
+        d = ten()[3][2]
+        d['conditions']['reply'] = 'first'
+        d['passes'][0].update(counts=False, why='No reply')
+        self.assertEqual(one(d)['conditions']['reply'], 'later')
+
+    def test_first_saved_apart(self):
+        item = ten()[3]
+        item[2]['passes'][0].update(counts=False, why='Only the later replies count')
+        later, first = launches([item], {})
+        self.assertEqual(('later', 'first'), (later['conditions']['reply'], first['conditions']['reply']))
+        self.assertEqual(timed(41.2), first['passes'][0]['values']['decode_tps'])
 
     def test_value_filter_and_total(self):
         def values(n, **vals):

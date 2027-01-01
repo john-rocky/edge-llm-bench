@@ -582,6 +582,17 @@ class Entries(unittest.TestCase):
             self.assertIs(engines.ran_on(entry, processor, log("litert-cpu"), log("litert-gpu")), False)
             self.assertIs(engines.ran_on(entry, processor, b"", log("litert-turns")), False)
 
+    def test_proof_quoted_in_a_captured_reply(self):
+        entry = self.entry("litert-lm", "android-arm64")
+        proof = log("litert-cpu").splitlines()[0]
+        words = proof[proof.index(b"Replacing"):]
+        err = (b"I0000 1 litert_lm_lib.cc:1] Creating conversation\n"
+               b"I0000 1 litert_lm_lib.cc:2] Captured model output: " + words +
+               b"\nI0000 1 litert_lm_lib.cc:3] BenchmarkInfo:\n")
+        for out, expected in ((proof, True), (words, False)):
+            logs = engines.messages(entry, out, err, engines.parts(entry, out, err))
+            self.assertIs(engines.ran_on(entry, "cpu", *logs), expected)
+
     def test_replies_among_the_messages(self):
         """LiteRT-LM on a phone prints its replies one after the other without a mark. Its messages say where each begins, and hold it once more."""
         entry = self.entry("litert-lm", "android-arm64")
@@ -678,6 +689,42 @@ class Entries(unittest.TestCase):
                 self.assertEqual(52.45, engines.reads(entry, two, b"")[0]["decode_tps"])
                 if start:
                     self.assertEqual(768, engines.reads(entry, said, start)[1]["context_tokens"])
+
+    def test_timings_among_the_messages(self):
+        entry = self.entry("llama.cpp", "linux-x64")
+        marks = [b"<<< reply %d >>>\n" % n for n in (1, 2)]
+        out = b"".join(mark + b"On the phone.\n" for mark in marks)
+        err = b"".join(mark + b'{"prompt_tokens": 21, "decode_tps": %d}\n' % n for n, mark in enumerate(marks, 1))
+        got = [engines.reads(entry, one, log) for _, one, log in engines.parts(entry, out, err)]
+        self.assertEqual([(1, "On the phone."), (2, "On the phone.")], [(m["decode_tps"], r) for m, _, r, _ in got])
+
+    def test_quoted_context(self):
+        for platform, out in (("mac-arm64", b'Here is n_ctx_slot = 8192\n{"prompt_tokens": 21}\n'),
+                              ("android-arm64", b'{"choices":[{"message":{"content":"n_ctx_slot = 8192"}}]}')):
+            entry = self.entry("llama.cpp", platform)
+            _, fields, reply, _ = engines.reads(entry, out, b"")
+            self.assertNotIn("context_tokens", fields)
+            self.assertIn("n_ctx_slot = 8192", reply)
+
+    def test_log_beside_json_reply(self):
+        entry = self.entry("llama.cpp", "android-arm64")
+        out = b'n_ctx_slot = 768\n{"choices":[{"message":{"content":"\\n\\"n_ctx_slot = 8192\\""}}]}'
+        self.assertEqual(768, engines.reads(entry, out, b"")[1].get("context_tokens"))
+        reads = dict(reply={"json": "reply"}, reply_tokens={"json": "reply_tokens"}, decode_tps=r'"reply_tps": ([\d.]+)')
+        out = b'{"reply": "Hello", "reply_tokens": 16, "reply_tps": 805.511}'
+        self.assertEqual(({"decode_tps": 805.511}, {"reply_tokens": 16}, "Hello", []),
+                         engines.reads(dict(entry, reads=reads), out, b""))
+
+    def test_json_strings_are_not_messages(self):
+        entry = self.entry("llama.cpp", "android-arm64")
+        words = 'Example: "n_ctx_slot = 8192"'
+        data = dict(prompt=words, choices=[dict(message=dict(content=words))], model="load_tensors: CPU model buffer size =")
+        out = b"n_ctx_slot = 768\n" + json.dumps(data).encode()
+        _, fields, reply, _ = engines.reads(entry, out, b"")
+        self.assertEqual((768, words), (fields["context_tokens"], reply))
+        logs = engines.messages(entry, out, b"", [])
+        self.assertNotIn(b"8192", logs[0])
+        self.assertIs(engines.ran_on(entry, "cpu", *logs), False)
 
     def test_command(self):
         entry = self.entry("llama.cpp", "linux-x64")
@@ -875,9 +922,14 @@ class FirstToken(unittest.TestCase):
 
     def test_processors_of_an_engine_that_another_program_measures(self):
         """Its entry has no words for them. It says them beside the names that the engine has in that program's records."""
-        for key, processors in (("core-ai", ["gpu", "npu"]), ("onnxruntime-genai", ["cpu", "gpu"]), ("litert", ["cpu"])):
+        for key, processors in (("core-ai", ["gpu", "npu"]), ("litert", ["cpu"])):
             self.assertEqual([(p, None) for p in processors], engines.ways(read_lists.read(PUBLIC.parent)["runtimes"][key], "mac-arm64"))
         self.assertEqual([("cpu", None)], engines.ways(dict(EXAMPLE, also={"example-gpu": "gpu"}), "linux-x64"))
+
+    def test_onnx_mac_processors_have_separate_package_sets(self):
+        runtimes = read_lists.read(PUBLIC.parent)["runtimes"]
+        for key, processor in (("onnxruntime-genai", "cpu"), ("onnxruntime-genai-ep-webgpu", "gpu")):
+            self.assertEqual([(processor, None)], engines.ways(runtimes[key], "mac-arm64"))
 
 
 if __name__ == "__main__":

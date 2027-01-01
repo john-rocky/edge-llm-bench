@@ -1,0 +1,37 @@
+{
+  "id": "onnxruntime-genai-cuda",
+  "label": "ONNX Runtime CUDA",
+  "runtime": "onnxruntime-genai",
+  "kinds": ["onnx"],
+  "releases": "pypi:onnxruntime-genai-cuda",
+  "programs": {
+    "linux-x64": {"python": ["onnxruntime-genai-cuda", "onnxruntime-gpu"], "program": "python"},
+    "windows-x64": {"python": ["onnxruntime-genai-cuda", "onnxruntime-gpu"], "program": "python"}
+  },
+  "run": ["{program}", "{programs}/ortgenai_replies.py", "{file}", "--prompt-file", "{prompt_file}", "--tokens", "{tokens}"],
+  "processors": {
+    "gpu": {
+      "add": ["--provider", "cuda"],
+      "proof": "^\\[harness\\] model\\.device_type = CUDA\\r?$",
+      "environment": {"ORT_DISABLE_TELEMETRY": "1"}
+    }
+  },
+  "settings": {"context": ["--context", "{value}"]},
+  "fixed": {"sampler": "greedy"},
+  "replies": {
+    "add": ["--replies", "{value}"],
+    "each": "^<<< reply \\d+ >>>$",
+    "anew": "Each question starts a new GenAI Generator with an empty KV cache."
+  },
+  "reads": {
+    "reply": "\\A(.*)\\n\\{\"prompt_tokens\": ",
+    "prompt_tokens": {"json": "prompt_tokens"},
+    "reply_tokens": {"json": "reply_tokens"},
+    "context_tokens": {"json": "context_tokens"},
+    "prefill_tps": {"json": "prefill_tps"},
+    "decode_tps": {"json": "decode_tps"},
+    "ttft_ms": {"json": "ttft_ms"},
+    "total_ms": {"json": "total_ms"},
+    "outside": {"json": "outside"}
+  }
+}

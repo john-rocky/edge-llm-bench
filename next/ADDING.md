@@ -6,8 +6,7 @@ An id is the short name you type, a label the name in the table. Your entries go
 
 ## One model from the Hub
 
-Try Qwen3 0.6B with llama.cpp on the CPU. The first run downloads the program
-and weights. Allow space in `~/.cache/edge-llm-bench`, or set `BENCH_CACHE`. `run.py` says how much it will fetch, `python3 next/fetch.py list` what the cache holds.
+Try Qwen3 0.6B with llama.cpp on the CPU. The first run downloads the program and weights. Allow space in `~/.cache/edge-llm-bench`, or set `BENCH_CACHE`. A download leaves 5 GB of the disk free, or as many as `BENCH_KEEP_FREE` says. `run.py` says how much it will fetch, `python3 next/fetch.py list` what the cache holds.
 `python3 next/fetch.py clean --keep-gb 50` deletes the oldest downloads until 50 GB are left, and `--dry-run` shows which. `python3 next/phone.py clean --keep-gb 20` does the same on a phone. Old programs stay in the cache: delete those by hand.
 ```sh
 python3 next/add.py model Qwen/Qwen3-0.6B --only gguf # network
@@ -17,6 +16,7 @@ python3 next/make.py --records mine/results --out mine/page
 ```
 
 Open `mine/page/index.html` to see the table. The first command adds the model and one file per width unless they are listed, and shows a few alternatives. With `--only gguf` the list holds GGUF files alone, numbered from 1.
+For a model already listed, `python3 next/add.py nights MODEL_ID [--shared] [--dry-run]` adds missing nightly rules without the Hub.
 Use `--all` to see every file. To take one, copy the command under its number. One that is listed shows its id instead. Measure either with `--file` and the id.
 Programs that can read the question afresh answer five times on a computer or twice on a phone. Others answer once. Set `--replies 1`
 for one answer from every program. With several answers each start gives the median speed of its counted

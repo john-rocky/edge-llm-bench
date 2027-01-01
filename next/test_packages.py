@@ -2,6 +2,7 @@
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -13,6 +14,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import engines
 import read_lists
 import releases
 import run
@@ -73,6 +75,14 @@ class Packages(unittest.TestCase):
         self.pages["mlx-lm"]["1.0"] = self.pages["mlx-lm"]["0.31.0"]
         self.generate()
         self.assertEqual(old, self.file.read_bytes())
+
+    def test_the_page_settles_every_program_of_several_packages(self):
+        """A record of a new release stays off the page until its packages are settled there."""
+        step = (Path(__file__).resolve().parents[1]/".github/workflows/page.yml").read_text(encoding="utf-8")
+        said = set(re.search(r"for runtime in (.*?); do", step)[1].split())
+        programs = {key: entry["programs"] for key, entry in read_lists.read(HERE / "lists")["runtimes"].items() if "programs" in entry}
+        self.assertEqual({key for key, specs in programs.items() if any(len(engines.packages(spec)) > 1 and
+                          not spec.get("built_from", {}).get("pinned") for spec in specs.values())}, said)
 
     def test_shipped_lists(self):
         self.assertIn("python3 -B next/releases.py packages mlx --into next/lists/packages.jsonl",

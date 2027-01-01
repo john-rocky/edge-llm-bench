@@ -1,0 +1,106 @@
+{
+  "id": "core-ai",
+  "label": "Core AI",
+  "kinds": [
+    "coreai"
+  ],
+  "also": {
+    "core-ai": "gpu",
+    "core-ai-ane": "npu"
+  },
+  "releases": {
+    "from": "github:apple/coreai-models",
+    "names": "[0-9.]+(?:-\\d+-g[0-9a-f]+)?"
+  },
+  "system_release": true,
+  "programs": {
+    "mac-arm64": {
+      "built_from": {
+        "folder": "coreai",
+        "packages": {
+          "coreai-models": "github:apple/coreai-models",
+          "swift-transformers": "github:huggingface/swift-transformers"
+        },
+        "macos": "27.0",
+        "pinned": true
+      },
+      "program": "replies"
+    }
+  },
+  "run": [
+    "{program}",
+    "{file}",
+    "--prompt-file",
+    "{prompt_file}",
+    "--tokens",
+    "{tokens}"
+  ],
+  "replies": {
+    "add": [
+      "--replies",
+      "{value}"
+    ],
+    "each": "^<<< reply \\d+ >>>$",
+    "anew": "InferenceEngine.reset() precedes every generation."
+  },
+  "processors": {
+    "gpu": {
+      "add": [],
+      "prepare": true,
+      "proof": "\\A(?![\\s\\S]*^device:[\\s\\S]*^device:)[\\s\\S]*^device: CoreAIPipelinedEngine\\r?$"
+    },
+    "npu": {
+      "add": [],
+      "prepare": true,
+      "proof": "\\A(?![\\s\\S]*^device:[\\s\\S]*^device:)[\\s\\S]*^device: StaticShapeEngine\\r?$"
+    }
+  },
+  "settings": {
+    "thinking": [
+      "--thinking",
+      "{value}"
+    ]
+  },
+  "reads": {
+    "prefill_tps": {
+      "json": "prefill_tps"
+    },
+    "decode_tps": {
+      "json": "decode_tps"
+    },
+    "prompt_tokens": {
+      "json": "prompt_tokens"
+    },
+    "reply_tokens": {
+      "json": "reply_tokens"
+    },
+    "outside": {
+      "json": "outside"
+    },
+    "ttft_ms": {
+      "json": "ttft_ms"
+    },
+    "reply": "\\A\\s*(.*)\\n\\{(?=[^\\n]*\"prompt_tokens\"\\s*:)",
+    "context_tokens": {
+      "json": "context_tokens"
+    }
+  },
+  "fixed": {
+    "sampler": "greedy"
+  },
+  "native": [
+    "{program}",
+    "{file}",
+    "--prompt-tokens",
+    "{prompt_tokens}",
+    "--tokens",
+    "{tokens}"
+  ],
+  "version": {
+    "run": [
+      "{program}",
+      "--version"
+    ],
+    "read": "^core-ai (\\S+)$"
+  }
+}

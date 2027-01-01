@@ -105,6 +105,8 @@ def same_step(first, read, reply, steps):
 
 def current_result(p, runtime, program, outside):
     """Form 1 normally gives the speed after the first token and counts the whole reply."""
+    if runtime == 'llama.cpp' and program == 'llama-bench':
+        return None       # Separate processes time the two phases.
     v, n = p[VALUES], p.get(REPLY)
     start, last, end = (amount(outside.get(k)) for k in ('first_text_ms', 'last_text_ms', 'end_ms'))
     if start and last and start > last:

@@ -92,12 +92,11 @@ def index(lists):
     return tables
 
 
-def runner_error(record, launch, entry):
+def runner_error(record, launch, entry, platform, devices):
     """Check identity before treating an incomplete launch as an app record."""
     way = launch.get('way') or {}
     name, runtime = entry['id'], entry['runtime']
-    spec = entry['programs']['mac-arm64']
-    program = spec['program']
+    program = entry['programs'].get(platform, {}).get('program')
     if not (launch.get('program') == name or record.get('program') == name or launch.get('runtime') == name
             or name in (launch.get('packages') or {}) or name in (launch.get('commits') or {})
             or name in (launch.get('repeat') or []) or launch.get('runtime') == runtime and
@@ -106,8 +105,15 @@ def runner_error(record, launch, entry):
     if (launch.get('program') != name or record.get('program') != name
             or launch.get('runtime') != runtime or record.get('runtime') != runtime
             or launch.get('release') != record.get('release') or not isinstance(way,dict)
-            or way.get('runner') != 'next/run.py' or way.get('program') != program):
+            or way.get('runner') != 'next/run.py' or not program or way.get('program') != program):
         return f"The {name} program, runtime, release and runner must agree with next/run.py."
+    system = launch.get('system')
+    if (platform == 'ios-arm64') != str(system).startswith('iOS ') or way.get('system', system) != system:
+        return f"The {name} program and system do not agree."
+    kind = 'iPhone' if platform == 'ios-arm64' else 'Mac'
+    for row in (launch, record):
+        if devices.get(row.get('machine'), {}).get('kind') not in (None, kind):
+            return f"The {name} program for {kind} does not match the listed machine."
 
 
 def declared(original, names, swift, found):
@@ -139,14 +145,20 @@ def package_error(tables, record, original):
     elif (original.get('provenance') or {}).get('harness') == 'next/run.py' and not launch:
         launch = {}
     swift = tables['engines'].get('mlx-swift')
-    if swift and launch is not None and (why := runner_error(record, launch if isinstance(launch,dict) else {}, swift)): return why
+    if launch is not None and not isinstance(launch,dict): launch = {}
+    platform = 'ios-arm64' if (launch or {}).get('kind') == 'iPhone' else 'mac-arm64'
+    if swift and launch is not None and (why := runner_error(record, launch, swift, platform, tables['devices'])): return why
     entry = read_lists.program_entry(tables['engines'], record)
+    code = entry.get('programs', {}).get(platform, {}).get('built_from', {})
+    pinned = code.get('pinned')
+    if pinned and (not launch or (launch.get('way') or {}).get('runner') != 'next/run.py'):
+        return  # Historical app records used their own package sets.
     names = read_lists.package_names(entry, record)
     if not names: return
     runtime = entry['id']
     tag = read_lists.release_of(tables, runtime, record.get('release'))[0]
     line = tables['packages'].get((runtime, tag))
-    companion = 'runtime' in entry
+    companion = any('built_from' in spec for spec in entry['programs'].values())
     found = (launch or original).get('packages')
     try:
         versions = declared(original, names, companion, found)
@@ -169,16 +181,18 @@ def package_error(tables, record, original):
         def show(versions):
             return ' and '.join(f"{p} {versions[p]}" for p in names)
         return f"The record names {show(found)} but {runtime} {tag} uses {show(line['packages'])}."
-    if companion and launch is not None:
+    if (companion or pinned) and launch is not None:
+        if not code: return f"There is no {runtime} program for {platform}."
         if launch.get('commits') != line['commits']:
             return f"The commits do not match the saved set for {runtime} {tag}."
-        target = entry['programs']['mac-arm64']['built_from']['macos']
+        target = code.get('macos')
         if launch.get('MACOSX_DEPLOYMENT_TARGET') != target:
+            if not target: return "An iPhone app cannot target macOS."
             return f"The program for {runtime} {tag} must target macOS {target}."
         if any((launch.get('settings') or {}).get(k) != v or launch['way'].get(k) != v for k,v in entry.get('fixed',{}).items()):
             return f"The settings of {runtime} {tag} do not match its sampler."
         record['commits'] = launch['commits']
-        record['release_day'] = line['published_at'][names[0]][:10]
+        record['release_day'] = line['day'] if pinned else line['published_at'][names[0]][:10]
     record['packages'] = found
 
 

@@ -351,7 +351,15 @@ new-table-selftest-2	9	python next/tests/test_told.py	Run descriptions match the
 new-table-selftest-2	2	python next/tests/test_v17.py	A hidden rival can affect a ranking only under the applicable comparison rules.
 new-table-selftest-2	3	python next/tests/test_v18.py	File aliases and shared settings affect which results can compete for first place.
 new-table-selftest-2	1	python next/tools/test_beside_today.py	The new reader and the existing benchmark agree on reply times and missing replies.
+new-table-selftest-2	3	python next/tools/test_clock.py	One command sets, shows and removes the nightly start with launchd, systemd, cron and the Windows task scheduler.
+new-table-selftest-2	30	python next/tools/test_night.py	A night updates the clone, measures, and sends only finished sittings that hold nothing private.
 new-table-selftest-2	10	python next/tools/test_first_on.py	The model file list covers the tracked machines and their supported formats.
 new-table-selftest-2	2	python next/tools/test_first_swings.py	The allowed speed variation for each machine agrees with the benchmark digest.
 new-table-selftest-2	2	python next/tools/test_set_lines.py	The tool that lays the cautions for other sets of runs beside the public tables names each line that differs.
+new-table-selftest-3	20	python next/test_coreai.py	Core AI bundles are built, launched and read back with their system release.
+new-table-selftest-3	150	python next/test_iphone.py	The simulated iPhone builds, installs and measures the apps and reads the numbers back.
+new-table-selftest-3	5	python next/test_native.py	The native benchmark tasks keep their fixed prompt and reply lengths.
+new-table-selftest-3	90	python next/test_nights.py	The nightly list measures the right rows, releases and order within its time.
+new-table-selftest-3	20	python next/test_ortgenai.py	ONNX Runtime programs, model folders and settings go through a measurement.
+new-table-selftest-3	120	python next/test_standard.py	The standard release moves only after two good nights.
 new-table-selftest-1	1	python next/tests/test_first_inside.py	A first reply kept inside the record of the second one is timed like one with a record of its own.

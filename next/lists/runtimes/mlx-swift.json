@@ -20,6 +20,28 @@
         "macos": "27.0"
       },
       "program": "replies"
+    },
+    "ios-arm64": {
+      "program": "BenchmarkAppDDP.app",
+      "built_from": {"folder": "iphone", "packages": {"mlx-swift": "github:ml-explore/mlx-swift", "mlx-swift-lm": "github:ml-explore/mlx-swift-lm"}},
+      "run": ["{program}", "--runtime", "mlx-swift", "--release", "{release}", "--model", "{file}", "--prompt", "{prompt_file}", "--tokens", "{tokens}"],
+      "processors": {"gpu": ["--backend", "gpu"]},
+      "settings": {"thinking": ["--thinking", "{value}"]},
+      "defaults": [],
+      "replies": {"add": ["--replies", "{value}"], "each": "^<<< reply [0-9]+ >>>$", "anew": "MLX makes a new cache for each question."},
+      "reads": {
+        "reply": {"json": "outputSample"},
+        "prompt_tokens": {"json": "metrics.promptTokenCount"},
+        "reply_tokens": {"json": "metrics.generatedTokenCount"},
+        "prefill_tps": {"json": "metrics.promptTokensPerSecond"},
+        "decode_tps": {"json": "metrics.decodeTokensPerSecond"},
+        "memory_mb": {"json": "metrics.memoryPeakDuringDecodeMB"},
+        "memory_steady_mb": {"json": "metrics.memoryMedianMB"},
+        "total_ms": {"json": "total_ms"},
+        "outside": {"json": "outside"},
+        "context_tokens": {"json": "metrics.contextTokensConfigured"},
+        "ttft_ms": {"json": "metrics.firstTokenLatencyMS"}
+      }
     }
   },
   "run": [
@@ -68,6 +90,9 @@
     },
     "ttft_ms": {
       "json": "ttft_ms"
+    },
+    "prompt_split": {
+      "json": "prompt_split"
     },
     "reply": "\\A\\s*(.*)\\n\\{(?=[^\\n]*\"prompt_tokens\"\\s*:)"
   },

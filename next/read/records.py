@@ -13,7 +13,7 @@ from .fields import *
 HOME = re.compile(r'(?i)(?:[a-z]:)?[/\\]+(?:home|users)[/\\]+[^/\\\s"\']+')
 # The publication check in check/plain.py keeps its own copy.
 PRIVATE = re.compile(r"(?i)([/\\](?:home|users)[/\\]|serial[ _-]*(?:number|no|num|id)?\s*['\"]?[:=]|s/n:)")
-OTHER_PRIVATE = re.compile(r'(?i)\b(?:ssh|adb|scp)\s|host(?:name)?=|\.(?:local|lan)\b|\b[\w-]{1,40}@[a-z][\w-]*\.[a-z]+')
+OTHER_PRIVATE = re.compile(r'(?i)\b(?:ssh|scp|adb(?= -))\s|host(?:name)?=(?!127\.0\.0\.1|localhost|0\.0\.0\.0)|(?<=[\w-])\.(?:local|lan)\b(?!\.)|\b[\w-]{1,40}@[a-z][\w-]*\.[a-z]+')
 
 @lru_cache(maxsize=256)
 def clean(text):
