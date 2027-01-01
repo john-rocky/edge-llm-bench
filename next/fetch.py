@@ -161,9 +161,18 @@ def stamps(paths, kind=None):
     return {p: _stamp(p) for key, path in paths.items() for some in _members(Path(path), kind if key == "file" else None)[1:] for p in some}
 
 def same(stamps):
-    """Whether these files are the ones they were. A program may write others beside them."""
+    """Whether these files are the ones they were. A program may write others beside them. One that made a link to a file
+    moved only its change time: then the content is read again, and the new stamp is kept."""
     try:
-        return all(_stamp(path) == stamp for path, stamp in stamps.items())
+        for path, stamp in list(stamps.items()):
+            now = _stamp(path)
+            if now == stamp: continue
+            if now[:3] != stamp[:3]: return False
+            with _marks() as (_, marks): saved = marks.get(str(path.resolve()), [])
+            if saved[:-2] != stamp or _hash(path).hexdigest() != saved[-2] or _stamp(path) != now: return False
+            _sum(path, known=saved[-2], info={'commit': saved[-1]})
+            stamps[path] = now
+        return True
     except FileNotFoundError:
         return False
 

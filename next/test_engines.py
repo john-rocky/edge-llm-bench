@@ -560,6 +560,9 @@ class Entries(unittest.TestCase):
                 self.assertIs(engines.ran_on(entry, processor, b"", both), True)
                 self.assertIs(engines.ran_on(entry, other, b"", both), False)
                 self.assertIs(engines.ran_on(entry, processor, b"", said % (name, b"prefill_128")), False)
+                # A file made for the GPU alone has an executor of its own, which names itself after each reply.
+                alone = b"W0000 Failed to get decode profile summary: UNIMPLEMENTED: GetProfileSummary not implemented for backend: GpuArtisan\n"
+                self.assertIs(engines.ran_on(entry, processor, b"", alone), processor == "gpu")
                 # Half on the other processor is neither the one nor the other.
                 self.assertIs(engines.ran_on(entry, processor, b"", both + said % (b"LITERT_WEBGPU" if processor == "cpu" else b"TfLiteXNNPackDelegate", b"decode")), False)
 

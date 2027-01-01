@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -378,6 +379,25 @@ class GenAI(unittest.TestCase):
         _, p = self.launch(BASE, "linux-x64")
         self.assertEqual(0, p.returncode, p.stderr)
         self.assertTrue(data.is_symlink())
+
+    def test_link_to_a_file_is_no_change(self):
+        # The program links to the files of a Hub snapshot, which moves their change time. Other bytes under the old time are a change.
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, BENCH_CACHE=folder):
+            path = Path(folder) / "model.onnx.data"
+            path.write_bytes(b"weights")
+            fetch.mark_of(path)
+            stamps = fetch.stamps({"file": path})
+            for _ in range(2):
+                time.sleep(.02)
+                link = path.with_suffix(".link")
+                os.link(path, link)
+                link.unlink()
+                self.assertTrue(fetch.same(stamps))
+            before = path.stat()
+            time.sleep(.02)
+            path.write_bytes(b"Weights")
+            os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
+            self.assertFalse(fetch.same(stamps))
 
     def test_onnx_beside_source_weights(self):
         (self.model / "model.safetensors").write_bytes(b"weights")
