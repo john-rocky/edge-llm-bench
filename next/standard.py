@@ -219,10 +219,10 @@ def comparison(lists,name,old,new,group,scores,view,watch):
         if p["new"] in again: return 0,"watch asks again on "+where
         if any(n.get("checked") is False or not n["values"].get(m,{}).get("v") for n in (a,b)):
             return 0,"broken on "+where
-        if m=="memory_mb":      # it can refuse a release, but the speeds decide: one launch can miss its memory reading
+        if m!="memory_mb" and (not p.get("in_turns") or a["day"]!=b["day"]): return 0,"not in turns on "+where
+        if m not in ("prefill_tps","decode_tps"):
             unsure.add(p["old"])
             continue
-        if not p.get("in_turns") or a["day"]!=b["day"]: return 0,"not in turns on "+where
         seen.add(entry)
         paired.add(p["old"])
         days[cell,p["row"]].add(b["day"])

@@ -198,6 +198,23 @@ class Verdict(unittest.TestCase):
         for day in (5,6): self.night(day)["cause"]["rank"] = list(rank)
         self.assertEqual("v2",self.decide()[0])
 
+    def test_only_a_compared_speed_counts(self):
+        self.night(5)
+        self.night(6)
+        line = standard.for_place(self.book,"rt","box")
+        for m in ("memory_mb","memory_steady_mb","ttft_ms","total_ms","prefill_tps","decode_tps"):
+            with self.subTest(measure=m):
+                speed = m in ("prefill_tps","decode_tps")
+                self.book["watched"] = {"one":dict(next(test_watch.watched()),measures=[m])}
+                view = test_watch.fixture(self.rows,measure=m,spread=None)
+                view["measures"] = [dict(id=m,better="high" if speed else "low")]
+                for n in view["numbers"].values(): n["values"] = {m:dict(v=100)}
+                report = watch.watch(view,self.book)
+                self.assertEqual({m},{p["measure"] for p in report["pairs"]})
+                new,why = standard.judge(self.book,line,self.orders,self.scores,view,report)
+                self.assertEqual("v2" if speed else None,new)
+                if not speed: self.assertIn("missing numbers",why)
+
     def test_a_missing_memory_reading(self):
         self.night(5)
         self.night(6)
