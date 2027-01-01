@@ -287,7 +287,7 @@ class Reader(unittest.TestCase):
         self.assertEqual({x['day'] for x in read(self.root,{})[0]},{'2026-03-01'})
         when='2026-03-02T03:04:05.1234567'
         a,b=self.load(record(timestamp=when),record(timestamp='2026-03-02T22:00Z'))
-        self.assertEqual((a['day'],a['start']),('2026-03-01',when+'Z'))
+        self.assertEqual((a['day'],a['start']),('2026-03-01',when+'+00:00'))
         self.assertIn('offset',' '.join(a['notes']))
 
     def test_package_identity(self):

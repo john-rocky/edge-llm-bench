@@ -24,7 +24,7 @@ class OriginalClock(Witness):
 
     def test_unknown_offset_at_the_last_possible_instant(self):
         self.opt["at"] = AT
-        self.good(launch(1, start="2027-01-02T14:00:00-11:00", recorded_start="2027-01-02T14:00:00"),
+        self.good(launch(1, start="2027-01-02T14:00:00+00:00", recorded_start="2027-01-02T14:00:00"),
                   launch(2, start=None, recorded_start="2027-01-02T14:00:00.000001"))
         self.assertIsNone(self.inputs[0]["why"])
         self.assertIn("more than a day", self.inputs[1]["why"])
@@ -48,6 +48,30 @@ class SetDate(Witness):
                 docs = stand_in.produce([one, odd], self.data, self.opt)
                 faults = [e["text"] for e in table.faults([one, odd], self.data, *docs, self.opt)]
                 self.assertIn("expected 2026-12-30", "\n".join(faults))
+
+
+    def faults(self, *xs):
+        return "\n".join(e["text"] for e in table.faults(xs, self.data, *stand_in.produce(xs, self.data, self.opt), self.opt))
+
+    def test_the_day_and_the_offset_are_not_taken_from_the_reader(self):
+        self.opt["at"] = AT
+        x = {**launch(1), "start":"2026-12-30T18:00:00Z", "day":"2026-12-30", "began":"2026-12-30"}
+        self.good(x)
+        self.assertIn("day '1969-12-31', expected 2026-12-30 and day 2026-12-30", self.faults(dict(x, day="1969-12-31")))
+        morning = dict(x, start="2026-12-31T08:00:00+09:00", began="2026-12-31")
+        self.good(morning)
+        self.assertIn("expected 2026-12-31 and day 2026-12-30", self.faults(dict(morning, day="2026-12-31")))
+        # One instant with two dates: each record offers its own pair, never the date of one with the day of the other.
+        tied = "2026-12-29T23:00:00Z", "2026-12-30T13:00:00+14:00"
+        for began, day, right in (("2026-12-29", "2026-12-29", True), ("2026-12-30", "2026-12-30", True),
+                                  ("2026-12-29", "2026-12-30", False), ("2026-12-30", "2026-12-29", False)):
+            with self.subTest(began=began, day=day):
+                both = [{**launch(i), "start":start, "day":day, "began":began} for i, start in enumerate(tied, 1)]
+                self.assertEqual("expected 2026-12-29 and day 2026-12-29 or 2026-12-30 and day 2026-12-30" in self.faults(*both), not right)
+        x.update(start="2026-12-30T18:00:00+00:00", recorded_start="2026-12-30T18:00:00")
+        self.good(x)
+        self.assertIn("expected 2026-12-30T18:00:00 in UTC", self.faults(dict(x, start="2026-12-30T18:00:00-02:00")))
+        self.assertIn("in UTC", self.faults(dict(x, start="2026-12-30T10:00:00-08:00")))
 
 
 class Publication(unittest.TestCase):

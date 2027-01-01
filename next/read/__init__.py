@@ -75,11 +75,12 @@ def one(path, d, entry, campaign, session, files, root):
         release = 'v0.16.0'
         known[RELEASE] = 'list'
         notes.append('The runner stamped v0.18.0, but the campaign used v0.16.0.')
-    if naive and start: notes.append('The time has no UTC offset.')
+    if naive and start and not start.endswith(('Z','z')): notes.append('The time has no UTC offset. It is read as UTC.')
     if start and not date: notes.append('The time could not be read.')
     if not date:
         start=''
         notes.append('The record does not say when it ran')
+    campaign = campaign.strip()       # the path keeps its spelling
     if campaign: known[SET]='name'
     else: campaign = ' '.join(filter(None, (machine, start[:10])))
     key, source = entry[RECORD], entry[SOURCE]
@@ -387,41 +388,28 @@ def whose(record,tables):
     return tables['devices'].get(machine,{}).get(ID,machine),word(record.get(SET))
 
 
-def add_offsets(rows,tables,fresh,impossible):
-    """Fix naive timestamps before comparing the instants of a machine's set. An impossible start supplies no offset."""
-    offsets={}
-    def heard(name,s):
-        if offset:=re.search(r'(Z|z|[+-]\d\d(?::?\d\d)?)$',s):
-            for key in (name,name[1]): offsets.setdefault(key,offset[1])       # a machine that names none has the one of the set
-    for record in fresh:
-        name,s=whose(record,tables),word(record.get(START))
-        day,naive,_=time_of(s)
-        if name[1] and day and not naive and id(record) not in impossible: heard(name,s)
+def fix_clocks(rows):
+    """A start without an offset is read as UTC. It takes nothing from the records beside it."""
     for row in rows:
-        if row[START] and not time_of(row[START])[1] and id(row) not in impossible: heard(whose(row,tables),row[START])
-    for row in rows:
-        s,name=row[START],whose(row,tables)
+        s=row[START]
         if s and time_of(s)[1]:
-            if len(s)==10: s+='T00:00:00'
-            row[START]=s+(offsets.get(name) or offsets.get(name[1],'+00:00'))
+            row[START]=s+'+00:00'
+            day,naive,_=time_of(row[START])
+            if not day or naive: row[START]=moment(s)[0].isoformat()+'+00:00'      # a bare date holds no offset
         row['_']['time']=time_of(row[START])[2]
 
 
 def calendar(rows,groups,tables,fresh,impossible):
-    """Date a machine's set by its first possible start. A launch with an impossible one receives that date and gives none."""
+    """Date a machine's set by the first possible start of its launches. A launch with an impossible or no start receives that date."""
     days={}
-    # The first record supplies the start of a launch. The checker sees no other one.
-    skip=impossible | {id(row) for group in groups if id(group[0]) in impossible for row in group}
-    for record in [*fresh,*rows]:
+    # A launch starts with its first record. The checker sees no other start.
+    for record in [*fresh,*(group[0] for group in groups)]:
         name,s=whose(record,tables),word(record.get(START))
         day,naive,stamp=time_of(s)
-        # A bare date of the older form keeps reading as naive after it has its offset. It dates its set all the same.
-        if not name[1] or not stamp or id(record) in skip or naive and '_' not in record: continue
-        for key in (name,name[1]):       # a record without a time has the day of its own machine, else the one of the set
-            if key not in days or stamp<days[key][0]: days[key]=stamp,day,date_of(s)
+        if not name[1] or not day or naive or id(record) in impossible: continue
+        if name not in days or stamp<days[name][0]: days[name]=stamp,day,date_of(s)
     for row in rows:
-        name=whose(row,tables)
-        _,row[DAY],began=days.get(name) or days.get(name[1]) or (None,None,None)
+        _,row[DAY],began=days.get(whose(row,tables),(None,None,None))
         if began: row[BEGAN]=began
         if not row[DAY] and (fallback := date_of(row[SET][:10])):
             row[DAY]=fallback
@@ -577,6 +565,7 @@ def _read(root, lists, public, originals, copies, made_at):
                 out,said,no_launch=wrong.mended(d)
                 if not public_names(out,e,flat(mapping(out.get(SETTINGS))),tables,session,out.get('way')): continue
                 out = out.copy()
+                out.update({k:out[k].strip() for k in (MACHINE,SET) if isinstance(out.get(k),str)})       # as in the older form
                 if said: wrong.lost(d,out)
                 if not word(out.get(SET)):       # as a record of the older tools: without a name of its set it is one of its machine and date
                     out=dict(out,**{SET:' '.join(filter(None,(word(out.get(MACHINE)),word(out.get(START))[:10])))})
@@ -614,7 +603,7 @@ def _read(root, lists, public, originals, copies, made_at):
     # A rejected record must not supply a date or kind, even to a record in the other format.
     recent, originals = current_launches(new, fresh, tables)
     impossible = {id(r) for r in [*rows,*recent] if wrong.start_reason(r.get('recorded_start', r.get(START)), made_at)}
-    add_offsets(rows, tables, recent, impossible)
+    fix_clocks(rows)
     # Different repository names can refer to one measured file. Resolve
     # unknown spellings only from a unique listed model for the same digest.
     models = defaultdict(set)

@@ -69,12 +69,12 @@ class Reading(unittest.TestCase):
         self.assertIsNone(early["start"])
         self.assertEqual((early["day"], late["day"]), ("2026-12-30", "2026-12-30"))
 
-    def test_borrow_for_display_only(self):
+    def test_no_offset_from_a_neighbor(self):
         a = record(id="a", timestamp="2026-12-31T12:15:00-11:00")
         b = record(id="b", timestamp="2027-01-01T13:30:00")
         b["device"]["modelIdentifier"] = "laptop"
         _, laptop = launches(a, b, made_at=AT)
-        self.assertEqual(laptop["start"], b["timestamp"] + "-11:00")
+        self.assertEqual(laptop["start"], b["timestamp"] + "+00:00")
         self.assertIsNone(laptop["broken"])
         for make, field in ((modern, "start"), (record, "timestamp")):
             for fraction in ("", ".000001"):
@@ -90,6 +90,10 @@ class Reading(unittest.TestCase):
                 alone, = launches(modern(start=day), made_at=AT)
                 self.assertEqual((alone["start"], alone["day"], alone.get("began")), (None, None, None))
                 self.assertIn("day", alone["broken"])
+        for start, unzoned in (("2026-12-30Z", False), ("2026-12-30", True), ("2026-12-30T18:00:00", True), ("2026-12-30T18:00:00z", False)):
+            with self.subTest(start=start):
+                x, = launches(record(timestamp=start), made_at=AT)
+                self.assertEqual(any("no UTC offset" in n for n in x["notes"]), unzoned)
         for day in ("20261230", "2026-12-30"):
             with self.subTest(day=day, form="old"):
                 alone, = launches(record(timestamp=day), made_at=AT)

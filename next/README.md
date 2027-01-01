@@ -38,7 +38,7 @@ produce the same name for a folder, file, set or launch, the command lists both 
 Copies count once. The original is the record of `results/raw`, or else the one in the folder whose
 name comes first. Only the records of `results/raw` get web links.
 The output includes `folders.json` with the arguments in order.
-Use `--made-at 2026-12-30T09:00:00+09:00` to set the build time. Runs starting more than 24 hours later are left out. A start without an offset must exceed that limit even at UTC+14.
+Use `--made-at 2026-12-30T09:00:00+09:00` to set the build time. Runs starting more than 24 hours later are left out. In older records, a start without an offset is read as UTC. It must exceed that limit even at UTC+14.
 
 
 To measure a model of your own and see it in the table, read [ADDING.md](ADDING.md).

@@ -5,6 +5,7 @@ choose again from just those launches on both sides. Check the real publication
 with all omissions included too. Pass --build to run the page program as well.
 """
 import argparse
+import inspect
 import json
 import subprocess
 import sys
@@ -112,7 +113,9 @@ def cases(form):
 
 
 def compare(root, lists, at, excluded, save):
-    xs, ledger = read.read(root, lists, **({} if save else dict(made_at=at)))
+    # Readers before the limits have no build time.
+    timed = "made_at" in inspect.signature(read.read).parameters
+    xs, ledger = read.read(root, lists, **(dict(made_at=at) if timed else {}))
     made = dict(at=at, source="records")
     view, pairs, where = choose(xs, lists, made=made)
     faults = table.faults(xs, lists, view, pairs, read.went(ledger, where), where=where, records=ledger)

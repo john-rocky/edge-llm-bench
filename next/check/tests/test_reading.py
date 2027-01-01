@@ -28,7 +28,7 @@ class Impossible(Witness):
     def test_week_year_and_calendar_year(self):
         self.opt["at"] = "2027-01-01T00:00:00Z"
         self.good(launch(1, start="2020-W01-1T15:00:00Z"),
-                  launch(2, start="2026-W53-3T13:00:00Z", began="2026-12-30"))
+                  launch(2, start="2026-W53-3T13:00:00Z", began="2026-12-30") | dict(day="2026-12-30"))
         self.assertIn("before 2020", self.view["left_out"][0]["why"])
         self.assertEqual(obj(self.docs,2)["runs"], 1)
 

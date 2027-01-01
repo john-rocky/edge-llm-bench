@@ -274,10 +274,15 @@ class Contract(unittest.TestCase):
 
     def test_recorded_day_from_shared_set(self):
         self.put(self.fresh(id='new',set=self.raw.name,start='2026-12-15T08:00:00+02:00'))
-        self.put(old(timestamp=None),'old.json')
+        machine=self.fresh()['machine']
+        self.put(old(timestamp=None,machine=machine),'old.json')
         a,b=read.read(self.root,{})[0]
         self.assertEqual(a['day'],b['day'])
         self.assertEqual(a['day'],'2026-12-14')
+        # Another machine has a set of its own, dated by the name of the folder.
+        self.put(old(timestamp=None),'old.json')
+        a,b=read.read(self.root,{})[0]
+        self.assertEqual((a['day'],b['day']),('2026-12-14','2026-12-15'))
 
     def test_false_proof(self):
         a=self.one(old(conditions=dict(backendRegistered=['GPU compiled in'])))

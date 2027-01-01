@@ -69,10 +69,23 @@ class Days(unittest.TestCase):
         self.assertEqual(set(self.of(old(FIRST, EARLY), new(FIRST, LATE)).values()), {"2026-12-29"})
 
     def test_a_time_without_an_offset(self):
-        """It takes the offset of its own machine; where that one names none, the one of the set, as before."""
+        """It is UTC, whatever its neighbors say."""
         bare = "2026-12-30T20:30:00"
-        self.assertIn((SECOND, bare + "+09:00"), self.of(old(FIRST, "2026-12-30T21:00:00+09:00"), old(SECOND, bare)))
-        self.assertIn((SECOND, bare + "+02:00"), self.of(old(FIRST, "2026-12-30T21:00:00+09:00"), old(SECOND, bare), old(SECOND, "2026-12-30T21:00:00+02:00")))
+        for machine in (FIRST, SECOND):
+            with self.subTest(machine):
+                self.assertIn((SECOND, bare + "+00:00"), self.of(old(machine, "2026-12-30T21:00:00+09:00"), old(SECOND, bare)))
+
+    def test_a_record_without_a_time_takes_no_date_from_another_machine(self):
+        for folder, wanted in (("example", None), ("2026-12-28-example", "2026-12-28")):
+            with self.subTest(folder):
+                self.assertIn((SECOND, None, wanted), self.of(old(FIRST, EARLY), old(SECOND, ""), folder=folder, fields=("machine", "start", "day")))
+
+    def test_a_later_reply_dates_no_set(self):
+        def reply(n, when):
+            d = old(FIRST, when)
+            d["conditions"].update(launchID="one", countedPass=n)
+            return d
+        self.assertEqual(self.of(reply(1, "2026-12-30T13:00:00Z"), reply(2, "2026-12-30T11:00:00Z"), fields=("day", "began")), {("2026-12-30", "2026-12-30")})
 
 
 if __name__ == "__main__":

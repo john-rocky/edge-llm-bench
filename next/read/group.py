@@ -18,7 +18,7 @@ def join(rows):
         if meta['launch']: key += ('launch', str(meta['launch']))
         elif meta.get('index') is not None and plat in ('ios','mac'):
             key += ('index', meta['index'])
-        elif meta['last'] or plat in ('android', 'windows'): key += ('start', row[START])
+        elif meta['last'] or plat in ('android', 'windows'): key += ('start', meta['time'] or row[START])      # one instant in any spelling
         elif plat == 'mac' and arm.startswith('executorch') and '+passes' not in meta['stamp']:
             if meta['cold'] is False: row[PASSES][0][N] = 2
             yield [row]

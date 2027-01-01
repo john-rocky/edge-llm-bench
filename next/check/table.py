@@ -1,6 +1,7 @@
 """Audit a publication using launch evidence and list definitions alone."""
 import argparse, json, re, sys
 from collections import defaultdict
+from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
 if not __package__:
@@ -53,33 +54,30 @@ def check_bits(launches, files, errors):
 
 def check_began(launches, errors, impossible):
     """A failed launch can be the first start of its machine's set. One with an impossible start cannot."""
+    for x in launches:
+        # The reader may normalize a start without an offset, but only as UTC.
+        told = local_time(x.get("recorded_start") or "")
+        if told and not told.tzinfo and x.get("start") and (
+                instant(x) != instant(dict(start=x["recorded_start"])) or local_time(x["start"]).utcoffset()):
+            errors.locate(launch=x["id"])
+            errors.add("began", f"Launch {x['id']} starts at {x['start']}, expected {x['recorded_start']} in UTC")
+    errors.locate()
     if not any("began" in x for x in launches):
         return
     groups = defaultdict(list)
     for x in launches:
         groups[x.get("machine"), x.get("set")].append(x)
-    dates = defaultdict(lambda: defaultdict(set))
     for (machine, name), group in groups.items():
         starts = [x for x in group if x.get("start") and local_time(x["start"]) and not impossible(x)]
-        if not starts: continue
-        # A legacy bare date can supply a day but cannot establish which
-        # instant came first. Check the first timed start separately.
-        first = min(starts, key=instant)
-        dates[name][machine].add(local_time(first["start"]).date().isoformat())
-        if not local_time(first["start"]).tzinfo:
-            timed = [x for x in starts if local_time(x["start"]).tzinfo]
-            if timed:
-                date = local_time(min(timed, key=instant)["start"]).date()
-                dates[name][machine].add(date.isoformat())
-    for (machine, name), group in groups.items():
-        local = dates[name].get(machine)
-        # A machine without a start may share another machine's set date.
-        allowed = sorted(local or set().union(*dates[name].values()))
-        bad = [x for x in group if "began" in x and x["began"] not in allowed]
+        first = min(map(instant, starts), default=None)
+        # Two records can write one instant with different dates. A measuring day ends at noon on the clock of the record.
+        clocks = [local_time(x["start"]) for x in starts if instant(x) == first]
+        dates = {(t.date().isoformat(), (t - timedelta(hours=12)).date().isoformat()) for t in clocks}
+        bad = [x for x in group if "began" in x and (x["began"], x.get("day")) not in dates]
         if bad:
             errors.locate(launches=[x["id"] for x in bad])
-            expected = " or ".join(allowed) if allowed else "no date because the set has no start"
-            errors.add("began", f"Machine {machine}, set {name} shows began {bad[0]['began']!r}, expected {expected}")
+            expected = " or ".join(f"{date} and day {day}" for date, day in sorted(dates)) or "no date because the set has no start"
+            errors.add("began", f"Machine {machine}, set {name} shows began {bad[0]['began']!r} and day {bad[0].get('day')!r}, expected {expected}")
     errors.locate()
 
 

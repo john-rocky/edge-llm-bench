@@ -81,10 +81,11 @@ class Began(Witness):
         text = self.one_fault(a, b)
         self.assertIn("ma2", text)
         self.assertIn(b["set"], text)
+        # Without a start it has no date to show. The one of the other machine is not its own.
         del b["start"]
+        self.assertIn("no start", self.one_fault(a, b))
+        del b["began"]
         self.good(a, b)
-        b["began"] = "2026-03-04"
-        self.assertIn("2026-03-02", self.one_fault(a, b))
 
     def test_date_supplied_by_only_one_contributor(self):
         a = launch(1, start="2026-03-02T07:06:00Z")

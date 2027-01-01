@@ -146,6 +146,53 @@ class Limits(unittest.TestCase):
         self.assertEqual(xs[-1]["day"], "2026-12-30")
         self.assertEqual(sum(x["broken"] is None for x in xs), 1)
 
+    def test_the_kind_comes_from_a_possible_start(self):
+        xs = launches(modern(id="a", start="2026-12-30T18:00:00Z", kind="Linux", system=None),
+                      modern(id="b", start="2031-12-30T18:00:00Z", kind="Windows", system=None), made_at="2027-01-01T00:00:00Z")
+        self.assertEqual([x["kind"] for x in xs], ["Linux", "Linux"])
+
+    def test_the_second_record_of_an_impossible_launch_moves_nothing(self):
+        """Its offset once reached the records without one, and through them the day of the set."""
+        def edit(i, d):
+            if i < 2:
+                d["conditions"].update(launchID="one", countedPass=i + 1)
+        rest = ("2026-12-29T21:00:00", "2026-12-29T21:01:00", "2026-12-30T12:15:00+09:00")
+        alone = self.checked(record, *rest)
+        beside = self.checked(record, "1970-01-01T10:00:00Z", "2026-12-29T11:00:00-08:00", *rest, edit=edit)[-3:]
+        fields = ("start", "day", "began")
+        self.assertEqual([[x[k] for k in fields] for x in beside], [[x[k] for k in fields] for x in alone])
+        self.assertEqual({x["began"] for x in alone}, {"2026-12-29"})
+
+    def test_spaces_around_a_name(self):
+        """One machine and one set, as in the older form."""
+        a = modern(id="a", machine="new-machine ", set=" example", start="2026-12-29T11:00:00Z")
+        b = record(id="b", timestamp="2026-12-29T13:00:00Z")
+        xs, ledger = read_records(a, b, lists=self.lists, made_at="2027-01-01T00:00:00Z")
+        view, pairs, where = choose(xs, self.lists, made=dict(at="2027-01-01T00:00:00Z", source="records"))
+        self.assertEqual({(x["machine"], x["set"], x["day"], x["broken"]) for x in xs}, {("new-machine", "example", "2026-12-28", None)})
+        self.assertEqual(table.faults(xs, self.lists, view, pairs, went(ledger, where), where=where, records=ledger), [])
+
+    def test_spaces_around_the_name_of_a_folder(self):
+        with tempfile.TemporaryDirectory(dir=OUT.parent) as tmp:
+            for i, (folder, when) in enumerate((("example", "2026-12-29T11:00:00Z"), ("example ", "2026-12-29T13:00:00Z"))):
+                at = Path(tmp, "results/raw", folder, "app-path-new/x.json")
+                at.parent.mkdir(parents=True)
+                at.write_text(json.dumps(record(id=str(i), timestamp=when)), encoding="utf-8")
+            xs, ledger = read(Path(tmp), self.lists, made_at="2027-01-01T00:00:00Z")
+        view, pairs, where = choose(xs, self.lists, made=dict(at="2027-01-01T00:00:00Z", source="records"))
+        self.assertEqual({(x["set"], x["day"], x["broken"]) for x in xs}, {("example", "2026-12-28", None)})
+        self.assertEqual({x["source"][0] for x in xs}, {"example/app-path-new/x.json", "example /app-path-new/x.json"})
+        self.assertEqual(table.faults(xs, self.lists, view, pairs, went(ledger, where), where=where, records=ledger), [])
+
+    def test_one_instant_with_two_dates(self):
+        a = record(id="a", timestamp="2026-12-29T23:00:00Z")
+        b = modern(id="z", machine="new-machine", set="example", start="2026-12-30T08:00:00+09:00")
+        for records in ((a, b), (b, a)):
+            xs, ledger = read_records(*records, lists=self.lists, made_at="2027-01-01T00:00:00Z")
+            view, pairs, where = choose(xs, self.lists, made=dict(at="2027-01-01T00:00:00Z", source="records"))
+            self.assertEqual({x["day"] for x in xs}, {"2026-12-29"})
+            self.assertEqual(table.faults(xs, self.lists, view, pairs, went(ledger, where), where=where, records=ledger), [])
+
     def test_bad_clock_has_no_turn(self):
         for form in (record, modern):
             with self.subTest(form=form):

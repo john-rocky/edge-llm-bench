@@ -317,8 +317,9 @@ class Starts(unittest.TestCase):
                  modern(id="else", machine="secret machine", start="2026-08-30T14:00:00Z", observed_settings={"x":"s/n: hidden"}))
         self.put("example/app-path-new/b.json", record(id="old", timestamp=None))
         launches, entries = self.read()
-        self.assertEqual(sum(e["went"] == "left-out" for e in entries), 3)
-        self.assertEqual({(x["day"], x["began"]) for x in launches}, {("2026-09-08", "2026-09-08")})
+        self.assertEqual(sum(e["went"] == "left-out" for e in entries), 4)
+        self.assertEqual({(x["machine"], x["day"], x.get("began")) for x in launches},
+                         {("new", "2026-09-08", "2026-09-08"), ("new-machine", None, None)})
         self.assertEqual({x["machine"]:x["kind"] for x in launches}, {"new":"Good", "new-machine":"New OS"})
 
     def test_both_phones_return_with_a_released_build(self):
@@ -359,6 +360,14 @@ class Starts(unittest.TestCase):
             script = 'console.log(require(process.argv[1]).readAddress(require(process.argv[2]), "#machine=Mac17%2C14").machine)'
             chosen = subprocess.check_output([node, "-e", script, str(page), str(out / "view.json")], text=True)
             self.assertEqual(chosen.strip(), "Mac16,9")
+
+    def test_one_start_in_two_spellings(self):
+        for n, when in ((1, "2026-12-29T13:00:00Z"), (2, "2026-12-29T13:00:00")):
+            x = record(id=f"r{n}", timestamp=when, device=dict(systemName="Android", modelIdentifier="SM-S942Q", systemVersion="16"))
+            x["conditions"].update(passNumber=n, countedPass=2)
+            self.put(f"set/app-path-android/x_iter{n}.json", x)
+        launches, _ = self.read()
+        self.assertEqual([len(x["source"]) for x in launches], [2, 2])
 
     def beside_it(self, x):
         """A second launch of the same number, which loaded the cache."""
