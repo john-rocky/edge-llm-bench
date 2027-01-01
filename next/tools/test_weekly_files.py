@@ -13,6 +13,8 @@ class Weekly(unittest.TestCase):
         machine, model = "Mac16,9", "gemma-4-e4b-it"
         task, day = "long-context-1024-gen256", "2026-12-01"
         slow, fast = [model + "/gguf/" + f for f in ("Q4_K_M", "Q4_K_XL")]
+        other = dict(model=model, processor="gpu", task=task, bits="4", runtime="llama.cpp", file=slow)
+        book["nights"]["other"] = dict(id="other", machine=machine, when=other, days=28)
         def number(file, speed):
             return dict(file=dict(mark=book["files"][file]["mark"]), day=day, checked=True, values=dict(decode_tps=dict(v=speed)))
         def row(**facts):
@@ -25,8 +27,7 @@ class Weekly(unittest.TestCase):
             return list(tool.changes(book, page, since))
         self.assertEqual([], check())
         # Give the fast file the separate 28-day turn instead.
-        files = book["nights"]["other-mac-gguf"]["when"]["file"]
-        files[files.index(slow)] = fast
+        other["file"] = fast
         book["files"][slow]["first_on"].append(dict(machine=machine, processor="gpu", runtime="llama.cpp"))
         line, = check()
         for word in (machine, task, slow, "-> llama.cpp " + fast):

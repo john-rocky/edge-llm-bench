@@ -94,6 +94,7 @@ class NightFiles(unittest.TestCase):
             system = d["platform"].replace("iphone","ios")
             host = system + ("-x64" if system in ("linux","windows") else "-arm64")
             machine = d["identifier"]
+            if machine == "Mac16,9": continue     # No longer measured at night. The M5 Max took its rows.
             old, releases = defaultdict(set), defaultdict(set)
             for rt,task,opts,f in cells(self.schedule,device,system,catalog,files):
                 route = rt,processor(system,opts),task,f["model"],f.get("facts",{}).get("bits")
@@ -119,7 +120,7 @@ class NightFiles(unittest.TestCase):
             plan = defaultdict(set)
             for rule,_,r in nights.plans(book,facts,host,rules,tags,[]):
                 q = r["asked"]
-                if rule["days"] in (7,28):
+                if rule["days"] in (7,14,28):
                     plan[runtime(book,q["runtime"]),q["processor"],q["task"],q["model"],q["conditions"]["bits"]].add(q["file"])
             self.assertTrue(old.keys() & plan.keys(), device)
             for route,expected in old.items():
@@ -187,13 +188,14 @@ class NightFiles(unittest.TestCase):
             self.assertEqual(rows[turns[slow][1]].shared,turns[weekly][1])
 
     def test_mac_mlx_nights(self):
+        """Both MLX packages stand beside the others. A second file of one of them has a turn of its own every 28 days."""
         tags = {name:{"0.33.0":None, "0.33.1":None} for name in ("mlx","mlx-swift")}
-        for machine in ("Mac16,9","Mac17,14","another Mac"):
+        for machine in ("Mac17,14","another Mac"):
             facts, host = dict(machine=machine), "mac-arm64"
             _,rules = nights.here(self.book,facts,host)
             rows = nights.table(self.book,facts,host,rules,tags,[])
             by_task = defaultdict(lambda: defaultdict(set))
-            seen = set()
+            seen, late = set(), []
             for row in rows.values():
                 for (name,_,file),(_,r) in row.cells.items():
                     q = r["asked"]
@@ -201,21 +203,12 @@ class NightFiles(unittest.TestCase):
                     self.assertNotIn((key,name,file),seen)
                     seen.add((key,name,file))
                     by_task[key][row.days].add(name)
-                    if row.days == 28: self.assertTrue(row.shared)
-            trial = by_task.pop(("qwen3-0.6b","4",CHAT))
-            self.assertEqual(trial[7],set(tags))       # a second file of one of them may have its own turn
+                    if row.days == 28: late.append((key,row))
+            for key,row in late:
+                if by_task[key].keys() - {28}: self.assertTrue(row.shared)
             self.assertEqual([set(tags)],[set(row.trials) for row in rows.values() if row.trials])
-            if machine == "another Mac":
-                self.assertEqual(by_task["qwen3-1.7b","4",LONG],{7:set(tags)})
-                self.assertEqual(by_task["gemma-4-e2b-it","4",NATIVE],{7:{"mlx-swift"}})
-                continue
-            for key,turns in by_task.items():
-                with self.subTest(machine=machine,task=key):
-                    self.assertEqual(len(turns[7]),1)
-                    # The other package has its turn where the page has a number of it, and a second file of the weekly one too.
-                    self.assertLessEqual(turns[28],set(tags))
-            self.assertEqual(by_task["gemma-4-e2b-it","4",NATIVE][7],{"mlx-swift"})
-            self.assertEqual(by_task["qwen3-1.7b","4",LONG],{7:{"mlx"},28:{"mlx-swift"}})
+            for model,task,names in (("qwen3-0.6b",CHAT,set(tags)),("qwen3-1.7b",LONG,set(tags)),("gemma-4-e2b-it",NATIVE,{"mlx-swift"})):
+                with self.subTest(machine=machine,model=model): self.assertEqual(names,by_task[model,"4",task][7])
 
     def test_unknown_file(self):
         folder = ROOT / "next/lists"
