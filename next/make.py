@@ -48,6 +48,7 @@ REFUSED = 2  # The page builder's exit code for a view it refuses.
 CHECKS = TABLE, PLACEMENT, CONTRACT, BUILD, DRAWN = (
     "check.faults", "placement.placed", "contract.faults + check_words", "page/build.py", "page/check_drawn.py")
 NO_NODE = "The drawn page was not checked: this machine has no Node."
+TEST_SYSTEM = "Measured on a test version of the system."
 
 HERE = Path(__file__).resolve().parent
 RAW = HERE.parent / "results/raw"
@@ -219,14 +220,18 @@ def receipts(launches, records, tables, opts):
     for row in told:
         mine = [row["machine"]] if row.get("machine") else machines.get(row["set"], ())
         if mine and not any(map(hidden, mine)):
-            groups.setdefault((row["set"], row.get("why")), []).append(row)
+            groups.setdefault((row.get("machine") if row.get("why") == TEST_SYSTEM else row["set"], row.get("why")), []).append(row)
     links = tables.get("options", {}).get("source_base", {}).get("links", {})
+    # The page's choices are the names of the lists and of the launches. Another name stands in the linked record alone.
+    names = {key: {*tables.get(key + "s", ()), *(launch.get(key) for launch in launches)} for key in ("machine", "processor", "model", "task", "runtime")}
     entries = []
     for (_, why), files in groups.items():
         first = min(row["source"] for row in files)
-        same = {key: files[0][key] for key in ("machine", "processor", "model", "task", "runtime")
-                if files[0].get(key) and all(row.get(key) == files[0][key] for row in files)}
-        entries.append(dict(same, what=first, source=links.get(first, first), why=why, launches=0))
+        same = {key: files[0][key] for key in names if files[0].get(key) and files[0][key] in names[key] and all(row.get(key) == files[0][key] for row in files)}
+        device = dict(machine=m, what=known[m].get("label", m)) if (m := same.get("machine")) in known else dict(what=m or "Unknown machine")
+        device["what"] += f", {len(files):,} record{'s' * (len(files) != 1)}"
+        entries.append(dict(source=links.get(first, first), why=why) |
+                       (device if why == TEST_SYSTEM else dict(same, what=first)) | dict(launches=0))
     return entries
 
 

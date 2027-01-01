@@ -1728,7 +1728,7 @@ PLAIN_WORDS = dict(
     aboutColour="In each row, green marks the highest Decode speed among the runtimes shown, and any within 5% of"
                 " it before rounding, by the numbers alone: days, files, ways of measuring and whether the "
                 "answers have been checked are not weighed, and on a phone the fastest and the slowest of "
-                "repeated runs of one file and release with the same settings differ by less than 2% in half of "
+                "repeated runs of one file and release with the same settings differ by less than 3% in half of "
                 "all cases and by more than 13% in one of ten, more on the CPU than on the GPU. A number with a "
                 "broken reply, a failed answer check or too few runs or passes, or an estimate, is never green; "
                 "if it is the highest, its row has no green. A row that shows only one Decode speed has no green "
@@ -2058,7 +2058,7 @@ def footer(report, doc, text, view, words, found, pair):
         indices = reasons[why]
         count = totals[why]
         unit = "launch" if count == 1 else "launches"
-        caption = f"{why} ({count:,} {words.get(unit, unit)})"
+        caption = f"{why} ({count:,} {words.get(unit, unit)})" if count else why
         parts = [e for e in fold.children if isinstance(e, Element)]
         report.same("left_out fold contents", [e.tag for e in parts], ["summary", "ul"])
         report.wording(f"left_out[{indices[0]}].why and launch count", parts[0].text() if parts else "", caption)

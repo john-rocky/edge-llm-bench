@@ -14,6 +14,48 @@ from check.tests.test_v5 import Witness
 
 
 class SecondReading(Witness):
+    def test_system_under_test_has_a_receipt_but_cannot_supply_a_number(self):
+        reason = "Measured on a test version of the system."
+        self.good(launch(1, system="macOS 27.0 (26A428)"))
+        self.inputs.append(dict(source="other", record=None, went="left-out", to=[], why=reason))
+        self.assertEqual(plain.faults(self.xs, self.data, *self.docs), [])
+        self.assertEqual(table.faults(self.xs, self.data, *self.docs), [])
+        self.inputs.pop()
+        # A matching system in both the launch and the number must not pass either check.
+        self.xs[0]["system"] = obj(self.docs)["system"] = "macOS 27.0 (26A5416b)"
+        for check in (plain, table):
+            self.assertIn("test version", str(check.faults(self.xs, self.data, *self.docs)))
+
+    def test_system_version_without_a_build_is_checked_again(self):
+        x = launch(1, machine="iPhone19,2", start="2026-10-06T09:00:00Z", system="iOS 27.2 (24B91020)")
+        self.good(x)
+        obj(self.docs)["system"] = x["system"] = "iOS 27.2"
+        self.assertIn("test version", str(plain.faults([x], self.data, *self.docs)))
+
+    def test_the_manifest_gives_the_count_of_records_on_a_test_system(self):
+        reason = "Measured on a test version of the system."
+        records = [dict(machine="ma1", source=f"{s}/a", set=s, record=None, went="left-out", to=[], why=reason)
+                   for s in ("first", "second")]
+        records.append(dict(records[0], machine="ma2", source="third/a", set="third"))
+        self.data["machines"].append(dict(id="ma2", label="Machine 2"))
+        self.good()
+        self.inputs.extend(records)
+        self.view["left_out"].append(dict(what="Machine 1, 2 records", machine="ma1", why=reason, launches=0, source="first/a"))
+        self.view["left_out"].append(dict(what="Machine 2, 1 record", machine="ma2", why=reason, launches=0, source="third/a"))
+        self.assertEqual(table.faults([], self.data, *self.docs, records=records[::-1]), [])
+        self.view["left_out"][0]["what"] = "Machine 1, 1 record"
+        self.assertIn("Machine 1, 2 records", str(table.faults([], self.data, *self.docs, records=records)))
+
+    def test_a_left_out_line_names_only_what_the_page_lists(self):
+        row = dict(source="first/a", set="first", record=None, went="left-out", to=[], why="Another kind", machine="ma1", model="new/Model")
+        self.good()
+        self.inputs.append(row)
+        line = dict(what="first/a", machine="ma1", why="Another kind", launches=0, source="first/a")
+        self.view["left_out"].append(line)
+        self.assertEqual(table.faults([], self.data, *self.docs, records=[row]), [])
+        line["model"] = "new/Model"
+        self.assertIn("shows model", str(table.faults([], self.data, *self.docs, records=[row])))
+
     def test_newest_broken_set_and_launch_id(self):
         self.good(launch(1),launch(2,rt=2,model="else"),
                   launch(3,rt=2,broken="First",set="a"),

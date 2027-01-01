@@ -421,14 +421,13 @@ class Audit:
         b = self.b
         left = self.view["left_out"]
         # Without the list of the records nobody can say which files these are.
-        rest = [e for e in left[len(b.left):] if e.get("launches") == 0] if self.receipts is None else self.receipts
+        rest = [e for e in left[len(b.left):] if e.get("launches") == 0 or e.get("why") == plain.TEST_SYSTEM] if self.receipts is None else self.receipts
         self.check("Page","left out count",len(left),len(b.left)+len(rest))
         base = b.options.get("source_base") or ""
         named = lambda entry: (str(entry.get("source")),str(entry.get("why")))
         for entry,want in zip(sorted(left[len(b.left):],key=named),sorted(rest,key=named)):
             for k in sorted(entry.keys() | want.keys()):
                 self.check(f"Left out {want.get('what')}",k,entry.get(k,ABSENT),want.get(k,ABSENT))
-            self.check(f"Left out {want.get('what')}","launches",entry.get("launches"),0)
         for (key,xs),entry in zip(b.left.items(),left):
             loc = f"Left out {key[:-1]}"
             self.check(loc,"why",entry.get("why"),key[-1])

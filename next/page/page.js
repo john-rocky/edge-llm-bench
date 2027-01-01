@@ -1451,8 +1451,8 @@ function footer({ view, words, state, matches, pair }, apart) {
     if (found) notes.push(toggle("left", words.leftOut + (count ? ` (${count})` : ""), state));
     const groups = [...excluded.values()].sort((a, b) => b.total - a.total);
     groups.forEach(({ why, total, lines }, i) => {
-      const count = formats[0].format(total) + " " + (total === 1 ? words.launch : words.launches);
-      notes.push(`<details data-why="${i}"><summary>${esc(why)} (${count})</summary><ul>${lines.join("")}</ul></details>`);
+      const count = total ? ` (${formats[0].format(total)} ${total === 1 ? words.launch : words.launches})` : "";
+      notes.push(`<details data-why="${i}"><summary>${esc(why)}${count}</summary><ul>${lines.join("")}</ul></details>`);
     });
   }
   return `<footer>${notes.join("")}</footer>`;

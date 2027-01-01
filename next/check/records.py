@@ -1,6 +1,8 @@
 """Index records before looking at any reported destinations."""
 from collections import defaultdict
 
+TEST_SYSTEM = "Measured on a test version of the system."
+
 
 class Sources(dict):
     """Exact record links, plus path-only groups for older multi-record files."""
@@ -109,14 +111,17 @@ def receipts(b, xs, records):
     for r in told:
         mine = [r["machine"]] if r.get("machine") else machines.get(r["set"],())
         if mine and not any(map(hidden,mine)):
-            groups[r["set"],r["why"]].append(r)
+            groups[r.get("machine") if r["why"] == TEST_SYSTEM else r["set"],r["why"]].append(r)
     base = b.options.get("source_base") or ""
     result = []
     for (_,why),files in groups.items():
         first = min(r["source"] for r in files)
         same = {k:files[0][k] for k in ("machine","processor","model","task","runtime")
-                if files[0].get(k) and all(r.get(k)==files[0][k] for r in files)}
-        result.append(dict(same,what=first,source=base+first,why=why,launches=0))
+                if files[0].get(k) and all(r.get(k)==files[0][k] for r in files) and files[0][k] in b.catalog[k+"s"]}
+        device = dict(machine=m,what=b.lines("machines")[m].get("label",m)) if (m:=same.get("machine")) in b.lines("machines") else dict(what=m or "Unknown machine")
+        number = f"{len(files):,} " + ("record" if len(files)==1 else "records")        # a record can hold several launches, or none
+        device["what"] = ", ".join((device["what"],number))
+        result.append(dict(source=base+first,why=why) | (device if why==TEST_SYSTEM else dict(same,what=first)) | dict(launches=0))
     return result
 
 def manifest(path):

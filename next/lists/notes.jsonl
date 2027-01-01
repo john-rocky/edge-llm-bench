@@ -3,3 +3,4 @@
 {"title": "First replies", "text": "“First reply” rows hold the first reply after the program starts, the “4 bit” and “8 bit” rows the later ones. Where a program first warms up by itself, as llama.cpp does on Android, its first reply has a separate row, “first reply after a start-up run”."}
 {"title": "Names of releases", "text": "MLX has a Swift and a Python package, numbered separately. “py” marks a Python release."}
 {"title": "Phones", "text": "Numbers in a row can be from different days. A warm CPU can be slower, so part of a difference on a CPU can be heat. The “Same day” view shows one day, one device and one system build, as far as recorded.", "table": {"kind": ["Android", "iPhone"], "one_day": false}}
+{"title": "Test versions of iOS and macOS", "text": "Numbers measured on a test version of iOS or macOS are not in the table. The iPhone 17 Pro and the iPhone 18 Pro have no rows for now, because nearly all of their numbers were measured on one."}

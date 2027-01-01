@@ -1036,7 +1036,7 @@ print(json.dumps(dict(ran=True, findings=[])))
     # Group records without launches into one left_out entry per set
     # and reason, after the entries from choose.choose and before the independent check.
     RECEIPTS = """
-        launches = [dict(id="one", set="s1", machine="m1"), dict(id="two", set="s2", machine="m2")]
+        launches = [dict(id="one", set="s1", machine="m1", task="speech"), dict(id="two", set="s2", machine="m2")]
 
         def row(source, **more):
             return dict(dict(source=source, record=None, went="left-out", to=[], why="Another kind of measurement"), **more)
@@ -1044,8 +1044,8 @@ print(json.dumps(dict(ran=True, findings=[])))
         records = [
             dict(source="s1/a.json", record="one", went="number", to=["one"], why=None),
             dict(source="s2/b.json", record="two", went="number", to=["two"], why=None),
-            row("s1/speech-2.json", set="s1", machine="m1", task="speech", runtime="juniper"),
-            row("s1/speech-1.json", set="s1", machine="m1", task="speech", runtime="fir"),
+            row("s1/speech-2.json", set="s1", machine="m1", task="speech", runtime="juniper", model="new/Model"),     # a name that no launch has
+            row("s1/speech-1.json", set="s1", machine="m1", task="speech", runtime="fir", model="new/Model"),
             row("s1/broken.json", set="s1", went="unreadable", why="Invalid JSON"),
             row("s2/profile.json", set="s2"),                     # names no machine: its set has launches, all of public machines
             row("s3/alone.json", set="s3"),                       # names no machine, and its set has no launch

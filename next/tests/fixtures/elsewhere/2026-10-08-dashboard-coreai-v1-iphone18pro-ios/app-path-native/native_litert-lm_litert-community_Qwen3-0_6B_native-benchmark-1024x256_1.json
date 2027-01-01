@@ -12,7 +12,7 @@
     "physicalMemoryMB": 11555,
     "processorCount": 6,
     "systemName": "iOS",
-    "systemVersion": "27.2"
+    "systemVersion": "27.0"
   },
   "engineArtifact": "CLiteRTLM.xcframework.zip@v0.16.0 sha256:4e0f683da07566ee79c143d2d58d387f77052b0e6a41562c969e5d2728fc9f4b",
   "engineVersion": "v0.16.0",

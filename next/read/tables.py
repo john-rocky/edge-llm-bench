@@ -62,6 +62,7 @@ def index(lists):
     if not isinstance(lists,dict):
         lists = read(*(lists if isinstance(lists,(list,tuple)) else [lists] if lists else []))
     tables = dict(lists)
+    tables['systems'] = read_lists.system_builds()
     tables['_notes']=getattr(lists,'notes',[])
     tables['sets'] = {x['set']:x for x in entries(lists,'sets')}
     tables['releases'] = {(x['runtime'],x['release']):x for x in entries(lists,'releases')}

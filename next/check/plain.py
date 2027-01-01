@@ -3,12 +3,14 @@ import json
 from math import isfinite
 import re
 from collections import Counter, defaultdict
-from .records import index, claimed_launches
+from .records import index, claimed_launches, TEST_SYSTEM
 from .identity import Files
+from next import read_lists
 from .column import encode, read
 from .evidence import AXES, positive, tie, release, present, printed, metadata, release_group
 
 PRIVATE = re.compile(r"(?i)([/\\](?:home|users)[/\\]|serial[ _-]*(?:number|no|num|id)?\s*['\"]?[:=]|s/n:)")
+TEST_BUILD = re.compile(r"\b[0-9][0-9][A-Z]5[0-9]{3}[a-z]\b")
 
 def clean(errors):
     return list(dict.fromkeys("Private home folder or serial number in diagnostic (withheld)"
@@ -45,6 +47,14 @@ def inspect(xs,lists,view,pairs,inputs,errors,sources=None,exclusions=(),row_of=
     removed = (omitted or {}).get("numbers", ())
     absent = (omitted or {}).get("rows", ())
     numbers, seen, claims = view["numbers"], Counter(), defaultdict(list)
+    unnamed = any(re.fullmatch(r"(iOS|macOS) [0-9.]+", x.get("system") or "") for x in xs)        # a version alone: the list of systems knows the build
+    builds = read_lists.system_builds() if unnamed else {}
+    for x in xs:
+        system = x.get("system") or ""
+        day = (x.get("start") or x.get("day") or "")[:10]
+        spans = builds.get((x.get("machine"), system.rsplit(" ", 1)[-1]), ())
+        if TEST_BUILD.search(system) or any(TEST_BUILD.fullmatch(code) and first <= day <= last for first,last,code in spans):
+            errors.append(f"Launch {x['id']} should have been left out. {TEST_SYSTEM}")
     for name,doc in (("view",view),("pairs",pairs),("inputs",inputs)):
         if not isinstance(doc,dict if name=="view" else list):
             raise ValueError(f"{name} has incorrect type {type(doc).__name__}")
@@ -87,7 +97,7 @@ def inspect(xs,lists,view,pairs,inputs,errors,sources=None,exclusions=(),row_of=
         if by_check and key not in affected:
             errors.append(f"Record {key} claims a number left out by a check but none of its numbers is out")
         other_kind = (entry.get("went") == "left-out" and
-                      (key in exclusions or entry.get("why") in ("Another kind of measurement",
+                      (key in exclusions or entry.get("why") in (TEST_SYSTEM, "Another kind of measurement",
                                                               "A word in this record is not for publication.")))
         if key not in sources and (other_kind or entry.get("went") in ("duplicate","unreadable")):
             # A duplicate names the record that it repeats, and may name its numbers.
@@ -131,6 +141,8 @@ def inspect(xs,lists,view,pairs,inputs,errors,sources=None,exclusions=(),row_of=
     keys, occurrences, shown, green, rows = {}, Counter(), {}, set(), set()
     for key,n in numbers.items():
         i = int(key)
+        if TEST_BUILD.search(n.get("system") or ""):
+            errors.append(f"Number {i} should have been left out. {TEST_SYSTEM}")
         homes = {row_of(x) for x in claims[i]} if row_of else set()
         home = homes.pop() if len(homes) == 1 else None
         loc = place(home or (tuple(claims[i][0].get(k) for k in AXES[:4]) if claims[i] else "?"),n.get("runtime"),i=i)

@@ -954,7 +954,7 @@ function draw(v,input,w) {
       (n.launches>=2?' ('+n.launches+' launches)':'')+' '+record(n.source)+'</li>';
   }
   [...reasons.values()].sort((a,b)=>b.sum-a.sum).forEach(({caption,sum,items},i)=>{
-    out+='<details data-why="'+i+'"><summary>'+caption+' ('+sum+(sum===1?' launch':' launches')+')</summary><ul>'+items+'</ul></details>';
+    out+='<details data-why="'+i+'"><summary>'+caption+(sum?' ('+sum+(sum===1?' launch':' launches')+')':'')+'</summary><ul>'+items+'</ul></details>';
   });
   out+='</footer>';
   return out;
@@ -1328,6 +1328,7 @@ FEW = {
     "reset unsaid": ("(stays?'':' ('+esc(get('compare','all').label)+')')", "''", "search places"),
     "left without launch hidden": ("if(left.length) out+=toggle('left'", "if(launches) out+=toggle('left'", "left toggle"),
     "left zero counted": ("(launches?' ('+launches+')':'')", "' ('+launches+')'", "left_out caption"),
+    "left zero reason counted": ("(sum?' ('+sum+(sum===1?' launch':' launches')+')':'')", "' ('+sum+(sum===1?' launch':' launches')+')'", "why and launch count"),
     "lost inline letter": ("filter(x=>!x.details)", "filter(x=>x.head)", "place button"),
 }
 

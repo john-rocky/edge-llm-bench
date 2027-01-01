@@ -507,7 +507,7 @@ def _read(root, lists, public, originals, copies):
                 if not new: e[WHY]='Missing next/read/new.py'; continue
                 key=names.of(e[SOURCE])
                 out,said,no_launch=wrong.mended(d)
-                if not public_names(out,e,flat(mapping(out.get(SETTINGS)))): continue
+                if not public_names(out,e,flat(mapping(out.get(SETTINGS))),tables): continue
                 if said: wrong.lost(d,out)
                 if not word(out.get(SET)):       # as a record of the older tools: without a name of its set it is one of its machine and date
                     out=dict(out,**{SET:' '.join(filter(None,(word(out.get(MACHINE)),word(out.get(START))[:10])))})
@@ -515,7 +515,7 @@ def _read(root, lists, public, originals, copies):
             else:
                 d,said,no_launch=wrong.mended(d)
                 row=one(path,d,*args[2:],files,root)
-                if not public_names(row,e,row[SETTINGS]): continue
+                if not public_names(row,e,row[SETTINGS],tables): continue
                 row[NOTES].extend(said.values())
                 if no_launch: row[BROKEN]=no_launch
                 for p in row[PASSES]:
@@ -642,16 +642,23 @@ def _read(root, lists, public, originals, copies):
 
 
 TOLD = (MACHINE,PROCESSOR,MODEL,TASK,RUNTIME)
+TEST_BUILD = re.compile(r'\b[0-9]{2}[A-Z]5[0-9]{3}[a-z]\b')
 BAD = (TypeError,AttributeError,ValueError,LookupError,ArithmeticError,RecursionError)
 
 
-def public_names(row, entry, settings):
+def public_names(row, entry, settings, tables):
     """Check before a record can supply the system name or date for another record."""
     for k in (RELEASE, PROGRAM, SYSTEM, TASK):
         if k in row: row[k] = safe(row[k])
         if row.get(k) == '[private]': return omit_private(row,entry)
     if '[private]' in settings.values() or PRIVATE.search(word(row.get('kind'))):
         return omit_private(row,entry)
+    system = word(row.get(SYSTEM))
+    machine, _ = whose(row, tables)
+    day = (word(row.get(START)) or word(row.get(DAY)))[:10]
+    spans = tables['systems'].get((machine, system.rpartition(' ')[2]), ())
+    if TEST_BUILD.search(system) or any(a <= day <= b and TEST_BUILD.fullmatch(build) for a,b,build in spans):
+        return omit_private(dict(row, machine=machine), entry, 'Measured on a test version of the system.')
     return True
 
 
@@ -674,9 +681,9 @@ def publishable(row, entry, *evidence):
     return True
 
 
-def omit_private(row,entry):
+def omit_private(row,entry,why='A word in this record is not for publication.'):
     """Keep only public identifiers on the receipt. Hidden settings must never group unrelated runs."""
-    entry.update(went=LEFT, why='A word in this record is not for publication.')
+    entry.update(went=LEFT, why=why)
     for k in TOLD:
         value = safe(word(row.get(k)))
         if value and value != '[private]' and not PRIVATE.search(value): entry[k] = value

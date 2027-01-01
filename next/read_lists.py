@@ -1,6 +1,7 @@
 """Read the bench lists, choose columns and edit one entry at a time."""
 
 import argparse
+import csv
 import difflib
 import hashlib
 import json
@@ -81,6 +82,20 @@ _KNOWN["programs"] = {*engines.PROGRAM, *engines.OVERRIDES, "build", "builds"}
 _KNOWN["builds"] = set(engines.OF_A_BUILD)
 
 MACHINES = ("Mac", "Linux", "Windows", "Android", "iPhone")
+
+def system_builds():
+    """Builds by device and version, dated as in the original timestamps."""
+    path = _HERE.parent / "methodology/device-systems.tsv"
+    if not path.is_file() and os.environ.get("BENCH_SOURCE"):
+        path = Path(os.environ["BENCH_SOURCE"]) / "methodology/device-systems.tsv"
+    builds = {}
+    if path.is_file():
+        with path.open(encoding="utf-8", newline="") as stream:
+            for r in csv.DictReader(stream, delimiter="\t"):
+                if r["os_build"]:
+                    builds.setdefault((r["device"], r["os_version"]), []).append((r["first_day"], r["last_day"], r["os_build"]))
+    return builds
+
 
 def is_here(place, machine, kind, processor):
     """Whether a place that a line names is this one: {"machine": "kind:Mac", "processor": "gpu"}. What it leaves out may be anything."""

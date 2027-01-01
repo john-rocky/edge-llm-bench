@@ -1,6 +1,7 @@
 """How a start is called, what its system is, who says that it built a cache, and which files are records at all."""
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -12,6 +13,8 @@ from next.read import read
 from next.read.measure import BUILT_LOG, BUILT_MARK, NO_LOG, NOT_BUILT, NOT_MARKED
 from next.read.numbers import CACHED
 from next.tests.test_read import modern, record
+
+TEST_SYSTEM = "Measured on a test version of the system."
 
 READ = '''import json, sys
 sys.path[:0] = [sys.argv[1], sys.argv[2] + "/scripts"]
@@ -83,7 +86,7 @@ class Starts(unittest.TestCase):
 
     def test_one_wording_of_a_system(self):
         for name, version, build, wanted in (
-                ("macOS", "Version 27.0 (Build 26A5416b)", None, "macOS 27.0 (26A5416b)"),
+                ("macOS", "Version 27.0 (Build 26A428)", None, "macOS 27.0 (26A428)"),
                 ("iOS", "18.3.2", None, "iOS 18.3.2"),
                 ("iOS", "27.0 (24A437)", None, "iOS 27.0 (24A437)"),
                 ("Android", "16", "BP4A.251205.006/S942QOPS1AZH9", "Android 16 (BP4A.251205.006/S942QOPS1AZH9)"),
@@ -99,13 +102,86 @@ class Starts(unittest.TestCase):
     def test_system_build_location_matches_legacy_reader(self):
         phone = dict(modelIdentifier="iPhone19,2", systemName="iOS", systemVersion="27.2")
         self.put("set/device-jsonl/a.jsonl", record(device=phone))
-        (self.raw / "set/session_provenance.txt").write_text("osBuildUpdate: 24B5099f\n", encoding="utf-8")
+        (self.raw / "set/session_provenance.txt").write_text("osBuildUpdate: 24B91020\n", encoding="utf-8")
         x, = self.read()[0]
-        self.assertEqual((x["system"], x["known"]["system"]), ("iOS 27.2 (24B5099f)", "list"))
+        self.assertEqual((x["system"], x["known"]["system"]), ("iOS 27.2 (24B91020)", "list"))
+        self.put("other/device-jsonl/a.jsonl", record(id="second", device=phone))
+        (self.raw / "other/session_provenance.txt").write_text("osBuildUpdate: 24B5099f\n", encoding="utf-8")
+        self.assertEqual([r["why"] for r in self.read()[1] if r["source"].startswith("other/")], [TEST_SYSTEM])
         # The fingerprint of a rented phone is not read, and no record borrows the build of another one.
         lab = dict(modelIdentifier="SM-S942Q", systemName="Android", systemVersion="16", ddp={"buildFingerprint": "a/b/c:16/BP4A/X:user/k"})
         self.put("set/device-jsonl/a.jsonl", record(id="1", device=lab), record(id="2", runtime="two", device=dict(lab, systemBuild="X")))
         self.assertEqual({x["system"] for x in self.read()[0]}, {"Android 16", "Android 16 (X)"})
+
+    def test_only_the_released_system_can_set_the_day(self):
+        device = dict(modelIdentifier="one", systemName="macOS", systemVersion="Version 27.0 (Build 26A5416b)")
+        self.put("example/a.jsonl", record(id="embedded", device=device),
+                 record(id="separate", device=dict(device, systemVersion="27.0", systemBuild="26A5406e")),
+                 modern(id="new", machine="one", system="iOS 27.0 (24A5418b)"),
+                 modern(id="future", machine="one", system="Other 33Z5000x"),
+                 modern(id="kept", machine="one", system="macOS 27.0 (26C91)", start="2026-03-05T16:00:00Z"))
+        launches, entries = self.read()
+        self.assertEqual([(x["system"], x["day"]) for x in launches], [("macOS 27.0 (26C91)", "2026-03-05")])
+        self.assertEqual([(e["went"], e["why"], e["to"]) for e in entries[:-1]], [("left-out", TEST_SYSTEM, [])] * 4)
+        self.assertTrue(entries[-1]["to"])
+
+    def test_only_a_whole_build_in_the_system_counts(self):
+        builds = ["24B91020", "24A437", "26A428", "26C91", "24B5099", "24B4099f", "24b5099f",
+                  "24B5099F", "24B5099ff", "124B5099f", "24B55099f"]
+        self.put("a.jsonl", *(modern(id=b, system=f"iOS 27.2 ({b})", release="24B5099f") for b in builds))
+        self.assertEqual(len(self.read()[0]), len(builds))
+
+    def test_version_needs_the_same_device_and_a_day_in_the_span(self):
+        phone = dict(modelIdentifier="iPhone19,2", systemName="iOS", systemVersion="27.2")
+        self.put("example/a.jsonl",
+                 record(id="first", timestamp="2026-10-06T01:00:00Z", device=phone),
+                 modern(id="last", machine="iPhone19,2", start="2026-12-31T23:00:00Z", system="iOS 27.2"),
+                 record(id="before", timestamp="2026-10-05T23:00:00Z", device=phone),
+                 record(id="other version", timestamp="2026-10-06T01:00:00Z", device=dict(phone, systemVersion="27.0")),
+                 modern(id="other device", machine="other", start="2026-12-31T23:00:00Z", system="iOS 27.2"),
+                 modern(id="named", machine="iPhone19,2", start="2026-12-31T23:00:00Z", system="iOS 27.2 (24B91020)"))
+        launches, entries = self.read()
+        self.assertEqual({e["record"] for e in entries if e["why"] == TEST_SYSTEM}, {"first", "last"})
+        self.assertEqual(len(launches), 4)
+
+    def test_both_phones_return_with_a_released_build(self):
+        from next import read_lists
+        from next.choose import choose
+        phones = {"iPhone18,1", "iPhone19,2"}
+        self.put("example/a.jsonl", *(modern(id=m, machine=m, system="iOS 27.2 (24B91020)") for m in sorted(phones)))
+        lists = read_lists.read()
+        for m in phones:        # whether the list hides them for now is another matter
+            lists["machines"][m].pop("public", None)
+        view, _, _ = choose(self.read(lists)[0], lists)
+        self.assertEqual({r["machine"] for r in view["rows"]}, phones)
+
+    def test_one_count_per_machine_across_folders(self):
+        from next import make, read_lists
+        machines = ["Mac16,9", "Mac17,14", "Mac16,9"]
+        receipts = [dict(machine=m, set=str(i), source=f"{i}/a.json", went="left-out", why=TEST_SYSTEM, to=[])
+                    for i, m in enumerate(machines)]
+        lines = make.receipts([], receipts, read_lists.read(), {})
+        self.assertEqual(len(lines), 2)
+        self.assertEqual({e["machine"]: e["what"].rpartition(", ")[2] for e in lines}, {"Mac16,9": "2 records", "Mac17,14": "1 record"})
+        self.assertEqual({e["launches"] for e in lines}, {0})
+
+    def test_page_offers_only_machines_with_results(self):
+        from next import make
+        out = self.raw.parents[1] / "page"
+        seed = json.loads((Path(__file__).parent / "fixtures/two_macs/mac.json").read_bytes())[0]
+        self.put("released/a.jsonl", seed)
+        seed["device"].update(modelIdentifier="Mac17,14", systemVersion="Version 27.0 (Build 26A5416b)")
+        self.put("early/b.jsonl", dict(seed, id="early"))
+        self.put("early/c.json", modern(machine="Unlisted", system="iOS 27.2 (24B5099f)"))
+        self.assertEqual(make.main(["--records", str(self.raw), "--out", str(out)]), 0)
+        view = json.loads((out / "view.json").read_bytes())
+        self.assertEqual({r["machine"] for r in view["rows"]}, {"Mac16,9"})
+        self.assertTrue((out / "index.html").is_file())
+        if node := os.environ.get("NODE") or shutil.which("node"):
+            page = Path(__file__).resolve().parents[1] / "page/page.js"
+            script = 'console.log(require(process.argv[1]).readAddress(require(process.argv[2]), "#machine=Mac17%2C14").machine)'
+            chosen = subprocess.check_output([node, "-e", script, str(page), str(out / "view.json")], text=True)
+            self.assertEqual(chosen.strip(), "Mac16,9")
 
     def beside_it(self, x):
         """A second launch of the same number, which loaded the cache."""

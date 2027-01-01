@@ -159,10 +159,10 @@ def configure(root):
     (code / 'lists').mkdir()
     # Copy the first Mac's settings to the second, replacing any existing entry.
     # Remove the behind links so the test treats the two machines independently.
-    # Exclude unrelated entries with public=false so both views start with the same machines.
+    # Every machine is shown here, so both views start with the same machines. Other lists name the hidden ones too.
     lines = (lists / 'machines.jsonl').read_text(encoding='utf-8').splitlines()
-    machines = [{k: v for k, v in r.items() if k != 'behind'} for r in map(json.loads, lines)
-                if r['id'] != M5 and r.get('public') is not False]
+    machines = [{k: v for k, v in r.items() if k not in ('behind', 'public')} for r in map(json.loads, lines)
+                if r['id'] != M5]
     lines = [json.dumps(r) for r in machines]
     write(root / 'one_mac.jsonl', '\n'.join(lines) + '\n')
     ids = [json.loads(line)['id'] for line in lines]
