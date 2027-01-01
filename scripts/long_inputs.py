@@ -54,6 +54,7 @@ PINS = ROOT / "android" / "engine-pins.json"
 # phones, and its CPU rows run it too (own_build)
 GPU_BUILD = {"litert-lm": "-pregpu", "llama.cpp": "-snapdragon"}
 REPLACED = "another-public-file-of-this-model-runs-here"     # a row that runs no more and keeps its last number (validate_cells.KEEPS_LAST_NUMBER)
+STOPPED = "# no rows, this model left the weekly lists"
 MAC_COOLDOWN = 100      # as the weekly context ladder of matrices/dashboard-nk-context-v1-mac-qwen06.cells
 
 
@@ -88,13 +89,16 @@ def gpu_build(runtime: str, backend="gpu") -> tuple[str, bool]:
 
 def arms(d: dict, m: dict, s: str, platform: str, ml) -> list[tuple[str, str, dict | None]]:
     """[(runtime, backend, file)] of a model on a platform, LiteRT-LM first; a file is None where none passed the answer
-    check. A phone runs what its weekly table runs: while a newer file waits for its answers, the older one."""
+    check, and for a model that left the weekly lists. A phone runs what its weekly table runs: while a newer file waits for
+    its answers, the older one."""
     if platform == "mac":
         files = {} if m.get("retired") else ml.week_files(d, m, "mac")[1]
         return [(runtime, backend, files.get((runtime, backend)))
                 for runtime, backend in (("litert-lm", "gpu"), ("llama.cpp", ""), ("mlx-swift", ""))]
-    m = ml.phone_files(m)[0]
     wanted = [("litert-lm", "gpu"), ("llama.cpp", "gpu"), ("litert-lm", "cpu"), ("llama.cpp", "cpu")]
+    if m.get("retired"):
+        return [(runtime, backend, None) for runtime, backend in wanted]
+    m = ml.phone_files(m)[0]
     return [(runtime, backend, ml.pick(m, s, runtime, backend if runtime == "litert-lm" else "gpu", platform))
             for runtime, backend in wanted]
 
@@ -156,6 +160,8 @@ def why_not(runtime: str, backend: str, f: dict, platform: str, task: str) -> st
 
 def rows(d: dict, m: dict, s: str, platform: str, n: Length, ml, no_sitting: bool = False) -> list[str]:
     """A model's rows of one length: the answers, then the speeds. `no_sitting`: the speeds alone, excluded (left_out)."""
+    if m.get("retired"):
+        return [STOPPED]
     out, found = [], arms(d, m, s, platform, ml)
     two = {x for p in m.get("beside", []) for x in (ml.ref_of(p["old"]), p["new"])}     # the Hub has another content under a name of these
     unchecked = sorted({runtime for runtime, _, f in found if f is None})
@@ -200,6 +206,8 @@ def memory(d: dict, models: list, platform: str, n: Length, ml) -> list[str]:
     out = []
     for m, s in models:
         name = f"{m['name']} {s}" if platform == "android" else m["name"]
+        if m.get("retired"):
+            continue
         f = arms(d, m, s, platform, ml)[0][2]
         if f is None or f["sha256"] not in FILES:
             out.append(f"#   {name}: not read (scripts/litertlm_context.py, then models/context-lengths.json)")
@@ -281,13 +289,20 @@ def lists(d: dict, ml) -> dict[Path, str]:
 
 
 # ---------------------------------------------------------------- what is due
+def has_runs(job, key: str, dev: dict, path: Path) -> bool:
+    """Whether a device has a row to measure in a list, beside the anchor: the job's own choice of rows (dashboard_job.cells_wanted).
+    A list that is not there is left to the job, which says so."""
+    return not path.is_file() or bool(job.cells_wanted([c for c in job.load_cells(path) if not c["anchor"]], job.PLATFORM_TOKEN[dev["platform"]], key))
+
+
 def due(job, key: str, dev: dict, monday: datetime.datetime, records: list, admitted: dict, skip, session_cells: dict) -> list:
     """The entries of a device's "monthly" lists without an admitted sitting of their own file since the month's first
-    Monday, in their order: what a free hour may still run (`job`: scripts/dashboard_job.py, whose test of a Mac part this is)."""
+    Monday, in their order: what a free hour may still run (`job`: scripts/dashboard_job.py, whose test of a Mac part this is).
+    A list in which the device has no row to run is none of them, as when its model left the weekly lists."""
     lists = [dict(e, every="month") for e in dev.get("monthly") or []]
     sessions = job.device_sessions({"devices": {key: dev}}, records, admitted, skip)[key]
     open_ = job.parts_pending(lists, job.part_sessions(lists, sessions, session_cells), monday)
-    return [e for e in lists if e["tag"] in open_]
+    return [e for e in lists if e["tag"] in open_ and has_runs(job, key, dev, ROOT / e["cells"])]
 
 
 def main() -> int:

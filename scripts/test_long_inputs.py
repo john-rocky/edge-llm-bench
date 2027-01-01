@@ -43,14 +43,19 @@ def runs_of(text):
 class Lists(unittest.TestCase):
     def setUp(self):
         self.d = ml.load()
+        self.published = {p.relative_to(ROOT).as_posix(): t for p, t in li.lists(self.d, ml).items()}
+        for model_id, _ in li.MODELS:       # a model that has left the weekly lists is back for these tests
+            ml.find(self.d, model_id).pop("retired", None)
         self.lists = {p.relative_to(ROOT).as_posix(): t for p, t in li.lists(self.d, ml).items()}
 
     def test_mac_front_changes_no_phone_list(self):
+        d = ml.load()
+
         def phones():
-            return {p: text for p, text in ml.generated(self.d).items() if any(k in p.name for k in ("android", "ios", "ddp"))}
+            return {p: text for p, text in ml.generated(d).items() if any(k in p.name for k in ("android", "ios", "ddp"))}
         before = phones()
-        m = ml.find(self.d, "qwen3.5-0.8b")
-        f = ml.pick(m, "w8", "litert-lm", "gpu", "android")
+        sets = [*li.MODELS, *((m["id"], "w8") for m in d["models"])]        # a model of these lists, while one is still measured
+        m, f = next((m, f) for i, s in sets if not (m := ml.find(d, i)).get("retired") and (f := ml.pick(m, s, "litert-lm", "gpu", "android")))
         m["files"].insert(0, dict(f, file="0000-Mac-front.litertlm", mac_front=True))
         self.assertEqual(phones(), before)
 
@@ -66,7 +71,9 @@ class Lists(unittest.TestCase):
         lists = {"mac": "mac-weekly-v1.cells", "android": "dashboard-tracked-v1-android.cells"}
         weekly = {p: {(r[1], r[2], opts(r).get("file")) for r in rows_of(
             (ROOT / "matrices" / file).read_text())} for p, file in lists.items()}
-        for name, text in self.lists.items():
+        for name, text in self.published.items():
+            if li.STOPPED in text and not runs_of(text):
+                continue
             contexts = {opts(r).get("context-tokens") for r in runs_of(text)} - {None}
             self.assertEqual(len(contexts), 1, name)        # one context for the answers and the speeds
             for r in runs_of(text):
@@ -84,7 +91,17 @@ class Lists(unittest.TestCase):
         same_bits = ml.pick(ml.phone_files(m)[0], s, runtime, "gpu", "android")
         self.assertNotEqual(ml.ref_of(weekly), ml.ref_of(same_bits))
 
-        mac = rows_of("\n".join(li.rows(self.d, m, s, "mac", li.LENGTHS[0], ml)))
+        def files(d, model, platform):
+            way, found, *rest = week_files(d, model, platform)
+            return (way, {**found, (runtime, ""): same_bits}, *rest)
+        week_files = ml.week_files
+        with tempfile.TemporaryDirectory() as tmp, patch.object(li, "ROOT", Path(tmp)):     # the Mac ran the phone's file first
+            path = li.list_path("mac", li.LENGTHS[0])
+            path.parent.mkdir()
+            with patch.object(ml, "week_files", side_effect=files):
+                before = li.lists(self.d, ml)[path]
+            path.write_text(before)
+            mac = rows_of("\n".join(li.rows(self.d, m, s, "mac", li.LENGTHS[0], ml)))
         phone = rows_of("\n".join(li.rows(self.d, m, s, "android", li.PHONE_LENGTHS[0], ml)))
         runs, gone = [r for r in mac if "exclude" not in opts(r)], [r for r in mac if "exclude" in opts(r)]
         self.assertEqual({r[2] for r in runs if r[1] == runtime}, {ml.catalog_id(weekly, ml.compiled_ids())})
@@ -127,8 +144,9 @@ class Lists(unittest.TestCase):
             for r in rows_of(text):
                 long_row = "-s26-" in name and not {"anchor", "exclude"} & set(opts(r))
                 self.assertEqual(opts(r).get("battery-max"), str(li.BATTERY_MAX) if long_row else None, " ".join(r))
-        named = {p.relative_to(ROOT).as_posix() for p in (ROOT / "matrices").glob("*.cells") if " battery-max=" in p.read_text()}
-        self.assertEqual(named, {n for n in self.lists if "-s26-" in n})
+        named = {p.relative_to(ROOT).as_posix() for p in (ROOT / "matrices").glob("*.cells")
+                 if any(" battery-max=" in line.partition("#")[0] for line in p.read_text().splitlines())}
+        self.assertEqual(named, {n for n, text in self.published.items() if "-s26-" in n and runs_of(text)})
 
     def test_the_battery_stop_is_for_a_phones_text_and_speed_rows(self):
         row = "litert-lm litert-community/Qwen3.5-0.8B {} backend=cpu file=x.litertlm context-tokens=4096 battery-max={}"
@@ -234,15 +252,65 @@ class Lists(unittest.TestCase):
         for text in made.values():
             self.assertEqual(len(rows_of(text)), 1)     # the anchor
             self.assertIn("# no rows, no file that passed the answer check: llama.cpp", text)
-        for unavailable in ({"week": {"skip": "no weekly comparison"}}, {"retired": True}):
-            without_week = copy.deepcopy(self.d)
-            ml.find(without_week, li.MODELS[0][0]).update(unavailable)
-            for path, text in li.lists(without_week, ml).items():
-                if "-mac-" in path.name:
-                    self.assertIn("# no rows, no file that passed the answer check: litert-lm, llama.cpp, mlx-swift", text)
+        without_week = copy.deepcopy(self.d)
+        ml.find(without_week, li.MODELS[0][0]).update({"week": {"skip": "no weekly comparison"}})
+        for path, text in li.lists(without_week, ml).items():
+            if "-mac-" in path.name:
+                self.assertIn("# no rows, no file that passed the answer check: litert-lm, llama.cpp, mlx-swift", text)
         fewer = copy.deepcopy(self.d)
         fewer["models"] = [m for m in fewer["models"] if m["id"] != li.MODELS[0][0]]
         self.assertEqual(li.lists(fewer, ml), {})
+
+
+    def test_a_stopped_model_has_no_rows_on_the_mac_and_on_the_phone(self):
+        """docs/model-list.md: a stopped model's rows leave every list, and nobody is asked to run a list that holds none."""
+        def part(text, m):
+            return text.partition(f"# --- {m['name']} ---")[2].partition("\n# --- ")[0].strip()
+        ids, phone = [i for i, _ in li.MODELS], sorted(name for name in self.lists if "-s26-" in name)
+        entries = [{"tag": f"l{n}", "cells": name} for n, name in enumerate(phone)]
+        for stopped in ([ids[0]], [ids[1]], ids):
+            d = copy.deepcopy(self.d)
+            for i in stopped:
+                ml.find(d, i)["retired"] = {"date": "2027-01-02", "reason": "a test"}
+            made = {p.relative_to(ROOT).as_posix(): t for p, t in li.lists(d, ml).items()}
+            self.assertEqual(made.keys(), self.lists.keys())        # the schedule names every list
+            own = {name for name in phone if name.endswith(tuple(f"-{i}.cells" for i in stopped))}
+            self.assertEqual(len(own), len(li.PHONE_LENGTHS) * len(stopped))
+            for name, text in made.items():
+                with self.subTest(stopped=stopped, list=name):
+                    if name in own:
+                        self.assertEqual((len(rows_of(text)), "MiB" in text), (1, False))       # the anchor
+                        self.assertIn(li.STOPPED, text)
+                    elif name in phone:
+                        self.assertEqual(text, self.lists[name])
+                    else:
+                        for m in (ml.find(d, i) for i in ids):
+                            self.assertEqual(part(text, m), li.STOPPED if m["id"] in stopped else part(self.lists[name], m))
+            self.assertEqual(self.due(entries, made), set(phone) - own)
+        self.assertEqual(self.due(entries, self.lists), set(phone))
+
+    def due(self, entries, texts, ran=()):
+        """The lists of these entries that the Galaxy S26 is asked for when those of `ran` have run this month."""
+        dev, at = SCHEDULE["devices"]["s26"], "2027-01-05"
+        camps = {f"results/raw/{at}-dashboard-v1-s26-{e['tag']}-android": e["cells"] for e in entries if e["cells"] in ran}
+        records = [{"campaign": c, "platform": "android", "device": dev["identifier"], "timestamp": f"{at}T06:00:00Z"} for c in camps]
+        with tempfile.TemporaryDirectory() as tmp, patch.object(li, "ROOT", Path(tmp)):
+            (Path(tmp) / "matrices").mkdir()
+            for e in entries:
+                (Path(tmp) / e["cells"]).write_text(texts[e["cells"]])
+            return {e["cells"] for e in li.due(dj, "s26", dict(dev, monthly=entries), MONDAY, records, dict.fromkeys(camps, True), set(), camps)}
+
+    def test_a_list_is_due_while_the_phone_has_a_row_to_run_in_it(self):
+        name = next(n for n in self.lists if "-s26-" in n)
+        anchor, row = next(r for r in self.lists[name].splitlines() if " anchor=" in r), "android llama.cpp org/Tiny-GGUF long-context-8192-gen256 file=t.gguf"
+        for more, asked in ((None, False), ("", True), (" exclude=too-large", False), (" exclude-on=s26:too-large", False), (" exclude-on=pixel8a:too-large", True),
+                            (" manual=1", False)):
+            with self.subTest(more=more):
+                text = anchor + "\n" + ("" if more is None else row + more + "\n")
+                self.assertEqual(self.due([{"tag": "l", "cells": name}], {name: text}), {name} if asked else set())
+                # a list that ran and has nothing to run since then: its sitting is not taken for one of the other list
+                two = [{"tag": "l", "cells": name}, {"tag": "k", "cells": "matrices/other.cells"}]
+                self.assertEqual(self.due(two, {name: text, "matrices/other.cells": f"{anchor}\n{row}\n"}, ran=[name]), {"matrices/other.cells"})
 
 
 class Month(unittest.TestCase):
@@ -311,9 +379,10 @@ class Month(unittest.TestCase):
         def due(admitted, monday=MONDAY):
             return [e["tag"] for e in li.due(dj, "s26", dev, monday, [record], admitted, set(), {camp: first["cells"]})]
         everything = [e["tag"] for e in dev["monthly"]]
-        self.assertEqual(due({camp: True}), everything[1:])
-        self.assertEqual(due({camp: False}), everything)
-        self.assertEqual(due({camp: True}, datetime.datetime(2027, 2, 1, tzinfo=datetime.timezone.utc)), everything)
+        with patch.object(li, "has_runs", return_value=True):       # also those of a model that left the weekly lists
+            self.assertEqual(due({camp: True}), everything[1:])
+            self.assertEqual(due({camp: False}), everything)
+            self.assertEqual(due({camp: True}, datetime.datetime(2027, 2, 1, tzinfo=datetime.timezone.utc)), everything)
 
 
 class FileContext(unittest.TestCase):
