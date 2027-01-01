@@ -153,7 +153,7 @@ def measure(entry, cpu, done, tokens, notes, trial, changed=False, question="", 
     spec = next(iter(entry.get("programs", {}).values()), {})
     driver = releases.android_driver(spec)
     start = driver.report_start(done.out, question) if driver else 0
-    out = done.out[start:]
+    out = done.out[start:] if start is not None else b""
     extra = False
     if tests:
         proof, parts = True, []
@@ -163,7 +163,7 @@ def measure(entry, cpu, done, tokens, notes, trial, changed=False, question="", 
             proof, broken = False, str(error)
         if trial and parts: print(parts)
     else:
-        parts = engines.parts(entry, out, done.err, *texts)
+        parts = engines.parts(entry, out, done.err, *texts) if start is not None else None
         if parts is None:
             extra, parts = True, []
         log, errors = engines.messages(entry, out, done.err, parts, *texts)
@@ -188,7 +188,7 @@ def measure(entry, cpu, done, tokens, notes, trial, changed=False, question="", 
         broken = broken or "The program printed extra reply markers."
     elif not tests and replies == 1 and not parts and not engines.captured_replies(entry):       # no marker when the program was given no count
         parts = [(0, out, done.err)]
-    if driver:
+    if driver and start is not None:
         parts = [(start + offset, data, err) for offset, data, err in parts]
         broken = broken or driver.mismatch(parts, spec["build"])
     first, passes = reply_roles(entry, replies)[0], []

@@ -241,12 +241,38 @@ class GenAI(unittest.TestCase):
                  b"ORTGENAI_LIBS example\n[OUTPUT BEGIN]example[OUTPUT END]\n")
         prompt, report = SINGLE.split(b"[PROMPT END]\n")
         text = prompt.removeprefix(b"[PROMPT BEGIN]").replace(b"Explain", "Café".encode() + quote)
-        for start in (b"[PROMPT BEGIN]", b"[PROMPT BEGIN bytes=%d]" % len(text)):
+        for start, question in ((b"[PROMPT BEGIN]", text.decode()), (b"[PROMPT BEGIN bytes=%d]" % len(text), "")):
             echo = start + text + b"[PROMPT END]\n"
-            result = run.measure(entry, "cpu", done(echo + report), 128, [], False)
+            result = run.measure(entry, "cpu", done(echo + report), 128, [], False, question=question)
             self.assertEqual((2048, 20.244), (result["context"], result["passes"][0]["values"]["decode_tps"]["v"]))
-            wrong = run.measure(entry, "cpu", done(echo + report.replace(b"1.32.0", b"1.30.0")), 128, [], False)
+            self.assertTrue(result["passes"][0]["counts"])
+            wrong = run.measure(entry, "cpu", done(echo + report.replace(b"1.32.0", b"1.30.0")), 128, [], False, question=question)
             self.assertIn("1.30.0", wrong["broken"])
+            if question:
+                for version in (b"1.32.0", b"1.30.0"):
+                    unknown = run.measure(entry, "cpu", done(echo + report.replace(b"1.32.0", version)), 128, [], False)
+                    self.assertEqual("The program printed extra reply markers.", unknown["broken"])
+                    self.assertFalse(unknown["passes"][0]["counts"])
+
+    def test_android_report_in_the_reply_after_a_changed_echo(self):
+        entry = engines.on(self.entries[BASE], ANDROID)
+        for sample, replies in ((SINGLE, 1), (MATCHING, 2)):
+            prompt, report = sample.split(b"[PROMPT END]\n")
+            text = prompt.removeprefix(b"[PROMPT BEGIN]")
+            quote = b"Example: [PROMPT END]\n" + report.split(b"[OUTPUT BEGIN]")[0].replace(b"20.244", b"999") + b"[OUTPUT BEGIN]"
+            for end in (b"\n", b"\r\n"):
+                echo = text.replace(b"\n", end)
+                out = sample.replace(b"Okay,", quote + b"Okay,", 1).replace(b"\n", end)
+                for question in ("", echo.decode() + " ", "Example"):
+                    with self.subTest(replies=replies, end=end, question=question):
+                        record = run.measure(entry, "cpu", done(out), 128, [], False, question=question, replies=replies)
+                        self.assertEqual("The program printed extra reply markers.", record["broken"])
+                        self.assertFalse(any(p["counts"] for p in record["passes"]))
+                sized = out.replace(b"[PROMPT BEGIN]", b"[PROMPT BEGIN bytes=%d]" % len(echo), 1)
+                for data, question in ((sized, ""), (out, echo.decode())):
+                    record = run.measure(entry, "cpu", done(data), 128, [], False, question=question, replies=replies)
+                    self.assertIsNone(record["broken"])
+                    self.assertEqual([20.244, 21.396][:replies], [p["values"]["decode_tps"]["v"] for p in record["passes"] if p["counts"]])
 
     def test_quoted_android_report(self):
         entry = engines.on(self.entries[BASE], ANDROID)

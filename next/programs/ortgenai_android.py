@@ -14,6 +14,7 @@ LIBRARIES = "libonnxruntime-genai.so", "libmat.so", "libonnxruntime.so"
 
 
 def report_start(out, question=""):
+    """The first byte after the echo, or None for competing report starts."""
     echo = re.search(rb"(?m)^\[PROMPT BEGIN(?: bytes=(\d+))?\]", out)
     if not echo:
         return 0
@@ -21,14 +22,17 @@ def report_start(out, question=""):
     if echo[1]:
         close = re.compile(end).match(out, echo.end() + int(echo[1]))
     else:
-        # Older prompts can quote a whole report. Start after the known question when it is printed verbatim.
+        # A copy of the question inside a reply says nothing about where the prompt ended.
         prompt = question.encode()
         at = out.find(prompt, echo.end()) if prompt else -1
-        if at >= 0 and (close := re.compile(end).search(out, at + len(prompt))):
-            return close.end()
         header = rb"(?:ORTGENAI_PASS pass=1 .*\n)?ORTGENAI prompt_tokens=.*\nORTGENAI_LIBS .*\n\[OUTPUT BEGIN\]"
         closes = list(re.compile(end + rb"(?=" + header + rb")").finditer(out, echo.end()))
-        close = closes[-1] if closes else re.compile(end).search(out, echo.end())
+        if at >= 0 and (not closes or at <= closes[0].start()):
+            close = re.compile(end).search(out, at + len(prompt))
+        elif len(closes) > 1:
+            return None
+        else:
+            close = closes[0] if closes else re.compile(end).search(out, echo.end())
     return close.end() if close else len(out)
 
 
