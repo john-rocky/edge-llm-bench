@@ -294,6 +294,26 @@ class Night(unittest.TestCase):
             self.assertEqual(LONG,doc["rows"][0]["asked"]["task"])
             self.assertNotIn("wait for more time",self.said)
 
+    def test_a_download_takes_the_time_of_a_row(self):
+        fetched, slow = fetch.fetch, [5]
+        def fetching(*args,**kw):
+            if slow: self.lab.now = (self.lab.clock()+timedelta(minutes=slow.pop())).isoformat()
+            return fetched(*args,**kw)
+        self.book["nights"]["test"] = rule(runtime="mlx",task=LONG)
+        with patch.object(week,"guess",lambda w,q:1260 if q["task"]==LONG else 20):
+            def late(file,*args,**kw):
+                if "--plan" not in args: return self.lab.call(file,*args,**kw)
+                raise ValueError("could not start")
+            with patch.object(week,"call",late): self.night(1,"--until","13:06",error=True)
+            # The open row is the first one: 63 of the 66 minutes by its guess. Its files take five.
+            self.book["nights"]["chat"] = rule(runtime="mlx")
+            with patch.object(fetch,"fetch",fetching): plans = self.night(2,"--until","13:06",error=True)
+            self.assertFalse(slow)
+            self.assertEqual([CHAT],[w["rows"][0]["asked"]["task"] for w in plans])
+            self.assertIn("too late today",self.said)
+            # It is tried again on the next night, not after seven.
+            self.assertEqual(LONG,self.night(3,"--until","13:06")[0]["rows"][0]["asked"]["task"])
+
     def test_short_rows_before_a_try_over_the_window(self):
         published = week.published
         def slow(*args):

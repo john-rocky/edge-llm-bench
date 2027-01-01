@@ -526,6 +526,8 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
                 if prior: cause["again"] = []
                 o = week.order(cause,title,w,[]) if not a.dry_run else None
             if len(first)<3: first.append(title)
+            # A download can take the time that a row had. Then it waits for the next night, and the rows behind it have their turn.
+            if o: o["timing"] = timing
             if a.dry_run or start(o,reason=="open"):
                 measured = True
                 for r in w["rows"]: latest[k,r["asked"]["runtime"]] = today

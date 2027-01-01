@@ -209,7 +209,7 @@ def cost(w,r,times,minimum=False):
     duration = seconds(w,r,times,minimum=True) if minimum else seconds(w,r,times)
     return len(r["launches"])*duration
 
-def fit(w,folders,cannot,times,left,window=None):
+def fit(w,folders,cannot,times,left,window=None,timing=False):
     rows = checked(plan.again(w,folders,cannot=cannot)).get("rows",[])
     costs,base = defaultdict(float),0
     for r in rows:
@@ -217,7 +217,7 @@ def fit(w,folders,cannot,times,left,window=None):
         if r["id"] in w["base"]: base += t
         else: costs[r["group"]] += t
     for group,needed in costs.items():
-        if window is not None and needed>left:
+        if timing and needed>left:      # only a row that had its turn for this may start on its shortest time
             needed = sum(cost(w,r,times,minimum=True) for r in rows if r["group"]==group)
         left -= needed
         # Selector orders have always left time to spare. A nightly row can fill the window.
@@ -645,7 +645,7 @@ def tick(a,ans,say,idle,moved,stack,night=None):
                         blocked[r["id"]] = str(exc)
             if a.end:
                 window = (a.end-a.start).total_seconds() if "row" in o["cause"] else None
-                fit(w,fs,blocked,times,(a.end-now()).total_seconds(),window)
+                fit(w,fs,blocked,times,(a.end-now()).total_seconds(),window,o.get("timing",False))
             o["cannot"] = blocked
             job = checked(plan.again(w,fs,tries(o),blocked))
             if "rows" not in job: return
@@ -679,7 +679,7 @@ def tick(a,ans,say,idle,moved,stack,night=None):
         if not opened:
             if not dry:
                 p = store/(o["made"].replace(":","")+"-"+o["id"]+".json")
-                part = p.with_suffix(".part"); part.write_text(json.dumps(o),encoding="utf8")
+                part = p.with_suffix(".part"); part.write_text(json.dumps({k:v for k,v in o.items() if k!="timing"}),encoding="utf8")
                 part.replace(p)
                 if not listed: say.append(o["why"])
                 if night is not None: night["new"].append(o["why"])
