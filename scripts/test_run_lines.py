@@ -417,7 +417,7 @@ class TheFile(Case):
 class TheJob(unittest.TestCase):
     """The job's own notes of who started it."""
     SCHEDULE = {"slots": [*SLOTS, {"weekday": "tue", "at": "04:00", "device": "auto", "only": "pc"}],
-                "devices": {"s26": {}, "pc": {"release_mornings": {"on": True}}}}
+                "devices": {"s26": {"spare_at": "04:00"}, "pc": {"release_mornings": {"on": True}}}}
 
     def who(self, at, label=None, device="auto", only="s26", from_firing=False, began=None, by_day=False):
         args = argparse.Namespace(device=device, only=only, from_firing=from_firing, by_day=by_day, started_at=datetime.datetime(2026, 3, 11, *at))
@@ -437,6 +437,56 @@ class TheJob(unittest.TestCase):
         self.assertEqual(self.who((2, 21), own, began="2026-03-11 02:00:04"), "schedule")      # it brought its checkout forward first
         self.assertEqual(self.who((3, 10), device="m4max", only=None, from_firing=True), "schedule")      # out of the timing queue
         self.assertEqual(self.who((4, 0, 5), job.firing_label("pc"), only="pc"), "schedule")      # a release morning, on a day without a slot
+        self.assertEqual(self.who((4, 0, 5), own), "schedule")      # the spare start of a phone
+        self.assertEqual(self.who((4, 0, 5)), "person")
+
+    def test_a_spare_start_and_the_slot_behind_it(self):
+        """It takes the week's runs alone and waits for nobody. Over before the next slot it ends there; the start of a slot that came meanwhile
+        was dropped by launchd, so that slot's whole turn follows, as of the slot's time. A phone that is gone then is asked for again."""
+        own, now, did, naps = job.firing_label("s26"), datetime.datetime.now(), [], []
+        clock = lambda hours: f"{now + datetime.timedelta(hours=hours):%H:%M}"
+        early = {"slots": [{"at": clock(2), "device": "auto", "only": "s26"}], "devices": {"s26": {"spare_at": clock(0)}}}
+        late = {"slots": [{"at": clock(0), "device": "auto", "only": "s26"}], "devices": {"s26": {"spare_at": clock(-2)}}}
+        long_ago, clock_now, passed = datetime.datetime(2026, 3, 11, 2, 0, 5), time.time, [0]
+        for state, tries in (("busy", 9), ("not-ready", 1)):
+            for schedule, at, began, label, turns in ((early, now, None, own, [1]), (early, now, None, own, [9]), (self.SCHEDULE, long_ago, None, own, [0]),
+                                                      (early, now, None, None, [0]), (late, now, f"{now - datetime.timedelta(hours=2):%F %T}", own, [0])):
+                args = argparse.Namespace(device="auto", only="s26", from_firing=False, by_day=False, cells=None, no_retake=False, started_at=at)
+                did.clear(), naps.clear()
+                passed[0] = 0
+                with self.subTest(state=state, at=at, label=label, began=began, turns=turns), contextlib.ExitStack() as hold:
+                    hold.enter_context(patch.object(job.time, "time", lambda: clock_now() + passed[0]))
+                    hold.enter_context(patch.dict(os.environ, {"XPC_SERVICE_NAME": label or "0", **({job.BEGAN_ENV: began} if began else {})}))
+                    for name in ("take_owed", "after_phone"):
+                        hold.enter_context(patch.object(job, name, lambda *_, name=name, **k: did.append(name)))
+                    for name in ("repeat_moved", "older_beside", "gap_fill"):
+                        hold.enter_context(patch.object(getattr(job, name), "firing", lambda *_, name=name, **k: did.append(name) or True))
+                    for name in ("choose_lock", "choose_unlock", "log_report", "log", "ledger", "newer_app", "pair_waits"):
+                        hold.enter_context(patch.object(job, name))
+                    hold.enter_context(patch.object(job, "resolve_device", side_effect=lambda *_, **k: did.append(("week", k["retakes"])) or passed.__setitem__(0, 7200 * (turns == [9])) or (None, None, [{"state": state, "detail": "x"}])))
+                    hold.enter_context(patch.object(job.time, "sleep", naps.append))
+                    self.assertEqual(job.own_firing(schedule, args), job.EXIT_BUSY if state == "busy" else job.EXIT_DEVICE)
+                    spare = [("week", {}), "after_phone"]
+                    slot = lambda n: ["take_owed", "repeat_moved", *[("week", None)] * n, "repeat_moved", "after_phone"]
+                    self.assertEqual(did, spare if turns == [1] else spare + slot(9) if turns == [9] else slot(tries))
+                    self.assertEqual(len(naps), 0 if turns == [1] else 8 if turns == [9] else tries - 1)
+                    self.assertEqual(bool(getattr(args, "spare", None)), turns == [1])
+                    if turns == [9]: self.assertEqual(f"{args.started_at:%H:%M}", clock(2))      # so its phone goes back when that slot's does
+
+    def test_a_spare_start_makes_no_second_try_after_an_abort(self):
+        dev, naps = {"platform": "android"}, []
+        for spare, waits in ((None, 1), (datetime.datetime(2026, 3, 11, 5, 30), 0)):
+            args = argparse.Namespace(only="s26", cells=None, no_retake=True, started_at=datetime.datetime(2026, 3, 11, 4, 0, 5), spare=spare)
+            naps.clear()
+            with self.subTest(spare=spare), contextlib.ExitStack() as hold:
+                for name in ("choose_lock", "choose_unlock", "log_report", "log", "ledger", "open_log", "_unlock", "leave_post", "after_phone"):
+                    hold.enter_context(patch.object(job, name))
+                hold.enter_context(patch.object(job, "device_lock", return_value=None))
+                hold.enter_context(patch.object(job, "resolve_device", return_value=("s26", dev, [])))
+                hold.enter_context(patch.object(job, "attempt", return_value=(job.EXIT_ABORTED, "gate", "", [])))
+                hold.enter_context(patch.object(job.time, "sleep", naps.append))
+                self.assertEqual(job.week_firing(self.SCHEDULE, args, args)[0], job.EXIT_ABORTED)
+                self.assertEqual(len(naps), waits)
 
     def test_the_timer_of_the_day_has_a_word_of_its_own(self):
         hours = {"s26": [{"days": ["wed"], "at": ["08:05", "14:05"], "until": "19:45", "wait_minutes": 5}]}       # 2026-03-11 is a Wednesday

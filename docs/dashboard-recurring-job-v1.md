@@ -1302,6 +1302,12 @@ and the iPhone 18 Pro at 05:30 (its window). The shared firing keeps 02:00 and
 - launchd starts no second instance of a label while it runs. A long sitting
   therefore absorbs only its own phone's 05:30; the other phones' firings start
   on time.
+- An Android phone's own firing has one more start at 04:00 (`spare_at` of the phone in `schedule.json`). It is for a night that
+  ended early, above all one whose phone went away from adb: on 2026-12-30 the Pixel 11 Pro was lost at 03:29 and stood idle
+  until 05:30, and its last run no longer fitted before 08:00. This start takes runs of the week alone: no repeat, no open cell of
+  the page, no owed post. It waits for no sitting by hand and ends at once when nothing is owed. While it is still at work at 05:30
+  launchd drops that start, so the whole turn of 05:30 follows in the same job. No plan counts on it, and a night that is
+  still at work at 04:00 absorbs it.
 - A machine of its own (`HOST_RUNNERS`) may have a week open that its last firing left. The shared firing lets its
   module close it in a process of its own (`leftovers`) and waits a minute at most. A module that lacks the function,
   throws or takes longer costs one ledger line; a slow one goes on by itself, and the phones have their night.

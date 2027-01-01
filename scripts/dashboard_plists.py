@@ -37,7 +37,8 @@ def firings(schedule):
     """[(only or None, [times])] — the shared firing first, then the devices in schedule order of their first slot."""
     import dashboard_job as dj
     keys = [None] + list(dict.fromkeys(s["only"] for s in schedule.get("slots") or [] if s.get("only")))
-    return [(k, dj.slot_times(schedule, k)) for k in keys if dj.slot_times(schedule, k)]
+    found = [(k, dj.slot_times(schedule, k), dj.spare_times(schedule, k)) for k in keys]
+    return [(k, sorted(times + spare) if spare else times) for k, times, spare in found if times]
 
 
 def evening_firings(schedule):

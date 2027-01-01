@@ -2179,6 +2179,9 @@ def check_slots(schedule):
         raise ValueError("slots: own firings and no shared slot: the Mac's week, the lab units and a phone whose own "
                          "firing is not loaded have no firing")
     for key, dev in devices.items():
+        if "spare_at" in dev and not (isinstance(dev["spare_at"], str) and RELEASE_BY_RE.match(dev["spare_at"]) and dev.get("platform") == "android"
+                                      and dev["spare_at"] not in slot_times(schedule, key)):
+            raise ValueError(f"devices.{key}.spare_at: \"HH:MM\" local time beside the slots of an Android phone's own firing, not {dev['spare_at']!r}")
         for hours in dev.get("clear_hours") or []:
             times = [hours.get("from"), hours.get("until")] if isinstance(hours, dict) else []
             if not (times and all(isinstance(t, str) and re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", t) for t in times) and times[0] < times[1]
@@ -2331,6 +2334,14 @@ def later_words(schedule, key, now=None):
             else "not this week")
 
 
+def spare_times(schedule, key):
+    """The one more start of phone KEY's own firing in a night (devices.KEY.spare_at), or []. For a night that ended early, above all one
+    whose phone was gone from adb. No plan counts on it, so it is no slot: launchd starts it, and it takes what the week still owes,
+    nothing else (spare_start)."""
+    at = ((schedule.get("devices") or {}).get(key) or {}).get("spare_at")
+    return [at] if at else []
+
+
 def split_time(text):
     """A firing time of slot_times -> (weekday as datetime counts it or None, hour, minute)."""
     day, _, at = text.rpartition(" ")
@@ -2463,19 +2474,29 @@ ON_TIME = datetime.timedelta(minutes=10)        # launchd starts a firing at its
 NOTED = []                          # the firing this process has noted: its end is noted too
 
 
+def began_at(args):
+    """When this firing began (aware), also where it has started itself anew on origin/main since."""
+    began = os.environ.get(BEGAN_ENV)
+    return (datetime.datetime.strptime(began, "%Y-%m-%d %H:%M:%S") if began else args.started_at).astimezone()
+
+
 def started_by(schedule, args):
     """"schedule" only where this process can tell: launchd started it under a firing's label at one of the firing's times, or
     such a firing put it into the timing queue (--from-firing). "by day" the same way for a firing by day. Everything else is a
     person."""
     if args.from_firing:
         return BY_TIMER
-    began = os.environ.get(BEGAN_ENV)
-    at = (datetime.datetime.strptime(began, "%Y-%m-%d %H:%M:%S") if began else args.started_at).astimezone()
+    at = began_at(args)
     times = day_clock(schedule, args.only) if args.by_day else slot_times(schedule, args.only) + (
-        release_mornings(schedule, args.only) if args.only else [])
+        release_mornings(schedule, args.only) + spare_times(schedule, args.only) if args.only else [])
     due = next_firing(times, at - ON_TIME) if args.device == "auto" else None
     timer = os.environ.get("XPC_SERVICE_NAME", "").startswith(firing_label(args.only))
     return (BY_DAY if args.by_day else BY_TIMER) if timer and due and due <= at else BY_PERSON
+
+
+def spare_start(schedule, args):
+    """Whether launchd started this firing at the phone's spare time (own_firing)."""
+    return bool(spare_times(schedule, args.only)) and started_by(dict(schedule, slots=[]), args) == BY_TIMER
 
 
 def day_clock(schedule, key):
@@ -7143,6 +7164,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
     if platform in FIRING_PLATFORMS and (preview or getattr(args, "line", False) and HOLD_KEEPER is None and not dry):
         try:
             until, minutes, what, nxt = line_room(schedule, key, dev, args, deadline)
+            until = min(until, getattr(args, "spare", None) or until)      # a start at the spare time leaves the line to the next slot
         except NoSend as e:
             if not dry:
                 raise
@@ -11296,10 +11318,27 @@ def pair_waits(dev, key):
 
 
 def own_firing(schedule, args):
-    """A phone's own firing (own_sittings), then what its sittings, and those of a firing that ended too early, left for this
-    host -> its exit code."""
+    """A phone's own firing (own_turn) -> its exit code. One that launchd started at the phone's spare time takes runs of the
+    week alone and waits for no sitting by hand: the next slot does the rest. While it is still at work launchd drops that
+    slot's start, so the slot's whole turn follows here, as of the slot's time."""
+    if spare_start(schedule, args):
+        slot = next_firing(slot_times(schedule, args.only), began_at(args)).replace(tzinfo=None)
+        due = lambda: time.time() >= slot.timestamp() - 60
+        code = None if due() else own_turn(schedule, argparse.Namespace(**dict(vars(args), no_retake=True, spare=slot)))
+        if not due():
+            args.spare = slot
+            return code
+        log(f"the start at {slot:%H:%M} came while this firing was at work, and launchd drops such a start: its turn follows here")
+        args.started_at, args.made = slot, code is not None
+    return own_turn(schedule, args)
+
+
+def own_turn(schedule, args):
+    """The sittings of a phone's own firing (own_sittings), then what they, and those of a firing that ended too early, left
+    for this host -> the exit code."""
     dev = schedule["devices"][args.only]
-    take_owed(args.only, dev, args)
+    if not getattr(args, "spare", None):
+        take_owed(args.only, dev, args)
     _PAIR_FIRST[0] = pair_waits(dev, args.only)
     try:
         code = own_sittings(schedule, args)
@@ -11337,10 +11376,11 @@ def own_sittings(schedule, args):
     (older_beside.firing), then to the page's open cells (gap_fill.firing, §21). They have their own ledger lines and change
     nothing of the week's exit code."""
     largs = argparse.Namespace(**dict(vars(args), line=True, one_part=True, skip_tonight=set()))
-    if not args.cells:
+    others = not args.cells and not getattr(args, "spare", None)
+    if others:
         repeat_moved.firing(sys.modules[__name__], schedule, largs, True, first=True)
     code, over = week_firing(schedule, args, largs)
-    if not args.cells and repeat_moved.firing(sys.modules[__name__], schedule, largs, over) and over:
+    if others and repeat_moved.firing(sys.modules[__name__], schedule, largs, over) and over:
         if older_beside.firing(sys.modules[__name__], schedule, largs):
             gap_fill.firing(sys.modules[__name__], schedule, largs)
     return code
@@ -11367,10 +11407,10 @@ def week_firing(schedule, args, largs):
     key = args.only
     retry = schedule.get("retry", {})
     poll = float(retry.get("busy_poll_minutes", 15)) * 60
-    busy_left = max(int(float(retry.get("busy_window_minutes", 120)) * 60 // max(poll, 1)), 0)
+    busy_left = 0 if getattr(args, "spare", None) else max(int(float(retry.get("busy_window_minutes", 120)) * 60 // max(poll, 1)), 0)
     abort_wait = retry.get("abort_retry_after_minutes", {})
-    aborts_left = int(retry.get("max_attempts_per_slot", 2)) - 1
-    code, reason, retaken, made, away = EXIT_OK, "", False, False, ""
+    aborts_left = 0 if getattr(args, "spare", None) else int(retry.get("max_attempts_per_slot", 2)) - 1
+    code, reason, retaken, made, away = EXIT_OK, "", False, getattr(args, "made", False), ""
     log(f"own firing of {key} (§13): one sitting per part, each in the phone's line")
     while True:
         now = datetime.datetime.now().astimezone()
@@ -11954,7 +11994,7 @@ def main():
     if auto and args.only is not None and not args.dry_run and not args.once and schedule.get("own_firing_line", True):
         # a phone's own firing waits in the phone's line, one sitting per part (§13)
         code = own_firing(schedule, args)
-        if os.path.abspath(args.schedule) == SCHEDULE:
+        if os.path.abspath(args.schedule) == SCHEDULE and not getattr(args, "spare", None):      # it waits for this host, and the next slot comes
             send_left(False)
         return code
     SHARED[0] = bool(auto and args.only is None)

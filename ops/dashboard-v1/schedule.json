@@ -770,6 +770,7 @@
         "~/code/litertlm-convert/community_accel_work/s2_npu_sweep/.device_hold.s26",
         "~/code/litertlm-convert/community_accel_work/s2_npu_sweep/.device_hold.{serial}"
       ],
+      "spare_at": "04:00",
       "release_by": "08:00",
       "first_night_minutes": 120,
       "first_night_for": ["litert-lm"],
@@ -1053,6 +1054,7 @@
       "first_night_minutes": 120,
       "first_night_for": ["litert-lm"],
       "first_day_minutes": 120,
+      "spare_at": "04:00",
       "release_by": "08:00",
       "first_when_due": false,
       "storage_gb_full": 35,
@@ -1170,6 +1172,7 @@
       "hold_also_check": [
         "~/code/litertlm-convert/community_accel_work/s2_npu_sweep/.device_hold.{serial}"
       ],
+      "spare_at": "04:00",
       "release_by": "08:00",
       "first_night_for": ["litert-lm"],
       "first_when_due": true,

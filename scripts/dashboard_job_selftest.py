@@ -5550,6 +5550,17 @@ def own_firing_cases(tmp, dj, state):
     ok(good is True and not bad, f"check_slots: the shared and own slots pass; a device not auto, a bad time, an "
                                  f"unknown key, the Mac, a lab unit, a by-hand phone, a slot twice, own firings with "
                                  f"no shared slot and slots that are no list do not, a ValueError each ({good}; {bad})")
+    spare, refused = lambda key, at: dict(sched, devices=dict(sched["devices"], **{key: dict(sched["devices"][key], spare_at=at)})), []
+    for key, at in (("pa", "4:00"), ("pa", None), ("pa", "05:30"), ("ip", "04:00"), ("desk", "04:00")):
+        try:
+            dj.check_slots(spare(key, at))
+        except ValueError as e:
+            refused.append(key if f"devices.{key}.spare_at" in str(e) else str(e))
+    given = spare("pa", "04:00")
+    dj.check_slots(given)
+    dj.check_slots(spare("pb", "04:00"))      # a phone without a firing of its own: nothing starts it
+    ok(refused == ["pa", "pa", "pa", "ip", "desk"] and dj.spare_times(given, "pa") == ["04:00"] and dj.slot_times(given, "pa") == ["02:00", "05:30"]
+       and dj.spare_times(given, "pb") == dj.spare_times(given, None) == [], f"spare_at: only a time beside the slots of an Android phone's own firing, and no slot ({refused})")
     real = frozen_week()
     dj.check_slots(real)
     own_real = dj.own_firings(real, loaded=lambda label: False)
@@ -5951,6 +5962,7 @@ def own_firing_cases(tmp, dj, state):
 
     # the plists: one per firing, rendered from the template
     template = open(dashboard_plists.TEMPLATE, encoding="utf-8").read()
+    real["devices"]["s26"]["spare_at"] = "04:00"
     plists = dashboard_plists.render(real, template, "/r", "/h")
     parsed = {label: plistlib.loads(text.encode()) for label, text in plists.items()}
     shared, s26, iph = (parsed.get(f"com.edge-llm-bench.dashboard-v1{x}") or {} for x in ("", ".s26", ".iphone18pro"))
@@ -5967,7 +5979,7 @@ def own_firing_cases(tmp, dj, state):
        and shared["ProgramArguments"][2].endswith("cd /r && ./bench dashboard-job auto")
        and "/h/google-cloud-sdk/bin" in shared["ProgramArguments"][2]
        and s26["ProgramArguments"][2].endswith("cd /r && ./bench dashboard-job auto --only s26")
-       and s26["StartCalendarInterval"] == [{"Hour": 2, "Minute": 0}, {"Hour": 5, "Minute": 30}]
+       and s26["StartCalendarInterval"] == [{"Hour": 2, "Minute": 0}, {"Hour": 4, "Minute": 0}, {"Hour": 5, "Minute": 30}]
        and iph["StartCalendarInterval"] == [{"Hour": 5, "Minute": 30}]
        and shared["StandardOutPath"] == "/r/logs/dashboard-job/launchd.out"
        and s26["StandardErrorPath"] == "/r/logs/dashboard-job/launchd.s26.err" and s26["RunAtLoad"] is False,
