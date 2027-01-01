@@ -676,12 +676,12 @@ class Entries(unittest.TestCase):
 
     def test_executorch(self):
         entry = self.entry("executorch", "android-arm64")
-        self.assertEqual({"from": "github:john-rocky/edge-llm-bench", "names": "(?:macos|android)-executorch-(v[0-9.]+)"}, entry["releases"])
+        self.assertEqual({"from": "github:john-rocky/edge-llm-bench", "names": "(?:macos|android|linux)-executorch-(v[0-9.]+)"}, entry["releases"])
         # The program counts the steps after the first token, so its reply is one token longer.
         text = self.sample(entry, "executorch-stats", 413.043, 58.6334, 19, 128, 46, chat="<|im_start|>assistant\n")
         self.assertTrue(text.startswith("First, I"))
         self.sample(entry, "executorch-report", 261, 7, 1106, 256, 4240)
-        for platform in ("mac-arm64", "android-arm64"):
+        for platform in ("mac-arm64", "android-arm64", "linux-x64"):
             entry = self.entry("executorch", platform)
             values = dict(file="model.pte", tokenizer="tok", chat_file="in", tokens=128)
             self.assertEqual((["/run/llama_main", "--model_path", "model.pte", "--tokenizer_path", "tok",

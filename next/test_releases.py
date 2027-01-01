@@ -415,6 +415,9 @@ class Releases(unittest.TestCase):
         self.assertEqual([v.name for v in listed if not v.early], ["v1"])
         self.assertEqual(self.fetch(None), self.fetch("v1"))
         self.assertTrue(self.fetch("v2").is_dir())
+        draft = dict(rows[0], draft=True, prerelease=False)
+        self.write([draft, *rows])
+        self.assertEqual(listed, r.known(self.entry))
         self.write([dict(tag_name="v2", draft=True)])
         with self.assertRaisesRegex(ValueError, "No final release"):
             self.fetch(None)

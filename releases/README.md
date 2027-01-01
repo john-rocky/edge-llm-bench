@@ -1,6 +1,6 @@
 # Release index
 
-`index.json` lists every Android, macOS and iOS benchmark bundle published from this repository, and the ExecuTorch programs for Android and macOS: its engine versions, archive names, sizes and SHA-256 digests.
+`index.json` lists every Android, macOS and iOS benchmark bundle published from this repository, and the ExecuTorch programs for Android, macOS and Linux. Each entry gives the engine versions, archive names, sizes and SHA-256 digests.
 
 `latest` answers "which archive carries this LiteRT-LM version" for each platform and build. From v0.19.0 on, Android has two builds of each version: `standard`, and `pregpu` with Google's prebuilt GPU accelerator, the one to use for the GPU. Prereleases and releases without an archive are left out. Among archives carrying the requested library version, the newest release publication time wins, followed by the newest archive build time and then the release tag that sorts last, with equally ranked archives from the winning release listed together.
 
@@ -13,7 +13,7 @@ In each entry of `releases`, an archive's `litert_lm_library_version` is the ver
 
 An archive without a recorded library version uses the release's LiteRT-LM version. An archive's optional `built` timestamp comes from its own build record. When it is absent, a date at the start of the archive name or the build date of a single-archive release can supply the time.
 
-An ExecuTorch release (`android-executorch-…`, `macos-executorch-…`) is in `releases` only: `latest` answers for LiteRT-LM. Its archive's `files` gives the SHA-256 of each program and of its two licence texts, `NOTICE.txt` and `THIRD_PARTY_LICENSES.txt`.
+An ExecuTorch release (`android-executorch-…`, `macos-executorch-…`, `linux-executorch-…`) is in `releases` only: `latest` answers for LiteRT-LM. Its archive's `files` gives the SHA-256 of each program and of its two licence texts, `NOTICE.txt` and `THIRD_PARTY_LICENSES.txt`.
 
 An archive has `coreai_models_commit` when its own `BUNDLE.json` pins Core AI. The release's `engines.coreai-models.commit` is present only when every archive has that same pin.
 
@@ -35,11 +35,12 @@ even on manual runs. That switch enables release checks, builds, artifact
 uploads and the daily verdict. `PUBLISH_RUNNERS=yes` alone starts no jobs.
 Set both to `yes` to publish successful builds automatically. Either switch
 accepts any case of `yes`.
-Only the three publishing jobs can write to the repository. Each runs on a
+Only the four publishing jobs can write to the repository. Each runs on a
 separate machine and never starts any of the downloaded programs.
 
 At 02:23, 10:23 and 18:23 UTC, `look` checks stable ExecuTorch releases from the
-last 60 days. It skips published platforms. With `PUBLISH_RUNNERS` unset, a
+last 60 days. It skips published platforms. For Linux it starts at v1.7.0.
+A manual run can also add Linux to an older release. With `PUBLISH_RUNNERS` unset, a
 checked package waits for publication. The summary gives the `gh run download`
 command while the artifact is available. Losing a day-old artifact does not
 restart the wait. Turning on publishing orders a fresh build even if earlier
@@ -54,25 +55,32 @@ in a step name. If it cannot read that step next time, it uses the newest runs.
 Either way it reads at most twelve job lists. At 02:23 the workflow fails for a
 pause or a successful build still unpublished after a day.
 
-Scheduled runs build at most one MLX version at a time, starting with the oldest
-one ready to build. They skip versions that are waiting or paused. To build all
+Scheduled runs build at most one MLX and one Linux version at a time, starting with the oldest
+one ready to build. They skip versions that are waiting or paused, but no later Linux version is built while the first package waits. To build all
 missing packages for a particular version, even during a wait or pause or after
 the 60 days, start a new run on `main` with its upstream tag, for example `v1.7.0`.
 If an upstream tag cannot be read, `look` reports it and goes on with the others.
 
-There are three packages, all for arm64: Android and macOS with XNNPACK for the
-CPU, and macOS with MLX for the GPU, under the tag `macos-executorch-TAG-mlx`.
-Both XNNPACK packages hold `llama_main` and `gemma4_e2e_runner`. Android
+Linux x86-64 uses XNNPACK on the CPU. The release `linux-executorch-TAG` has
+`executorch-TAG-linux-x64-xnnpack.tar.gz` and its SHA-256 file. It holds
+`llama_main` and `et_llama_passes`. The release notes give the minimum glibc
+version for the pair. Each program's `minimum_glibc` in `BUILD_INFO.json` comes
+from its highest required GLIBC symbol version. The build stops above 2.39.
+The programs link libstdc++ and libgcc statically.
+
+The three arm64 packages are Android and macOS with XNNPACK for the CPU,
+and macOS with MLX for the GPU under the tag `macos-executorch-TAG-mlx`.
+Both arm64 XNNPACK packages hold `llama_main` and `gemma4_e2e_runner`. Android
 also holds `et_native_bench` and has a separate archive of function names.
 The MLX package holds `llama_main`, `et_llama_passes` and `mlx.metallib`, which
 has to stay beside them. It runs on macOS 14.0 and later.
-The XNNPACK builds add [et_llama_passes](../android/executorch/et_llama_passes.cpp)
+The arm64 XNNPACK builds add [et_llama_passes](../android/executorch/et_llama_passes.cpp)
 for Qwen 3 and [et_gemma4_passes](../android/executorch/et_gemma4_passes.cpp)
 for Gemma 4. They run the prompt several times in one process with the same
 libraries and options as the program beside them. See `--passes` and `--rest`
 in [passes.h](../android/executorch/passes.h).
 
-On the Mac, `llama_main` generates text from a short prompt with Qwen3-0.6B.
+On Linux and the Mac, `llama_main` generates text from a short prompt with Qwen3-0.6B.
 For the same prompt with `--passes 2`, the job checks that `et_llama_passes`
 generated two readable texts within the requested 128-token limit per pass.
 The MLX job does the same with an MLX export of that model.
@@ -85,8 +93,8 @@ successfully on the first attempt. On a rerun, a missing package fails it.
 A package that was checked and stored can publish even if a later step of its
 build failed.
 Every pass program must be present for automatic publication. If one is missing
-from an XNNPACK package, the summary and `release.md` name it and scheduled
-benchmarks that need it wait. An MLX build stops instead. Check `BUILD_INFO.json`
+from an arm64 XNNPACK package, the summary and `release.md` name it and scheduled
+benchmarks that need it wait. Linux and MLX builds stop if a pass program is missing. Check `BUILD_INFO.json`
 and `SHA256SUMS` for the exact set of programs.
 
 The local checker reports the sizes and SHA-256 hashes of the files it checked,
@@ -115,8 +123,14 @@ If the tag is not at the commit of the run, the publisher fails and asks you to
 check the release, which is already public.
 
 For a local build, sign in with `gh` and run from the root of a clean checkout.
-Use an empty or missing directory outside the checkout. On Linux x86-64, install
-Android NDK r28c (`28.2.13676358`) under `$HOME/Android/Sdk/ndk`.
+Use an empty or missing directory outside the checkout. For Linux x86-64 use
+Ubuntu 24.04 with GCC, G++, Make, binutils and Python 3.12 with venv.
+
+```sh
+python3 scripts/executorch/release_runners.py v1.7.0 --target linux --root "$HOME/et-linux-v1.7.0"
+```
+
+Android is the default on Linux. For Android install the NDK r28c (`28.2.13676358`) under `$HOME/Android/Sdk/ndk`.
 
 ```sh
 python3 scripts/executorch/release_runners.py v1.7.0 --root "$HOME/et-android-v1.7.0" \
@@ -463,16 +477,16 @@ takes some seconds.
 
 ## Update it after a release
 
-From the repository root, with `gh` signed in. Only releases whose tag starts with `android-litert-lm`, `android-executorch`, `macos-yardstick`, `macos-executorch` or `ios-yardstick` are indexed.
+From the repository root, with `gh` signed in. Only releases whose tag starts with `android-litert-lm`, `android-executorch`, `linux-executorch`, `macos-yardstick`, `macos-executorch` or `ios-yardstick` are indexed.
 
-A new macOS or iOS release needs a `release.json` among its files (`scripts/release_manifest.py make`), or its build records copied to `releases/records/TAG/ARCHIVE/` (ARCHIVE without `.tar.gz`). Without either, the update stops. For an ExecuTorch release copy `BUILD_INFO.json` and `SHA256SUMS`, both in its archive.
+A new macOS or iOS release needs a `release.json` among its files (`scripts/release_manifest.py make`), or its build records copied to `releases/records/TAG/ARCHIVE/` (ARCHIVE without `.tar.gz`). Without either, the update stops. For every ExecuTorch release, including Linux, copy `BUILD_INFO.json` and `SHA256SUMS` from its archive into that records directory.
 
 ```sh
 (
 set -eo pipefail
 work="$(mktemp -d)"
 gh api --paginate 'repos/john-rocky/edge-llm-bench/releases?per_page=100' |
-  jq -s 'add | [.[] | select(.draft | not) | select(.tag_name | test("^(android-litert-lm|android-executorch|macos-yardstick|macos-executorch|ios-yardstick)"))]' > "$work/releases.json"
+  jq -s 'add | [.[] | select(.draft | not) | select(.tag_name | test("^(android-litert-lm|android-executorch|linux-executorch|macos-yardstick|macos-executorch|ios-yardstick)"))]' > "$work/releases.json"
 jq -r '.[] | select(any(.assets[]; .name == "release.json")) | .tag_name' "$work/releases.json" |
   while read -r tag; do gh release download "$tag" --repo john-rocky/edge-llm-bench --pattern release.json --dir "$work/manifests/$tag"; done
 python3 scripts/release_manifest.py index --releases "$work/releases.json" --manifests "$work/manifests" --records releases/records --out releases/index.json

@@ -186,6 +186,14 @@ Use `["{python}","{programs}/ask.py","{program}"]` for a script in `next/program
 points to the folder copied there. The record names the script and keeps the engine's digest.
 Keep switches such as `"thinking":["--thinking","{value}"]` in `settings`.
 
+### ExecuTorch
+
+Use `--runtime executorch --processor cpu` with an XNNPACK export and its tokenizer.
+The Linux x86-64 program comes from `linux-executorch-TAG` in this repository.
+The [release notes](https://github.com/john-rocky/edge-llm-bench/releases) give the minimum glibc version for each package.
+The Linux trial runs Qwen3 0.6B on short-chat with six threads. The export sets the context size.
+The Mac and Android programs come from `macos-executorch-TAG` and `android-executorch-TAG`.
+
 ### ONNX Runtime GenAI
 
 Use `--runtime onnxruntime-genai` for CPU. For GPU, append `-ep-webgpu` on Apple Silicon or Windows x64,

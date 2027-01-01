@@ -8,11 +8,15 @@
   ],
   "releases": {
     "from": "github:john-rocky/edge-llm-bench",
-    "names": "(?:macos|android)-executorch-(v[0-9.]+)"
+    "names": "(?:macos|android|linux)-executorch-(v[0-9.]+)"
   },
   "programs": {
     "mac-arm64": {
       "archive": "executorch-{release}-macos-arm64-xnnpack.tar.gz",
+      "program": "llama_main"
+    },
+    "linux-x64": {
+      "archive": "executorch-{release}-linux-x64-xnnpack.tar.gz",
       "program": "llama_main"
     },
     "android-arm64": {

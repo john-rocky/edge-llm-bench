@@ -15,7 +15,7 @@ PLATFORMS = {name: f"{name}-arm64" for name in ("android", "macos", "ios")}
 COMMIT = re.compile(r"[0-9a-f]{40}", re.IGNORECASE)
 SHA256 = re.compile(r"[0-9a-f]{64}", re.IGNORECASE)
 VERSION = r"v[0-9]+\.[0-9]+\.[0-9]+"
-EXECUTORCH_TAG = re.compile(rf"(android|macos)-executorch-({VERSION})(-mlx)?")
+EXECUTORCH_TAG = re.compile(rf"(android|macos|linux)-executorch-({VERSION})(-mlx)?")
 LICENCE_FILES = ("NOTICE.txt", "THIRD_PARTY_LICENSES.txt")
 ARCHIVE_SUFFIXES = (".tar.gz", ".tar.xz", ".tar.zst", ".tar.bz2", ".tar", ".tgz", ".zip", ".7z", ".apk", ".ipa")
 EARLIEST = datetime.min.replace(tzinfo=timezone.utc)
@@ -280,11 +280,17 @@ def legacy_litert_version(tag, archives, platform):
     return explicit_version(rf"{engine}({VERSION}(?:-(?:alpha|beta|rc)[.-]?\d+)?)$", labels)
 
 
+def release_platform(tag):
+    if tag.startswith("linux-executorch-") and EXECUTORCH_TAG.fullmatch(tag):
+        return "linux-x64"
+    return PLATFORMS.get(tag.partition("-")[0])
+
+
 def derive(release, assets):
     tag = release["tag_name"]
     archives = archive_assets(assets)
     names = [tag, *(row["name"] for row in archives)]
-    platform = PLATFORMS.get(tag.partition("-")[0])
+    platform = release_platform(tag)
     executorch = EXECUTORCH_TAG.fullmatch(tag)
     if executorch:
         host, version, mlx = executorch.groups()
@@ -363,7 +369,11 @@ def add_executorch_records(entry, directory):
         info_sha256 = hashlib.sha256((folder / "BUILD_INFO.json").read_bytes()).hexdigest()
         require(files.pop("BUILD_INFO.json", None) == info_sha256, f"{folder}: BUILD_INFO.json is not the archive's own")
         expected = {*info["runners"], *LICENCE_FILES}
-        if directory.name.endswith("-mlx"):
+        if entry["platform"] == "linux-x64":
+            require(info["engine"] == "executorch" and info["tag"] == engine["version"]
+                    and info["backend"] == "xnnpack" and COMMIT.fullmatch(info["commit"])
+                    and set(info["runners"]) == {"llama_main", "et_llama_passes"}, f"{folder}: wrong Linux build")
+        elif directory.name.endswith("-mlx"):
             require(info["engine"] == "executorch" and info["backend"] == "mlx" and info["tag"] == engine["version"]
                     and COMMIT.fullmatch(info["commit"]) and COMMIT.fullmatch(info["mlx_commit"])
                     and set(info["runners"]) == {"llama_main", "et_llama_passes"}, f"{folder}: wrong MLX build")
@@ -374,6 +384,8 @@ def add_executorch_records(entry, directory):
             require(info["backend"] == "xnnpack", f"{folder}: expected XNNPACK")
         require(set(files) == expected,
                 f"{folder}: expected the programs of BUILD_INFO.json and {' and '.join(LICENCE_FILES)}, got {sorted(files)}")
+        if info.get("commit"):
+            require(all(r.get("commit", info["commit"]) == info["commit"] for r in info["runners"].values()), f"{folder}: records disagree on the commit")
         for name, runner in info["runners"].items():    # the Mac's record names tag and commit once, for all programs
             tag = runner.get("observed") or info.get("tag")
             require((runner.get("sha256") or runner.get(f"{name}_sha256")) == files[name], f"{folder}: records disagree on {name}")
@@ -453,7 +465,7 @@ def index(args):
     for tag in sorted(releases, key=lambda tag: (published_time(releases[tag]), tag), reverse=True):
         release = releases[tag]
         assets = github_assets(release)
-        require(tag.partition("-")[0] in PLATFORMS, f"{tag}: expected a tag that starts with a platform name")
+        require(release_platform(tag), f"{tag}: expected a tag that starts with a platform name")
         has_manifest = any(row["name"] == "release.json" for row in assets)
         entry = load_manifest(args.manifests, tag, assets) if has_manifest else derive(release, assets)
         if has_manifest:
@@ -513,7 +525,7 @@ def check(args):
         lines.extend(differences(tag, assets, entries[tag]["assets"]))
         lines.extend(archive_differences(tag, assets, entries[tag]["archives"]))
     for tag, entry in entries.items():
-        if entry["platform"] != PLATFORMS.get(tag.partition("-")[0]):
+        if entry["platform"] != release_platform(tag):
             lines.append(f"{tag}: platform {entry['platform']} does not match the tag")
         if entry["engines"].get("coreai-models") != shared_core_ai_pin(entry["archives"]):
             lines.append(f"{tag}: release-level Core AI pin does not match every archive")

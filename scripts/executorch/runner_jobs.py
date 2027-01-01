@@ -24,6 +24,7 @@ mlx_model = "Qwen3-0.6B-ET1.5.1-mlx-4w-g64-bf16-ctx2048"
 android_check = "All packed arm64 programs passed the Android API 23 NDK stubs check. No phone result supplied."
 mac_check = ("The packed llama_main generated text from a short prompt with Qwen3-0.6B on Apple silicon. "
              "gemma4_e2e_runner ran with --help.")
+linux_check = "The unpacked llama_main generated text from a short prompt with Qwen3-0.6B on Linux x86-64."
 mlx_check = "The unpacked llama_main generated text from a short prompt with the MLX export of Qwen3-0.6B on Apple silicon."
 pass_checks = {"et_llama_passes": " In one process, et_llama_passes generated two readable texts within the requested 128-token limit.",
                "et_gemma4_passes": " et_gemma4_passes ran with --help."}
@@ -173,18 +174,7 @@ def schedule(label, rev, runs, artifacts, red, keep):
         return not waiting and not (overdue and passed and not tried)
     return not tried or not waiting or hours >= 16
 
-def look():
-    require(env["GITHUB_REF"] == "refs/heads/main", "Run on main")
-    wanted = env["TAG"]
-    tags = {t: r["published_at"] for t, r in stable(upstream).items()
-            if re.fullmatch(rr.VERSION, t) and age(r["published_at"]) >= 0 and (t == wanted or age(r["published_at"]) <= 1440)}
-    require(not wanted or wanted in tags, "Choose a stable ExecuTorch release")
-    matrix, red = {"android": [], "macos": [], "mlx": []}, []
-    published = stable(api)
-    todo = [(label, tag, host) for host in matrix for tag in (sorted(tags, key=rr.number) if host == "mlx" else tags)
-            if not wanted or tag == wanted
-            if (label := rr.release_label(tag, host == "android", host == "mlx")) not in published]
-    keep = set()
+def plan(todo, tags, wanted, linux, matrix, red, keep):
     if todo and not wanted:
         since = min(tags[tag] for _, tag, _ in todo)[:10]
         history = pages(api+"actions/workflows/"+workflow+"/runs", "workflow_runs", "&branch=main&created=%3E%3D"+since)
@@ -207,14 +197,48 @@ def look():
             continue
         rev = revs[tag]
         if not wanted:
-            # Keep history for all tags, but build only the oldest eligible MLX package.
-            if not schedule(label, rev, runs, artifacts, red, keep) or (host == "mlx" and matrix[host]):
+            # Keep history for all tags, but build only the oldest eligible MLX and Linux package.
+            told = len(red)
+            ready = schedule(label, rev, runs, artifacts, red, keep)
+            later = host == "linux" and linux and tag != linux[0]
+            if host == "linux" and not later and any("failed twice" in r or "two retries" in r for r in red[told:]):
+                linux = linux[1:]
+            if not ready or later or (host in ("mlx", "linux") and matrix[host]):
                 continue
         matrix[host].append(dict(label=label, rev=rev))
+
+def look():
+    require(env["GITHUB_REF"] == "refs/heads/main", "Run on main")
+    wanted = env["TAG"]
+    tags = {t: r["published_at"] for t, r in stable(upstream).items()
+            if re.fullmatch(rr.VERSION, t) and age(r["published_at"]) >= 0 and (t == wanted or age(r["published_at"]) <= 1440)}
+    require(not wanted or wanted in tags, "Choose a stable ExecuTorch release")
+    matrix, red = {"android": [], "macos": [], "mlx": [], "linux": []}, []
+    published = stable(api)
+    todo = [(label, tag, host) for host in matrix for tag in (sorted(tags, key=rr.number) if host in ("mlx", "linux") else tags)
+            if not wanted or tag == wanted
+            if host != "linux" or wanted or rr.number(tag) >= (1, 7, 0)
+            if (label := rr.release_label(tag, "macos" if host == "mlx" else host, host == "mlx")) not in published]
+    linux = [tag for _, tag, host in todo if host == "linux"]
+    # The first Linux package has none before it to be compared with. Until it is out or paused, no later one is built.
+    if any(label.startswith("linux-") for label in published):
+        linux = []
+    keep = set()
+    plan([t for t in todo if t[2] != "linux"], tags, wanted, linux, matrix, red, keep)
+    # Linux needs older runs than the others. Whatever fails here stops only Linux.
+    try:
+        plan([t for t in todo if t[2] == "linux"], tags, wanted, linux, matrix, red, keep)
+    except Exception as error:
+        if wanted:
+            raise
+        print(f"Cannot look for Linux. {error}", flush=True)
+        red.append("the Linux builds cannot be read")
+        matrix["linux"] = []
     for host, entries in matrix.items():
         output(host, json.dumps(entries))
     if not wanted:
         output("previous", " ".join(map(str, sorted(keep))) or "0")
+    red = list(dict.fromkeys(red))
     output("red", ", ".join(red))
     if red:
         summary(", ".join(red)+". To build it anew, start this workflow by hand with its tag.")
@@ -279,10 +303,10 @@ def two_passes(root, program, export=model):
     require(p.returncode == 0 and len(passes) == 2 and not wrong,
             f"Check the two passes of {program.name}. Exit {p.returncode} {' '.join(wrong)}")
 
-def smoke(root, folder, mlx=False):
+def smoke(root, folder, mlx=False, linux=False):
     export = mlx_model if mlx else model
-    for name in (("et_llama_passes",) if mlx else ("gemma4_e2e_runner", *rr.PASSES)):
-        if not mlx and name in rr.PASSES and not (folder/name).exists():
+    for name in (("et_llama_passes",) if mlx or linux else ("gemma4_e2e_runner", *rr.PASSES)):
+        if not (mlx or linux) and name in rr.PASSES and not (folder/name).exists():
             continue
         help_run = subprocess.run([folder/name, "--help"], env=rr.git_env(), text=True,
                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=60)
@@ -296,7 +320,7 @@ def smoke(root, folder, mlx=False):
         run(sys.executable, here/"smoke_mac.py", "--llama-main", folder/"llama_main", "--pte", root/(export+".pte"),
             "--tokenizer", root/(export+".tokenizer.json"), "--prompts-dir", "android/bench/testdata/executorch",
             "--suffix", "qwen3-chat", "--tasks", "short-chat", "--regimes", "cold", "--runs", "1", "--out-dir", root,
-            *(["--max-new-tokens", "128"] if mlx else []))
+            *(["--max-new-tokens", "128"] if mlx or linux else []))
     finally:
         for log in root.glob("short-chat-*.log"):
             with open(log, errors="replace", opener=rr.open_log) as raw, open(root/"job"/log.name, "x", opener=rr.open_log) as copy:
@@ -304,28 +328,30 @@ def smoke(root, folder, mlx=False):
     row = rr.read_json(root/"runs.jsonl")
     require(row["status"] == "ok" and row["stats"]["generated_tokens"] > 0 and row["textIntegrity"]["status"] == "PASS",
             f"Check the short-chat reply from llama_main. {row['status']} {row.get('textIntegrity', '')}")
-    if mlx or (folder/"et_llama_passes").exists():
+    if mlx or linux or (folder/"et_llama_passes").exists():
         two_passes(root, folder/"et_llama_passes", export)
 
-def check(folder, tag, android, rev, temp, mlx, data):
+def check(folder, tag, host, rev, temp, mlx, data):
     import release_manifest
     from next import releases
-    name = rr.stem(tag, android, mlx)
-    records = temp/rr.release_label(tag, android, mlx)
+    android, linux = host == "android", host == "linux"
+    name = rr.stem(tag, android, mlx, linux)
+    records = temp/rr.release_label(tag, host, mlx)
     records.mkdir()
-    new, runners = rr.unpack_runners(folder/(name+".tar.gz"), records/name, android, mlx, data.get)
-    version, commit, info = rr.package_info(new, runners, android, mlx)
+    new, runners = rr.unpack_runners(folder/(name+".tar.gz"), records/name, android, mlx, data.get, linux)
+    version, commit, info = rr.package_info(new, runners, android, mlx, linux)
     require((version, commit) == (tag, rev), "Wrong packaged source")
     require(info.get("bench_commit") == env["GITHUB_SHA"], "Wrong benchmark commit")
     if android:
         rr.unpack_symbols(folder/(name+"-symbols.tar.gz"), temp/"symbols", new, runners, data.get)
-    assets = rr.asset_paths(folder, tag, android, mlx)
+    assets = rr.asset_paths(folder, tag, android, mlx, linux)
     try:
         entry = release_manifest.derive(dict(tag_name=records.name), [dict(name=p.name) for p in assets])
         release_manifest.add_executorch_records(entry, records)
         require(entry["engines"]["executorch"]["commit"] == rev, "Wrong indexed commit")
         if not mlx:
-            spec = rr.read_json(rr.RUNTIME)["programs"]["android-arm64" if android else "mac-arm64"]
+            platform = "mac-arm64" if host == "macos" else entry["platform"]
+            spec = rr.read_json(rr.RUNTIME)["programs"][platform]
             releases.archives(spec, tag, [(p.name,) for p in assets])
             require(spec["program"] in runners, "Missing benchmark program")
     except ValueError as error:
@@ -341,10 +367,11 @@ def artifact_name(checked):
     # A replacement of both the files and their record would change the upload name.
     return f"{env['LABEL']}-{env['REV']}-{env['GITHUB_RUN_ATTEMPT']}-{hashlib.sha256(checked).hexdigest()}"
 
-def evidence(android, runners, mlx=False):
+def evidence(android, runners, mlx=False, linux=False):
     if android:
         return android_check
-    return (mlx_check if mlx else mac_check) + "".join(pass_checks[n] for n in rr.PASSES if n in runners)
+    result = linux_check if linux else mlx_check if mlx else mac_check
+    return result + "".join(pass_checks[n] for n in rr.PASSES if n in runners)
 
 def missing(tag, runners):
     absent = {n for n, maker in rr.PASSES.items() if maker in runners and n not in runners}
@@ -380,14 +407,19 @@ def target():
 
 def before():
     host, tag, mlx = target()
-    rr.previous(Path(env["RUNNER_TEMP"]), tag, host, None, mlx)
+    temp = Path(env["RUNNER_TEMP"])
+    if not rr.previous(temp, tag, host, None, mlx) and host == "linux":
+        with (temp/"first-linux").open("x") as marker:
+            marker.write(tag)
 
 def build():
     env.pop("GH_TOKEN", None)
     previous = Path(env["RUNNER_TEMP"])/"before"
     label, rev, temp = env["LABEL"], env["REV"], Path(mkdtemp(dir=env["RUNNER_TEMP"]))
     host, tag, mlx = target()
-    android = host == "android"
+    android, linux = host == "android", host == "linux"
+    if linux and not previous.exists():
+        previous = previous.with_name("first-linux")
     if mlx and not previous.exists():
         previous = rr.TOP/"environment.lock.json"
     root = temp/"job"
@@ -396,44 +428,48 @@ def build():
         print(f"Preparing {label} at {rev}", flush=True)
         require(shutil.disk_usage(temp).free >= 11*1024**3, "Need 11 GiB free. Check df -h")
         require(rr.resolve_tag(tag) == rev, "Upstream tag moved")
-        require(android or run("xcodebuild", "-version").startswith("Xcode 27."), "Select Xcode 27 for macOS 27")
+        require(host != "macos" or run("xcodebuild", "-version").startswith("Xcode 27."), "Select Xcode 27 for macOS 27")
         home = ndk(temp) if android else None
         if mlx:
             run("xcrun", "-sdk", "macosx", "metal", "--version")
         if not android:
             run(sys.executable, here/"fetch_models.py", mlx_model if mlx else model, model_dir=temp)
-    report = run(sys.executable, here/"release_runners.py", tag, "--root", root, "--build-only", "--before", previous,
-                 *(["--ndk", home] if home else ["--backend", "mlx"] if mlx else []))
-    folder = root/rr.package_dir(tag, android, mlx)
+    options = ["--ndk", home] if home else ["--backend", "mlx"] if mlx else []
+    if linux:
+        options = ["--target", "linux"]
+    report = run(sys.executable, here/"release_runners.py", tag, "--root", root, "--build-only", "--before", previous, *options)
+    folder = root/rr.package_dir(tag, android, mlx, linux)
     notes = folder/"release.md"
-    files = [*rr.asset_paths(folder, tag, android, mlx), folder/rr.SOURCES, notes]
+    files = [*rr.asset_paths(folder, tag, android, mlx, linux), folder/rr.SOURCES, notes]
     for path in files:
         rr.check_path(root, path)
     data = {p: p.read_bytes() for p in files}
     require(rr.inventory(data) == json.loads(report.splitlines()[-1]), "Package changed after local checks")
-    new, runners = check(folder, tag, android, rev, temp, mlx, data)
+    new, runners = check(folder, tag, host, rev, temp, mlx, data)
     rr.check_flags(new, runners)
     if android:
         stubs(home, new, runners)
     else:
-        smoke(temp, new, mlx)
-    result = evidence(android, runners, mlx)
+        smoke(temp, new, mlx, linux)
+    result = evidence(android, runners, mlx, linux)
     rr.check_path(root, notes)
     require(all(p.read_bytes() == raw for p, raw in data.items()), "Package changed during checks")
-    again, _ = rr.unpack_runners(folder/(rr.stem(tag, android, mlx)+".tar.gz"), temp/"again", android, mlx, data.get)
+    again, _ = rr.unpack_runners(folder/(rr.stem(tag, android, mlx, linux)+".tar.gz"), temp/"again", android, mlx, data.get, linux)
     require(all((new/p.relative_to(again)).read_bytes() == p.read_bytes() for p in again.rglob("*") if p.is_file()),
             "Package changed while its programs were checked")
-    placeholder = b"No phone result supplied." if android else b"No Mac run has been recorded for this archive yet."
-    data[notes] = data[notes].replace(placeholder, result.encode())
+    data[notes] = data[notes].replace(rr.NO_RUN[host].encode(), result.encode())
     notes.write_bytes(data[notes])
     old = rr.previous(root, tag, host, previous, mlx)
     if old:
-        before, names = rr.unpack_runners(old, temp/"old", android, mlx)
-        prior = rr.package_info(before, names, android, mlx)[2]["runners"]
-        summary(f"### {label} vs {old.name}\n\nRecorded options and library names match, except for new macOS frameworks named in the notes. Sizes in bytes\n")
+        before, names = rr.unpack_runners(old, temp/"old", android, mlx, None, linux)
+        prior = rr.package_info(before, names, android, mlx, linux)[2]["runners"]
+        extra = "" if linux else ", except for new macOS frameworks named in the notes"
+        summary(f"### {label} vs {old.name}\n\nRecorded options and library names match{extra}. Sizes in bytes\n")
         for n, runner in runners.items():
             size = prior[n]["size_bytes"] if n in prior else "new"
             summary(f"- {n} {size} → {runner['size_bytes']}")
+    elif linux:
+        summary(f"### {label}\n\n"+rr.FIRST_LINUX)
     else:
         summary(f"### {label}\n\n"+rr.mlx_comparison(rr.read_json(new/rr.INFO), rr.TOP))
     for n in missing(tag, runners):
@@ -647,7 +683,7 @@ def publish():
     label, rev, head = env["LABEL"], env["REV"], env["GITHUB_SHA"]
     number, attempt = int(env["GITHUB_RUN_ID"]), int(env["GITHUB_RUN_ATTEMPT"])
     host, tag, mlx = target()
-    android = host == "android"
+    android, linux = host == "android", host == "linux"
     require(env["GITHUB_REF"] == "refs/heads/main" and rr.common.COMMIT.fullmatch(head)
             and rr.common.run(rr.common.git(rr.TOP, "rev-parse", "HEAD"), capture=True, env=rr.git_env()).strip() == head,
             "Use this run's checkout of main")
@@ -671,10 +707,10 @@ def publish():
             and artifact["workflow_run"]["head_branch"] == "main", f"Wrong source run for {label}")
     with TemporaryDirectory(dir=env["RUNNER_TEMP"]) as tmp:
         folder = Path(tmp)
-        assets, notes = rr.asset_paths(folder, tag, android, mlx), folder/"release.md"
+        assets, notes = rr.asset_paths(folder, tag, android, mlx, linux), folder/"release.md"
         sources = folder/rr.SOURCES
         data = receive(artifact, folder, [*assets, sources, notes])
-        new, runners = check(folder, tag, android, rev, folder, mlx, data)
+        new, runners = check(folder, tag, host, rev, folder, mlx, data)
         privacy = SimpleNamespace(root=folder, ndk=None, private_word=[])
         for p in new.iterdir():
             rr.public(p.name, p.read_bytes(), privacy, p.name in runners or p.name == rr.METALLIB)
@@ -683,7 +719,7 @@ def publish():
                 rr.public(p.name, p.read_bytes(), privacy)
         rr.public(notes.name, data[notes], privacy)
         rr.public(sources.name, data[sources], privacy)
-        if not android:
+        if host == "macos":
             for name in runners:
                 check_macos(new/name, 14 if mlx else 27)
         rr.check_flags(new, runners)
@@ -705,14 +741,19 @@ def publish():
             rr.pack.check_mlx_texts(upstream_terms, (new/"THIRD_PARTY_LICENSES.txt").read_text(), require)
             for name, text in upstream_terms.items():
                 require(terms.get(name) == text, f"Wrong source licence {name}")
-        rr.check_licences(new, tag, rev, eigen, terms, rr.TOP, mlx_commit)
+        rr.check_licences(new, tag, rev, eigen, terms, rr.TOP, mlx_commit, rr.read_json(new/rr.INFO)["gcc_version"] if linux else None)
         body = lines(data[notes].decode())
-        heading = rr.HEADING.format(tag=tag, commit=rev, host=host, backend="MLX" if mlx else "XNNPACK")
+        if linux:
+            name = assets[0].name
+            require(rr.linux_requirement(runners) in body and f"sha256sum -c {name}.sha256 && tar xzf {name}" in body.splitlines(),
+                    "Wrong Linux requirements or checksum command")
+        template = rr.LINUX_HEADING if linux else rr.HEADING
+        heading = template.format(tag=tag, commit=rev, host=host, backend="MLX" if mlx else "XNNPACK")
         hashes = rr.hashes(assets, (new/rr.SUMS).read_text(), data.get)
         rows = body.splitlines()
         require(body.startswith(heading+"\n") and body.count("Source at ") == 1 and rr.SOURCE.format(head=head) in rows
                 and re.findall(r"(?m)^MLX (\w+)\.", body) == ([mlx_commit] if mlx else [])
-                and evidence(android, runners, mlx) in rows and body.endswith("```\n"+hashes+"```\n")
+                and evidence(android, runners, mlx, linux) in rows and body.endswith("```\n"+hashes+"```\n")
                 and re.findall(r"(?m)^[0-9a-fA-F]{64} .*", body) == hashes.splitlines(),
                 "Release notes disagree with the checks or hashes")
         release(label, tag, rev, head, assets, body, data)

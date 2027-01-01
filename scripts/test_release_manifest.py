@@ -271,6 +271,40 @@ class ReleaseManifestTest(unittest.TestCase):
         shutil.rmtree(records / tag)
         self.assertIn("build records", self.build_index(snapshot, "--records", records, code=1).stderr)
 
+    def test_executorch_linux(self):
+        from types import SimpleNamespace
+        import side_build_fetch
+        tag = "linux-executorch-v1.7.0"
+        stem = "executorch-v1.7.0-linux-x64-xnnpack"
+        records = self.work/"records"
+        folder = records/tag/stem
+        folder.mkdir(parents=True)
+        asset = dict(name=stem+".tar.gz", size=1, digest="sha256:"+"1"*64)
+        snapshot = self.save(self.work/"github.json", [dict(tag_name=tag, assets=[asset])])
+        programs = {n: dict(sha256="2"*64) for n in ("llama_main", "et_llama_passes")}
+        data = dict(engine="executorch", tag="v1.7.0", commit="a"*40, backend="xnnpack", runners=programs)
+        files = {**{n: "2"*64 for n in programs}, "NOTICE.txt": "3"*64, "THIRD_PARTY_LICENSES.txt": "4"*64}
+        def record(**changes):
+            path = self.save(folder/"BUILD_INFO.json", dict(data, **changes))
+            sums = hashlib.sha256(path.read_bytes()).hexdigest()+"  BUILD_INFO.json\n"
+            (folder/"SHA256SUMS").write_text(sums+"".join(f"{h}  {n}\n" for n,h in files.items()))
+        record()
+        self.build_index(snapshot, "--records", records)
+        self.check_index(snapshot)
+        index = self.load(self.index)
+        entry, = index["releases"]
+        self.assertEqual(entry["platform"], "linux-x64")
+        self.assertEqual(entry["engines"], {"executorch": dict(version="v1.7.0", commit="a"*40)})
+        self.assertEqual(entry["archives"][0]["files"], files)
+        self.assertNotIn("linux-x64", index["latest"])
+        phone = SimpleNamespace(engine="executorch", label="v1.7.0", local="executorch-v1.7.0")
+        self.assertIsNone(side_build_fetch.source(phone, index))
+        for change in (dict(backend="mlx"), dict(runners={}), dict(tag="v1.6.0"), dict(commit="bad")):
+            record(**change)
+            self.assertIn("wrong Linux build", self.build_index(snapshot, "--records", records, code=1).stderr)
+        for wrong in (tag+"-mlx", tag.replace("linux", "macos"), tag.replace("executorch", "yardstick")):
+            self.build_index(self.save(snapshot, [dict(tag_name=wrong, assets=[asset])]), code=1)
+
     def test_executorch_mlx(self):
         tag = "macos-executorch-v1.7.0-mlx"
         stem = "executorch-v1.7.0-macos-arm64-mlx"

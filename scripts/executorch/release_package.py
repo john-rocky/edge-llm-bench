@@ -1,4 +1,4 @@
-"""Stage ExecuTorch release files for the Android and macOS packers."""
+"""Stage ExecuTorch release files for the Android, macOS and Linux packers."""
 
 import gzip
 import hashlib
@@ -38,8 +38,8 @@ def require(ok, message):
         raise SystemExit(message)
 
 
-def command(*args):
-    return subprocess.check_output(args, text=True).rstrip()
+def command(*args, env=None):
+    return subprocess.check_output(args, text=True, env=env).rstrip()
 
 
 def git(repo, *args):
@@ -190,7 +190,12 @@ def check_mlx_texts(texts, packaged, check=require):
         check(all(m in body for m in markers) and body in packaged, f"Missing licence: {MLX_KERNELS}{name}")
 
 
-def source_licences(root, mlx=False):
+def gcc_licences():
+    for name in ("COPYING.RUNTIME", "COPYING3"):
+        yield "GCC/"+name, (Path(__file__).with_name("gcc")/name).read_text().strip()
+
+
+def source_licences(root, mlx=False, linux=False):
     """Include standalone terms even for sources absent from compiler depfiles."""
     sys.dont_write_bytecode = True
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]/"android/scripts"))
@@ -207,13 +212,16 @@ def source_licences(root, mlx=False):
     if mlx:
         for name in MLX_DEPS:
             yield name, (root/name).read_text().strip()
+    if linux:
+        # libstdc++ and libgcc are linked into the programs.
+        yield from gcc_licences()
 
 
 def licence_heading(name):
     return "=" * 78 + f"\n{name}\n" + "=" * 78 + "\n"
 
 
-def write_notices(out, texts, notices, tag, commit, rev, mlx_commit=None):
+def write_notices(out, texts, notices, tag, commit, rev, mlx_commit=None, gcc=None):
     # Include the longest copy of each notice first.
     included = normalized("\n".join(texts.values()))
     for key in sorted(notices, key=len, reverse=True):
@@ -228,10 +236,10 @@ def write_notices(out, texts, notices, tag, commit, rev, mlx_commit=None):
             require(body, f"Empty licence: {name}")
             o.write(licence_heading(name) + (f"(the same text as {seen[body]})" if body in seen else body) + "\n\n")
             seen.setdefault(body, name)
-    (out/"NOTICE.txt").write_text(notice(tag, commit, rev, mlx_commit))
+    (out/"NOTICE.txt").write_text(notice(tag, commit, rev, mlx_commit, gcc))
 
 
-def notice(tag, commit, rev, mlx_commit=None):
+def notice(tag, commit, rev, mlx_commit=None, gcc=None):
     kleidi = "Copyright Arm Limited and/or its affiliates."
     attribution = ("Llama 2 is licensed under the LLAMA 2 Community License, "
                    "Copyright (c) Meta Platforms, Inc. All Rights Reserved.")
@@ -243,6 +251,9 @@ def notice(tag, commit, rev, mlx_commit=None):
                   "Qualcomm Technologies, Inc. Apache License 2.0.")
     backend = (f"MLX from https://github.com/ml-explore/mlx/tree/{mlx_commit} with the patches in ExecuTorch's backends/mlx/patches."
                if mlx_commit else "KleidiAI: "+kleidi)
+    if gcc:
+        backend += (f"\n\nThe programs contain libstdc++ and libgcc of GCC {gcc}. Copyright Free Software Foundation, Inc.\n"
+                    "GNU General Public License, version 3 or later, with the GCC Runtime Library Exception, version 3.1.")
     return f"""The licence texts are in THIRD_PARTY_LICENSES.txt.
 
 ExecuTorch {tag}: {SOURCE_URL}/tree/{commit}
@@ -256,8 +267,8 @@ ExecuTorch's examples/models/llama directory carries the Llama 2 license:{attrib
 """
 
 
-def write_metadata(out, info, build, ndk=None):
-    if info["requested_tag" if ndk else "tag"] != TAG or info["backend"] == "mlx":
+def write_metadata(out, info, build, ndk=None, linux=False):
+    if info["requested_tag" if ndk else "tag"] != TAG or info["backend"] == "mlx" or linux:
         info["bench_commit"] = git(build/"bench", "rev-parse", "HEAD")
     metadata = json.dumps(info, indent=2, ensure_ascii=False).replace(str(build), "$BUILD_ROOT")
     if ndk is not None:
@@ -345,7 +356,7 @@ MLX_DEPS = {
     "cmake-out-mlx/backends/mlx/mlx/_deps/metal_cpp-src/LICENSE.txt": "7eb8c4a5034d75d19bbf684f995f997d69c99f1cb89161ec04f6d07286af8350",
 }
 METALLIB = "mlx.metallib"
-MLX_PROGRAMS = {"llama_main", "et_llama_passes"}
+LLAMA_PROGRAMS = {"llama_main", "et_llama_passes"}
 
 
 def mlx_options(caches):
@@ -474,7 +485,7 @@ def mac_licence_lookup(root, made, caches, stb, kleidi):
     def licence(f, lookup):
         if any(p and f.is_relative_to(p) for p in (kleidi, stb)):
             return lookup(f.parent)
-        if not stb:
+        if made.name == "cmake-out-mlx":
             if f.parent == root/"backends/mlx/runtime" and f.name in ("schema_generated.h", "MLXLoader.cpp", "MLXLoader.h"):
                 return lookup(f.parent)
             if f.is_relative_to(made/"backends/mlx/mlx/_deps"):
@@ -541,6 +552,72 @@ def mac_libraries(p):
     return minimum_macos(loads), [line.strip().split(" (")[0] for line in output.splitlines()[1:]]
 
 
+GLIBC_LIBS = {"libc.so.6", "libm.so.6", "libmvec.so.1", "libpthread.so.0", "libdl.so.2", "librt.so.1",
+              "libresolv.so.2", "libutil.so.1", "ld-linux-x86-64.so.2"}
+
+
+def glibc_version(text):
+    return tuple(map(int, text.split(".")))
+
+
+def linux_libraries(path, check=require, env=None):
+    out = command("readelf", "-W", "-h", "-l", "-d", "-V", "-n", path, env=env)
+    check(re.search(r"Class:\s+ELF64\b", out) and re.search(r"Machine:\s+Advanced Micro Devices X86-64\b", out)
+          and re.search(r"Type:\s+(?:EXEC|DYN)\b", out)
+          and re.findall(r"Requesting program interpreter: (.*?)\]", out) == ["/lib64/ld-linux-x86-64.so.2"],
+          f"{path.name}: expected an x86-64 Linux executable")
+    # ExecuTorch's own build adds the folder of the program. Any other place to look for libraries is ours or the machine's.
+    places = re.findall(r"\((?:RPATH|RUNPATH)\)(.*)", out)
+    check(all(re.fullmatch(r"\s*Library r(?:un)?path: \[\$ORIGIN\]\s*", p) for p in places), f"{path.name}: unexpected RPATH or RUNPATH")
+    for isa in re.findall(r"x86 ISA needed: (.*)", out):
+        check(isa.strip() == "x86-64-baseline", f"{path.name}: needs {isa}")
+    libs = sorted(re.findall(r"\(NEEDED\).*?\[(.*?)\]", out))
+    check("libc.so.6" in libs and set(libs) <= GLIBC_LIBS, f"{path.name}: unexpected NEEDED libraries {libs}")
+    versions = re.findall(r"Name: GLIBC_(\S+)", out)
+    check(versions and all(re.fullmatch(r"[0-9]+\.[0-9]+(?:\.[0-9]+)?", v) for v in versions),
+          f"{path.name}: missing or unknown GLIBC symbol version")
+    minimum = max(versions, key=glibc_version)
+    check(glibc_version(minimum) <= (2, 39), f"{path.name}: needs glibc {minimum}, above 2.39")
+    return minimum, libs
+
+
+def baseline(flags):
+    kept = ("-march=x86-64", "-m64", "-mmmx", "-msse", "-msse2", "-mfpmath=sse", "-mshstk")
+    return all(f in kept or f.startswith(("-mtune=", "-mno-")) for f in flags if f.startswith("-m"))
+
+
+# These two libraries look at the processor before they use their faster code.
+CHOOSES_AT_RUN_TIME = ("xnnpack-microkernels-prod.dir", "random_internal_randen_hwaes.dir", "random_internal_randen_hwaes_impl.dir")
+
+
+def linux_options(caches):
+    if not isinstance(caches, dict) or not all(isinstance(c, dict) for c in caches.values()):
+        return False
+    for cache in caches.values():
+        flags = str(cache.get("CMAKE_CXX_FLAGS", "")).split()
+        link = str(cache.get("CMAKE_EXE_LINKER_FLAGS", "")).split()
+        if ("-march=x86-64" not in flags or not baseline(flags + link + str(cache.get("CMAKE_C_FLAGS", "")).split())
+                or not {"-static-libstdc++", "-static-libgcc"} <= set(link)):
+            return False
+    build = caches.get("cmake-out/CMakeCache.txt", {})
+    return (set(caches) == {"cmake-out/CMakeCache.txt", "cmake-out/examples/models/llama/CMakeCache.txt"}
+            and all(c.get("CMAKE_BUILD_TYPE") == "Release" and c.get("CMAKE_SKIP_RPATH") == "ON" for c in caches.values())
+            and build.get("EXECUTORCH_BUILD_XNNPACK") == "ON")
+
+
+def check_linux_flags(directory):
+    for path in directory.rglob("flags.make"):
+        for line in re.findall(r"(?m)^(?:# Custom (?:flags|options): .*?_(?:FLAGS|OPTIONS)|(?:C|CXX|ASM)_FLAGS) = (.*)$", path.read_text()):
+            flags = [f for part in shlex.split(line) for f in part.split(";")]
+            require("-march=native" not in flags, f"{path}: -march=native needs the build CPU")
+            require(path.parent.name in CHOOSES_AT_RUN_TIME or baseline(flags), f"{path}: needs more than the x86-64 baseline")
+    for path in directory.rglob("CMakeFiles/*.dir/link.txt"):
+        if path.parent.name in ("llama_main.dir", "et_llama_passes.dir"):
+            flags = shlex.split(path.read_text())
+            require("-static-libstdc++" in flags and "-static-libgcc" in flags, f"{path}: expected static C++ and GCC libraries")
+            require("-march=x86-64" in flags and baseline(flags), f"{path}: expected the x86-64 baseline")
+
+
 def inspect_mac_binary(p):
     require(command("lipo", "-archs", p).split() == ["arm64"], f"{p.name}: expected arm64 only")
     minimum, _ = mac_libraries(p)
@@ -556,7 +633,7 @@ def xcode_includes():
     return sdk, resource/"include", clang.parent.parent/"include"
 
 
-def stage_mac(build, out, tag=TAG, commit=COMMIT, pin="2.15.0", mlx=False):
+def stage_mac(build, out, tag=TAG, commit=COMMIT, pin="2.15.0", mlx=False, linux=False):
     root, bench = build/"src/executorch", build/"bench"
     made = root/("cmake-out-mlx" if mlx else "cmake-out")
     llama = made/"examples/models/llama"
@@ -565,20 +642,19 @@ def stage_mac(build, out, tag=TAG, commit=COMMIT, pin="2.15.0", mlx=False):
     clean(root, commit)
     require(git(root, "rev-parse", f"refs/tags/{tag}^{{commit}}") == commit, f"Wrong {tag} tag")
     populated(git(root, "submodule", "status", "--recursive"))
-    mlx_commit = None
+    mlx_commit = stb = kleidi = None
     if mlx:
-        stb = kleidi = None
         lib = made/"backends/mlx/mlx"
         mlx_commit = git(root, "rev-parse", "HEAD:"+MLX)
         require(re.fullmatch("[0-9a-f]{40}", mlx_commit), "Missing MLX commit")
         clean(root/MLX, mlx_commit)
-    else:
+    elif not linux:
         stb = made/"examples/models/gemma4/_deps/stb-src"
         clean(stb, STB_COMMIT)
         kleidi = kleidiai(root, made)
     if tag == TAG:
         require(commit == COMMIT and pin == "2.15.0", "Wrong release pins")
-        if not mlx:
+        if not (mlx or linux):
             require(sys.version_info[:2] == (3, 12), "Expected Python 3.12 in venv")
     torch_version = command(sys.executable, "-I", "-c", 'from importlib.metadata import version; print(version("torch"))')
     require(torch_version.split("+")[0] == pin, f"Expected torch {pin}, got {torch_version}")
@@ -587,7 +663,7 @@ def stage_mac(build, out, tag=TAG, commit=COMMIT, pin="2.15.0", mlx=False):
     projects = {made: (root, "CMAKE_INSTALL_PREFIX"), llama: (root/"examples/models/llama", "CMAKE_FIND_ROOT_PATH")}
     if mlx:
         projects[lib] = (root/MLX, None)
-    else:
+    elif not linux:
         projects[made/"examples/models/gemma4"] = (glue, "ET_CMAKE_OUT")
     for directory, (source, key) in projects.items():
         options = caches.get(directory, {})
@@ -596,16 +672,18 @@ def stage_mac(build, out, tag=TAG, commit=COMMIT, pin="2.15.0", mlx=False):
                 f"{directory}: expected a Release build from {source}")
         if key:
             require(Path(options.get(key, "")).resolve() == made, f"{directory}: {key} must point to {made}")
-    if not mlx:
+    if linux:
+        check_linux_flags(made)
+    elif not mlx:
         for name in ("XNNPACK", "COREML", "KERNELS_TORCHAO"):
             require(caches[made].get(f"EXECUTORCH_BUILD_{name}") == "ON", f"Expected EXECUTORCH_BUILD_{name}=ON")
 
     files = mac_dependencies(made, caches)
-    binaries = {n: made/"examples/models"/d/n for n, d in MAC_RUNNERS.items() if not mlx or n in MLX_PROGRAMS}
+    binaries = {n: made/"examples/models"/d/n for n, d in MAC_RUNNERS.items() if not (mlx or linux) or n in LLAMA_PROGRAMS}
     for name, folder in PASS_RUNNERS.items():
         binary = build/"passes"/name
-        if mlx:
-            if name not in MLX_PROGRAMS:
+        if mlx or linux:
+            if name not in LLAMA_PROGRAMS:
                 continue
         elif tag == TAG or not binary.exists():
             continue
@@ -615,13 +693,19 @@ def stage_mac(build, out, tag=TAG, commit=COMMIT, pin="2.15.0", mlx=False):
         require((work/name).read_bytes() == binary.read_bytes(), f"{name}: different pass program")
         same_options(work, name, maker)
         caches[work] = cache_values(work)
+        if linux:
+            check_linux_flags(work)
+            require(caches[work].get("CMAKE_SKIP_RPATH") == "ON"
+                    and Path(caches[work]["CMAKE_FIND_ROOT_PATH"]).resolve() == made, "Wrong Linux pass build")
         if mlx:
             require(caches[work].get("EXECUTORCH_BUILD_MLX") == "ON"
                     and Path(caches[work]["CMAKE_FIND_ROOT_PATH"]).resolve() == made, "Wrong MLX pass build")
         files.update(mac_dependencies(work, caches))
         binaries[name] = binary
     required = [root/"examples/models/llama/main.cpp"]
-    if mlx:
+    if linux:
+        components = [root/EIGEN, root/"backends/xnnpack"]
+    elif mlx:
         components = [root/EIGEN, root/MLX]
     else:
         required.extend([root/"examples/models/gemma4/e2e_runner.cpp", root/"examples/models/gemma4/runner/gemma4_runner.cpp",
@@ -631,15 +715,16 @@ def stage_mac(build, out, tag=TAG, commit=COMMIT, pin="2.15.0", mlx=False):
     for component in components:
         require(any(f.is_relative_to(component) for f in files), f"No compiler inputs from {component}")
     check_bench_inputs(bench, files, runners=binaries)
-    includes = xcode_includes()
+    includes = (Path("/usr"),) if linux else xcode_includes()
     texts, notices = licence_texts(build, root, files, lambda f: any(f.is_relative_to(p) for p in includes),
                                    mac_licence_lookup(root, made, caches, stb, kleidi), mac=True)
     # https://www.unicode.org/license.txt
     terms = Path(__file__).with_name("unicode-license-v3.txt").read_text()
     texts["Unicode data for RE2 and PCRE2"] = unicode_notice(root, terms)
-    if tag != TAG or mlx:
-        texts.update(source_licences(root, mlx))
-    write_notices(out, texts, notices, tag, commit, git(root, "rev-parse", "HEAD:" + EIGEN), mlx_commit)
+    if tag != TAG or mlx or linux:
+        texts.update(source_licences(root, mlx, linux))
+    write_notices(out, texts, notices, tag, commit, git(root, "rev-parse", "HEAD:" + EIGEN), mlx_commit,
+                  command("g++", "-dumpfullversion") if linux else None)
     if mlx:
         check_mlx_texts(texts, (out/"THIRD_PARTY_LICENSES.txt").read_text())
 
@@ -649,7 +734,7 @@ def stage_mac(build, out, tag=TAG, commit=COMMIT, pin="2.15.0", mlx=False):
         "source_url": SOURCE_URL,
         "tag": tag,
         "commit": commit,
-        "xcode_version": command("xcodebuild", "-version"),
+        **({"gcc_version": command("g++", "-dumpfullversion")} if linux else {"xcode_version": command("xcodebuild", "-version")}),
         "cmake_version": ".".join(caches[made][f"CMAKE_CACHE_{part}_VERSION"] for part in ("MAJOR", "MINOR", "PATCH")),
         "cmake_cache": {
             str(d.relative_to(root)/"CMakeCache.txt"): dict(CACHE_OPTION.findall((d/"CMakeCache.txt").read_text()))
@@ -657,10 +742,14 @@ def stage_mac(build, out, tag=TAG, commit=COMMIT, pin="2.15.0", mlx=False):
         },
         "runners": {},
     }
-    if mlx:
-        keys = "CMAKE_OSX_DEPLOYMENT_TARGET EXECUTORCH_BUILD_MLX ET_MIN_LOG_LEVEL MLX_BUILD_METAL MLX_BUILD_CPU MLX_METAL_JIT"
+    if linux or mlx:
+        keys = ("CMAKE_SKIP_RPATH CMAKE_C_FLAGS CMAKE_CXX_FLAGS CMAKE_EXE_LINKER_FLAGS" if linux else
+                "CMAKE_OSX_DEPLOYMENT_TARGET EXECUTORCH_BUILD_MLX ET_MIN_LOG_LEVEL MLX_BUILD_METAL MLX_BUILD_CPU MLX_METAL_JIT")
         for directory, record in zip(projects, info["cmake_cache"].values()):
             record.update({k: caches[directory][k] for k in keys.split() if k in caches[directory]})
+    if linux:
+        require(linux_options(info["cmake_cache"]), "Wrong Linux XNNPACK options")
+    if mlx:
         require(mlx_options(info["cmake_cache"]), "Wrong MLX options for macOS 14.0")
         shader = llama/METALLIB
         data = shader.read_bytes()
@@ -673,11 +762,17 @@ def stage_mac(build, out, tag=TAG, commit=COMMIT, pin="2.15.0", mlx=False):
                 f"{binary}: expected a regular executable")
         shutil.copyfile(binary, out/name)
         (out/name).chmod(0o755)
-        info["runners"][name] = inspect_mac_binary(out/name)
+        if linux:
+            minimum, libs = linux_libraries(out/name)
+            data = (out/name).read_bytes()
+            info["runners"][name] = dict(sha256=hashlib.sha256(data).hexdigest(), size_bytes=len(data),
+                                         minimum_glibc=minimum, needed=libs)
+        else:
+            info["runners"][name] = inspect_mac_binary(out/name)
         if mlx:
             require(mlx_backend(binary.read_bytes()), f"Wrong backend in {name}")
             require(info["runners"][name]["minimum_macos"] == "14.0", f"Wrong deployment target in {name}")
-    write_metadata(out, info, build)
+    write_metadata(out, info, build, linux=linux)
     checksums = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in sorted(out.iterdir()))
     (out/"SHA256SUMS").write_text(checksums)
     check_paths(out, MAC_HOME_PATH)
@@ -700,22 +795,27 @@ def mac_archive(package, archive, runners):
                     tar.addfile(member, stream)
 
 
-def package_dir(tag, android, mlx=False):
+def package_dir(tag, android, mlx=False, linux=False):
+    if linux:
+        return f"pkg-executorch-{tag}-linux"
     return f"pkg-executorch-{tag}" + ("-mac-mlx" if mlx else "" if android else "-mac")
 
 
-def stem(tag, android, mlx=False):
+def stem(tag, android, mlx=False, linux=False):
+    if linux:
+        return f"executorch-{tag}-linux-x64-xnnpack"
     return f"executorch-{tag}-{'android' if android else 'macos'}-arm64-{'mlx' if mlx else 'xnnpack'}"
 
 
 def package_mac(build, tag=TAG, commit=COMMIT, pin="2.15.0"):
     mlx = os.getenv("ET_PACKAGE") == "1" and os.getenv("ET_BACKEND") == "mlx"
-    name = stem(tag, False, mlx)
-    out = build/package_dir(tag, False, mlx)
+    linux = os.getenv("ET_TARGET") == "linux"
+    name = stem(tag, False, mlx, linux)
+    out = build/package_dir(tag, False, mlx, linux)
     with tempfile.TemporaryDirectory(dir=build, prefix="pack.") as tmp:
         package = Path(tmp)/name
         package.mkdir()
-        stage_mac(build, package, tag, commit, pin, mlx)
+        stage_mac(build, package, tag, commit, pin, mlx, linux)
         archive = Path(tmp)/f"{name}.tar.gz"
         mac_archive(package, archive, MAC_RUNNERS.keys() | PASS_RUNNERS.keys())
         checksum = Path(tmp)/f"{archive.name}.sha256"

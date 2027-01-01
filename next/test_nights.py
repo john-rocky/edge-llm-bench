@@ -3351,6 +3351,30 @@ class Plans(unittest.TestCase):
                         joined = row.plan(trial)
                         self.assertEqual(before,[commands(joined,r) for r in joined["rows"]])
 
+    def test_linux_executorch(self):
+        host, facts = "linux-x64", dict(machine="linux-x64", cores=8)
+        _, rules = nights.here(self.book, facts, host)
+        tags = {"executorch":{"v1.7.0":None, "v1.8.0":None}}
+        row, = nights.table(self.book, facts, host, rules, tags, []).values()
+        trial = row.plan("executorch")["rows"]
+        self.assertEqual(row.days, 7)
+        self.assertEqual({r["asked"]["release"] for r in trial}, set(tags["executorch"]))
+        for r in trial:
+            q = r["asked"]
+            self.assertEqual((q["model"], q["task"], q["processor"], q["settings"]["threads"]), (MODEL, CHAT, "cpu", 6))
+            self.assertIn("xnnpack", q["file"])
+        entry = self.book["runtimes"]["executorch"]
+        page = [dict(tag_name=f"{system}-executorch-v1.7.0", assets=[dict(name=f"executorch-v1.7.0-{platform}-xnnpack.tar.gz")])
+                for system,platform in (("android","android-arm64"), ("macos","macos-arm64"), ("linux",host))]
+        page.append(dict(tag_name="macos-executorch-v1.7.0-mlx", assets=[dict(name="mlx.tar.gz")]))
+        with patch.object(releases, "request", return_value=page):
+            _, files = releases.catalog(entry)["v1.7.0"]
+        self.assertEqual(len(files), 3)
+        for platform in ("android-arm64", "mac-arm64", host):
+            archive, = releases.archives(entry["programs"][platform], "v1.7.0", files)
+            self.assertIn(platform.replace("mac-", "macos-"), archive[0])
+        self.assertNotIn("linux-arm64", entry["programs"])
+
     def test_native_text_and_engine_tokens(self):
         host, facts = "linux-x64", dict(machine="linux-x64",cores=8)
         self.book["facts"]["prompt"]["usual"] = "text"

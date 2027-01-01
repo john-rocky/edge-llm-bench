@@ -27,6 +27,7 @@ HERE = Path(__file__).resolve()
 ANDROID = "android-executorch-" + TAG
 MAC = "macos-executorch-" + TAG
 MLX = MAC+"-mlx"
+LINUX = "linux-executorch-"+TAG
 MLX_MODEL = "Qwen3-0.6B-ET1.5.1-mlx-4w-g64-bf16-ctx2048"
 REPO = rr.common.REPO
 NDK = "28.2.13676358"
@@ -59,7 +60,7 @@ def build(macho=False):
         assert not any(root.glob("*.pte")), "model in --root"
     host, tag, mlx = rr.EXECUTORCH_TAG.fullmatch(env["LABEL"]).groups()
     mlx = bool(mlx)
-    android = host == "android"
+    android, linux = host == "android", host == "linux"
     assert tag in sys.argv
     assert env["ET_JOBS"] == "4" and env["CMAKE_BUILD_PARALLEL_LEVEL"] == "3"
     assert "GH_TOKEN" not in env
@@ -70,7 +71,12 @@ def build(macho=False):
         assert Path(sys.argv[sys.argv.index("--ndk")+1]).name == NDK
     root.mkdir(exist_ok=True)
     old = fixture.make_previous(root, android)
-    if mlx:
+    if linux and "--build-only" in sys.argv:
+        assert sys.argv[sys.argv.index("--target")+1] == "linux"
+        assert "--ndk" not in sys.argv
+        previous = root.parents[1]/("before" if env["FAULT"] == "prior" else "first-linux")
+        assert Path(sys.argv[sys.argv.index("--before")+1]) == previous
+    elif mlx:
         assert sys.argv[sys.argv.index("--backend")+1] == "mlx"
         if "--build-only" in sys.argv:
             assert Path(sys.argv[sys.argv.index("--before")+1]) == TOP/"environment.lock.json"
@@ -79,12 +85,18 @@ def build(macho=False):
         assert before == root.parents[1]/"before"
         if not before.exists():
             (root/"downloads").rename(before)
-    folder = root/rr.stem(tag, android, mlx)
+    folder = root/rr.stem(tag, android, mlx, linux)
     old.rename(folder)
     info = rr.read_json(folder/rr.INFO)
     info["bench_commit"] = BENCH
     info.update(requested_tag=tag) if android else info.update(tag=tag, commit=REV)
-    if mlx:
+    if linux:
+        (folder/fixture.GEMMA).unlink()
+        info.pop("xcode_version")
+        info.update(gcc_version="13.3.0", cmake_cache=fixture.linux_cache(), runners={
+            n: dict(needed=["libc.so.6", "libm.so.6"], minimum_glibc="2.38" if n == LLAMA else "2.39")
+            for n in (LLAMA, fixture.MULTI)})
+    elif mlx:
         (folder/fixture.GEMMA).unlink()
         info["runners"].pop(fixture.GEMMA)
         info["runners"][fixture.MULTI] = dict(info["runners"][LLAMA])
@@ -101,14 +113,14 @@ def build(macho=False):
     symbols = root/(folder.name+"-symbols")
     for name, data in info["runners"].items():
         write(folder/name, "new runner " + name, True)
-        if not android and (name == fixture.GEMMA or name in fixture.PASSES):
+        if not android and "--build-only" in sys.argv and not macho and (linux or name != LLAMA):
             install(folder/name)
         if mlx:
             data["minimum_macos"] = "14.0"
             if "--build-only" in sys.argv:
                 with (folder/name).open("a") as out:
                     out.write("\n# MLXBackend")
-        if not android and (macho or "--build-only" not in sys.argv):
+        if not (android or linux) and (macho or "--build-only" not in sys.argv):
             header = struct.pack("<8I", 0xfeedfacf, 0x100000c, 0, 2, 1, 24, 0, 0)
             version = struct.pack("<6I", 0x32, 24, 1, (14 if mlx else 27) << 16, 27 << 16, 0)
             (folder/name).write_bytes(header+version+(b"MLXBackend\0" if mlx else b"")+name.encode())
@@ -125,8 +137,10 @@ def build(macho=False):
     if env["FAULT"] == "size":
         info["runners"][LLAMA]["size_bytes"] += 7
     save(folder/rr.INFO, info)
-    write(folder/"NOTICE.txt", rr.pack.notice(tag, REV, BENCH, info.get("mlx_commit")))
+    write(folder/"NOTICE.txt", rr.pack.notice(tag, REV, BENCH, info.get("mlx_commit"), info.get("gcc_version")))
     terms = "ExecuTorch terms\n"+fixture.TERMS+"\n"+EXTRA+"\n"+(TOP/"LICENSE").read_text()
+    if linux:
+        terms += "".join("\n"+body+"\n" for _, body in rr.pack.gcc_licences())
     if mlx:
         terms += "MLX terms\n"+"\n\n".join(fixture.KERNELS.values())+"\n\n"
         terms += "".join(rr.pack.licence_heading(n)+body+"\n\n" for n, body in fixture.FETCHED.items())
@@ -136,7 +150,7 @@ def build(macho=False):
         write(folder/"NOTICE.txt", "bad")
     if env["FAULT"] == "missing":
         (folder/fixture.MULTI).unlink()
-    out = root/rr.package_dir(tag, android, mlx)
+    out = root/rr.package_dir(tag, android, mlx, linux)
     fixture.package(folder, out)
     sources = {"LICENSE": "ExecuTorch terms", rr.LLAMA_LICENCE: fixture.TERMS, "extras/NOTICE.md": EXTRA}
     if mlx:
@@ -147,7 +161,7 @@ def build(macho=False):
     if android:
         fixture.package(symbols, out)
     text = "No phone result supplied." if android else "No Mac run has been recorded for this archive yet."
-    write_notes(out, folder, android, mlx, text)
+    write_notes(out, folder, android, mlx, rr.NO_RUN["linux"] if linux else text)
     if "--build-only" in sys.argv:
         print(json.dumps(rr.inventory({p: p.read_bytes() for p in out.iterdir() if p.is_file()})))
         if env["FAULT"] == "pass-key":
@@ -168,10 +182,14 @@ def write_notes(out, folder, android, mlx, text):
     comparison = f"The recorded build options match {fixture.OLD}."
     if mlx:
         comparison = rr.mlx_comparison(info, TOP)+f"\n\nMLX {info['mlx_commit']}. Minimum macOS 14.0."
-    write(out/"release.md", rr.BODY.format(tag=tag, commit=REV, host="android" if android else "macos",
+    linux = "gcc_version" in info
+    if linux:
+        comparison = rr.FIRST_LINUX+" "+rr.linux_requirement(info["runners"])
+    template = rr.LINUX_BODY if linux else rr.BODY
+    write(out/"release.md", template.format(tag=tag, commit=REV, host="android" if android else "macos",
           backend=info["backend"].upper(), name=folder.name, tools="torch", comparison=comparison, settings="{}",
           command="llama_main", note=text+"\n\n"+rr.SOURCE.format(head=BENCH),
-          hashes=rr.hashes(rr.asset_paths(out, tag, android, mlx), (folder/rr.SUMS).read_text())))
+          hashes=rr.hashes(rr.asset_paths(out, tag, android, mlx, linux), (folder/rr.SUMS).read_text())))
 
 
 def dummy(tool, args):
@@ -208,6 +226,9 @@ def dummy(tool, args):
             if fault != "library" or lib != "liblog.so":
                 write(llvm/"sysroot/usr/lib/aarch64-linux-android/23"/lib)
         install(llvm/"bin/llvm-readelf")
+    elif tool == "readelf":
+        assert label == LINUX
+        print(fixture.elf(Path(args[-1]).name))
     elif tool == "llvm-readelf":
         path = Path(args[-1])
         assert path.is_file()
@@ -230,6 +251,16 @@ def dummy(tool, args):
             sys.exit("model checksum failed")
         for end in (".pte", ".tokenizer.json"):
             write(Path(env["ET_MODEL_DIR"])/(model+end))
+    elif tool == LLAMA:
+        assert label == LINUX
+        assert args[args.index("--max_new_tokens")+1] == "128"
+        for flag, end in (("--model_path", ".pte"), ("--tokenizer_path", ".tokenizer.json")):
+            path = Path(args[args.index(flag)+1])
+            assert path.name == MODEL+end and path.is_file()
+        with Path("starts").open("a") as log:
+            print(tool, file=log)
+        print((TOP/"android/bench/testdata/executorch/mac-short-chat-cold-1.stdout.txt").read_text())
+        return int(fault == "exit")
     elif tool == fixture.GEMMA:
         assert args == ["--help"]
         with Path("starts").open("a") as log:
@@ -281,6 +312,11 @@ def dummy(tool, args):
         return 2 if fault == "pass-error" else 1
     elif tool == "smoke_mac.py":
         binary = Path(args[args.index("--llama-main")+1])
+        if label == LINUX:
+            assert binary.parent == Path(args[args.index("--out-dir")+1])/LINUX/rr.stem(TAG, False, linux=True)
+            import smoke_mac
+            with patch.object(sys, "argv", [tool, *args]), patch.object(sys, "platform", "linux"):
+                return smoke_mac.main()
         if model == MLX_MODEL:
             assert binary.parent == Path(args[args.index("--out-dir")+1])/MLX/rr.stem(TAG, False, True)
             assert (binary.parent/fixture.SHADERS).read_text() == fixture.METAL_DATA
@@ -333,8 +369,10 @@ def github(args, fault):
     elif path == "releases":
         result = read("ours")
     elif path == "actions/workflows/runner-releases.yml/runs":
-        result = dict(workflow_runs=[dict(id=i, created_at=ago(5), head_branch="main", event="schedule") for i in (12, 9, 8, 7)])
+        result = dict(workflow_runs=[dict(id=i, created_at=ago(70 if fault == "old" and i == 7 else 5), head_branch="main", event="schedule") for i in (12, 9, 8, 7)])
     elif path.endswith("/jobs"):
+        if fault == "old" and "/7/" in path:
+            sys.exit("gh: Not Found (HTTP 404)")
         result = dict(jobs=read("jobs").get(path.split("/")[-2], []))
         if "filter=all" not in url:
             result["jobs"] = result["jobs"][-1:]
@@ -396,7 +434,7 @@ class Runs(unittest.TestCase):
                         PUBLISH_RUNNERS="")
         for key in ("ANDROID_NDK", "ANDROID_NDK_HOME", "ANDROID_NDK_ROOT", "ANDROID_HOME", "ANDROID_SDK_ROOT"):
             self.env.pop(key, None)
-        for name in ("gh", "git", "curl", "unzip", "xcodebuild", "xcrun"):
+        for name in ("gh", "git", "curl", "unzip", "xcodebuild", "xcrun", "readelf"):
             install(Path("tools")/name)
         write(Path("tools/python3"), f'#!/bin/sh\nexec "{sys.executable}" -B "$@"\n', True)
         self.workflow = WORKFLOW.read_text()
@@ -456,7 +494,7 @@ if os.environ["FAULT"] in ("replace", "edit"):
         return self.workflow.split("\n  "+name+":")[1].split("\n\n")[0]
 
     def labels(self):
-        return [v["label"] for host in ("android", "macos", "mlx") for v in json.loads(self.outputs()[host])]
+        return [v["label"] for host in ("android", "macos", "linux", "mlx") for v in json.loads(self.outputs()[host])]
 
     def expanded(self):
         try:
@@ -474,13 +512,13 @@ if os.environ["FAULT"] in ("replace", "edit"):
         self.assertNotIn("env", workflow)
         tasks = workflow["jobs"]
         self.assertEqual({name for name, task in tasks.items() if "env" in task},
-                         {"build-android", "build-macos", "build-mlx"})
+                         {"build-android", "build-macos", "build-mlx", "build-linux"})
         token = dict(GH_TOKEN="${{ github.token }}")
         matrix = dict(LABEL="${{ matrix.label }}", REV="${{ matrix.rev }}")
         self.assertEqual(tasks["look"]["steps"][1]["env"],
                          dict(token, TAG="${{ inputs.tag }}", PUBLISH_RUNNERS="${{ vars.PUBLISH_RUNNERS }}"))
         self.assertEqual(tasks["verdict"]["steps"][0]["env"], dict(RED="${{ needs.look.outputs.red }}"))
-        for host, label in (("android", ANDROID), ("macos", MAC), ("mlx", MLX)):
+        for host, label in (("android", ANDROID), ("macos", MAC), ("mlx", MLX), ("linux", LINUX)):
             build, publish = tasks["build-"+host], tasks["publish-"+host]
             self.assertEqual(build["env"], matrix)
             steps = {step["id"]: step for step in build["steps"] if "id" in step}
@@ -502,7 +540,7 @@ if os.environ["FAULT"] in ("replace", "edit"):
                 "needs.look.outputs."+host+" != '[]'"])
 
     def test_independent_publishers(self):
-        for host in ("android", "macos", "mlx"):
+        for host in ("android", "macos", "linux", "mlx"):
             job = self.job("publish-"+host)
             self.assertIn("!cancelled()", job)
             self.assertNotIn("needs.build-", job)
@@ -518,10 +556,10 @@ if os.environ["FAULT"] in ("replace", "edit"):
 
     def test_permissions(self):
         self.assertIn("\npermissions: {}\n", self.workflow)
-        self.assertEqual(self.workflow.count("write"), 3)
+        self.assertEqual(self.workflow.count("write"), 4)
         self.assertIn("permissions: {contents: read, actions: read}", self.job("look"))
         self.assertIn("PUBLISH_RUNNERS: ${{ vars.PUBLISH_RUNNERS }}", self.job("look"))
-        for host, runner in (("android", "ubuntu-24.04"), ("macos", "xcode-27"), ("mlx", "xcode-27")):
+        for host, runner in (("android", "ubuntu-24.04"), ("macos", "xcode-27"), ("mlx", "xcode-27"), ("linux", "ubuntu-24.04")):
             build, publish = self.job("build-"+host), self.job("publish-"+host)
             self.assertIn(host+": ${{ steps.look.outputs."+host+" }}", self.job("look"))
             self.assertIn("needs: look\n", build)
@@ -566,7 +604,7 @@ if os.environ["FAULT"] in ("replace", "edit"):
                 self.assertFalse(Path("answer").exists())
 
     def test_switch_again(self):
-        for job in ("build-android", "build-macos", "build-mlx", "verdict"):
+        for job in ("build-android", "build-macos", "build-mlx", "build-linux", "verdict"):
             with self.subTest(job=job):
                 condition = self.workflow.split("\n  "+job+":")[1].split("    if: ")[1].splitlines()[0]
                 self.assertIn("&& vars.BUILD_RUNNERS == 'yes'", condition)
@@ -639,7 +677,7 @@ if os.environ["FAULT"] in ("replace", "edit"):
                 save("artifacts", [artifact])
                 self.step("look")
                 self.assertEqual(MAC in self.labels(), artifact != entry)
-                self.assertEqual(set(self.outputs()), {"android", "macos", "mlx", "red", "previous"})
+                self.assertEqual(set(self.outputs()), {"android", "macos", "mlx", "linux", "red", "previous"})
         self.assertIn("gh run download 12", Path("summary").read_text())
         self.assertIn(name, Path("summary").read_text())
 
@@ -662,27 +700,41 @@ if os.environ["FAULT"] in ("replace", "edit"):
         save("upstream", [release("v1.8.1", prerelease=True), release("v1.8.0-rc1"), release("v1.8.2", draft=True),
                           release("v1.8.3", 1441), release("main"), release("v4.0.0; touch bad"), release(TAG)])
         self.step("look")
-        for host, label in (("android", ANDROID), ("macos", MAC), ("mlx", MLX)):
+        for host, label in (("android", ANDROID), ("macos", MAC), ("mlx", MLX), ("linux", LINUX)):
             self.assertEqual(json.loads(self.outputs()[host]), [dict(label=label, rev=REV)])
         save("ours", [release(ANDROID), release(MAC, draft=True)])
         self.step("look", TAG=TAG)
-        self.assertEqual(self.labels(), [MAC, MLX])
+        self.assertEqual(self.labels(), [MAC, LINUX, MLX])
         for tag in ("main", "v1.8.1", TAG+"; touch bad"):
             self.step("look", TAG=tag, code=1)
         self.step("look", TAG="v1.8.3")  # Only scheduled runs stop after 60 days.
-        self.assertEqual(len(self.labels()), 3)
+        self.assertEqual(len(self.labels()), 4)
         self.assertFalse(Path("bad").exists())
         save("ours", [release(ANDROID), release(MAC)])
         self.step("look")
-        self.assertEqual(self.labels(), [MLX])
+        self.assertEqual(self.labels(), [LINUX, MLX])
         save("ours", [release(ANDROID), release(MAC), release(MLX)])
+        self.step("look", TAG=TAG)
+        self.assertEqual(self.labels(), [LINUX])
+        save("ours", [release(ANDROID), release(MAC), release(MLX), release(LINUX)])
         self.assertEqual(len(self.step("look").splitlines()), 1)
         self.assertEqual(self.labels(), [])
+
+    def test_linux_backfill(self):
+        old = fixture.OLD
+        save("upstream", [release(old)])
+        save("ours", [release(name.replace(TAG, old)) for name in (MAC, ANDROID, MLX)])
+        self.step("look", "no-"+old)
+        self.assertFalse(self.labels())
+        self.assertFalse(self.outputs()["red"])
+        self.step("look", TAG=old)
+        self.assertEqual(self.labels(), [LINUX.replace(TAG, old)])
+        self.step("before", LABEL=LINUX+"-mlx", code=1)
 
     def test_unreadable_upstream_tag(self):
         save("upstream", [release(TAG), release("v1.8.0")])
         self.step("look", "no-v1.8.0")
-        self.assertEqual(self.labels(), [ANDROID, MAC, MLX])
+        self.assertEqual(self.labels(), [ANDROID, MAC, LINUX, MLX])
         self.assertIn("v1.8.0 cannot be resolved", self.outputs()["red"])
         self.step("look", "no-v1.8.0", 1, TAG="v1.8.0")
         save("upstream", [release("v1.8.0")])
@@ -697,26 +749,44 @@ if os.environ["FAULT"] in ("replace", "edit"):
         self.assertEqual(self.outputs()["previous"], "7 8 9")
         self.assertNotIn(ANDROID, self.labels())
 
-    def test_oldest_missing_mlx(self):
+    def test_oldest_missing_mlx_and_linux(self):
         newer = "v1.10.0"
         save("upstream", [release(newer), release(TAG)])
         others = [label.replace(TAG, version) for label in (ANDROID, MAC) for version in (newer, TAG)]
+        next_linux, next_mlx = LINUX.replace(TAG, newer), MLX.replace(TAG, newer)
         self.step("look")
-        self.assertEqual(self.labels(), others+[MLX])
-        next_mlx = MLX.replace(TAG, newer)
+        self.assertEqual(self.labels(), [*others, LINUX, MLX])
         self.artifact(MLX)
         self.step("look")
-        self.assertEqual(self.labels(), others+[next_mlx])
-        self.step("look", TAG=newer)
-        self.assertEqual(self.labels(), others[::2]+[next_mlx])
-        save("ours", [release(MLX)])
+        self.assertEqual(self.labels(), [*others, LINUX, next_mlx])
+        self.artifact(LINUX)
         self.step("look")
-        self.assertEqual(self.labels(), others+[MLX.replace(TAG, newer)])
+        self.assertEqual(self.labels(), [*others, MLX])
+        save("artifacts", [])
+        failure = dict(name="build "+LINUX, conclusion="failure", run_attempt=1)
+        save("jobs", {"9": [failure], "7": [failure]})
+        self.step("look")
+        self.assertEqual(self.labels(), [*others, next_linux, MLX])
+        self.assertIn(LINUX, self.outputs()["red"])
+        save("jobs", {})
+        self.step("look", TAG=newer)
+        self.assertEqual(self.labels(), [*others[::2], next_linux, next_mlx])
+        save("ours", [release(MLX), release(LINUX)])
+        self.step("look")
+        self.assertEqual(self.labels(), [*others, next_linux, next_mlx])
+
+    def test_unread_linux_build(self):
+        newer = "v1.8.0"
+        save("upstream", [release(newer), release(TAG, 96)])
+        save("ours", [release(label) for label in (ANDROID, MAC, MLX)])
+        self.step("look", "old")
+        self.assertEqual(self.labels(), [label.replace(TAG, newer) for label in (ANDROID, MAC, MLX)])
+        self.assertIn("Linux", self.outputs()["red"])
 
     def test_paused_mlx(self):
         newer = "v1.8.0"
         save("upstream", [release(newer), release(TAG)])
-        save("ours", [release(label.replace(TAG, version)) for label in (ANDROID, MAC) for version in (newer, TAG)])
+        save("ours", [release(label.replace(TAG, version)) for label in (ANDROID, MAC, LINUX) for version in (newer, TAG)])
         failure = dict(name="build "+MLX, conclusion="failure", run_attempt=1)
         save("jobs", {"9": [failure], "7": [failure]})
         for requested in ("", newer, TAG):
@@ -853,6 +923,36 @@ if os.environ["FAULT"] in ("replace", "edit"):
         for n in (1, 2):
             with self.subTest(n=n):
                 self.assertIn(f"iteration-{n}-output-budget-exceeded", self.step("build", f"pass-long-{n}", 1, LABEL=MAC))
+
+    def test_linux(self):
+        self.step("before", LABEL=LINUX)
+        self.assertEqual(Path("first-linux").read_text(), TAG)
+        self.step("build", LABEL=LINUX)
+        self.assertCountEqual(Path("starts").read_text().splitlines(), [LLAMA, "et_llama_passes --help", "et_llama_passes twice"])
+        self.assertTrue(self.outputs()["artifact"].startswith(LINUX+"-"+REV+"-1-"))
+        for path in (Path("summary"), Path(self.outputs()["folder"])/"release.md"):
+            for word in ("first Linux package", "Linux x86-64", "two readable texts"):
+                self.assertIn(word, path.read_text())
+            for word in ("gemma", "Mac", "No Linux run"):
+                self.assertNotIn(word, path.read_text())
+        for fault, why in (("bad model", "model checksum"), ("exit", "short-chat reply"),
+                           ("missing", fixture.MULTI), ("pass-once", "iteration-count-1")):
+            with self.subTest(fault=fault):
+                self.assertIn(why, self.step("build", fault, 1, LABEL=LINUX))
+
+    def test_linux_previous(self):
+        self.step("before", LABEL=LINUX)
+        self.step("build", LABEL=LINUX)
+        archive, = Path(self.outputs()["folder"]).glob("*.tar.gz")
+        old, _ = rr.unpack_runners(archive, self.base/rr.stem(fixture.OLD, False, linux=True), False, linux=True)
+        save(old/rr.INFO, dict(read(old/rr.INFO), tag=fixture.OLD))
+        fixture.manifest(old)
+        fixture.package(old, self.base/"before")
+        Path("summary").write_text("")
+        self.step("build", "prior", LABEL=LINUX)
+        summary = Path("summary").read_text()
+        self.assertIn("vs "+old.name, summary)
+        self.assertNotIn("macOS", summary)
 
     def test_mac_mlx(self):
         self.assertIn(MLX_MODEL, read(TOP/"models/executorch-files.json"))
@@ -1029,7 +1129,7 @@ if os.environ["FAULT"] in ("replace", "edit"):
                     return []
                 return rows+[dict(name="build "+MAC, run_attempt=1, conclusion=runs[number-1]["conclusion"]),
                              dict(name="publish "+MAC, run_attempt=1, conclusion="success")]
-            return {jobs.upstream+"releases": [release(TAG, 1439)], jobs.api+"releases": [release(ANDROID), release(MLX)],
+            return {jobs.upstream+"releases": [release(TAG, 1439)], jobs.api+"releases": [release(ANDROID), release(MLX), release(LINUX)],
                     jobs.api+"actions/workflows/"+jobs.workflow+"/runs": runs, jobs.api+"actions/artifacts": artifacts}[path]
         def check(expected, publish=""):
             seen.clear()
@@ -1150,7 +1250,7 @@ if os.environ["FAULT"] in ("replace", "edit"):
         self.artifact(MAC)
         save("artifacts", [dict(self.entry, name=self.name[:-1]+"2"), self.entry])
         self.step("look", "rerun", GITHUB_RUN_ID="13")
-        self.assertEqual(self.labels(), [ANDROID, MLX])
+        self.assertEqual(self.labels(), [ANDROID, LINUX, MLX])
         self.assertIn(self.name[:-1]+"2", Path("summary").read_text())
 
     def test_started_by_hand(self):
@@ -1160,7 +1260,7 @@ if os.environ["FAULT"] in ("replace", "edit"):
 
     def test_waiting_only(self):
         self.artifact(MAC)
-        save("ours", [release(ANDROID), release(MLX)])
+        save("ours", [release(ANDROID), release(MLX), release(LINUX)])
         self.step("look")
         self.assertEqual(self.labels(), [], "rebuilt a waiting package")
         self.assertIn(self.name, Path("summary").read_text())
@@ -1201,21 +1301,21 @@ class Publishing(unittest.TestCase):
     def prepare(self, label, fault="passes"):
         env["LABEL"] = label
         host, tag, self.mlx = jobs.target()
-        self.android = host == "android"
+        self.android, self.linux = host == "android", host == "linux"
         root = Path(tempfile.mkdtemp(dir=self.base))/label
         with patch.dict(env, FAULT=fault, ET_JOBS="4", CMAKE_BUILD_PARALLEL_LEVEL="3"), \
              patch.object(sys, "argv", ["build", tag, "--root", str(root), "--ndk", NDK, "--backend", "mlx" if self.mlx else "xnnpack"]):
             env.pop("GH_TOKEN", None)
             build()
-        self.source = root/rr.stem(tag, self.android, self.mlx)
+        self.source = root/rr.stem(tag, self.android, self.mlx, self.linux)
         self.folder = next(root.glob("pkg-*"))
-        self.assets = rr.asset_paths(self.folder, tag, self.android, self.mlx)
+        self.assets = rr.asset_paths(self.folder, tag, self.android, self.mlx, self.linux)
         self.notes = self.folder/"release.md"
         self.write_notes()
         self.pack()
 
     def write_notes(self):
-        result = jobs.evidence(self.android, read(self.source/rr.INFO)["runners"], self.mlx)
+        result = jobs.evidence(self.android, read(self.source/rr.INFO)["runners"], self.mlx, self.linux)
         write_notes(self.folder, self.source, self.android, self.mlx, result)
 
     def pack(self, extra=None, link=False, edit=None):
@@ -1245,6 +1345,8 @@ class Publishing(unittest.TestCase):
         args = list(args)
         def result(text):
             return subprocess.CompletedProcess(args, 0, text)
+        if args[0] == "readelf":
+            return result(fixture.elf(args[-1].name))
         if args[0] == "git":
             if args[1] == "-C":
                 self.assertEqual(args[3:], ["rev-parse", "HEAD"])
@@ -1352,13 +1454,15 @@ class Publishing(unittest.TestCase):
         def check(args, **opts):
             child = opts.get("env") or env
             self.assertFalse(child.keys() - (rr.ENV | (rr.GH_NAMES if args[0] == "gh" else set())))
-            if args[0] == "git":
+            if args[0] in ("git", "readelf"):
                 self.assertFalse(child.keys() & {"GH_TOKEN", "GITHUB_TOKEN", "HF_TOKEN", "DOCKER_AUTH_CONFIG", "SSH_AUTH_SOCK"})
             else:
                 self.assertEqual(child["GH_TOKEN"], "write")
             return self.command(args, **opts)
         with patch.dict(env, GH_TOKEN="write", GITHUB_TOKEN="write", HF_TOKEN="other", DOCKER_AUTH_CONFIG="private",
                         SSH_AUTH_SOCK="agent"), patch.object(subprocess, "run", check):
+            self.publish()
+            self.prepare(LINUX)
             self.publish()
 
     def test_no_ref_or_job_lookup(self):
@@ -1402,12 +1506,14 @@ class Publishing(unittest.TestCase):
             jobs.look()
         values = dict(call.args for call in output.call_args_list)
         self.assertFalse(values["red"])
-        return {r["label"] for host in ("android", "macos", "mlx") for r in json.loads(values[host])}
+        return {r["label"] for host in ("android", "macos", "linux", "mlx") for r in json.loads(values[host])}
 
     def workflow_build(self, label, fail=False):
         env["LABEL"] = label
         host, tag, mlx = jobs.target()
         temp = Path(tempfile.mkdtemp(dir=self.base))
+        if host == "linux":
+            write(temp/"first-linux", tag)
         def tool(*args, **kwargs):
             if args[0] == "xcodebuild":
                 return "Xcode 27.0"
@@ -1432,7 +1538,7 @@ class Publishing(unittest.TestCase):
             jobs.build()
         values = dict(call.args for call in output.call_args_list)
         self.folder = values["folder"]
-        self.assets = rr.asset_paths(self.folder, tag, host == "android", mlx)
+        self.assets = rr.asset_paths(self.folder, tag, host == "android", mlx, host == "linux")
         self.notes = self.folder/"release.md"
         with zipfile.ZipFile("package.zip", "w") as archive:
             for path in self.folder.iterdir():
@@ -1442,10 +1548,10 @@ class Publishing(unittest.TestCase):
     def test_scheduled_recovery(self):
         for versions in ([TAG], [TAG, "v1.8.0"]):
             self.tags = versions
-            for platform in (ANDROID, MAC, MLX):
+            for platform in (ANDROID, MAC, MLX, LINUX):
                 with self.subTest(versions=versions, failed=platform):
                     self.drafts, self.history, self.live = [], {}, []
-                    expected = {p.replace(TAG, t) for t in versions for p in (ANDROID, MAC, MLX)}
+                    expected = {p.replace(TAG, t) for t in versions for p in (ANDROID, MAC, MLX, LINUX)}
                     for i in range(3):
                         number = 12+i
                         labels = self.look(number)
@@ -1478,7 +1584,7 @@ class Publishing(unittest.TestCase):
                 return subprocess.CompletedProcess(args, 0)
             return self.command(args, **opts)
         def run():
-            self.assertEqual(self.look(12), {ANDROID, MAC, MLX})
+            self.assertEqual(self.look(12), {ANDROID, MAC, MLX, LINUX})
             with tempfile.TemporaryDirectory() as tmp, patch.dict(env, RUNNER_TEMP=tmp):
                 jobs.before()
                 self.assertTrue(list((Path(tmp)/"before").glob("*.tar.gz")))
@@ -1676,7 +1782,7 @@ class Publishing(unittest.TestCase):
         self.assertFalse(self.drafts[1]["draft"])
 
     def test_release_names(self):
-        for label in (MAC, ANDROID):
+        for label in (MAC, ANDROID, LINUX):
             self.prepare(label)
             self.drafts = []
             self.publish()
@@ -1685,10 +1791,37 @@ class Publishing(unittest.TestCase):
             self.assertFalse(draft["prerelease"])
             runtime = read(TOP/"next/lists/runtimes/executorch.json")
             version = re.fullmatch(runtime["releases"]["names"], label)[1]
-            platform = "android-arm64" if self.android else "mac-arm64"
+            platform = "linux-x64" if self.linux else "android-arm64" if self.android else "mac-arm64"
             archive = runtime["programs"][platform]["archive"].format(release=version)
             self.assertIn(archive, [a["name"] for a in draft["assets"]])
             self.refused()
+
+    def test_linux_checks(self):
+        self.prepare(LINUX)
+        licences = self.source/"THIRD_PARTY_LICENSES.txt"
+        whole = licences.read_text()
+        for name, text in rr.pack.gcc_licences():
+            with self.subTest(name=name):
+                write(licences, whole.replace(text, ""))
+                self.repack()
+                self.refused("Missing licence "+name)
+        write(licences, whole)
+        self.repack()
+        body = self.notes.read_text()
+        for word in ("glibc 2.39", "sha256sum -c", "two readable texts"):
+            with self.subTest(word=word):
+                write(self.notes, body.replace(word, "changed"))
+                self.pack()
+                self.refused()
+        info = read(self.source/rr.INFO)
+        for key, value in (("minimum_glibc", "2.37"), ("needed", ["libc.so.6"]), ("cmake_cache", {})):
+            with self.subTest(key=key):
+                changed = deepcopy(info)
+                record = changed if key == "cmake_cache" else changed["runners"][LLAMA]
+                record[key] = value
+                save(self.source/rr.INFO, changed)
+                self.repack()
+                self.refused()
 
     def test_rehashed_mlx(self):
         self.prepare(MLX)

@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Smoke launches of ExecuTorch's llama_main on the Mac: one process per launch.
+"""Smoke launches of ExecuTorch's llama_main on macOS and Linux: one process per launch.
 
 For each task and regime, --runs launches of
   /usr/bin/time -l llama_main --model_path <pte> --tokenizer_path <tokenizer.json>
       --prompt_file <prompts-dir>/<task>.<suffix>.txt --temperature 0
       --max_new_tokens <budgets.tsv> [--warmup]
-with --pause seconds between launches. cold = no --warmup (the first generation
+On Linux the program runs directly, without macOS time or host probes.
+Use --pause seconds between launches. cold = no --warmup (the first generation
 of a fresh process); warm = --warmup (llama_main runs the same prompt once,
 TextLLMRunner::warmup resets the stats, and the second generation is measured).
 --cpu_threads is left at its default (-1: the runtime's performant-core
@@ -139,19 +140,23 @@ def launch(args, task, regime, n, budget):
     stem = f"{task}-{regime}-{n}"
     prompt_file = args.prompts_dir / f"{task}.{args.suffix}.txt"
     prompt = prompt_file.read_text(encoding="utf-8")
-    cmd = ["/usr/bin/time", "-l", str(args.llama_main), "--model_path", str(args.pte),
+    cmd = [str(args.llama_main), "--model_path", str(args.pte),
            "--tokenizer_path", str(args.tokenizer), "--prompt_file", str(prompt_file),
            "--temperature", "0", "--max_new_tokens", str(budget)] + (["--warmup"] if regime == "warm" else []) \
         + shlex.split(args.extra_args)
+    mac = sys.platform == "darwin"
+    if mac:
+        cmd[:0] = ["/usr/bin/time", "-l"]
     before = {"loadAverage": list(os.getloadavg()), "thermal": thermal(), "busyOthers": busy_others(),
               "quietLock": Path(args.quiet_lock).read_text(errors="replace").strip() if Path(args.quiet_lock).exists() else None,
-              "QUIET_OK": os.environ.get("QUIET_OK")}
+              "QUIET_OK": os.environ.get("QUIET_OK")} if mac else {}
     started = dt.datetime.now(dt.timezone.utc).isoformat()
     t0 = time.monotonic()
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     stop, threads = threading.Event(), []
-    sampler = threading.Thread(target=thread_sampler, args=(proc.pid, stop, threads), daemon=True)
-    sampler.start()
+    if mac:
+        sampler = threading.Thread(target=thread_sampler, args=(proc.pid, stop, threads), daemon=True)
+        sampler.start()
     try:
         out, err = proc.communicate(timeout=args.timeout)
         timed_out = False
@@ -160,10 +165,11 @@ def launch(args, task, regime, n, budget):
         out, err = proc.communicate()
         timed_out = True
     stop.set()
-    sampler.join(timeout=5)
+    if mac:
+        sampler.join(timeout=5)
     wall = time.monotonic() - t0
     stdout, stderr = out.decode("utf-8", "replace"), err.decode("utf-8", "replace")
-    after = {"loadAverage": list(os.getloadavg()), "thermal": thermal()}
+    after = {"loadAverage": list(os.getloadavg()), "thermal": thermal()} if mac else {}
 
     rec = {"task": task, "regime": regime, "n": n, "stem": stem, "startedAt": started,
            "exitCode": proc.returncode, "timedOut": timed_out, "wallSeconds": round(wall, 3),

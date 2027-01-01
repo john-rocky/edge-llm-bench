@@ -26,7 +26,7 @@ import release_litert_lm_android as common
 from release_litert_lm_android import require, sha256_file as sha
 from release_manifest import EXECUTORCH_TAG, LICENCE_FILES, VERSION, read_json, write_json
 import release_package as pack
-from release_package import METALLIB, MLX_PROGRAMS, package_dir, stem
+from release_package import METALLIB, LLAMA_PROGRAMS, package_dir, stem
 from secret_patterns import SECRET_RES
 
 REMOTE = pack.SOURCE_URL + ".git"
@@ -83,7 +83,10 @@ def executorch_flags(name):
 
 def missing_flags(name, data):
     # A gflags name is a string of its own. The file name also contains "passes".
-    return [f for f in executorch_flags(name) if not re.search(rb"\b"+re.escape(f.encode())+rb"(?=[\0\s=]|$)", data)]
+    absent = [f for f in executorch_flags(name) if not re.search(rb"\b"+re.escape(f.encode())+rb"(?=[\0\s=]|$)", data)]
+    if absent == ["prompt_file"] and name == "et_llama_passes" and data[:4]+data[18:20] == b"\x7fELF\x3e\0" and b"\0first_prompt_file\0" in data:
+        return []       # the linker for x86-64 keeps a text only once when it is the end of another
+    return absent
 
 
 def check_flags(folder, runners):
@@ -260,7 +263,7 @@ def sources(root, tag, host, ndk, mlx=False):
             undo_mlx_patches(src, commit)
         common.verify_checkout(src, commit, None, REMOTE)
         paths = ["CMakeLists.txt", "examples/models/llama/CMakeLists.txt", "examples/models/llama/main.cpp"]
-        if not mlx:
+        if not mlx and host != "linux":
             paths.extend(["examples/models/gemma4/e2e_runner.cpp", "examples/models/gemma4/runner/gemma4_runner.cpp"])
         for path in paths:
             require((src/path).is_file(), f"Missing {path}. Check the source layout of {tag}.")
@@ -279,7 +282,7 @@ def sources(root, tag, host, ndk, mlx=False):
     return head, commit, pins[0]
 
 
-def tools(root, pin, android):
+def tools(root, pin, cpu_wheel):
     venv = root/"venv"
     python, pip = venv/"bin/python", venv/"bin/pip"
     marker = venv/"torch.json"
@@ -291,7 +294,7 @@ def tools(root, pin, android):
         if not marker.exists():
             spec = [pip, "install", f"torch=={pin}"]
             try:
-                run(spec + (["--index-url", "https://download.pytorch.org/whl/cpu"] if android else []))
+                run(spec + (["--index-url", "https://download.pytorch.org/whl/cpu"] if cpu_wheel else []))
             except subprocess.CalledProcessError:
                 run(spec + ["--pre", "--index-url", "https://download.pytorch.org/whl/test/cpu"])
             run([pip, "install", *TOOLS])
@@ -304,28 +307,35 @@ def tools(root, pin, android):
         return seen
 
 
-def build(root, tag, commit, pin, ndk, runners, mlx=False):
+def build(root, tag, commit, pin, ndk, runners, mlx=False, linux=False):
     bench, src, venv = root/"bench", root/"src/executorch", root/"venv"
     env = dict(os.environ, ET_TAG=tag, ET_DIR=str(src), ET_SRC=str(src), ET_VENV=str(venv),
                ET_PYTHON=str(venv/"bin/python"), ET_RUNNERS=" ".join(runners), ET_BACKEND="xnnpack",
                ET_PACKAGE="1", ET_STAGE1_EXTRA="", BENCH_BIN_ROOT=str(root/"bin"), ET_REPLACE="1",
                CMAKE_GENERATOR="Unix Makefiles", PATH=f"{venv}/bin:{os.environ['PATH']}")
-    if tag != pack.TAG or mlx:
+    if tag != pack.TAG or mlx or linux:
         env["CFLAGS"] = env["CXXFLAGS"] = env["OBJCFLAGS"] = env["OBJCXXFLAGS"] = env["ET_CFLAGS"] = f"-ffile-prefix-map={root}=." + (f" -ffile-prefix-map={ndk}=NDK" if ndk else "")
     folder = bench/("android/scripts" if ndk else "scripts/executorch")
+    if linux:
+        env.update(ET_TARGET="linux", CC="gcc", CXX="g++", LDFLAGS="-static-libstdc++ -static-libgcc", LC_ALL="C")
+        env["CFLAGS"] = env["CXXFLAGS"] = env["CFLAGS"]+" -march=x86-64"
     raw = root/f"bin/executorch-{tag}"
     made = src/("cmake-out-mlx" if mlx else "cmake-out")
     binaries = {n: raw/n if ndk else made/"examples/models"/d/n for n, d in runners.items()}
     outputs = list(binaries.values())
     passes = {n: (raw if ndk else root/"passes")/n for n, maker in PASSES.items()
-              if maker in runners and (mlx or tag != pack.TAG)}
-    optional = [] if mlx else list(passes.values())
+              if maker in runners and (mlx or linux or tag != pack.TAG)}
+    optional = []
+    if mlx or linux:
+        outputs.extend(passes.values())
+    else:
+        optional.extend(passes.values())
     if mlx:
         env.update(ET_BACKEND="mlx", MACOSX_DEPLOYMENT_TARGET="14.0", JOBS=env.get("JOBS", "3"))
         # MLX searches beside the executable first. Its last fallback embeds the build directory.
         env["CXXFLAGS"] += r' -UMETAL_PATH -DMETAL_PATH=\"/dev/null/mlx.metallib\"'
         env["OBJCXXFLAGS"] = env["CXXFLAGS"]
-        outputs += [binaries["llama_main"].parent/METALLIB, *passes.values()]
+        outputs.append(binaries["llama_main"].parent/METALLIB)
     if ndk:
         env["ANDROID_NDK"] = str(ndk)
         env["ET_RUNNERS"] = " ".join([*runners, *passes])
@@ -349,7 +359,7 @@ def build(root, tag, commit, pin, ndk, runners, mlx=False):
                             run(["bash", folder/"build_passes_mac.sh", made, root/"passes"],
                                 dict(env, ET_RUNNERS=name))
                         except subprocess.CalledProcessError:
-                            if mlx:
+                            if mlx or linux:
                                 raise
                             keep(root, passes[name])
                             print(f"WARN: omitted {name} after a build failure")
@@ -369,10 +379,10 @@ def build(root, tag, commit, pin, ndk, runners, mlx=False):
     with step(root, "package"):
         pins = root/"pins.json"
         args = [folder/"package_executorch_android.sh", root, ndk] if ndk else [folder/"package_executorch_mac.sh", root]
-        if tag != pack.TAG or mlx:
+        if tag != pack.TAG or mlx or linux:
             args += [tag, commit, pins if ndk else pin]
-        out = root/package_dir(tag, ndk, mlx)
-        assets = asset_paths(out, tag, ndk, mlx)
+        out = root/package_dir(tag, ndk, mlx, linux)
+        assets = asset_paths(out, tag, ndk, mlx, linux)
         def package():
             if ndk and tag != pack.TAG:
                 keep(root, pins)
@@ -384,23 +394,25 @@ def build(root, tag, commit, pin, ndk, runners, mlx=False):
     return binaries, assets
 
 
-def release_label(tag, android, mlx):
-    return f"{'android' if android else 'macos'}-executorch-{tag}" + ("-mlx" if mlx else "")
+def release_label(tag, host, mlx):
+    return f"{host}-executorch-{tag}" + ("-mlx" if mlx else "")
 
 
-def asset_paths(folder, tag, ndk, mlx=False):
-    stems = [stem(tag, ndk, mlx)] + ([stem(tag, ndk)+"-symbols"] if ndk else [])
+def asset_paths(folder, tag, ndk, mlx=False, linux=False):
+    stems = [stem(tag, ndk, mlx, linux)] + ([stem(tag, ndk)+"-symbols"] if ndk else [])
     return [folder/(s+end) for s in stems for end in (".tar.gz", ".tar.gz.sha256")]
 
 
 def previous(root, tag, host, before, mlx=False):
-    android = host == "android"
+    android, linux = host == "android", host == "linux"
     if before:
+        if linux and before.is_file() and before.name == "first-linux" and before.read_text() == tag:
+            return None
         if mlx and before.resolve() == TOP/"environment.lock.json":
             return None
         if (before/INFO).exists():
             return before
-        pattern = stem("*", android, mlx)
+        pattern = stem("*", android, mlx, linux)
         choices = list(before.glob(pattern+".tar.gz")) or list(before.glob(pattern))
         require(len(choices) == 1, f"Expected one {host} runner archive or its unpacked folder in {before}")
         return choices[0]
@@ -412,14 +424,14 @@ def previous(root, tag, host, before, mlx=False):
                            capture=True, env=env).splitlines()
         older = [m[2] for t in tags if (m := EXECUTORCH_TAG.fullmatch(t)) and (m[1], bool(m[3])) == (host, mlx)
                  and number(m[2]) < number(tag)]
-        if mlx and not older:
+        if (mlx or linux) and not older:
             return None
         require(older, f"No earlier {host} release for {tag}")
         old = max(older, key=number)
-        name = stem(old, android, mlx)+".tar.gz"
+        name = stem(old, android, mlx, linux)+".tar.gz"
         def download():
             with TemporaryDirectory(dir=root) as tmp:
-                run(["gh", "release", "download", release_label(old, android, mlx), "--repo", common.REPO, "--dir", tmp,
+                run(["gh", "release", "download", release_label(old, host, mlx), "--repo", common.REPO, "--dir", tmp,
                      "--pattern", name, "--pattern", name+".sha256"], env)
                 checksum(Path(tmp)/name)
                 Path(tmp).rename(dest)
@@ -470,9 +482,9 @@ def contents(runners, mlx):
     return {INFO, SUMS, *LICENCE_FILES, *runners} | ({METALLIB} if mlx else set())
 
 
-def unpack_runners(path, dest, android, mlx=False, read=None):
-    runners = MLX_PROGRAMS if mlx else executorch_programs(android)
-    folder = unpack(path, dest, contents(runners, mlx), () if mlx else PASSES, read)
+def unpack_runners(path, dest, android, mlx=False, read=None, linux=False):
+    runners = LLAMA_PROGRAMS if mlx or linux else executorch_programs(android)
+    folder = unpack(path, dest, contents(runners, mlx), () if mlx or linux else PASSES, read)
     return folder, runners | {n for n in PASSES if (folder/n).is_file()}
 
 
@@ -505,7 +517,7 @@ def public(name, data, args, binary=False):
             require(not regex.search(text), f"Possible {label} in {name}")
 
 
-def package_info(folder, runners, ndk, mlx=False):
+def package_info(folder, runners, ndk, mlx=False, linux=False):
     info = read_json(folder/INFO)
     require(info["engine"] == "executorch" and info["backend"] == ("mlx" if mlx else "xnnpack")
             and info["runners"].keys() == set(runners),
@@ -521,9 +533,12 @@ def package_info(folder, runners, ndk, mlx=False):
                 and all(record.get(k, tag) == tag for k in ("observed", "requested_tag", "tag")),
                 "Wrong source for runner package")
         require(record.get("bench_commit", info.get("bench_commit")) == info.get("bench_commit"), "Wrong benchmark commit")
+    if linux:
+        require(set(runners) == LLAMA_PROGRAMS and pack.linux_options(info.get("cmake_cache", {})),
+                "Wrong Linux XNNPACK programs or options")
     if mlx:
         path = folder/METALLIB
-        require(not ndk and set(runners) == MLX_PROGRAMS and common.COMMIT.fullmatch(info["mlx_commit"]),
+        require(not ndk and set(runners) == LLAMA_PROGRAMS and common.COMMIT.fullmatch(info["mlx_commit"]),
                 "Wrong MLX programs or commit")
         require(pack.mlx_options(info.get("cmake_cache", {})), "Wrong MLX options for macOS 14.0")
         require(not (path.stat().st_mode & 0o111) and path.stat().st_size >= 88 and path.read_bytes().startswith(b"MTLB")
@@ -535,14 +550,18 @@ def package_info(folder, runners, ndk, mlx=False):
         require(r.get("sha256", sums[n]) == r.get(n+"_sha256", sums[n]) == sums[n], f"Wrong checksum for {n}")
         if ndk:
             require(r["observed"] == r["requested_tag"] == tag and r["commit"] == commit, f"Wrong source for {n}")
+        if linux:
+            minimum, libs = pack.linux_libraries(path, require, dict(git_env(), LC_ALL="C"))
+            require(r.get("minimum_glibc") == minimum and r.get("needed") == libs,
+                    f"{n} glibc or NEEDED differs from {INFO}")
         if mlx:
             require(pack.mlx_backend(path.read_bytes()), f"Wrong backend in {n}")
             require(r.get("minimum_macos") == "14.0", f"Wrong minimum macOS for {n}")
     return tag, commit, info
 
 
-def inspect(folder, runners, ndk, mlx=False):
-    tag, commit, info = package_info(folder, runners, ndk, mlx)
+def inspect(folder, runners, ndk, mlx=False, linux=False):
+    tag, commit, info = package_info(folder, runners, ndk, mlx, linux)
     options, needed = {}, {}
     for n, r in info["runners"].items():
         path = folder/n
@@ -561,6 +580,8 @@ def inspect(folder, runners, ndk, mlx=False):
                         field = f"{n}/{key}/{option}"
                         require(field not in options, f"Duplicate option {field}")
                         options[field] = value
+        elif linux:
+            libs = r["needed"]
         else:
             minimum, libs = pack.mac_libraries(path)
             require(minimum == r["minimum_macos"] and int(minimum.split(".")[0]) >= 14, f"Wrong minimum macOS for {n}")
@@ -579,8 +600,8 @@ def inspect(folder, runners, ndk, mlx=False):
     return tag, commit, options, needed, info
 
 
-def check_licences(folder, tag, commit, eigen, sources, bench, mlx_commit=None):
-    require(common.COMMIT.fullmatch(eigen) and (folder/"NOTICE.txt").read_text() == pack.notice(tag, commit, eigen, mlx_commit),
+def check_licences(folder, tag, commit, eigen, sources, bench, mlx_commit=None, gcc=None):
+    require(common.COMMIT.fullmatch(eigen) and (folder/"NOTICE.txt").read_text() == pack.notice(tag, commit, eigen, mlx_commit, gcc),
             "Wrong NOTICE.txt")
     texts = (folder/"THIRD_PARTY_LICENSES.txt").read_text()
     sources = dict(sources)
@@ -590,6 +611,8 @@ def check_licences(folder, tag, commit, eigen, sources, bench, mlx_commit=None):
         for name, digest in pack.MLX_DEPS.items():
             body = texts.partition(pack.licence_heading(name))[2].partition("\n\n"+"="*78+"\n")[0].strip()
             require(hashlib.sha256(body.encode()).hexdigest() == digest, f"Wrong licence: {name}")
+    if gcc:
+        sources.update(pack.gcc_licences())
     for name, body in sources.items():
         require(body and body in texts, f"Missing licence {name}")
     require("llama 2 community license agreement" in " ".join(sources.get(LLAMA_LICENCE, "").lower().split()),
@@ -603,18 +626,18 @@ def inventory(data):
     return {p.name: dict(size=len(raw), sha256=hashlib.sha256(raw).hexdigest()) for p, raw in data.items()}
 
 
-def check(args, old, assets, binaries, commit, tmp, data, mlx=False):
+def check(args, old, assets, binaries, commit, tmp, data, mlx=False, linux=False):
     root, ndk = args.root, args.ndk
     after = unpack(assets[0], tmp/"new", contents(binaries, mlx), read=data.get)
-    tag, rev, options, libs, info = inspect(after, binaries, ndk, mlx)
+    tag, rev, options, libs, info = inspect(after, binaries, ndk, mlx, linux)
     require((tag, rev) == (args.tag, commit), "Wrong previous or new release")
     if old:
-        before, prior_names = unpack_runners(old, tmp/"old", ndk, mlx)
-        prior, _, previous_options, prior_libs, _ = inspect(before, prior_names, ndk, mlx)
+        before, prior_names = unpack_runners(old, tmp/"old", ndk, mlx, linux=linux)
+        prior, _, previous_options, prior_libs, _ = inspect(before, prior_names, ndk, mlx, linux)
         require(number(prior) < number(tag), "Wrong previous or new release")
-        require(old.is_dir() or old.name == stem(prior, ndk, mlx)+".tar.gz", "Previous archive name disagrees with its tag")
+        require(old.is_dir() or old.name == stem(prior, ndk, mlx, linux)+".tar.gz", "Previous archive name disagrees with its tag")
     else:
-        require(mlx, "Missing previous release")
+        require(mlx or linux, "Missing previous release")
     for p in after.iterdir():
         public(p.name, p.read_bytes(), args, p.name in binaries or p.name == METALLIB)
     require(len({sha(p) for p in binaries.values()}) == len(binaries), "One program is there under two names")
@@ -623,9 +646,9 @@ def check(args, old, assets, binaries, commit, tmp, data, mlx=False):
         require(sha(path) == sha(after/n), f"Archived {n} differs from build")
         if old:
             previous = prior_libs[PASSES.get(n, n)]
-            added[n] = [] if ndk else new_frameworks(previous, libs[n])
+            added[n] = [] if ndk or linux else new_frameworks(previous, libs[n])
             require(libs[n] == sorted(previous+added[n]), f"{n} needed libraries changed from {previous} to {libs[n]}")
-        else:
+        elif mlx:
             frameworks = [p for p in libs[n] if ".framework/" in p]
             require(frameworks == new_frameworks([], frameworks), f"Check macOS frameworks for {n}: {frameworks}")
     if ndk:
@@ -638,9 +661,10 @@ def check(args, old, assets, binaries, commit, tmp, data, mlx=False):
         mlx_commit = pack.git(src, "rev-parse", "HEAD:"+pack.MLX)
         require(info["mlx_commit"] == mlx_commit, "Wrong MLX commit")
         require(sha(after/METALLIB) == sha(binaries["llama_main"].parent/METALLIB), "Archived mlx.metallib differs from build")
-    sources = dict(pack.source_licences(src, mlx))
+    sources = dict(pack.source_licences(src, mlx, linux))
     check_licences(after, tag, commit, pack.git(src, "rev-parse", "HEAD:"+pack.EIGEN),
-                   sources, root/"bench" if binaries.keys() & PASSES.keys() else None, mlx_commit)
+                   sources, root/"bench" if binaries.keys() & PASSES.keys() else None, mlx_commit,
+                   info["gcc_version"] if linux else None)
     check_flags(after, binaries)
     if args.build_only:
         # Keep the exact source texts, including those from submodules, in the Actions artifact only.
@@ -679,7 +703,7 @@ def hashes(assets, sums, read=Path.read_bytes):
 def mlx_comparison(info, bench):
     mac = read_json(bench/"environment.lock.json")["arms"]["executorch"]["mac"]
     pins = mac["backends"]["mlx"]["binaries"]
-    require(mac["tag"] == pack.TAG and pins.keys() == info["runners"].keys() == MLX_PROGRAMS
+    require(mac["tag"] == pack.TAG and pins.keys() == info["runners"].keys() == LLAMA_PROGRAMS
             and all(r["backend"] == "mlx" for r in pins.values()), "Check the hand-built MLX programs in environment.lock.json")
     old = {n: r["sha256"] for n, r in pins.items()}
     old[METALLIB] = pins["llama_main"]["metallib_sha256"]
@@ -719,28 +743,40 @@ SHA-256 of the archives and the files in the runner package
 """
 
 
+LINUX_HEADING = "ExecuTorch {tag} ({commit}) for Linux x86-64 with XNNPACK"
+LINUX_BODY = BODY.replace(HEADING, LINUX_HEADING).replace("shasum -a 256", "sha256sum")
+FIRST_LINUX = "This is the first Linux package."
+NO_RUN = {"android": "No phone result supplied.", "macos": "No Mac run has been recorded for this archive yet.",
+          "linux": "No Linux run has been recorded for this archive yet."}
+
+
+def linux_requirement(runners):
+    minimum = max((r["minimum_glibc"] for r in runners.values()), key=pack.glibc_version)
+    return f"These programs require glibc {minimum} or later and an x86-64 processor. They do not run on arm64."
+
+
 def release(args, host):
     root, ndk, tag = args.root, args.ndk, args.tag
-    mlx = args.backend == "mlx"
-    runners = {"llama_main": "llama"} if mlx else pack.MAC_RUNNERS | ({"et_native_bench": ""} if ndk else {})
+    mlx, linux = args.backend == "mlx", host == "linux"
+    runners = {"llama_main": "llama"} if mlx or linux else pack.MAC_RUNNERS | ({"et_native_bench": ""} if ndk else {})
     # On a restart git, pip and CMake also write below their own directories.
     for name in ("bench/.git", "src/executorch/.git", "src/executorch/cmake-out", "src/executorch/cmake-out-android",
                  "venv/lib", "venv/bin", "venv/torch.json", "before", "source.json", "build.json", "package.json", "pins.json",
                  f"bin/executorch-{tag}", f"bin/executorch-{tag}-symbols",
-                 "src/executorch/cmake-out-mlx", package_dir(tag, ndk, mlx) + "/release.md"):
+                 "src/executorch/cmake-out-mlx", package_dir(tag, ndk, mlx, linux) + "/release.md"):
         check_path(root, root/name)
     head, commit, pin = sources(root, tag, host, ndk, mlx)
-    torch = tools(root, pin, bool(ndk))
-    binaries, assets = build(root, tag, commit, pin, ndk, runners, mlx)
+    torch = tools(root, pin, host != "macos")
+    binaries, assets = build(root, tag, commit, pin, ndk, runners, mlx, linux)
     with step(root, "before"):
         old = previous(root, tag, host, args.before, mlx)
     with step(root, "check"), TemporaryDirectory(dir=root) as tmp:
         data = {p: p.read_bytes() for p in assets}
-        info, prior, sums, added = check(args, old, assets, binaries, commit, Path(tmp), data, mlx)
-        require((tag == pack.TAG and not mlx) or info.get("bench_commit") == head, "Wrong benchmark commit")
+        info, prior, sums, added = check(args, old, assets, binaries, commit, Path(tmp), data, mlx, linux)
+        require((tag == pack.TAG and not (mlx or linux)) or info.get("bench_commit") == head, "Wrong benchmark commit")
     with step(root, "notes"):
-        name = stem(tag, ndk, mlx)
-        note = "No phone result supplied." if ndk else "No Mac run has been recorded for this archive yet."
+        name = stem(tag, ndk, mlx, linux)
+        note = NO_RUN[host]
         if args.device_record:
             record = read_json(args.device_record)
             n, device = record["runner"], record["device"]
@@ -756,6 +792,11 @@ def release(args, host):
                           "See BUILD_INFO.json for every stage.")
             versions = f"{runner['cmake']}, NDK {runner['ndk']['revision']}"
             command = f"P=/data/local/tmp\nadb push {name}/llama_main model.pte tokenizer.json $P/\nadb shell cd $P '&&' chmod 755 llama_main '&&' ./llama_main"
+        elif linux:
+            settings = info["cmake_cache"]
+            comparison = f"The CMake options below and library names match {prior}." if prior else FIRST_LINUX
+            comparison += " "+linux_requirement(info["runners"])
+            versions = f"CMake {info['cmake_version']}, GCC {info['gcc_version']}"
         else:
             settings = info["cmake_cache"]
             new = " and ".join(f"`{n}` also uses {', '.join(Path(p).name for p in added[n])}" for n in pack.MAC_RUNNERS if added.get(n))
@@ -770,22 +811,23 @@ def release(args, host):
             if tag != pack.TAG or mlx:
                 comparison += " The build requested path mapping with -ffile-prefix-map."
             versions = f"CMake {info['cmake_version']}, {info['xcode_version']}"
-        if tag != pack.TAG or mlx:
+        if tag != pack.TAG or mlx or linux:
             note += "\n\n"+SOURCE.format(head=head)+"\n"
             for n, maker in PASSES.items():
                 if maker not in binaries:
                     continue
                 note += "\n- " + (f"`{n}` ({n}.cpp) uses the runner of `{maker}`." if n in binaries else omitted(n))
-        body = BODY.format(tag=tag, commit=commit, host=host, tools=f"torch {torch}, {versions}", comparison=comparison,
-                           backend=args.backend.upper(),
-                           note=note, name=name, command=command, hashes=hashes(assets, sums, data.get), settings=json.dumps(settings, indent=2))
+        template = LINUX_BODY if linux else BODY
+        body = template.format(tag=tag, commit=commit, host=host, tools=f"torch {torch}, {versions}", comparison=comparison,
+                               backend=args.backend.upper(), note=note, name=name, command=command,
+                               hashes=hashes(assets, sums, data.get), settings=json.dumps(settings, indent=2))
         public("release notes", body.encode(), args)
         notes = assets[0].parent/"release.md"
         data[notes] = body.encode()
         if not notes.exists() or notes.read_bytes() != data[notes]:
             keep(root, notes)
             notes.write_bytes(data[notes])
-    label = release_label(tag, ndk, mlx)
+    label = release_label(tag, host, mlx)
     with step(root, "destination"):
         require(resolve_tag(tag) == commit, "Upstream tag moved")
         pack.clean(TOP, head)
@@ -819,6 +861,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("tag")
     parser.add_argument("--root", type=Path, required=True)
+    parser.add_argument("--target", choices=("android", "macos", "linux"), help="Default: Android on Linux, macOS on a Mac")
     parser.add_argument("--backend", choices=("xnnpack", "mlx"), default="xnnpack")
     parser.add_argument("--before", type=Path, help="Previous package directory, or environment.lock.json for the first MLX release")
     parser.add_argument("--ndk", type=Path, default=os.getenv("ANDROID_NDK"))
@@ -829,6 +872,10 @@ def main(argv=None):
     host = {"Linux": "android", "Darwin": "macos"}.get(platform.system())
     try:
         number(args.tag)
+        if args.target == "linux":
+            require(host == "android" and platform.machine().lower() in ("x86_64", "amd64"), "Linux needs an x86-64 Linux host")
+            host = "linux"
+        require(not args.target or args.target == host, "Target does not match the host")
         require(args.backend != "mlx" or host == "macos", "MLX needs macOS")
         require(host and not args.root.resolve().is_relative_to(TOP), "Use Linux or macOS and a root outside the benchmark")
         ndk = args.ndk or os.getenv("ANDROID_NDK_HOME") or Path.home()/"android-sdk/ndk/28.2.13676358"

@@ -1,5 +1,9 @@
 # ExecuTorch on Android and Mac — arm v1
 
+For the Linux x86-64 XNNPACK programs in `linux-executorch-TAG`, see
+[release packages](../releases/README.md#release-the-executorch-programs) and
+[Linux nights](../next/lists/README.md#executorch).
+
 ## What the arm runs
 
 ExecuTorch's own C++ runner for the model's family, built from the tagged source and

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the ExecuTorch runners for macOS arm64 (XNNPACK CPU, Release).
+# Build the ExecuTorch runners for macOS arm64 and Linux x86-64 (XNNPACK CPU, Release).
 # Run the workflows from a tagged source tree:
 #
 #   cmake --workflow --preset llm-release                  # core + LLM libs -> cmake-out
@@ -57,18 +57,33 @@ export VIRTUAL_ENV="$ET_VENV" PATH="$ET_VENV/bin:$PATH"
 
 echo "== source $ET_DIR ($observed, $(git -C "$ET_DIR" rev-parse HEAD))"
 echo "== python $("$ET_VENV/bin/python" -c 'import sys, torch; print(sys.executable, "torch", torch.__version__)')"
-echo "== cmake $(cmake --version | head -1); $(xcrun clang --version | head -1)"
+if [[ ${ET_TARGET:-} == linux ]]; then
+  echo "== cmake $(cmake --version | head -1); $(g++ --version | head -1)"
+else
+  echo "== cmake $(cmake --version | head -1); $(xcrun clang --version | head -1)"
+fi
 cd "$ET_DIR"
 
 if [[ "$LOG_BUILD" != 2 ]]; then
-  echo "== [stock] cmake --workflow --preset llm-release  ($(date '+%H:%M:%S'))"
-  cmake --workflow --preset llm-release
-  echo "== [stock] examples/models/llama: cmake --workflow --preset llama-release  ($(date '+%H:%M:%S'))"
-  (cd examples/models/llama && cmake --workflow --preset llama-release)
+  if [[ ${ET_TARGET:-} == linux ]]; then
+    # The steps of the two workflows, with linux.cmake in both projects. A toolchain file in the environment would also reach flatc.
+    extra=(-DCMAKE_PROJECT_TOP_LEVEL_INCLUDES="$here/linux.cmake")
+    echo "== [stock] cmake --preset llm-release  ($(date '+%H:%M:%S'))"
+    cmake --preset llm-release "${extra[@]}"
+    cmake --build cmake-out --config Release --target install -j "${JOBS:-8}"
+    echo "== [stock] examples/models/llama: cmake --preset llama-release  ($(date '+%H:%M:%S'))"
+    (cd examples/models/llama && cmake --preset llama-release "${extra[@]}")
+    cmake --build cmake-out/examples/models/llama --target llama_main -j "${JOBS:-8}"
+  else
+    echo "== [stock] cmake --workflow --preset llm-release  ($(date '+%H:%M:%S'))"
+    cmake --workflow --preset llm-release
+    echo "== [stock] examples/models/llama: cmake --workflow --preset llama-release  ($(date '+%H:%M:%S'))"
+    (cd examples/models/llama && cmake --workflow --preset llama-release)
+  fi
   bin="$ET_DIR/cmake-out/examples/models/llama/llama_main"
   [[ -x "$bin" ]] || { echo "ERROR: $bin not built" >&2; exit 1; }
   echo "== [stock] built $bin"
-  if [[ "$ET_TAG" == v1.5.1 || "$ET_TAG" == v1.6.0 || "${ET_PACKAGE:-}" == 1 ]]; then
+  if [[ ${ET_TARGET:-} != linux && ( "$ET_TAG" == v1.5.1 || "$ET_TAG" == v1.6.0 || "${ET_PACKAGE:-}" == 1 ) ]]; then
     gemma_out="$ET_DIR/cmake-out/examples/models/gemma4"
     echo "== [stock] Gemma 4 build  ($(date '+%H:%M:%S'))"
     cmake -S "$here/gemma4_runner" -B "$gemma_out" -DCMAKE_BUILD_TYPE=Release \
@@ -109,7 +124,13 @@ for b in "$ET_DIR"/cmake-out/examples/models/llama/llama_main \
   "$ET_DIR"/cmake-out-passes/et_llama_passes "$ET_DIR"/cmake-out-passes/et_gemma4_passes \
   "$ET_DIR"/cmake-out-log/examples/models/llama/llama_main; do
   [[ -x "$b" ]] || continue
-  ls -l "$b"; file "$b"; shasum -a 256 "$b"
-  otool -L "$b" | sed 1d
+  ls -l "$b"
+  if [[ ${ET_TARGET:-} == linux ]]; then
+    sha256sum "$b"
+    readelf -h -d "$b"
+  else
+    file "$b"; shasum -a 256 "$b"
+    otool -L "$b" | sed 1d
+  fi
 done
 echo "== done $(date '+%H:%M:%S')"

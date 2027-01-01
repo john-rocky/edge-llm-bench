@@ -102,6 +102,8 @@ def kleidiai(src, made, handed_over):
 
 def made_for_make(folder, name, flags="", link=""):
     """The options of a program, as CMake writes them."""
+    if os.getenv("ET_TARGET") == "linux":
+        link += " "+os.environ["CXXFLAGS"]+" "+os.environ["LDFLAGS"]
     source = f"home/bench/{name}.cpp" if name in PASSES else "e2e_runner.cpp" if name == GEMMA else "main.cpp"
     obj = f"CMakeFiles/{name}.dir/{source}.o"
     write(folder/"CMakeFiles"/(name+".dir")/"flags.make", f"# CMAKE generated file\nCXX_DEFINES = -DA=1\n\nCXX_INCLUDES = -I{folder}/_deps/stb-src\n\nCXX_FLAGS = -O2 -std=c++17{flags}\n")
@@ -110,6 +112,50 @@ def made_for_make(folder, name, flags="", link=""):
           f"\t/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT {obj} -MF {obj}.d -o {obj} -c /src/{source}\n")
     write(folder/"CMakeFiles"/(name+".dir")/"link.txt",
           f"fake-link -Wl,--dependency-file=CMakeFiles/{name}.dir/link.d {obj} -o {name} -Wl,-s{link} end")
+
+
+ELF = """Class: ELF64
+Type: DYN (Position-Independent Executable file)
+Machine: Advanced Micro Devices X86-64
+[Requesting program interpreter: /lib64/ld-linux-x86-64.so.2]
+(NEEDED) Shared library: [libc.so.6]
+(NEEDED) Shared library: [libm.so.6]
+x86 ISA needed: x86-64-baseline
+Name: GLIBC_2.9 Flags: none
+Name: GLIBC_2.2.5 Flags: none
+Name: GLIBC_2.39 Flags: none
+"""
+
+
+def elf(name):
+    return ELF.replace("2.39", "2.38") if name == LLAMA else ELF
+
+
+def linux_cache():
+    common = dict(CMAKE_BUILD_TYPE="Release", CMAKE_SKIP_RPATH="ON", CMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc",
+                  CMAKE_CXX_FLAGS="-ffile-prefix-map=$BUILD_ROOT=. -march=x86-64")
+    return {"cmake-out/CMakeCache.txt": dict(common, EXECUTORCH_BUILD_XNNPACK="ON"),
+            "cmake-out/examples/models/llama/CMakeCache.txt": common}
+
+
+def cmake_linux(src, made):
+    assert os.environ["ET_TARGET"] == "linux"
+    assert "CMAKE_TOOLCHAIN_FILE" not in os.environ
+    for key in ("CFLAGS", "CXXFLAGS"):
+        assert os.environ[key] == f"-ffile-prefix-map={src.parents[1]}=. -march=x86-64"
+    for name, options in linux_cache().items():
+        core = name == "cmake-out/CMakeCache.txt"
+        options.update(CMAKE_CXX_FLAGS=os.environ["CXXFLAGS"], CMAKE_EXE_LINKER_FLAGS=os.environ["LDFLAGS"])
+        options.update(CMAKE_GENERATOR="Unix Makefiles", CMAKE_HOME_DIRECTORY=src if core else src/MODELS/"llama",
+                       CMAKE_CACHE_MAJOR_VERSION=4, CMAKE_CACHE_MINOR_VERSION=5, CMAKE_CACHE_PATCH_VERSION=2)
+        options["CMAKE_INSTALL_PREFIX" if core else "CMAKE_FIND_ROOT_PATH"] = made
+        write(src/name, "".join(f"{k}:STRING={v}\n" for k, v in options.items()))
+    write(made/"lib/cmake/ExecuTorch/executorch-config.cmake")
+    write(src/"backends/xnnpack/example.h")
+    write(made/"all.d", f"a.o: {src}/{MODELS}/llama/main.cpp {src}/{pack.EIGEN}/example.h "
+          f"{src}/backends/xnnpack/example.h /usr/bin/env")
+    write(made/MODELS/"llama"/LLAMA, f"{LLAMA} {FLAGS[LLAMA]}", True)
+    made_for_make(made/MODELS/"llama", LLAMA)
 
 
 def mlx_cache():
@@ -189,6 +235,8 @@ def cmake(root, android, tag, argv):
                 made_for_make(directory, PASSES[name])
     if (made/"CMakeCache.txt").exists():
         return
+    if os.environ.get("ET_TARGET") == "linux":
+        return cmake_linux(src, made)
     if mlx:
         return cmake_mlx(src, made)
     if android:
@@ -358,6 +406,12 @@ def fake(tool, argv):
             print("cmake version 4.5.1")
         else:
             return cmake(root, android, tag, argv)
+    elif tool == "g++":
+        print("13.3.0")
+    elif tool == "readelf":
+        if "-V" in argv:
+            assert {"-W", "-h", "-l", "-n", "-d"} <= set(argv)
+        print(elf(Path(argv[-1]).name))
     elif tool == "llvm-readelf":
         if "-S" in argv:
             print("[ 1] .text PROGBITS 0001 0002 0003 other")
@@ -382,7 +436,10 @@ def fake(tool, argv):
                     print(tag)
                 return
             for v in (OLD, "v1.5.1", TAG, "v1.10.0"):
-                print(os.environ["HOST"]+"-executorch-"+v)
+                host = os.environ["HOST"]
+                if host == "linux" and failure != "earlier linux":
+                    host = "macos"
+                print(host+"-executorch-"+v)
                 if failure == "earlier mlx":
                     print("macos-executorch-"+v+"-mlx")
         elif "--include" in argv:
@@ -487,7 +544,7 @@ class Releases(unittest.TestCase):
         write(self.ndk/"build/cmake/android.toolchain.cmake")
         write(self.ndk/"NOTICE", (TOP/"scripts/executorch/unicode-license-v3.txt").read_text())
         write(self.llvm/"NOTICE")
-        for tool in "git gh cmake python3 python pip llvm-nm llvm-objcopy llvm-readelf fake-link otool xcrun lipo xcodebuild codesign".split():
+        for tool in "git gh cmake python3 python pip llvm-nm llvm-objcopy llvm-readelf fake-link readelf g++ otool xcrun lipo xcodebuild codesign".split():
             p = self.llvm/"bin"/tool if tool.startswith("llvm-") else self.tools/tool
             write(p, f'#!/bin/sh\nexec "{sys.executable}" -B "{Path(__file__).resolve()}" fake {tool} "$@"\n', True)
         self.env = dict(os.environ, PATH=f"{self.tools}:{os.environ['PATH']}", ANDROID_NDK=str(self.ndk),
@@ -495,19 +552,20 @@ class Releases(unittest.TestCase):
         self.archive = self.root/("pkg-executorch-"+TAG)
         self.notes = self.archive/"release.md"
 
-    def invoke(self, *argv, failure="", code=0):
+    def invoke(self, *argv, failure="", code=0, machine="x86_64"):
         out = io.StringIO()
         env = dict(self.env, FAILURE=failure)
-        def capture(*words):
+        def capture(*words, **kwargs):
             buf = io.StringIO()
             with contextlib.redirect_stdout(buf):
                 self.assertFalse(fake(Path(words[0]).name, list(map(str, words[1:]))))
             return buf.getvalue().rstrip()
 
-        system = "Linux" if env["HOST"] == "android" else "Darwin"
+        system = "Darwin" if env["HOST"] == "macos" else "Linux"
         with patch.object(pack, "MLX_DEPS", DEP_HASHES), patch.object(pack, "command", capture), \
              patch.dict(os.environ, env), patch.object(rr.common, "GH_ENV", env), patch.object(rr, "TOP", self.base/"checkout"), \
              patch.object(rr, "ENV", rr.ENV | {"PLAY", "HOST", "TAG", "FAILURE"}), \
+             patch.object(rr.platform, "machine", return_value=machine), \
              patch.object(rr.platform, "system", return_value=system), contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
             rc = rr.main([env["TAG"], "--root", str(self.root), *map(str, argv)])
         if rc != code:
@@ -1009,6 +1067,130 @@ class Releases(unittest.TestCase):
             f"cmake -S {src}/examples/models/llama -B {work} -DCMAKE_BUILD_TYPE=Release -DCMAKE_FIND_ROOT_PATH={made} "
             f"-DCMAKE_PROJECT_llama_runner_INCLUDE={bench}/android/executorch/passes.cmake -DEXECUTORCH_BUILD_MLX=ON",
             f"cmake --build {work} --target llama_main et_llama_passes -j 3"])
+
+    def test_linux(self):
+        self.env.update(HOST="linux")
+        args = ["--target", "linux"]
+        name = f"executorch-{TAG}-linux-x64-xnnpack"
+        folder = self.root/f"pkg-executorch-{TAG}-linux"
+        self.assertIn("gh release create linux-executorch-"+TAG+" ", self.invoke(*args))
+        calls = self.calls.read_text()
+        self.assertIn("whl/cpu", calls)
+        include = "-DCMAKE_PROJECT_TOP_LEVEL_INCLUDES="
+        for preset in ("llm-release", "llama-release"):
+            self.assertRegex(calls, f"cmake --preset {preset} {include}.*/linux.cmake\n")
+        self.assertEqual(calls.count(include), 3)
+        self.assertNotIn("--workflow", calls)
+        self.assertIn("--target llama_main et_llama_passes", calls)
+        for word in ("gh release download", "gemma", "xcode", "xcrun", "otool", "llvm-readelf"):
+            self.assertNotIn(word, calls)
+        notes = folder/"release.md"
+        for text in ("first Linux package.", "glibc 2.39", "x86-64", "arm64", "sha256sum -c "+name+".tar.gz.sha256"):
+            self.assertIn(text, notes.read_text())
+        archive = folder/(name+".tar.gz")
+        old, names = rr.unpack_runners(archive, self.base/name.replace(TAG, OLD), False, linux=True)
+        self.assertEqual(names, {LLAMA, MULTI})
+        info = rr.read_json(old/INFO)
+        self.assertEqual(info["bench_commit"], BENCH)
+        self.assertEqual(info["cmake_cache"], linux_cache())
+        for n in names:
+            self.assertEqual(info["runners"][n]["needed"], ["libc.so.6", "libm.so.6"])
+            self.assertEqual(info["runners"][n]["minimum_glibc"], "2.38" if n == LLAMA else "2.39")
+        texts = (old/"THIRD_PARTY_LICENSES.txt").read_text()
+        for text in (TERMS, "GCC RUNTIME LIBRARY EXCEPTION", "GNU GENERAL PUBLIC LICENSE"):
+            self.assertIn(text, texts)
+        self.assertIn("libstdc++ and libgcc of GCC 13.3.0", (old/"NOTICE.txt").read_text())
+        self.assertIn("fresh root", self.invoke(code=1))
+        info["tag"] = OLD
+        write(old/INFO, json.dumps(info))
+        manifest(old)
+        package(old, self.base/"downloads")
+        self.invoke(*args, failure="earlier linux")
+        self.assertIn("gh release download linux-executorch-"+OLD, self.calls.read_text())
+        self.assertIn("match "+OLD, notes.read_text())
+        self.assertNotIn("first Linux", notes.read_text())
+        info["cmake_cache"]["cmake-out/CMakeCache.txt"]["EXECUTORCH_ENABLE_LOGGING"] = "ON"
+        write(old/INFO, json.dumps(info))
+        manifest(old)
+        self.assertIn("Check build options", self.invoke(*args, "--before", old, code=1))
+
+    def test_linux_host(self):
+        self.assertIn("x86-64", self.invoke("--target", "linux", machine="aarch64", code=1))
+        self.assertIn("MLX needs", self.invoke("--target", "linux", "--backend", "mlx", code=1))
+        self.assertIn("does not match", self.invoke("--target", "macos", code=1))
+        self.env.update(HOST="macos")
+        self.assertIn("Linux host", self.invoke("--target", "linux", code=1))
+        self.assertFalse(self.calls.exists())
+
+    def test_linux_pass_required(self):
+        self.env.update(HOST="linux", TAG=OLD)
+        self.assertIn("changed runner interface", self.invoke("--target", "linux", failure=MULTI, code=1))
+        self.assertFalse((self.root/"build.json").exists())
+        marker = self.base/"first-linux"
+        write(marker, TAG)
+        self.assertIn("Expected one linux", self.invoke("--target", "linux", "--build-only", "--before", marker, code=1))
+        write(marker, OLD)
+        self.invoke("--target", "linux", "--build-only", "--before", marker)
+        folder = self.root/f"pkg-executorch-{OLD}-linux"
+        self.assertEqual(rr.read_json(folder/rr.SOURCES)[rr.LLAMA_LICENCE], TERMS)
+
+    def test_linux_libraries(self):
+        for before, after in (("X86-64", "AArch64"), ("ELF64", "ELF32"), ("DYN", "REL"), ("/lib64/", "/tmp/"),
+                              ("baseline", "v3"), ("2.39", "2.40"), ("2.39", "2.39.1"), ("2.9", "2.100"),
+                              ("GLIBC_2.9", "GLIBC_PRIVATE"), ("GLIBC_", "OTHER_"), ("libc.so.6", "libdl.so.2"),
+                              ("libm.so.6", "libstdc++.so.6"), ("libm.so.6", "libgcc_s.so.1"), ("libm.so.6", "libz.so.1"),
+                              ("(NEEDED)", "(RPATH)"), ("(NEEDED)", "(RUNPATH)"),
+                              ("(NEEDED)", "(RUNPATH) Library runpath: [$ORIGIN:/opt]\n(NEEDED)"),
+                              ("(NEEDED)", "(RUNPATH) Library runpath: [/opt/lib:[$ORIGIN]\n(NEEDED)")):
+            with self.subTest(after=after), patch.object(pack, "command", return_value=ELF.replace(before, after)), \
+                 self.assertRaises(SystemExit):
+                pack.linux_libraries(Path(LLAMA))
+        with patch.object(pack, "command", return_value=ELF.replace("2.39", "2.3.4")):
+            self.assertEqual(pack.linux_libraries(Path(LLAMA))[0], "2.9")
+        with patch.object(pack, "command", return_value=ELF+"(RUNPATH) Library runpath: [$ORIGIN]\n"):
+            self.assertEqual(pack.linux_libraries(Path(LLAMA))[0], "2.39")
+        for wrong in (None, {}, {"a": 3}):
+            self.assertFalse(pack.linux_options(wrong))
+        for key, value in (("CMAKE_BUILD_TYPE", "Debug"), ("EXECUTORCH_BUILD_XNNPACK", "OFF"), ("CMAKE_SKIP_RPATH", "OFF"),
+                           ("CMAKE_CXX_FLAGS", "-march=x86-64 -march=native"), ("CMAKE_C_FLAGS", "-march=native"),
+                           ("CMAKE_CXX_FLAGS", "-march=x86-64 -mavx2"), ("CMAKE_C_FLAGS", "-march=haswell"),
+                           ("CMAKE_EXE_LINKER_FLAGS", "-static-libgcc")):
+            with self.subTest(key=key):
+                settings = linux_cache()
+                settings["cmake-out/CMakeCache.txt"][key] = value
+                self.assertFalse(pack.linux_options(settings))
+        made_for_make(self.base, LLAMA, " -march=native")
+        with self.assertRaisesRegex(SystemExit, "native"):
+            pack.check_linux_flags(self.base)
+        made_for_make(self.base, LLAMA)
+        with self.assertRaisesRegex(SystemExit, "static"):
+            pack.check_linux_flags(self.base)
+        made_for_make(self.base, LLAMA, link=" -static-libstdc++ -static-libgcc")
+        with self.assertRaisesRegex(SystemExit, "baseline"):
+            pack.check_linux_flags(self.base)
+        made_for_make(self.base, LLAMA, link=" -static-libstdc++ -static-libgcc -march=x86-64")
+        pack.check_linux_flags(self.base)
+        for folder, text, right in (
+                ("portable.dir", "CXX_FLAGS = -O2 -march=x86-64 -mtune=generic -mno-avx2 -msse2", True),
+                ("portable.dir", 'CXX_FLAGS = -march=x86-64 "-mavx2"', False),
+                ("portable.dir", "# Custom options: a/portable.dir/x.c.o_OPTIONS = -O2;-mavx2", False),
+                ("portable.dir", "# -march=native is not used", True),
+                ("portable.dir", "CXX_FLAGS = -march=x86-64 -mavx2", False),
+                ("portable.dir", "C_FLAGS = -march=haswell", False),
+                ("portable.dir", "# Custom flags: a/portable.dir/x.c.o_FLAGS = -mavx2", False),
+                ("xnnpack-microkernels-prod.dir", "# Custom flags: a/x-avx2.c.o_FLAGS = -mavx2", True),
+                ("xnnpack-microkernels-prod.dir", "C_FLAGS = -march=native", False)):
+            with self.subTest(text=text):
+                with tempfile.TemporaryDirectory() as tmp:
+                    write(Path(tmp)/folder/"flags.make", text+"\n")
+                    with contextlib.nullcontext() if right else self.assertRaises(SystemExit):
+                        pack.check_linux_flags(Path(tmp))
+
+    def test_linux_shares_a_text(self):
+        names = [f for f in rr.executorch_flags(MULTI) if f != "prompt_file"]
+        for machine, absent in ((b"\x3e\0", []), (b"\xb7\0", ["prompt_file"])):
+            data = b"\x7fELF".ljust(18, b"\1") + machine + b"\0first_prompt_file\0" + b"\0".join(f.encode() for f in names) + b"\0"
+            self.assertEqual(absent, rr.missing_flags(MULTI, data))
 
     def test_mac_mlx(self):
         self.env.update(HOST="macos", JOBS="3")

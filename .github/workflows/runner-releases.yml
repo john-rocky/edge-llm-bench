@@ -19,6 +19,7 @@ jobs:
       android: ${{ steps.look.outputs.android }}
       macos: ${{ steps.look.outputs.macos }}
       mlx: ${{ steps.look.outputs.mlx }}
+      linux: ${{ steps.look.outputs.linux }}
       red: ${{ steps.look.outputs.red }}
     steps:
       - &checkout
@@ -131,6 +132,19 @@ jobs:
     env: *build_env
     steps: *build_steps
 
+  build-linux:
+    needs: look
+    if: needs.look.outputs.linux != '[]' && vars.BUILD_RUNNERS == 'yes'
+    name: build ${{ matrix.label }}
+    strategy: &linux
+      fail-fast: false
+      matrix: {include: "${{ fromJSON(needs.look.outputs.linux) }}"}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    permissions: {contents: read}
+    env: *build_env
+    steps: *build_steps
+
   verdict:
     needs: look
     if: needs.look.outputs.red && github.event.schedule == '23 2 * * *' && vars.BUILD_RUNNERS == 'yes'
@@ -181,6 +195,19 @@ jobs:
       !cancelled() && needs.look.result == 'success' && needs.look.outputs.mlx != '[]'
     name: publish ${{ matrix.label }}
     strategy: *mlx
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions: {contents: write, actions: read}
+    steps: *publish_steps
+
+  publish-linux:
+    needs: [look, build-linux]
+    concurrency: publish-${{ matrix.label }}
+    if: >-
+      github.ref == 'refs/heads/main' && vars.BUILD_RUNNERS == 'yes' && vars.PUBLISH_RUNNERS == 'yes' &&
+      !cancelled() && needs.look.result == 'success' && needs.look.outputs.linux != '[]'
+    name: publish ${{ matrix.label }}
+    strategy: *linux
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions: {contents: write, actions: read}

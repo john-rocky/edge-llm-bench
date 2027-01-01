@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the bench's several-pass programs (android/executorch/) for macOS against an ExecuTorch build that is already there:
+# Build the bench's several-pass programs (android/executorch/) for macOS or Linux against an ExecuTorch build that is already there:
 # its installed libraries, its options. Nothing is written into that build.
 #
 #   scripts/executorch/build_passes_mac.sh <build> <out>
@@ -28,6 +28,9 @@ options=(-DCMAKE_BUILD_TYPE=Release -DCMAKE_FIND_ROOT_PATH="$build" -DCMAKE_PROJ
 if grep -q '^EXECUTORCH_BUILD_MLX:[A-Z]*=ON' "$build/CMakeCache.txt"; then
   options+=(-DEXECUTORCH_BUILD_MLX=ON)
 fi
+if [[ ${ET_TARGET:-} == linux ]]; then
+  options+=(-DCMAKE_PROJECT_TOP_LEVEL_INCLUDES="$here/linux.cmake")
+fi
 # A release tries the two projects separately.
 if [[ ${ET_PACKAGE:-} != 1 || $ET_RUNNERS == et_llama_passes ]]; then
   cmake -S "$tree/examples/models/llama" -B "$work/examples/models/llama" "${options[@]}"
@@ -46,7 +49,9 @@ if [[ -x "$gemma/gemma4_e2e_runner" && ( ${ET_PACKAGE:-} != 1 || $ET_RUNNERS == 
   cp -p "$work/examples/models/gemma4/et_gemma4_passes" "$out/"
 fi
 
-sum() { shasum -a 256 "$1" | cut -d' ' -f1; }
+checksum=(shasum -a 256)
+if [[ ${ET_TARGET:-} == linux ]]; then checksum=(sha256sum); fi
+sum() { "${checksum[@]}" "$1" | cut -d' ' -f1; }
 echo "== the maker's program, built here and in $build"
 for name in llama/llama_main gemma4/gemma4_e2e_runner; do
   [[ -x "$work/examples/models/$name" ]] || continue

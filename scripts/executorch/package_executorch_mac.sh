@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Package the macOS arm64 runners, metadata, checksums and notices.
+# Package the macOS arm64 or Linux x86-64 runners, metadata, checksums and notices.
 # Run from the bench checkout in a neutral build root.
 # Use the default Unix Makefiles build so compiler depfiles are available.
 set -euo pipefail
