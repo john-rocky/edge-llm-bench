@@ -1,0 +1,92 @@
+name: page
+
+# Every morning: build the page from the records, check it, compare it with the page that is out, publish it.
+# It does nothing until it is switched on, here or in a fork:
+#   1. Settings > Pages > Source: GitHub Actions
+#   2. gh variable set PUBLISH_PAGE --body on        (any other word switches it off, and the page that is out stays)
+# Now:             gh workflow run page.yml
+# An earlier page: gh workflow run page.yml -f commit=SHA
+
+on:
+  schedule:
+    - cron: "43 23 * * *"  # 08:43 in Japan, when the records of the night are in
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Commit to restore (leave blank for the selected branch or tag)
+        type: string
+      first:
+        description: Publish without a comparison with the page that is out
+        type: boolean
+
+# One at a time: a run compares with the page of the run before it.
+concurrency:
+  group: page
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  build:
+    if: vars.PUBLISH_PAGE == 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - name: Find this repository's Pages address
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! pages=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq '"\(.build_type) \(.html_url // "")"' 2>/dev/null); then
+            echo "::error::GitHub did not give the address of the page. If Settings > Pages > Source is not set, choose GitHub Actions. If it is, run this again."
+            exit 1
+          fi
+          read -r source url <<< "$pages"
+          if [[ "$source" != workflow ]]; then
+            echo "::error::Choose GitHub Actions under Settings > Pages > Source."
+            exit 1
+          fi
+          if [[ -z "$url" ]]; then
+            echo "::error::GitHub has no address for the page yet. Run this again."
+            exit 1
+          fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && (inputs.commit || github.sha) || github.ref }}
+          persist-credentials: false
+      - name: Build and check the page
+        env:
+          BEFORE: ${{ !inputs.first && steps.pages.outputs.url || '' }}
+        run: |
+          mkdir page
+          python3 -B next/tools/morning.py page/site --before "$BEFORE" 2>>page/log.txt
+      - name: Keep the build log and both tables
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: lists
+          path: |
+            page/log.txt
+            page/lists
+          if-no-files-found: ignore
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf  # v5.0.1
+        with:
+          path: page/site
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.out.outputs.page_url }}
+    steps:
+      - id: out
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346  # v5.0.1
