@@ -209,8 +209,8 @@ def cost(w,r,times,minimum=False):
     duration = seconds(w,r,times,minimum=True) if minimum else seconds(w,r,times)
     return len(r["launches"])*duration
 
-def fit(w,folders,cannot,times,left,window=None,timing=False):
-    rows = checked(plan.again(w,folders,cannot=cannot)).get("rows",[])
+def fit(w,folders,cannot,times,left,window=None,timing=False,tries=2):
+    rows = checked(plan.again(w,folders,tries,cannot)).get("rows",[])
     costs,base = defaultdict(float),0
     for r in rows:
         t = cost(w,r,times)
@@ -645,7 +645,7 @@ def tick(a,ans,say,idle,moved,stack,night=None):
                         blocked[r["id"]] = str(exc)
             if a.end:
                 window = (a.end-a.start).total_seconds() if "row" in o["cause"] else None
-                fit(w,fs,blocked,times,(a.end-now()).total_seconds(),window,o.get("timing",False))
+                fit(w,fs,blocked,times,(a.end-now()).total_seconds(),window,o.get("timing",False),tries(o))
             o["cannot"] = blocked
             job = checked(plan.again(w,fs,tries(o),blocked))
             if "rows" not in job: return

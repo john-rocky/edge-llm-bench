@@ -314,6 +314,23 @@ class Night(unittest.TestCase):
             # It is tried again on the next night, not after seven.
             self.assertEqual(LONG,self.night(3,"--until","13:06")[0]["rows"][0]["asked"]["task"])
 
+    def test_a_third_start_has_to_fit_as_well(self):
+        fetched, slow = fetch.fetch, []
+        def fetching(*args,**kw):
+            if slow: self.lab.now = (self.lab.clock()+timedelta(minutes=slow.pop())).isoformat()
+            return fetched(*args,**kw)
+        def stopped(*args): raise KeyboardInterrupt
+        self.book["nights"]["test"] = rule(runtime="mlx",task=LONG)
+        with patch.object(week,"guess",lambda w,q:1260 if q["task"]==LONG else 20):
+            with patch.object(test_source.places.Here,"start",stopped):
+                for _ in range(2): self.night(1,"--until","13:06",error=True)       # two starts in one night are one try
+            self.book["nights"]["chat"] = rule(runtime="mlx")
+            slow.append(5)
+            with patch.object(fetch,"fetch",fetching): plans = self.night(2,"--until","13:06",error=True)
+            self.assertFalse(slow)
+            self.assertEqual([CHAT],[w["rows"][0]["asked"]["task"] for w in plans])
+            self.assertIn("too late today",self.said)
+
     def test_short_rows_before_a_try_over_the_window(self):
         published = week.published
         def slow(*args):
