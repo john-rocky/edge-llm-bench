@@ -127,7 +127,8 @@ def expected(view, lists):
                 entry["before"] = history[-2]["release"]
         else:
             release = max(ranked, key=lambda n: n["order"])["release"]
-        first = min(started(n) for n in numbers if n["release"] == release)
+        rank = max(n["order"] for n in ranked if n["release"] == release)
+        first = min(started(n) for n in numbers if n["release"] == release or n.get("order") == rank)
         if "regular_since" in entry or (first >= start and any(started(n) < first for n in numbers)):
             result[at] = dict(entry, release=release, since=first)
     return result

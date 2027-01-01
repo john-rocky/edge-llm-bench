@@ -50,6 +50,14 @@ class Releases(unittest.TestCase):
         self.add("r2", "2026-12-26", [2], None)
         self.check()
 
+    def test_two_names_of_one_release(self):
+        self.add("r1", OLD, [1])
+        self.add("v2", "2026-12-10", [2])
+        self.add("2", NEW, [2])
+        self.check()
+        self.view["numbers"]["2"]["day"] = "2026-12-28"
+        self.check(dict(ENTRY, release="v2"))
+
     def test_day_on_which_the_first_launch_began(self):
         self.add("r1", OLD, [1], None)
         self.add("r2", NEW, [2])

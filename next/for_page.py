@@ -399,9 +399,11 @@ def new_releases(view, lists):
                 entry["before"] = before["release"]
         else:
             release = max(orders, key=orders.get)
-            if first[release] < start or min(first.values()) >= first[release]:
-                continue
-        entries.append(dict(entry, release=release, since=first[release]))
+        # A package index says 0.21.0 where the source says v0.21.0. One place in the order is one release, whatever its name.
+        since = min(first[r] for r in orders if orders[r] == orders[release])
+        if not move and (since < start or min(first.values()) >= since):
+            continue
+        entries.append(dict(entry, release=release, since=since))
     return entries
 
 

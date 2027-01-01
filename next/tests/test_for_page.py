@@ -83,6 +83,13 @@ class NewReleases(unittest.TestCase):
         self.data["numbers"]["2"]["order"] = None
         self.assertNotIn("new_releases", self.made())
 
+    def test_two_names_of_one_release(self):
+        """The Python package says 10 where the source says b10. What was measured under the other name keeps its day."""
+        self.row(self.old, dict(self.new, day="2026-12-10"), dict(self.new, release="10"))
+        self.assertNotIn("new_releases", self.made())
+        self.data["numbers"]["2"]["day"] = "2026-12-28"
+        self.assertEqual(self.made()["new_releases"], [self.entry])
+
     def test_apart_and_withheld_cannot_supply_a_first_day(self):
         self.row(self.new, dict(self.new, day="2026-12-01", apart="set aside"), self.old)
         self.row(dict(self.new, day="2026-12-03"))
