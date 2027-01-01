@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import runpy
+import shlex
 import shutil
 import subprocess
 import sys
@@ -23,23 +24,29 @@ ODD = "an 'odd' \"$value\";\nnext line"
 # The stand-in runs Python files for commands it doesn't implement. Supply
 # Linux's own shell and utilities so the device scripts run unchanged.
 UTILITY = """
-import os, sys
+import json, os, sys
 from pathlib import Path
 cmd = Path(sys.argv[0]).name
 args = [s.replace('/data/local/tmp', str(Path.cwd()), 1)
         if s.startswith('/data/local/tmp/') else s for s in sys.argv[1:]]
+if cmd == "sh" and args[:1] == ["-c"]:
+    if os.getenv("PHONE_SCRIPTS"):
+        with open(os.environ["PHONE_SCRIPTS"], "a", encoding="utf-8") as log:
+            print(json.dumps(sys.argv[2:]), file=log)
+    if os.getenv("MKSH_STATUS"):
+        args[1] = args[1].replace('code=$?', 'code=$?; [ "$code" != 137 ] || code=265')
 os.execvp(cmd, [cmd, *args])
 """
 
 
-def in_process_adb():
+def in_process_adb(adb=ADB, command=str(ADB)):
     # Avoid a fresh interpreter per file operation. Launches still go
     # through Popen, including the actual adb process and its pipes.
-    main = runpy.run_path(str(ADB))["main"]
+    main = runpy.run_path(str(adb))["main"]
     run = subprocess.run
 
     def invoke(cmd, **kwargs):
-        if cmd[0] != str(ADB):
+        if cmd[0] != command:
             return run(cmd, **kwargs)
         cwd, argv = Path.cwd(), sys.argv
         try:
@@ -94,6 +101,1038 @@ class Android(unittest.TestCase):
         self.p = phone.Phone(adb=ADB)
         self.addCleanup(self.p.release)
 
+    @patch.dict(os.environ, BENCH_NIGHT="1")
+    def test_fixed_scripts(self):
+        def life(n):
+            log = self.host / f"scripts{n}"
+            with patch.dict(os.environ, PHONE_SCRIPTS=str(log)):
+                self.again()
+                self.p.state()
+                owner = self.p._owner
+                old = self.model(f"old {n}", bytes(100 + n))
+                path = self.p.put(old)
+                self.assertEqual(path, self.p.put(old))
+                self.again()
+                self.assertEqual(path, self.p.put(old))
+                copy = self.device / path.lstrip("/")
+                os.utime(copy.parent, (n, n))
+                self.again()
+                first, second = [self.model(f"猫 '{n}'-{i:05}-of-00002.gguf", bytes(n + i)) for i in (1, 2)]
+                model = self.p.apart(self.p.put(first), phone.ROOT + f"/build{n}/engine")
+                self.assertEqual(second.read_bytes(), (self.device / model.lstrip("/")).with_name(second.name).read_bytes())
+                commands = [["test", "-r", model], ["test", "!", "-r", model]]
+                for code, command in enumerate(commands):
+                    self.assertEqual(code, self.p.start(command, {}, phone.ROOT, 15).exit)
+                shell = self.p._shell
+                def disk(cmd, *args, **kw):
+                    if cmd == "df":
+                        return f"data 9000000 6000000 {2097152 if copy.exists() else 3000000} 66% /data"
+                    return shell(cmd, *args, **kw)
+
+                with patch.object(self.p, "_shell", disk), redirect_stdout(io.StringIO()):
+                    self.p.put(self.model(f"next{n}", bytes(100 + n)))
+                self.assertFalse(copy.exists())
+                self.clean()
+                self.p.release()
+            calls = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+            self.assertIn(owner, [word for _, *args in calls for word in args])
+            self.assertEqual(commands, [args[args.index("env") + 1:] for script, *args in calls if script == phone.RUN])
+            for script, *args in calls:
+                if script != phone.RUN:
+                    self.assertFalse(any(model in word for word in args))
+                    self.assertNotIn("env", args)
+                    self.assertNotIn("test", args)
+            return {script for script, *_ in calls}
+
+        scripts = life(1)
+        self.assertSetEqual(scripts, life(9))
+        named = {k: v for k, v in vars(phone).items() if k.isupper() and isinstance(v, str) and "\n" in v}
+        self.assertSetEqual(set(named.values()), scripts)
+        self.assertEqual(len(named), len(scripts))
+        for name, script in named.items():
+            with self.subTest(script=name):
+                # Only setsid in the launcher can take a command from the argument list.
+                script = "\n".join(line for line in script.splitlines() if not line.lstrip().startswith("#"))
+                self.assertEqual(int(name == "RUN"), script.count('setsid "$@"'))
+                self.assertNotRegex(script, r'''(?:^|[;&|({\n]|\b(?:if|then|else|do|exec|command))\s*(?:["']?(?:\./)?\$[\w@{*]|\.\s)''')
+                self.assertNotRegex(script, r'\b(?:sh|bash|mksh|eval|source|env|xargs)\b')
+
+    def test_lock_changed_before_copy(self):
+        self.p._read()
+        owner, = (self.root / "lock").iterdir()
+        os.utime(owner, (1, 1))
+        other = phone.Phone(adb=ADB)
+        self.addCleanup(other.release)
+        with self.assertRaisesRegex(RuntimeError, "lock.*adb shell ls"):
+            self.p.put(self.model("model"))
+        self.assertFalse(list(self.root.glob(".partial-*")))
+
+    def test_keep_good_preparation(self):
+        path = self.model("file")
+        program = phone.ROOT + "/0123/main"
+        file = self.p.apart(self.p.put(path), program)
+        self.assertEqual(0, self.p.start(["cp", file, file + ".good"], {}, phone.ROOT, 15).exit)
+        base = self.device / file.lstrip("/")
+        personal = base.with_suffix(".notes")
+        personal.write_text("mine")
+        script = 'echo half >"$1.prepared"; exit 3'
+        self.assertEqual(3, self.p.start(["sh", "-c", script, "prepare", file], {}, phone.ROOT, 15).exit)
+        self.again()
+        self.assertEqual(file, self.p.apart(self.p.put(path), program))
+        self.assertEqual(path.read_bytes(), base.with_suffix(".good").read_bytes())
+        self.assertFalse(base.with_suffix(".prepared").exists())
+        self.clean()
+        self.assertEqual("mine", personal.read_text())
+
+    def test_snapshot(self):
+        import engines
+        import fetch
+        snap = self.host / "snapshots/commit"
+        snap.mkdir(parents=True)
+        blobs = self.host / "blobs"
+        blobs.mkdir()
+        names = [f"猫 'big'-0000{i}-of-00002.gguf" for i in (1, 2)]
+        for i, name in enumerate([*names, "a '猫'.pte", "words.json", "a '猫'.litertlm"]):
+            blob = blobs / hashlib.sha256(bytes(i)).hexdigest()
+            blob.write_bytes(bytes(i))
+            (snap / name).symlink_to(Path("../../blobs") / blob.name)
+        folder = self.host / "link"
+        folder.symlink_to(snap)
+        remote = self.device / self.p.put(folder).lstrip("/")
+        self.assertEqual(sorted(os.listdir(remote)), sorted(os.listdir(snap)))
+        for runtime, name, flag in (("litert-lm", "a '猫'.litertlm", "--model_path="),
+                                    ("executorch", "a '猫'.pte", "--model_path"), ("llama.cpp", names[0], "-m")):
+            entry = json.loads((TOOLS.parent / f"lists/runtimes/{runtime}.json").read_bytes())
+            entry = engines.on(entry, self.p.platform)
+            program = phone.ROOT + "/0123/" + entry["programs"][self.p.platform]["program"]
+            def copy(key):
+                return self.p.apart(self.p.put(snap / key, fetch.mark_of(snap / key)), program)
+            file = copy(name)
+            values = dict(file=file, tokenizer=copy("words.json"), program=program, prompt_file="q", chat_file="c", tokens=32, replies=1)
+            cmd, env = engines.command(entry, phone.ROOT + "/0123", values, {}, "cpu")
+            if flag.endswith("="):
+                self.assertIn(flag + file, cmd)
+            else:
+                self.assertEqual(file, cmd[cmd.index(flag) + 1])
+            if runtime == "executorch":
+                token = self.device / cmd[cmd.index("--tokenizer_path") + 1].lstrip("/")
+                self.assertEqual(("words.json", bytes(3)), (token.name, token.read_bytes()))
+            target = self.device / file.lstrip("/")
+            self.assertEqual((name, (snap / name).read_bytes()), (target.name, target.read_bytes()))
+        self.assertEqual(bytes(1), target.with_name(names[1]).read_bytes())
+        self.again()
+        with patch.dict(os.environ, STANDIN_ADB="full"):
+            self.assertEqual(file, copy(names[0]))
+        other = self.p.apart(self.p.put(snap / names[0]), phone.ROOT + "/4567/server")
+        self.assertNotEqual(file, other)
+        self.clean()
+        self.assertFalse(target.parent.exists())
+
+    def test_release(self):
+        source = self.host / "a release"
+        for i in range(6):
+            folder = source / f"dir{i}"
+            folder.mkdir(parents=True)
+            for j in range(15):
+                (folder / f"lib{j:02}.so").write_bytes(bytes([i, j]))
+        with patch.object(self.p, "_call", wraps=self.p._call) as calls:
+            path = self.p.put(source)
+            self.assertLessEqual(calls.call_count, 25)
+            pushes = [c.args for c in calls.call_args_list if c.args[0] == "push"]
+            self.assertEqual(6, len(pushes))
+            for _, *files, dest in pushes:
+                self.assertEqual(15, len(files))
+                self.assertTrue(dest.endswith("/"))
+                self.assertTrue(all(Path(f).is_absolute() and Path(f).parent.name == Path(dest).name for f in files))
+            calls.reset_mock()
+            self.assertEqual(path, self.p.put(source))
+            self.assertEqual(1, calls.call_count)
+        # A later occupant of the old staging folder is outside this copy.
+        old = self.device / pushes[-1][-1].lstrip("/")
+        old.mkdir(parents=True)
+        (old / "lib00.so.new").write_bytes(b"mine")
+        self.again()
+        with patch.object(self.p, "_call", wraps=self.p._call) as calls:
+            self.assertEqual(path, self.p.put(source))
+            self.assertEqual(2, calls.call_count)
+        remote = self.device / path.lstrip("/")
+        self.assertEqual(phone.program_files(source)[1], phone.program_files(remote)[1])
+        self.assertTrue(all(os.access(f, os.X_OK) for f in remote.rglob("*.so")))
+        self.clean()
+        self.assertFalse(remote.exists())
+        self.assertEqual(b"mine", (old / "lib00.so.new").read_bytes())
+
+    def test_interrupted_group(self):
+        source = self.host / "release"
+        for sub in ("bin", "lib"):
+            (source / sub).mkdir(parents=True)
+            for name in ("a", "b", "c"):
+                (source / sub / name).write_bytes(b"ours")
+        replace = os.replace
+        def stop(src, dst):
+            if dst.name == "b" and dst.parent.name == "lib":
+                raise KeyboardInterrupt
+            replace(src, dst)
+        with patch.object(os, "replace", stop), self.assertRaises(KeyboardInterrupt):
+            self.p.put(source)
+        stage, = self.root.glob(".partial-*")
+        self.assertEqual(b"ours", (stage / "lib/b.new").read_bytes())
+        (stage / "lib/b.new").write_bytes(b"ou")
+        others = {"c": b"ours", "c.new": b"mine", "a.new": b"mine"}
+        for name, data in others.items():
+            (stage / "lib" / name).write_bytes(data)
+        # An older reader only accepts lists of stamps or nulls.
+        rows = [json.loads(s) for s in (self.root / ".kept").read_text().splitlines() if s]
+        old = [r["files"] for r in rows if r["folder"] == stage.name and
+               all(v is None or isinstance(v, list) for v in r["files"].values())]
+        self.assertEqual({}, old[-1])
+        self.p._kept = None
+        self.again()
+        self.assertEqual(set(others), set(os.listdir(stage / "lib")))
+        self.assertFalse((stage / "bin").exists())
+        copy = self.device / self.p.put(source).lstrip("/")
+        self.assertEqual(phone.program_files(source)[1], phone.program_files(copy)[1])
+        self.clean()
+        self.assertEqual(others, {f.name: f.read_bytes() for f in (stage / "lib").iterdir()})
+
+    def test_long_groups(self):
+        source = self.host / ("long path " * 20) / ("release " * 18)
+        source.mkdir(parents=True)
+        local = self.host / "other path"
+        local.mkdir()
+        for i in range(90):
+            name = f"lib {i} " + "猫" * 64
+            (source / name).write_bytes(bytes([i]))
+            (local / name).write_bytes(bytes([i]))
+        run = subprocess.run
+        pushes = []
+        def wrapper(cmd, **kw):
+            self.assertLess(len(subprocess.list2cmdline(cmd).encode("utf-16-le")), 65534)
+            if "push" in cmd:
+                first = cmd.index("push") + 1
+                paths = cmd[first:-1]
+                pushes.append(len(paths))
+                self.assertTrue(cmd[-1].endswith("/"))
+                cmd = cmd[:first] + [str(local / Path(path).name) for path in paths] + cmd[-1:]
+            return run(cmd, **kw)
+        with patch.object(phone, "os", wraps=os) as windows, patch.object(subprocess, "run", wrapper):
+            windows.name = "nt"
+            remote = self.p.put(source)
+            self.assertGreater(len(pushes), 1)
+            self.assertEqual(90, sum(pushes))
+            self.again()
+            self.assertEqual(remote, self.p.put(source))
+            self.assertEqual(90, sum(pushes))
+            self.clean()
+        self.assertFalse((self.device / remote.lstrip("/")).exists())
+
+    def test_command_bytes(self):
+        run = subprocess.run
+        sizes = []
+        def watch(cmd, **kw):
+            if cmd[0] == str(ADB) and ("shell" in cmd or "push" in cmd):
+                sizes.append(len(subprocess.list2cmdline(cmd).encode()) + 1)
+            return run(cmd, **kw)
+
+        prefix = "猫, '" * 28
+        first, *rest = [self.model(f"{prefix}-{i:05}-of-00050.gguf", bytes(i)) for i in range(1, 51)]
+        program = phone.ROOT + "/0123/main"
+        with patch.object(subprocess, "run", watch):
+            base = self.p.put(first)
+            file = self.p.apart(base, program)
+            folder = self.device / Path(file).parent.relative_to("/")
+            self.assertEqual(rest[-1].read_bytes(), (folder / rest[-1].name).read_bytes())
+            self.assertEqual(0, self.p.start(["cp", file, file + ".good"], {}, phone.ROOT, 10).exit)
+            self.again()
+            with patch.dict(os.environ, STANDIN_ADB="full"):
+                self.assertEqual(file, self.p.apart(self.p.put(first), program))
+            self.clean()
+        self.assertFalse(folder.exists())
+        self.assertFalse((self.device / Path(base).parent.relative_to("/")).exists())
+        self.assertLessEqual(max(sizes), 12000)
+
+    def test_split_move_stopped(self):
+        source = self.host / "program"
+        for folder in ("bin", "lib", "lib/deep", "empty"):
+            (source / folder).mkdir(parents=True)
+            if folder != "empty":
+                for i in range(20):
+                    (source / folder / (str(i) + "猫" * 42)).write_bytes(b"ours")
+        for noted in (False, True):
+            with self.subTest(noted=noted):
+                journal = self.p._journal
+                def stop(script, *args):
+                    if script == phone.MOVE:
+                        row, stage, dest = args
+                        self.assertTrue(row.startswith("\t"))
+                        if noted:
+                            journal(phone.JOURNAL, row)
+                        else:
+                            # A folder under this name must not make an unfinished list count.
+                            (self.root / dest).mkdir()
+                            self.p._read()
+                            self.assertNotIn(dest, self.p._kept)
+                            (self.root / dest).rmdir()
+                        raise KeyboardInterrupt
+                    return journal(script, *args)
+                with patch.object(self.p, "_journal", stop), self.assertRaises(KeyboardInterrupt):
+                    self.p.put(source)
+                self.p._kept = None
+                self.again()
+                self.assertEqual({".kept", "lock"}, set(os.listdir(self.root)))
+
+    def test_many_folders(self):
+        self.p._kept = {f"{i}-" + "a" * 100: {} for i in range(125)}
+        for i, folder in enumerate(self.p._kept):
+            (self.root / folder).mkdir()
+            os.utime(self.root / folder, (1000 - i, 1000 - i))
+        with patch.object(self.p, "_call", wraps=self.p._call) as calls:
+            self.assertEqual(list(reversed(self.p._kept)), self.p._oldest())
+        self.assertTrue(all(len(c.args[1].encode()) <= 12000 for c in calls.call_args_list))
+
+    def test_long_prompt(self):
+        done = self.p.start(["echo", "猫" * 5000], {}, phone.ROOT, 10)
+        self.assertEqual(("猫" * 5000 + "\n").encode(), done.out)
+
+    def test_stops_during_staging(self):
+        source = self.host / "release"
+        (source / "lib/deep").mkdir(parents=True)
+        (source / "empty").mkdir()
+        for name in ("lib/deep/a", "lib/deep/b", "lib/c", "lib/d"):
+            (source / name).touch()
+        for point in ("make", "push", "move", "noted"):
+            with self.subTest(point=point):
+                call = self.p._call
+                def stop(*args, **kw):
+                    if point == "noted" and "mv " in args[-1]:
+                        self.p._script(phone.JOURNAL, shlex.split(args[-1])[-3])
+                        raise KeyboardInterrupt
+                    if args[0] == point or point == "move" and "mv " in args[-1]:
+                        raise KeyboardInterrupt
+                    result = call(*args, **kw)
+                    if point == "make" and 'mkdir "$3"' in args[-1]:
+                        raise KeyboardInterrupt
+                    return result
+                with patch.object(self.p, "_call", stop), self.assertRaises(KeyboardInterrupt):
+                    self.p.put(source)
+                self.p._kept = None
+                self.again()
+                self.assertFalse(list(self.root.glob(".partial-*")))
+
+    def test_late_temp_name(self):
+        source = self.host / "release"
+        source.mkdir()
+        for name in ("a", "b"):
+            (source / name).write_bytes(b"ours")
+        call = self.p._call
+        def stop(*args, **kw):
+            if args[0] == "push":
+                raise KeyboardInterrupt
+            return call(*args, **kw)
+        with patch.object(self.p, "_call", stop), self.assertRaises(KeyboardInterrupt):
+            self.p.put(source)
+        stage, = self.root.glob(".partial-*")
+        (stage / "a.new").write_bytes(b"mine")
+        self.p._kept = None
+        self.again()
+        self.clean()
+        self.assertTrue((stage / "a.new").is_file())
+        self.assertEqual(b"mine", (stage / "a.new").read_bytes())
+
+    def test_mixed_sizes(self):
+        source = self.host / "release"
+        source.mkdir()
+        for name in ("a", "b", "model"):
+            (source / name).write_bytes(name.encode())
+        (source / "vocab").symlink_to(self.model("blob"))
+        stat = Path.stat
+        def size(path, *args, **kw):
+            info = stat(path, *args, **kw)
+            if path == source / "model":
+                return os.stat_result((*info[:6], 3_000_000_000, *info[7:]))
+            return info
+        with patch.object(Path, "stat", size), patch.object(self.p, "_call", wraps=self.p._call) as calls:
+            copy = self.device / self.p.put(source).lstrip("/")
+        pushes = [c for c in calls.call_args_list if c.args[0] == "push"]
+        self.assertEqual([["a", "b"], ["model"], ["blob"]],
+                         [[Path(p).name for p in c.args[1:-1]] for c in pushes])
+        self.assertEqual(6000, pushes[1].kwargs["timeout"])
+        self.assertEqual(phone.program_files(source)[1], phone.program_files(copy)[1])
+
+    def test_group_neighbour(self):
+        source = self.host / "release"
+        source.mkdir()
+        for name in ("a", "b", "c"):
+            (source / name).write_bytes(b"ours")
+        script = self.p._script
+        def beside(command, *args, **kw):
+            result = script(command, *args, **kw)
+            if command == phone.MAKE:
+                folder = self.root / args[0]
+                (folder / "b.new").symlink_to("elsewhere")
+                (folder / "c").write_bytes(b"mine")
+            return result
+        with patch.object(self.p, "_script", beside), patch.object(self.p, "_call", wraps=self.p._call) as calls, \
+                self.assertRaisesRegex(RuntimeError, "already"):
+            self.p.put(source)
+        self.assertNotIn("push", [c.args[0] for c in calls.call_args_list])
+        self.again()
+        self.clean()
+        stage, = self.root.glob(".partial-*")
+        self.assertEqual({"b.new", "c"}, set(os.listdir(stage)))
+        self.assertEqual(b"mine", (stage / "c").read_bytes())
+        self.assertFalse(os.access(stage / "c", os.X_OK))
+        self.assertEqual("elsewhere", os.readlink(stage / "b.new"))
+
+    def test_bad_group(self):
+        source = self.host / "release"
+        source.mkdir()
+        for name in ("a", ODD, "z"):
+            (source / name).write_bytes(b"ours")
+        call = self.p._call
+        def damage(*args, **kw):
+            result = call(*args, **kw)
+            if args[0] == "push" and len(args) > 3:
+                (self.device / args[-1].lstrip("/") / ODD).write_bytes(b"oops")
+            return result
+        with patch.object(self.p, "_call", damage), self.assertRaisesRegex(phone.RowError, "sha256 mismatch"):
+            self.p.put(source)
+        self.assertFalse((self.root / phone.program_files(source)[2][:16]).exists())
+
+    def test_a_damaged_copy_goes_away(self):
+        first = self.model("m-00001-of-00002.gguf", b"a" * 3000)
+        self.model("m-00002-of-00002.gguf", b"b" * 5000)
+        call = self.p._call
+        def damage(*args, **kw):
+            result = call(*args, **kw)
+            if args[0] == "push" and "00002-of" in args[1]:
+                target = self.device / args[-1].lstrip("/")
+                (target / "m-00002-of-00002.gguf" if target.is_dir() else target).write_bytes(b"x" * 5000)
+            return result
+        with patch.object(phone, "LARGE", 1000), patch.object(self.p, "_call", damage), self.assertRaises(phone.RowError):
+            self.p.put(first)
+        self.assertEqual([], [p.name for p in self.root.iterdir() if p.is_dir() and p.name != "lock"])
+
+    def test_a_refused_group_goes_away(self):
+        # One file vanished on the computer, and adb copied the others all the same.
+        source = self.host / "release"
+        source.mkdir()
+        for name in ("a", "b", "c"):
+            (source / name).write_bytes(b"ours")
+        call = self.p._call
+        def gone(*args, **kw):
+            if args[0] != "push":
+                return call(*args, **kw)
+            call("push", *[x for x in args[1:-1] if not x.endswith("b")], args[-1])
+            raise phone.Refused("cannot stat b")
+        with patch.object(self.p, "_call", gone), self.assertRaises(phone.Refused):
+            self.p.put(source)
+        self.again()
+        self.p.clean(0)
+        self.assertEqual([], [p.name for p in self.root.iterdir() if p.is_dir() and p.name != "lock"])
+
+    def refused(self, source, leave):
+        """The phone refuses the first push after it left something there. What is still there after the next start?"""
+        call = self.p._call
+        def push(*args, **kw):
+            if args[0] != "push":
+                return call(*args, **kw)
+            stage, = self.root.glob(".partial-*")
+            leave(stage)
+            raise phone.Refused("This phone does not take this file.")
+        with patch.object(self.p, "_call", push), self.assertRaises(phone.Refused):
+            self.p.put(source)
+        self.again()
+        self.p.clean(0)
+        return sorted(f.relative_to(self.root).as_posix().partition("/")[2] for f in self.root.rglob("*")
+                      if f.relative_to(self.root).parts[0].startswith(".partial-"))
+
+    def test_a_refused_copy_leaves_nothing(self):
+        model = self.model("model.gguf", b"m" * 4000)
+        self.assertEqual([], self.refused(model, lambda stage: None))
+        self.assertEqual([], self.refused(model, lambda stage: (stage / "model.gguf.new").write_bytes(b"m" * 2000)))
+        source = self.host / "release"
+        source.mkdir()
+        for name in ("a", "b", "c"):
+            (source / name).write_bytes(b"ours")
+        def half(stage):
+            (stage / "a").write_bytes(b"ours")
+            (stage / "b.new").write_bytes(b"ou")
+        self.assertEqual([], self.refused(source, half))
+
+    def test_a_refused_copy_leaves_a_neighbour(self):
+        # The second group was never pushed, so a file under one of its names is somebody else's.
+        source = self.host / "release"
+        for name in ("bin/a", "bin/b", "lib/c", "lib/d"):
+            (source / name).parent.mkdir(parents=True, exist_ok=True)
+            (source / name).write_bytes(b"ours")
+        left = self.refused(source, lambda stage: (stage / "lib/c").write_bytes(b"MINE"))
+        self.assertIn("lib/c", left)
+
+    def test_a_damaged_release_leaves_no_folder(self):
+        source = self.host / "release"
+        (source / "empty").mkdir(parents=True)
+        for name in ("a", "b"):
+            (source / name).write_bytes(b"ours")
+        call = self.p._call
+        def damage(*args, **kw):
+            result = call(*args, **kw)
+            if args[0] == "push":
+                stage, = self.root.glob(".partial-*")
+                (stage / "b").write_bytes(b"oops")
+            return result
+        with patch.object(self.p, "_call", damage), self.assertRaises(phone.RowError):
+            self.p.put(source)
+        self.again()
+        self.assertEqual([], list(self.root.glob(".partial-*")))
+
+    def test_a_slow_answer_is_asked_for_again(self):
+        run, slow = subprocess.run, []
+        def answer(cmd, **kw):
+            if "dumpsys battery" in cmd[-1] and not slow:
+                slow.append(cmd)
+                raise subprocess.TimeoutExpired(cmd, kw["timeout"])
+            return run(cmd, **kw)
+        with patch.object(subprocess, "run", answer), patch("phone.time.sleep"):
+            state, said = self.p.after_launch()
+        self.assertEqual(phone.ANSWERED, said)
+        self.assertIn("battery", state)
+
+    def test_a_battery_answer_cut_short(self):
+        call = self.p._call
+        def cut(*args, **kw):
+            if "dumpsys battery" in args[-1]:
+                return b"Current Battery Service state:\n  USB powered: true\n  level: 84\n  scale: 100\n  temperature: " + end
+            return call(*args, **kw)
+        for end, found in ((b"-", None), (b"-\n", None), (b"38", None), (b"385\n", 38.5), (b"385\r\n", 38.5)):
+            with self.subTest(end=end), patch.object(self.p, "_call", cut):
+                state, said = self.p.after_launch()
+                self.assertIsNone(said)
+                self.assertEqual((84, True), (state["battery"], state["on_power"]))
+                self.assertEqual(found, state.get("battery_c"))
+
+    def test_stopped_before_second_push(self):
+        home = self.host / "source"
+        home.mkdir()
+        for name in ("a", "b"):
+            (home / name).write_bytes(b"ours")
+        call = self.p._call
+        def stop(*args, **kw):
+            result = call(*args, **kw)
+            if args[0] == "push":
+                raise KeyboardInterrupt
+            return result
+        with patch.object(phone, "LARGE", 1), patch.object(self.p, "_call", stop), self.assertRaises(KeyboardInterrupt):
+            self.p.put(home)
+        folder, = self.root.glob(".partial-*")
+        self.assertFalse((folder / "b").exists())
+        (folder / "b").write_bytes(b"mine")
+        self.again()
+        self.assertEqual(b"mine", (folder / "b").read_bytes())
+
+    def test_old_list_before_the_first_push(self):
+        stage = self.root / ".partial-1-2-3"
+        stage.mkdir()
+        (stage / "b").write_bytes(b"mine")
+        row = dict(folder=stage.name, files={"a": None, "b": None})
+        (self.root / ".kept").write_text(json.dumps(row) + "\n")
+        self.again()
+        self.clean(20)
+        self.clean()
+        self.assertEqual(b"mine", (stage / "b").read_bytes())
+
+    def test_stopped_during_copy(self):
+        for restart in (False, True):
+            with self.subTest(restart=restart):
+                replace = os.replace
+                def stop(src, dst):
+                    if Path(src).name == "model.new":
+                        raise KeyboardInterrupt
+                    replace(src, dst)
+                with patch.object(os, "replace", stop), self.assertRaises(KeyboardInterrupt):
+                    self.p.put(self.model("model"))
+                stage, = self.root.glob(".partial-" + self.p._owner + "*")
+                self.assertEqual(b"weights", (stage / "model.new").read_bytes())
+                if restart:
+                    self.p._kept = None      # the former owner did no cleanup
+                self.again()
+                self.assertFalse(stage.exists())
+
+    def test_temp_name_is_taken(self):
+        make = self.p._script
+        def beside(script, *args, **kw):
+            result = make(script, *args, **kw)
+            if script == phone.MAKE:
+                (self.root / args[0] / "model.new").write_text("mine")
+            return result
+        with patch.object(self.p, "_script", beside), self.assertRaisesRegex(RuntimeError, "already"):
+            self.p.put(self.model("model"))
+        self.again()
+        self.clean()
+        mine, = self.root.glob(".partial-*/model.new")
+        self.assertEqual("mine", mine.read_text())
+
+    def test_restart_without_an_upload(self):
+        model = self.model("file")
+        cached = self.p.put(model)
+        stage = self.root / ".partial-1-2-3"
+        stage.mkdir()
+        (stage / "part").write_bytes(b"ours")
+        self.p._note(stage.name, self.p._files(stage.name))
+        (stage / "notes").write_bytes(b"mine")
+        self.again()
+        self.assertEqual(cached, self.p.put(model))
+        self.assertEqual(["notes"], os.listdir(stage))
+
+    def test_long_answer(self):
+        # The server needs a second health check and time to finish after TERM.
+        folder = self.host / "bin"
+        for name, body in {
+            "server": """trap 'until [ -f drained ]; do /bin/sleep .01; done; touch stopped; exit 0' TERM
+touch listening
+while :; do /bin/sleep .01; done""",
+            "sleep": """case $1 in *.*) exit 1;; esac
+if [ -f posted ]; then
+    touch drained
+    until [ -f stopped ]; do /bin/sleep .01; done
+else
+    touch waited
+fi""",
+            "nc": r"""read -r method rest
+until [ -f listening ]; do /bin/sleep .01; done
+if [ ! -f ready ]; then touch ready; exit 1; fi
+printf 'HTTP/1.1 200 OK\r\n\r\n'
+if [ "$method" = POST ]; then
+    touch posted
+    printf '{"cache_n":0,"answer":"'
+    cat answer
+    printf '"}'
+fi""",
+        }.items():
+            (folder / name).write_text("#!/bin/sh\n" + body + "\n")
+            (folder / name).chmod(0o755)
+        answer = self.model("answer", b"a" * 140000)
+        script = TOOLS.parent / "programs/llama_server_replies.sh"
+        # A phone can run printf as a separate program with a 128 KiB limit on one word.
+        done = subprocess.run(["sh", "-c", 'printf() { env printf "$@"; }; . "$0"', script, "server",
+                               "--prompt-file", self.model("question", b"why")], cwd=self.host, capture_output=True, timeout=30)
+        with self.subTest("health"):
+            self.assertTrue((self.host / "waited").exists(), "no pause between health checks")
+        with self.subTest("shutdown"):
+            self.assertEqual(0, done.returncode, done.stderr)
+        with self.subTest("answer"):
+            lines = done.stdout.splitlines()
+            self.assertEqual(2, len(lines), done.stderr)
+            self.assertEqual(b"<<< reply 1 >>>", lines[0])
+            self.assertEqual(answer.read_bytes().decode(), json.loads(lines[1])["answer"])
+
+    def test_mksh_signal(self):
+        with patch.dict(os.environ, MKSH_STATUS="1"):
+            done = self.p.start(["sh", "-c", "kill -9 $$"], {}, phone.ROOT, 10)
+        self.assertEqual(137, done.exit)
+
+    def test_update(self):
+        facts = self.p.facts()
+        props = self.p._shell("getprop")
+        with patch.object(self.p, "_shell", side_effect=[props.split("[ro.build.fingerprint]")[0].replace("[100]", "[101]"), "8", ""]):
+            after = self.p.facts()
+        self.assertEqual(facts["unit"], after["unit"])
+        self.assertEqual("Android 15 (EXAMPLE.1/101)", after["system"])
+
+    def test_server_restart(self):
+        call = subprocess.run
+        def restart(cmd, **kw):
+            if "devices" in cmd:
+                lines = "* daemon not running; starting now at tcp:5037\n* daemon started successfully\nList of devices attached\nEXAMPLE001 device\n"
+                return subprocess.CompletedProcess(cmd, 0, lines.encode(), b"")
+            return call(cmd, **kw)
+        with patch.object(subprocess, "run", restart):
+            self.again()
+        for message in (b"adb: error: device offline", b"error: device unauthorized", b"error: device 'EXAMPLE001' not found",
+                        b"adb: error: failed to read response from server", b"error: no devices/emulators found"):
+            with patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 1, b"", message)):
+                with self.assertRaises(phone.CableError):
+                    self.p.state()
+
+    def test_advice_never_names_the_phone(self):
+        for others, command in ("", "adb shell ls"), ("EXAMPLE002 device\n", "adb -s SERIAL shell ls"):
+            call = subprocess.run
+            def several(cmd, **kw):
+                done = call(cmd, **kw)
+                return subprocess.CompletedProcess(cmd, 0, done.stdout + others.encode(), b"") if "devices" in cmd else done
+            self.p.release()
+            with patch.object(subprocess, "run", several):
+                self.p = phone.Phone("EXAMPLE001", adb=ADB)
+            self.addCleanup(self.p.release)
+            with patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 124, b"", b"")), \
+                 self.assertRaises(RuntimeError) as caught:
+                self.p.state()
+            self.assertIn(command, str(caught.exception))
+            self.assertNotIn("EXAMPLE001", str(caught.exception))
+
+    def test_lock_changed(self):
+        owner, = (self.root / "lock").iterdir()
+        os.utime(owner, (1, 1))
+        other = phone.Phone(adb=ADB)
+        self.addCleanup(other.release)
+        with self.assertRaisesRegex(RuntimeError, "lock"):
+            self.p.start(["true"], {}, phone.ROOT, 5)
+        with self.assertRaisesRegex(RuntimeError, "lock"):
+            self.p.put(self.model("model"))
+        self.assertEqual([other._owner], os.listdir(self.root / "lock"))
+
+    def test_minute(self):
+        path = self.model("file")
+        call, away, elapsed = self.p._call, [], []
+        def unplug(*args, **kw):
+            if args[0] == "push" and not away:
+                call(*args, **kw)
+                away.append(True)
+            if away and sum(elapsed) < 60:
+                raise phone.CableError(phone.LOST)
+            return call(*args, **kw)
+        with patch.object(self.p, "_call", unplug), patch("phone.time", wraps=time) as clock:
+            clock.sleep.side_effect = elapsed.append
+            result = self.p.put(path)
+        self.assertEqual(b"weights", (self.device / result.lstrip("/")).read_bytes())
+        self.assertFalse(list(self.root.glob(".partial-*")))
+
+    def test_stale_lock_advice(self):
+        lock = self.root / "lock"
+        owner = next(lock.iterdir()).rename(lock / "1-123-456")
+        for name in (owner.name, ""):
+            with self.subTest(name=name), self.assertRaises(RuntimeError) as raised:
+                phone.Phone(adb=ADB)
+            message = str(raised.exception)
+            self.assertIn("24 hours", message)
+            self.assertIn("adb shell rmdir " + phone.ROOT + "/lock" + ("/" + name if name else ""), message)
+            if name:
+                owner.rmdir()
+
+    def test_foreign_lock(self):
+        self.p.release()
+        owner = self.root / "lock/notes"
+        owner.mkdir(parents=True)
+        os.utime(owner, (1, 1))
+        with self.assertRaisesRegex(RuntimeError, "lock.*adb shell ls"):
+            phone.Phone(adb=ADB)
+        self.assertTrue(owner.is_dir())
+
+    def test_without_setsid(self):
+        # Without a separate process group a timeout can leave the engine running.
+        sh = self.root.parent / "sh"
+        script = UTILITY.replace("os.execvp(cmd,", f'os.environ["PATH"] = {str(self.host / "bin")!r}\nos.execv({shutil.which("sh")!r},')
+        sh.write_text(script, encoding="utf-8")
+        self.addCleanup(sh.write_text, UTILITY, encoding="utf-8")
+        with self.assertRaisesRegex(RuntimeError, "setsid.*adb shell"):
+            self.p.start(["true"], {}, phone.ROOT, 15)
+
+    def coarse_stat(self):
+        # Some stat formats have no fraction. A second is no proof of ownership.
+        stat = self.host / "bin/stat"
+        stat.write_text(f'#!/bin/sh\n{shutil.which("stat")} "$@" | sed "s/[.][0-9]\\{{9\\}}//g"\n')
+        stat.chmod(0o755)
+
+    def lazy_stat(self):
+        # Writing the inode out loses only the fraction in %y. Keep %z intact.
+        written = self.host / "written out"
+        stat = self.host / "bin/stat"
+        real = shutil.which("stat")
+        stat.write_text(f"""#!/bin/sh
+if [ -f {shlex.quote(str(written))} ] && [ "$2" = '%s %Y %i %Z %y|%z' ]; then
+    {real} "$@" | sed 's/[.][0-9]\\{{9\\}}/.000000000/'
+else
+    exec {real} "$@"
+fi
+""")
+        stat.chmod(0o755)
+        return written
+
+    def test_written_out_copy(self):
+        written = self.lazy_stat()
+        model = self.model("file")
+        path = self.p.put(model)
+        copy = self.device / path.lstrip("/")
+        # Both forms of the old note can outlive the session that wrote it.
+        info = copy.stat()
+        for fraction in ("000000000", "796478646"):
+            change, nanos = divmod(info.st_ctime_ns, 10**9)
+            stamp = f"{info.st_mtime_ns // 10**9} {info.st_ino}.{fraction} {change}.{nanos:09}"
+            with (self.root / ".kept").open("a") as out:
+                print(json.dumps(dict(folder=copy.parent.name, files={"file": [7, stamp]})), file=out)
+            self.again()
+            with patch.dict(os.environ, STANDIN_ADB="full"):
+                self.assertEqual(path, self.p.put(model))
+                written.touch()
+                self.assertEqual(path, self.p.put(model))
+        self.clean()
+        self.assertFalse(copy.exists())
+
+    def test_written_out_preparation(self):
+        written = self.lazy_stat()
+        base, program = self.p.put(self.model("file")), phone.ROOT + "/0123/main"
+        file = self.p.apart(base, program)
+        folder = self.root / Path(file).parent.name
+        self.assertEqual(0, self.p.start(["cp", file, file + ".good"], {}, phone.ROOT, 10).exit)
+        written.touch()
+        self.again()
+        self.assertEqual(file, self.p.apart(base, program))
+        self.assertNotIn("file.good", self.p._apart[folder.name])
+        self.assertEqual(0, self.p.start(["cmp", file, file + ".good"], {}, phone.ROOT, 10).exit)
+        self.clean()
+        self.assertFalse(folder.exists())
+
+    def test_written_out_during_failed_launch(self):
+        written = self.lazy_stat()
+        file = self.p.apart(self.p.put(self.model("file")), phone.ROOT + "/0123/main")
+        folder = self.root / Path(file).parent.name
+        self.assertEqual(0, self.p.start(["cp", file, file + ".good"], {}, phone.ROOT, 10).exit)
+        remove = self.p._remove
+        def finish(*args):
+            written.touch()
+            return remove(*args)
+        with patch.object(self.p, "_remove", finish):
+            done = self.p.start(["sh", "-c", 'echo half >"$1.half"; exit 3', "prepare", file], {}, phone.ROOT, 10)
+        self.assertEqual(3, done.exit)
+        self.assertFalse((folder / "file.half").exists())
+        self.assertEqual(b"weights", (folder / "file.good").read_bytes())
+
+    @patch.dict(os.environ, BENCH_NIGHT="1")
+    def test_written_out_room(self):
+        written = self.lazy_stat()
+        copy = self.device / self.p.put(self.model("old")).lstrip("/")
+        self.again()
+        written.touch()
+        with patch.object(self.p, "_free", side_effect=lambda: 0 if copy.exists() else 7):
+            self.p._room(7)
+        self.assertFalse(copy.exists())
+
+    def test_written_out_group(self):
+        written = self.lazy_stat()
+        source = self.host / "program"
+        for name in ("bin", "lib"):
+            (source / name).mkdir(parents=True)
+            for file in ("a", "b"):
+                (source / name / file).write_bytes(b"ours")
+        replace = os.replace
+        def stop(src, dst):
+            if dst.parent.name == "lib" and dst.name == "b":
+                raise KeyboardInterrupt
+            replace(src, dst)
+        with patch.object(os, "replace", stop), self.assertRaises(KeyboardInterrupt):
+            self.p.put(source)
+        stage, = self.root.glob(".partial-*")
+        self.assertTrue((stage / "lib/b.new").exists())
+        # A previous version wrote the fraction into the identity of a finished push.
+        journal = self.root / ".kept"
+        row = json.loads(journal.read_text().splitlines()[-1])
+        first = stage / "bin/a"
+        info = first.stat()
+        row["files"]["bin/a"] = f"{phone.digest(first)} {info.st_mtime_ns // 10**9} {info.st_ino}.796478646"
+        with journal.open("a") as out:
+            print(json.dumps(row), file=out)
+        written.touch()
+        self.p._kept = None
+        self.again()
+        self.assertFalse(stage.exists())
+
+    def test_written_out_while_it_is_taken_away(self):
+        written = self.lazy_stat()
+        copy = self.device / self.p.put(self.model("file")).lstrip("/")
+        script = self.p._script
+        def late(text, *args, **kw):
+            if text == phone.FORGET:
+                written.touch()     # after the stamps were read
+            return script(text, *args, **kw)
+        with patch.object(self.p, "_script", late):
+            self.p._forget(copy.parent.name)
+        self.assertFalse(copy.exists())
+
+    def test_new_file_between_two_removals(self):
+        written = self.lazy_stat()
+        stage = self.root / ".partial-1-2-3"
+        stage.mkdir()
+        (stage / "a").write_bytes(b"ours")
+        (stage / "b").write_bytes(b"ou")
+        size, stamp = self.p._files("./" + stage.name, "a", raw=True)["a"]
+        # An earlier version left one stamp and one open name.
+        for last in ("b.new", "b"):
+            self.p._script(phone.JOURNAL, json.dumps(dict(folder=stage.name, files={"a": [size, stamp], last: None})))
+        script = self.p._script
+        def late(text, *args, **kw):
+            if text != phone.FORGET or written.exists():
+                return script(text, *args, **kw)
+            written.touch()     # after the stamps were read
+            said = script(text, *args, **kw)
+            (stage / "b").write_bytes(b"mine")
+            return said
+        self.p._kept = None
+        with patch.object(self.p, "_script", late):
+            self.p._read()
+            self.p._forget(stage.name)
+        self.assertEqual(["b"], [f.name for f in stage.iterdir()])
+        self.assertEqual(b"mine", (stage / "b").read_bytes())
+
+    def test_written_out_neighbour(self):
+        written = self.lazy_stat()
+        source = self.host / "program"
+        source.mkdir()
+        for name in ("ours", "changed"):
+            (source / name).write_bytes(b"ours")
+        folder = self.device / self.p.put(source).lstrip("/")
+        changed = folder / "changed"
+        when = changed.stat().st_mtime_ns
+        changed.write_bytes(b"mine")
+        os.utime(changed, ns=(when, when))
+        written.touch()
+        self.again()
+        self.clean()
+        self.assertEqual(["changed"], os.listdir(folder))
+        self.assertEqual(b"mine", changed.read_bytes())
+
+    def test_short_stamp(self):
+        self.coarse_stat()
+        model = self.model("model")
+        path = self.device / self.p.put(model).lstrip("/")
+        when = path.stat().st_mtime_ns
+        path.write_bytes(b"changed")
+        os.utime(path, ns=(when, when))
+        other = self.device / self.p.put(model).lstrip("/")
+        self.assertNotEqual(path, other)
+        self.again()
+        self.assertIn("by hand", self.clean())
+        self.assertEqual(b"changed", path.read_bytes())
+        self.assertEqual(b"weights", other.read_bytes())
+
+    def test_unfinished_without_a_stamp(self):
+        self.coarse_stat()
+        path, program = self.model("file"), phone.ROOT + "/0123/main"
+        file = self.p.apart(self.p.put(path), program)
+        script = 'echo half >"$1.prepared"; exit 3'
+        self.assertEqual(3, self.p.start(["sh", "-c", script, "prepare", file], {}, phone.ROOT, 15).exit)
+        self.again()
+        new = self.p.apart(self.p.put(path), program)
+        self.assertNotEqual(file, new)
+        self.assertTrue((self.device / (file + ".prepared").lstrip("/")).exists())
+
+    def test_full_after_launch(self):
+        source, program = self.model("file"), phone.ROOT + "/0123/main"
+        file = self.p.apart(self.p.put(source), program)
+        half = self.device / (file + ".prepared").lstrip("/")
+        note = self.p._note
+        def full(*args, **kw):
+            if half.exists():
+                raise RuntimeError("no room for a note")
+            return note(*args, **kw)
+        with patch.object(self.p, "_note", full):
+            done = self.p.start(["sh", "-c", 'echo half >"$1.prepared"; exit 3', "prepare", file], {}, phone.ROOT, 5)
+        self.assertEqual(3, done.exit)
+        self.assertFalse(half.exists())
+
+    def test_failed_preparation(self):
+        path = self.model("file")
+        program = phone.ROOT + "/0123/main"
+        file = self.p.apart(self.p.put(path), program)
+        script = 'echo half >"$1.prepared"; kill -9 $$'
+        done = self.p.start(["sh", "-c", script, "prepare", file], {}, phone.ROOT, 15)
+        self.assertNotEqual(0, done.exit)
+        self.again()
+        new = self.p.apart(self.p.put(path), program)
+        self.assertFalse((self.device / (new + ".prepared").lstrip("/")).exists())
+
+    def test_whole_seconds(self):
+        # A sleep that refuses a fraction must not turn sampling into a busy loop.
+        sleep = self.host / "bin/sleep"
+        sleep.write_text('#!/bin/sh\necho "$1" >>count\ncase $1 in *.*) exit 1;; esac\n')
+        sleep.chmod(0o755)
+        script = 'until [ -s count ] && [ "$(wc -l <count)" -ge 4 ]; do /bin/sleep .01; done'
+        done = self.p.start(["sh", "-c", script], {}, phone.ROOT, 10)
+        self.assertFalse(done.killed)
+        self.assertEqual([.15, 1, .5, 1], list(map(float, (self.root / "count").read_text().splitlines()[:4])))
+
+    def test_windows_adb_goes_offline_during_upload(self):
+        run = subprocess.run
+        def offline(cmd, **kw):
+            if "shell" in cmd and ".partial-" in cmd[-1] and not clock.sleep.called:
+                return subprocess.CompletedProcess(cmd, 1, b"", b"adb.exe: device offline\r\n")
+            return run(cmd, **kw)
+        with patch.object(subprocess, "run", offline), patch("phone.time", wraps=time) as clock:
+            clock.sleep.return_value = None
+            path = self.p.put(self.model("file"))
+            clock.sleep.assert_called_once()
+        self.assertEqual(b"weights", (self.device / path.lstrip("/")).read_bytes())
+
+    def test_push_is_not_a_cable_fault(self):
+        run = subprocess.run
+        def deny(cmd, **kw):
+            if "push" in cmd:
+                return subprocess.CompletedProcess(cmd, 1, b"", b"adb: error: failed to copy: Permission denied")
+            return run(cmd, **kw)
+        with patch.object(subprocess, "run", deny), patch("phone.time", wraps=time) as clock:
+            clock.sleep.return_value = None
+            with self.assertRaisesRegex(RuntimeError, "push.*adb shell ls"):
+                self.p.put(self.model("model"))
+            clock.sleep.assert_not_called()
+
+    def test_refusal_with_a_serial(self):
+        run = subprocess.run
+        def refuse(cmd, **kw):
+            if "push" in cmd:
+                reason = f"EXAMPLE001 refused {cmd[-2]}\r\n"
+                return subprocess.CompletedProcess(cmd, 1, b"", reason.encode())
+            return run(cmd, **kw)
+        with patch.object(subprocess, "run", refuse), patch("phone.time", wraps=time) as clock:
+            clock.sleep.return_value = None
+            with self.assertRaisesRegex(RuntimeError, "refused") as failure:
+                self.p.put(self.model("model"))
+            self.assertNotIn("EXAMPLE001", str(failure.exception))
+            self.assertNotIn(str(self.host), str(failure.exception))
+            clock.sleep.assert_not_called()
+
+    def test_phone_gone_after_a_push(self):
+        run = subprocess.run
+        def disconnect(cmd, **kw):
+            if "push" in cmd and not clock.sleep.called:
+                os.environ["STANDIN_ADB"] = "unplugged"
+                return subprocess.CompletedProcess(cmd, 1, b"", b"Transfer failed")
+            return run(cmd, **kw)
+        with patch.object(subprocess, "run", disconnect), patch("phone.time", wraps=time) as clock:
+            clock.sleep.side_effect = lambda _: os.environ.update(STANDIN_ADB="")
+            path = self.p.put(self.model("file"))
+            clock.sleep.assert_called_once_with(1)
+        self.assertEqual(b"weights", (self.device / path.lstrip("/")).read_bytes())
+
+    def test_one_word(self):
+        with self.assertRaisesRegex(ValueError, "argument.*prompt_file"):
+            self.p.start(["echo", "猫" * 43690 + "ab"], {}, phone.ROOT, 10)
+
+    def test_joined_command(self):
+        for args in (["a" * 68000, "b" * 68000], ["'" * 27000]):
+            with self.subTest(words=len(args)), self.assertRaisesRegex(ValueError, "argument.*prompt_file"):
+                self.p.start(["echo", *args], {}, phone.ROOT, 10)
+
+    def test_large_note(self):
+        self.p._read()
+        with self.assertRaisesRegex(RuntimeError, "too (many|large)"):
+            self.p._note("0123456789abcdef", {str(i): [1, 23] for i in range(9000)})
+        self.assertFalse((self.root / ".kept").exists())
+
+    def test_second_push_collides(self):
+        src = self.host / "source"
+        src.mkdir()
+        for name in ("a", "b"):
+            (src / name).write_bytes(b"ours")
+        call = self.p._call
+        def beside(*args, **kw):
+            result = call(*args, **kw)
+            if args[0] == "push" and args[-1].endswith("/a"):
+                (self.device / args[-1].lstrip("/")).with_name("b").write_bytes(b"mine")
+            return result
+        with patch.object(phone, "LARGE", 1), patch.object(self.p, "_call", beside), self.assertRaisesRegex(RuntimeError, "already.*adb shell ls"):
+            self.p.put(src)
+        self.again()
+        self.assertEqual([b"mine"], [p.read_bytes() for p in self.root.glob(".partial-*/b")])
+
     def test_facts(self):
         facts = self.p.facts()
         self.assertEqual(self.p.platform, "android-arm64")
@@ -122,7 +1161,7 @@ class Android(unittest.TestCase):
             with patch.object(self.p, "_shell", side_effect=["MemAvailable: 8192 kB",
                               "policy0/scaling_max_freq:900\npolicy0/cpuinfo_max_freq:1000\npolicy4/scaling_max_freq:3000\n"
                               "policy4/cpuinfo_max_freq:3000",
-                              "AC powered: false\nlevel: 4\nscale: 5\ntemperature: 370",
+                              b"AC powered: false\nlevel: 4\nscale: 5\ntemperature: 370\n",
                               f"Thermal Status: {thermal}", f"PID %CPU ARGS\n42 {cpu} {args}"]):
                 state = self.p.state()
                 self.assertEqual(state["thermal"], thermal)
@@ -134,7 +1173,7 @@ class Android(unittest.TestCase):
     def test_small_load(self):
         """Flag another benchmark at any load and other processes above 50% of one core."""
         for used, others in (("10", False), ("50", False), ("51", True)):
-            with patch.object(self.p, "_shell", side_effect=["", "", "", "", f"42 {used} other"]):
+            with patch.object(self.p, "_shell", side_effect=["", "", b"", "", f"42 {used} other"]):
                 state = self.p.state()
             self.assertEqual((others, False), (state["others"], "busy" in state))
 
@@ -147,8 +1186,20 @@ class Android(unittest.TestCase):
             if len(done.samples) > 2 and "memory_steady_mb" in numbers: break
         self.assertGreater(len(done.samples), 2)
         self.assertLess(len(done.samples), 3 + (done.ended - done.started) / .5)       # a look each half second, and one at the end
-        self.assertGreater(max(size for _, size, *_ in done.samples), 32)     # the last look can come when the program has let go of it
+        self.assertGreater(done.samples[-1][1], 32)
+        self.assertGreater(max(size for _, size, *_ in done.samples), 32)
         self.assertGreater(numbers["memory_steady_mb"], 32)
+        self.assertIsNone(done.gpu_others)       # a phone says something else of what runs beside
+
+    def test_a_program_that_ends_at_once(self):
+        """The program can be over before the reader beside it has opened its file: a phone that is busy, or a program that finds no library."""
+        late = phone.RUN.replace('"$samples" 2>/dev/null &', '"$(sleep .4; echo "$samples")" 2>/dev/null &')
+        self.assertNotEqual(phone.RUN, late)
+        with patch.object(phone, "RUN", late):
+            done = self.p.start(["sh", "-c", "echo gone; exit 3"], {}, phone.ROOT, 9)
+        self.assertEqual((3, b"gone\n", b"", None, []), (done.exit, done.out, done.err, done.peak_mb, done.samples))
+        time.sleep(.6)
+        self.assertEqual([], [path.name for path in self.root.iterdir() if path.name.startswith(".peak")])
 
     def test_the_lowest_clock_limit_during_a_launch(self):
         """The limit can fall while a program runs and be back when it ends, so a look at each end is not enough."""
@@ -321,9 +1372,10 @@ Path("leak").touch()
         owner = next(lock.iterdir()).rename(lock / "1-123-456")        # the clock of that computer says nothing
         with self.assertRaisesRegex(RuntimeError, "process 123 holds the phone since"):
             phone.Phone(adb=ADB)
+        owner = owner.rename(lock / self.p._owner)
         os.utime(owner, (time.time() - 86500,) * 2)
-        self.p.start(["true"], {}, phone.ROOT, 60)        # a set that takes longer than a day still has the phone
-        with self.assertRaisesRegex(RuntimeError, "process 123 holds the phone since"):
+        self.p.start(["true"], {}, phone.ROOT, 5)        # a set that takes longer than a day still has the phone
+        with self.assertRaisesRegex(RuntimeError, f"process {os.getpid()} holds the phone since"):
             phone.Phone(adb=ADB)
         os.utime(owner, (time.time() - 86500,) * 2)
         other = phone.Phone("EXAMPLE001", adb=ADB)
@@ -481,12 +1533,11 @@ Path("leak").touch()
         said = self.clean()
         self.assertFalse(folders["one"].exists())
         self.assertEqual(["notes"], os.listdir(folders["two"]))
-        self.assertIn(folders["two"].name + " keeps files that this program did not put there.", said)
+        self.assertIn(folders["two"].name + " keeps files. Check 1", said)
         self.assertFalse((self.root / Path(path).parent.name).exists())
 
     def test_what_others_put_beside_a_model(self):
-        """What lay beside the link before a launch, or was changed since the last one, is not what the program wrote, also when it is
-        changed again during a launch. What comes during a launch is the program's where its name begins with the name of the model."""
+        """A file already there or changed since the last launch remains private even if the program writes to it."""
         model = self.host / "model.bin"
         model.write_bytes(b"weights")
         write = "import sys; from pathlib import Path; p = Path(sys.argv[1]); [p.with_name(n).write_text('own') for n in sys.argv[2:]]"
@@ -504,6 +1555,76 @@ Path("leak").touch()
         self.again()
         self.clean()
         self.assertEqual({changed, "notes", "report"}, set(os.listdir(folder)))
+
+    def test_notes_during_a_launch(self):
+        for lost in (False, True):
+            with self.subTest(lost=lost):
+                file = self.p.apart(self.p.put(self.model("weights.bin")), phone.ROOT + "/0123/main")
+                folder = self.root / Path(file).parent.name
+                command = ["touch", file + ".notes", file + "_123_7.xnnpack_cache"]
+                with patch.object(self.p, "_written", side_effect=phone.CableError if lost else self.p._written):
+                    self.assertEqual(0, self.p.start(command, {}, phone.ROOT, 10).exit)
+                self.again()
+                self.clean()
+                self.assertEqual(["weights.bin.notes"], os.listdir(folder))
+
+    @patch.dict(os.environ, BENCH_NIGHT="1")
+    def test_no_launch_report(self):
+        program = phone.ROOT + "/0123/main"
+        model = self.model("file")
+        for cleanup in ("clean", "room"):
+            with self.subTest(cleanup=cleanup):
+                file = self.p.apart(self.p.put(model), program)
+                folder = self.root / Path(file).parent.name
+                half = folder / "file.prepared"
+                wait = subprocess.Popen.wait
+                def hung(proc, timeout=None):
+                    if timeout == 9:
+                        wait(proc, 15)     # the copy finished, but adb did not report it
+                    if timeout in (9, 30):
+                        raise subprocess.TimeoutExpired(proc.args, timeout)
+                    return wait(proc, timeout)
+                with self.assertRaises(phone.CableError):
+                    if cleanup == "room":
+                        with patch.object(subprocess.Popen, "wait", hung), \
+                             patch.object(subprocess.Popen, "kill", lambda proc: setattr(proc, "returncode", -9)):
+                            self.p.start(["cp", file, file + ".prepared"], {}, phone.ROOT, 9)
+                    else:
+                        with patch.object(phone, "RUN", phone.RUN.replace("printf", ":")):
+                            self.p.start(["cp", file, file + ".prepared"], {}, phone.ROOT, 5)
+                self.again()
+                fresh = self.p.apart(self.p.put(model), program)
+                self.assertNotEqual(file, fresh)
+                self.assertFalse((self.device / (fresh + ".prepared").lstrip("/")).exists())
+                if cleanup == "room":
+                    with patch.object(self.p, "_free", side_effect=lambda: 0 if half.exists() else 7):
+                        self.p._room(7)
+                else:
+                    self.clean()
+                    self.again()
+                self.assertFalse(folder.exists())
+
+    def test_start_is_durable_before_popen(self):
+        program = phone.ROOT + "/0123/main"
+        model = self.model("file")
+        file = self.p.apart(self.p.put(model), program)
+        folder = self.root / Path(file).parent.name
+        self.p.start(["cp", file, file + ".good"], {}, phone.ROOT, 5)
+        journal = self.root / ".kept"
+        before = journal.read_bytes()
+        popen = subprocess.Popen
+        def stop(cmd, **kw):
+            if "setsid" not in cmd[-1]:
+                return popen(cmd, **kw)
+            self.assertNotEqual(before, journal.read_bytes())
+            raise KeyboardInterrupt
+        with patch.object(subprocess, "Popen", stop), patch.object(self.p, "_written", side_effect=phone.CableError), \
+             self.assertRaises(KeyboardInterrupt):
+            self.p.start(["true", file], {}, phone.ROOT, 5)
+        self.again()
+        self.assertNotEqual(file, self.p.apart(self.p.put(model), program))
+        self.clean()
+        self.assertFalse(folder.exists())
 
     def test_a_launch_that_was_interrupted(self):
         """What the program had written by then can be taken away too."""
@@ -598,7 +1719,7 @@ Path("leak").touch()
         for name in mine:
             (folder / name).write_bytes(b"mine")
         (folder / "empty").mkdir()
-        self.assertIn(folder.name + " keeps files that this program did not put there.", self.clean())
+        self.assertIn(folder.name + " keeps files. Check 4", self.clean())
         self.assertEqual(mine | {"empty"}, set(os.listdir(folder)))
         (folder / "model.bin").write_bytes(b"weights")          # a file of somebody else under the old name
         self.again()
@@ -719,6 +1840,338 @@ Path("leak").touch()
         self.assertFalse(fresh.exists())
         self.assertTrue(keep.exists() and (outside / "item").exists())
 
+    @patch.dict(os.environ, BENCH_NIGHT="1")
+    def test_room_before_preparation(self):
+        one = self.model("large-00001-of-00002.gguf", b"one")
+        self.model("large-00002-of-00002.gguf", b"two")
+        base = self.p.put(one)
+        program = phone.ROOT + "/0123/main"
+        note = self.root / ".kept"
+        before = note.read_bytes()
+        with patch.object(self.p, "_free", return_value=2 * phone.GB + 5), self.assertRaisesRegex(ValueError, "2147483654"):
+            self.p.apart(base, program)
+        self.assertEqual(before, note.read_bytes())
+        with patch.object(self.p, "_free", return_value=2 * phone.GB + 6):
+            prepared = self.p.apart(base, program)
+        self.assertEqual(0, self.p.start(["cp", prepared, prepared + ".cache"], {}, phone.ROOT, 15).exit)
+        with patch.object(self.p, "_free", side_effect=AssertionError):
+            self.assertEqual(prepared, self.p.apart(base, program))
+
+    @patch.dict(os.environ, BENCH_NIGHT="1")
+    def test_room_after_failed_preparation(self):
+        model = self.model("file")
+        program = phone.ROOT + "/0123/main"
+        path = self.p.apart(self.p.put(model), program)
+        done = self.p.start(["sh", "-c", 'echo half >"$1.half"; exit 3', "prepare", path], {}, phone.ROOT, 15)
+        self.assertEqual(3, done.exit)
+        self.again()
+        base = self.p.put(model)
+        with patch.object(self.p, "_free", return_value=2 * phone.GB), self.assertRaises(phone.NoRoom):
+            self.p.apart(base, program)
+        self.assertEqual(path, self.p.apart(base, program))
+
+    @patch.dict(os.environ, BENCH_NIGHT="1")
+    def test_preparations_before_models(self):
+        old = self.device / self.p.put(self.model("old", b"saved")).lstrip("/")
+        base = self.p.put(self.model("base"))
+        copies = []
+        for tag in ("1111", "2222", "3333"):
+            path = self.p.apart(base, f"{phone.ROOT}/{tag}/main")
+            self.assertEqual(0, self.p.start(["cp", path, path + ".cache"], {}, phone.ROOT, 15).exit)
+            copies.append(self.device / (path + ".cache").lstrip("/"))
+        self.p._spoilt.add(copies[-1].parent.name)
+        self.p._note(copies[-1].parent.name, self.p._kept[copies[-1].parent.name])
+        for n, file in enumerate([old, *copies], 1):
+            os.utime(file.parent, (n, n))
+        self.again()
+        self.p._read()
+        self.p.later = {Path(base).parent.name}
+        with patch.object(self.p, "_free", side_effect=[0, 7, 0, 7]):
+            self.p._room(7)
+            self.assertFalse(copies[-1].exists())
+            self.p._room(7)
+        self.assertFalse(copies[0].exists())
+        self.assertTrue(copies[1].exists() and old.exists())
+
+    def test_clean_abandoned_first(self):
+        base = self.p.put(self.model("file"))
+        old = self.device / base.lstrip("/")
+        os.utime(old.parent, (1, 1))
+        for keep in (20, 7 / phone.GB):
+            path = self.p.apart(base, phone.ROOT + "/0123/main")
+            folder = self.root / Path(path).parent.name
+            with patch.object(phone, "RUN", phone.RUN.replace("printf", ":")), self.assertRaises(phone.CableError):
+                self.p.start(["cp", path, path + ".half"], {}, phone.ROOT, 15)
+            self.again()
+            self.clean(keep)
+            self.assertFalse(folder.exists())
+            self.assertTrue(old.exists())
+
+    @patch.dict(os.environ, BENCH_NIGHT="1")
+    def test_cable_lost_while_writing(self):
+        for cleanup in ("clean", "room", "later"):
+            with self.subTest(cleanup=cleanup):
+                base = self.p.put(self.model("file"))
+                path = self.p.apart(base, phone.ROOT + "/0123/main")
+                folder = self.root / Path(path).parent.name
+                personal = folder / "file.notes"
+                personal.write_text("mine")
+                with patch.object(phone, "RUN", phone.RUN.replace("printf", ":")), \
+                     patch.object(self.p, "_written", side_effect=phone.CableError), self.assertRaises(phone.CableError):
+                    self.p.start(["cp", path, path + ".half"], {}, phone.ROOT, 15)
+                half = folder / "file.half"
+                self.assertEqual(b"weights", half.read_bytes())
+                (folder / "other").write_text("private")
+                (folder / "file.link").symlink_to(personal)
+                self.again()
+                if cleanup == "room":
+                    self.p.put(self.host / "file")
+                    with patch.object(self.p, "_free", side_effect=lambda: 0 if half.exists() else 7):
+                        self.p._room(7)
+                else:
+                    if cleanup == "later":
+                        self.p._read()
+                        with patch.object(self.p, "_free", return_value=0), self.assertRaises(ValueError):
+                            self.p._room(100)
+                        (folder / "file.later").write_text("mine")
+                        self.again()
+                    self.assertIn(folder.name + " keeps files", self.clean())
+                expected = ["file.link", "file.notes", "other"]
+                if cleanup == "later":
+                    expected.insert(0, "file.later")
+                self.assertEqual(expected, sorted(os.listdir(folder)))
+                self.assertEqual("mine", personal.read_text())
+                self.again()
+
+    @patch.dict(os.environ, BENCH_NIGHT="1")
+    def test_late_neighbour_after_a_lost_note(self):
+        for age in ("late", "unknown"):
+            with self.subTest(age=age):
+                path = self.p.apart(self.p.put(self.model(age)), phone.ROOT + "/0123/main")
+                folder = self.root / Path(path).parent.name
+                journal = self.root / ".kept"
+                with patch.object(self.p, "_written", side_effect=phone.CableError), patch("phone.time.time", return_value=1):
+                    self.assertEqual(0, self.p.start(["true", path], {}, phone.ROOT, 15).exit)
+                row = json.loads(journal.read_text().splitlines()[-1])
+                mine = folder / (age + ".notes")
+                mine.write_text("mine")
+                os.utime(mine, (1, 1))
+                if age == "late":
+                    self.assertLessEqual(row.get("until", 0), mine.stat().st_ctime + 75)
+                    self.assertGreaterEqual(row.get("until", 0), int((folder / age).lstat().st_ctime) + 75)
+                    row["until"] = int(mine.stat().st_ctime) - 1
+                else:
+                    row.pop("until", None)
+                with journal.open("a") as out:
+                    print(json.dumps(row), file=out)
+                self.again()
+                with patch("sys.stderr", io.StringIO()) as err:
+                    if age == "late":
+                        self.p.put(self.host / age)
+                        with patch.object(self.p, "_free", return_value=0), self.assertRaises(phone.NoRoom):
+                            self.p._room(1)
+                        self.assertNotIn(mine.name, self.p._kept.get(folder.name, {}))
+                    else:
+                        self.clean()
+                self.assertTrue(mine.exists())
+                self.assertIn(mine.name, err.getvalue())
+                self.again()
+                self.clean()
+                self.assertEqual("mine", mine.read_text())
+
+    def test_old_start_does_not_claim_a_neighbour(self):
+        path = self.p.apart(self.p.put(self.model("file")), phone.ROOT + "/0123/main")
+        folder = self.root / Path(path).parent.name
+        mine = folder / "file.notes"
+        mine.write_text("mine")
+        with (self.root / ".kept").open("a") as out:
+            print(json.dumps(dict(folder=folder.name, files={}, started=self.p._kept[folder.name])), file=out)
+        self.again()
+        with patch("sys.stderr", io.StringIO()) as err:
+            self.assertIn(folder.name + " keeps files", self.clean())
+        self.assertRegex(err.getvalue(), r"out of use.*file")
+        self.assertEqual("mine", mine.read_text())
+
+    def test_slow_push(self):
+        file = self.model("large")
+        stat = Path.stat
+        def size(path, *args, **kw):
+            info = stat(path, *args, **kw)
+            if path != file:
+                return info
+            return os.stat_result((*info[:6], 3_000_000_000, *info[7:]))
+        with patch.object(Path, "stat", size), patch.object(self.p, "_call", wraps=self.p._call) as calls:
+            path = self.p.put(file)
+        push, = [c for c in calls.call_args_list if c.args[0] == "push"]
+        self.assertEqual(6000, push.kwargs["timeout"])
+        self.assertEqual(file.read_bytes(), (self.device / path.lstrip("/")).read_bytes())
+
+    def test_launch_finished_before_note_failed(self):
+        model = self.model("file")
+        program = phone.ROOT + "/0123/main"
+        path = self.p.apart(self.p.put(model), program)
+        note = self.p._note
+        def write(*args, **kw):
+            if kw.get("ready"):
+                raise RuntimeError("no room for a note")
+            return note(*args, **kw)
+        with patch.object(self.p, "_note", write), patch("sys.stderr", io.StringIO()) as err:
+            done = self.p.start(["cat", path], {}, phone.ROOT, 15)
+        self.assertEqual((0, b"weights"), (done.exit, done.out))
+        self.assertIn("no room for a note", err.getvalue())
+        self.again()
+        self.assertNotEqual(path, self.p.apart(self.p.put(model), program))
+
+    def test_time_limit_with_slow_adb(self):
+        wait = subprocess.Popen.wait
+        for hung in (False, True):
+            def slow(proc, timeout=None):
+                if timeout == 9:
+                    wait(proc, 30)
+                    raise subprocess.TimeoutExpired(proc.args, timeout)
+                if timeout == 3 or hung and timeout == 30:
+                    raise subprocess.TimeoutExpired(proc.args, timeout)
+                return wait(proc, timeout)
+            with self.subTest(hung=hung), patch.object(subprocess.Popen, "wait", slow), \
+                 patch.object(subprocess.Popen, "kill", lambda p: setattr(p, "returncode", -9)):
+                if hung:
+                    with self.assertRaisesRegex(RuntimeError, "time limit"):
+                        self.p.start(["true"], {}, phone.ROOT, 9)
+                else:
+                    self.assertTrue(self.p.start(["true"], {}, phone.ROOT, 9).killed)
+
+    def test_script_path_is_not_an_adb_error(self):
+        (self.root / "closed").mkdir()
+        with self.assertRaisesRegex(RuntimeError, r"mkdir: .*closed"):
+            self.p._script(phone.MAKE, "closed")
+
+    def test_script_error(self):
+        with patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 1, b"", b"first\nmkdir: denied\n")):
+            with self.assertRaisesRegex(RuntimeError, "mkdir: denied$") as caught:
+                self.p._script(phone.MAKE, "new")
+        self.assertNotIn("USB", str(caught.exception))
+        self.assertNotIn("first", str(caught.exception))
+
+    @patch.dict(os.environ, BENCH_NIGHT="1")
+    def test_not_enough_even_with_the_cache(self):
+        copies = [self.device / self.p.put(self.model(n, n.encode() * 10)).lstrip("/")
+                  for n in ("good", "changed", "missing", "old")]
+        good, changed, missing, old = copies
+        changed.write_bytes(bytes(70))
+        missing.unlink()
+        self.p._note(old.parent.name, {"old": [30, int(old.stat().st_mtime)]})
+        self.again()
+        held = self.p.put(self.model("held", bytes(100)))
+        with patch.object(self.p, "_free", return_value=2 * phone.GB), self.assertRaisesRegex(ValueError, "need"):
+            self.p.put(self.model("new", bytes(41)))
+        self.assertEqual(good.read_bytes(), b"good" * 10)
+        self.assertTrue(all(p.exists() for p in (changed, old, self.device / held.lstrip("/"))))
+
+    @patch.dict(os.environ, BENCH_NIGHT="1")
+    def test_dead_upload_first(self):
+        copy = self.device / self.p.put(self.model("old")).lstrip("/")
+        os.utime(copy.parent, (1, 1))
+        stage = self.root / ".partial-old"
+        stage.mkdir()
+        (stage / "one").write_bytes(b"one")
+        self.p._note(stage.name, {**self.p._files(stage.name), "two": None})
+        (stage / "two").write_bytes(b"two")
+        self.again()
+        with patch.object(self.p, "_free", return_value=0), self.assertRaises(ValueError):
+            self.p.put(self.model("large", bytes(50)))
+        self.assertEqual({"one", "two"}, set(os.listdir(stage)))
+        self.assertTrue(copy.exists())
+        with patch.object(self.p, "_free", side_effect=lambda: 2 * phone.GB + (0 if copy.exists() and stage.exists() else 6)):
+            self.p.put(self.model("next", bytes(6)))
+        self.assertTrue(copy.exists())
+        self.assertFalse(stage.exists())
+
+    @patch.dict(os.environ, BENCH_NIGHT="1")
+    def test_needed_later(self):
+        later = self.device / self.p.put(self.model("later", b"future")).lstrip("/")
+        old = self.device / self.p.put(self.model("old")).lstrip("/")
+        os.utime(later.parent, (1, 1))
+        self.again()
+        self.p._read()
+        self.p.later = {later.parent.name}
+        with patch.object(self.p, "_free", side_effect=lambda: 0 if old.exists() and later.exists() else 6):
+            self.p._room(6)
+        self.assertTrue(later.exists())
+        self.assertFalse(old.exists())
+        with patch.object(self.p, "_free", side_effect=lambda: 0 if later.exists() else 6):
+            self.p._room(6)
+        self.assertFalse(later.exists())
+
+    @patch.dict(os.environ, BENCH_NIGHT="1")
+    def test_pressure(self):
+        def put(name):
+            return self.device / self.p.put(self.model(name, name.encode())).lstrip("/")
+        changed, old, newer = map(put, ("changed", "old", "newer"))
+        changed.write_bytes(b"mine")
+        for i, path in enumerate([changed, old, newer]):
+            os.utime(path.parent, (10 + i,) * 2)
+        self.again()
+        current = put("current")
+        os.utime(current.parent, (1, 1))
+        beside = self.device / self.p.apart(self.p.put(self.host / "current"), phone.ROOT + "/0123/main").lstrip("/")
+        os.utime(beside.parent, (2, 2))
+        shell = self.p._shell
+
+        def disk(cmd, *args, **kw):
+            if cmd == "df":
+                return f"data 9000000 6000000 {2097152 if old.exists() else 3000000} 66% /data"
+            return shell(cmd, *args, **kw)
+        with patch.object(self.p, "_shell", disk), redirect_stdout(io.StringIO()) as out:
+            self.assertTrue(put("next").exists())
+        self.assertIn(old.parent.name, out.getvalue())
+        self.assertFalse(old.exists())
+        self.assertEqual(b"mine", changed.read_bytes())
+        self.assertTrue(all(p.exists() for p in (newer, current, beside)))
+
+    @patch.dict(os.environ, BENCH_NIGHT="1")
+    def test_run_too_large(self):
+        self.p.put(self.model("held"))
+        with patch.object(self.p, "_free", return_value=1), self.assertRaises(ValueError) as error:
+            self.p.put(self.model("next", bytes(50)))
+        message = str(error.exception)
+        self.assertIn("7 bytes", message)
+        self.assertRegex(message, r"--model.*--file")
+        self.assertIn("adb shell df -k /data", message)
+        self.assertNotIn("phone.py clean", message)
+
+    @patch.dict(os.environ, BENCH_NIGHT="1")
+    def test_room_after_a_launch(self):
+        base = self.p.put(self.model("file"))
+        path = self.p.apart(base, phone.ROOT + "/0123/main")
+        self.assertEqual(0, self.p.start(["cp", path, path + ".cache"], {}, phone.ROOT, 15).exit)
+        with patch.object(self.p, "_free", side_effect=[2 * phone.GB, 2 * phone.GB + 7, 2 * phone.GB + 14]):
+            self.p.put(self.model("next", bytes(14)))
+        self.assertFalse((self.device / base.lstrip("/")).exists())
+        self.assertFalse((self.device / (path + ".cache").lstrip("/")).exists())
+
+    @patch.dict(os.environ, BENCH_NIGHT="1")
+    def test_whole_upload(self):
+        # Each file fits by itself. A full upload would cut into the space the phone needs.
+        home = self.host / "program"
+        home.mkdir()
+        for name in ("one", "two"):
+            (home / name).write_bytes(bytes(700))
+        shell = self.p._shell
+
+        def disk(cmd, *args, **kw):
+            return "data 8000000 5902847 2097153 74% /data" if cmd == "df" else shell(cmd, *args, **kw)
+        with patch.object(self.p, "_shell", disk), self.assertRaisesRegex(ValueError, "need 2147485048.*--file"):
+            self.p.put(home)
+        self.assertEqual(["lock"], os.listdir(self.root))
+
+    def test_bad_df(self):
+        shell = self.p._shell
+        def disk(cmd, *args, **kw):
+            return "data 8000000 1 7999999 ??? /data" if cmd == "df" else shell(cmd, *args, **kw)
+        with patch.object(self.p, "_shell", disk), self.assertRaisesRegex(RuntimeError, "adb shell df"):
+            self.p.put(self.model("file"))
+
+    @patch.dict(os.environ, BENCH_NIGHT="1")
     def test_storage(self):
         path = self.host / "input"
         path.write_bytes(b"text")
@@ -728,7 +2181,7 @@ Path("leak").touch()
             return "data 8 7 1 90% /data" if cmd == "df" else shell(cmd, *args, **kw)
 
         with patch.object(self.p, "_shell", low):
-            with self.assertRaisesRegex(RuntimeError, "1024 bytes free, need 2147483652.*phone.py clean"):
+            with self.assertRaisesRegex(ValueError, "1024 bytes free, need 2147483652.*--file"):
                 self.p.put(path)
         with patch.dict(os.environ, STANDIN_ADB="full"):
             with self.assertRaisesRegex(RuntimeError, "phone storage full.*phone.py clean"):
@@ -777,6 +2230,52 @@ Path("leak").touch()
             clock.sleep.assert_called_once()
         self.assertEqual((self.device / result.lstrip("/")).read_bytes(), path.read_bytes())
 
+    @patch.dict(os.environ, BENCH_NIGHT="1")
+    def test_storage_messages(self):
+        copy = self.device / self.p.put(self.model("model")).lstrip("/")
+        self.again()
+        self.p._read()
+        (self.root / "private").mkdir()
+        with patch("sys.stderr", io.StringIO()) as err, redirect_stdout(io.StringIO()) as out:
+            with patch.object(self.p, "_free", side_effect=[0, 7]):
+                self.p._room(7)
+            self.p.clean(0)
+        self.assertIn("making room", out.getvalue())
+        self.assertIn("has no note", out.getvalue())
+        news = [s for s in err.getvalue().splitlines() if s.startswith("phone.py: ")]
+        self.assertTrue(any(copy.parent.name in s and "7 bytes" in s for s in news))
+        self.assertTrue(any("private has no note" in s for s in news))
+
+    def test_clean_twice_with_a_neighbour(self):
+        old = self.device / self.p.put(self.model("old", bytes(8))).lstrip("/")
+        fresh = self.device / self.p.put(self.model("fresh")).lstrip("/")
+        mine = old.with_name("notes")
+        mine.write_bytes(b"mine")
+        os.utime(old.parent, (1, 1))
+        for _ in range(2):
+            self.clean(7 / phone.GB)
+            self.again()
+        self.assertFalse(old.exists())
+        self.assertTrue(fresh.exists())
+        self.assertEqual(mine.read_bytes(), b"mine")
+
+    def test_clean_after_a_file_went_missing(self):
+        home = self.host / "program"
+        home.mkdir()
+        for name in ("gone", "ours", "changed"):
+            (home / name).write_bytes(bytes(10))
+        old = self.root / Path(self.p.put(home)).name
+        fresh = self.device / self.p.put(self.model("fresh")).lstrip("/")
+        stamp = self.p._kept[old.name]["changed"]
+        (old / "gone").unlink()
+        (old / "changed").write_bytes(b"mine")
+        os.utime(old, (1, 1))
+        self.clean(17 / phone.GB)
+        self.assertTrue(fresh.exists())
+        self.assertEqual(["changed"], os.listdir(old))
+        self.p._read()
+        self.assertEqual({"changed": stamp}, self.p._kept[old.name])
+
     def test_what_stays_does_not_count_as_gone(self):
         """A folder with older notes is the oldest. It stays, and the next one goes in its place."""
         old, middle, fresh = (self.root / Path(self.p.put(self.model(name, bytes(4096) + name.encode()))).parent.name for name in ("old", "middle", "fresh"))
@@ -790,7 +2289,8 @@ Path("leak").touch()
         said = self.clean(9000 / phone.GB)
         self.assertEqual((True, False, True), (old.exists(), middle.exists(), fresh.exists()), said)
         self.assertNotIn("more than asked", said)
-        self.assertRegex(self.clean(1 / phone.GB), r"\d+ bytes more than asked are still there")
+        said = self.clean(1 / phone.GB)
+        self.assertRegex(said, r"\d+ bytes more than asked are still there.*" + old.name + ".*old")
         self.assertEqual((True, False), (old.exists(), fresh.exists()))
 
     def test_a_finished_part_goes_by_its_stamp(self):
@@ -804,7 +2304,7 @@ Path("leak").touch()
             if args[0] == "push" and not pushed.append(args) and len(pushed) == 2:
                 raise KeyboardInterrupt
             return done
-        with patch.object(self.p, "_call", stop), self.assertRaises(KeyboardInterrupt):
+        with patch.object(phone, "LARGE", 1), patch.object(self.p, "_call", stop), self.assertRaises(KeyboardInterrupt):
             self.p.put(home)
         folder, = self.root.glob(".partial-*")
         self.assertEqual({"one", "two"}, set(os.listdir(folder)))
@@ -864,6 +2364,56 @@ Path("leak").touch()
             self.p.put(self.model("file"))
         self.assertEqual(journal.read_bytes(), b"mine")
 
+    def test_uncertain_ownership(self):
+        path = self.device / self.p.put(self.model("old")).lstrip("/")
+        self.p._note(path.parent.name, {"old": [7, 42]})
+        said = self.clean()
+        self.assertNotIn("did not put", said)
+        self.assertIn(f"adb shell ls -lA {phone.ROOT}/{path.parent.name}", said)
+        self.assertTrue(path.exists())
+
+    def test_old_links_without_prepared_files(self):
+        source, program = self.model("file"), phone.ROOT + "/0123/main"
+        old = self.p.apart(self.p.put(source), program)
+        folder = Path(old).parent.name
+        with (self.root / ".kept").open("a") as notes:
+            print(json.dumps(dict(folder=folder, files=self.p._files(folder))), file=notes)
+        self.again()
+        self.assertEqual(old, self.p.apart(self.p.put(source), program))
+
+    def test_old_preparation(self):
+        source, program = self.model("file"), phone.ROOT + "/0123/main"
+        base = self.p.put(source)
+        old = self.p.apart(base, program)
+        folder = self.root / Path(old).parent.name
+        (folder / "file.prepared").write_bytes(b"half")
+        row = dict(folder=folder.name, files=self.p._files(folder.name))
+        with (self.root / ".kept").open("a") as notes:
+            print(json.dumps(row), file=notes)
+        self.again()
+        with patch.dict(os.environ, STANDIN_ADB="full"):
+            self.assertEqual(self.p.put(source), base)
+            new = self.p.apart(base, program)
+            self.assertNotEqual(new, old)
+            self.assertEqual(self.p.start(["true", new], {}, phone.ROOT, 5).exit, 0)
+            self.again()
+            self.assertEqual(self.p.apart(self.p.put(source), program), new)
+        self.clean()
+        self.assertFalse(folder.exists())
+
+    def test_odd_stamp(self):
+        source = self.model("file")
+        remote = self.p.put(source)
+        copy = self.device / remote.lstrip("/")
+        self.p._note(copy.parent.name, {"file": [7, "123 42.123456789 2026-12-31."]})
+        self.again()
+        with patch.dict(os.environ, STANDIN_ADB="full"):
+            self.assertEqual(remote, self.p.put(source))
+        self.clean()
+        self.assertTrue(copy.exists())
+        copy.write_bytes(b"changed")
+        self.assertNotEqual(remote, self.p.put(source))
+
     def test_old_phone(self):
         file = self.model("file")
         path = self.device / self.p.put(file).lstrip("/")
@@ -907,8 +2457,36 @@ Path("leak").touch()
         said = self.clean()
         self.assertFalse((folder / "file").exists())
         self.assertNotIn("empty", said)
-        self.assertIn(folder.name + " keeps files that this program did not put there. Check all entries", said)
+        self.assertIn(folder.name + " keeps files. Check all entries", said)
         shutil.rmtree(folder / "closed", ignore_errors=True)
+
+    @unittest.skipIf(getattr(os, "geteuid", int)() == 0, "needs a folder that this user cannot enter")
+    def test_clean_cannot_enter_a_noted_folder(self):
+        closed = self.device / self.p.put(self.model("closed")).lstrip("/")
+        other = self.device / self.p.put(self.model("other", b"second")).lstrip("/")
+        closed.parent.chmod(0)
+        try:
+            self.again()
+            said = self.clean()
+            self.assertIn(closed.parent.name + " keeps files. Check all entries", said)
+            self.assertFalse(other.exists())
+        finally:
+            closed.parent.chmod(0o755)
+        self.assertEqual(b"weights", closed.read_bytes())
+        self.again()
+        self.clean()
+        self.assertFalse(closed.exists())
+
+    def test_a_noted_folder_became_a_link(self):
+        folder = self.root / Path(self.p.put(self.model("file"))).parent.name
+        target = folder.rename(self.host / "private")
+        folder.symlink_to(target)
+        with patch("sys.stderr", io.StringIO()) as err:
+            said = self.clean()
+        self.assertIn(folder.name, said)
+        self.assertIn(folder.name, err.getvalue())
+        self.assertTrue(folder.is_symlink())
+        self.assertEqual((target / "file").read_bytes(), b"weights")
 
     def test_empty_folders_are_said(self):
         folder = self.root / Path(self.p.put(self.model("file"))).parent.name

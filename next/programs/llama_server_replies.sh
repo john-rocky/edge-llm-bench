@@ -53,7 +53,7 @@ leave() {  # the server ends well. With a reason it does not, so that nobody tak
   [ -z "$1" ] || { echo "$1" >&2; kill -9 $$ 2>/dev/null; exit; }
   kill $$ 2>/dev/null
   n=0
-  while there && [ $n -lt 50 ]; do sleep 0.2; n=$((n + 1)); done
+  while there && [ $n -lt 50 ]; do sleep 0.2 2>/dev/null || sleep 1 || break; n=$((n + 1)); done
   kill -9 $$ 2>/dev/null
   exit
 }
@@ -77,7 +77,7 @@ ask() {
   : | (exec 3<>/proc/self/fd/0 4>/proc/self/fd/0) 2>/dev/null || leave "no pipe can be held open here"
   until case $(send "GET /health" 0 true) in "HTTP/1."?" 200"*) true ;; *) false ;; esac; do
     there || exit
-    sleep 0.1
+    sleep 0.1 2>/dev/null || sleep 1 || leave "cannot wait for the server"
   done
   k=0
   while [ $k -lt "$REPLIES" ]; do
@@ -87,7 +87,11 @@ ask() {
     case $answer in "HTTP/1."?" 200"*) ;; *) leave "reply $k was refused: ${answer%%"$CR"*} ${answer##*"$NL"}" ;; esac
     answer=${answer#*"$CR$NL$CR$NL"}
     case $answer in *'"cache_n":0,'*) ;; *) leave "the server took tokens of reply $k from a cache" ;; esac
-    printf '<<< reply %s >>>\n%s\n' $k "$answer"
+    # A reply can exceed the limit of one argument to an external printf.
+    cat <<EOF
+<<< reply $k >>>
+$answer
+EOF
   done
   leave
 }

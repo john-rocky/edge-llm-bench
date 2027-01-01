@@ -132,15 +132,16 @@ def main(args):
     if cmd == "shell":
         shell(args)
     elif cmd in ("push", "pull"):
-        src, dst = args
-        if cmd == "push":
-            src, dst = host / src, remote(dst)
-        else:
-            src, dst = remote(src), host / dst
-        dst = dst / src.name if dst.is_dir() else dst
-        new = dst.with_name(dst.name + ".new")      # as a phone does it: every push makes a new file
-        shutil.copyfile(src, new)
-        os.replace(new, dst)
+        *sources, target = args
+        dest = remote(target) if cmd == "push" else host / target
+        if not sources or len(sources) > 1 and not dest.is_dir():
+            sys.exit(f"adb:1: expected files and a destination folder for {cmd}")
+        for name in sources:
+            src = host / name if cmd == "push" else remote(name)
+            dst = dest / src.name if dest.is_dir() else dest
+            new = dst.with_name(dst.name + ".new")      # as a phone does it: every push makes a new file
+            shutil.copyfile(src, new)
+            os.replace(new, dst)
     else:
         sys.exit(f"adb:1: unknown command {cmd}. Try adb devices -l")
 
