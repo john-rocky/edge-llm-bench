@@ -43,15 +43,22 @@ last 60 days. It skips published platforms. With `PUBLISH_RUNNERS` unset, a
 checked package waits for publication. The summary gives the `gh run download`
 command while the artifact is available. Losing a day-old artifact does not
 restart the wait. Turning on publishing orders a fresh build even if earlier
-builds succeeded. After a publication attempt the first check after 16 hours
-orders another build if needed. A missing artifact can be rebuilt sooner.
+builds succeeded. After a publication attempt, `look` orders another build once
+the artifact is 16 hours old. It goes by the highest run ID and attempt with a
+successful build whose artifact is still there. A missing artifact can be
+rebuilt sooner.
 
 Two failed builds or two unsuccessful retries after a publication attempt pause
 that platform for the tag. Each scheduled `look` records the earlier build run IDs
-in a step name. If twelve job lists leave the history undecided, the package
-waits for review. At 02:23 the workflow fails for a pause or a successful
-build still unpublished after a day. To retry even during a wait or pause,
-start a new run on `main` with the upstream tag, for example `v1.7.0`.
+in a step name. If it cannot read that step next time, it uses the newest runs.
+Either way it reads at most twelve job lists. At 02:23 the workflow fails for a
+pause or a successful build still unpublished after a day.
+
+Scheduled runs build at most one MLX version at a time, starting with the oldest
+one ready to build. They skip versions that are waiting or paused. To build all
+missing packages for a particular version, even during a wait or pause or after
+the 60 days, start a new run on `main` with its upstream tag, for example `v1.7.0`.
+If an upstream tag cannot be read, `look` reports it and goes on with the others.
 
 There are three packages, all for arm64: Android and macOS with XNNPACK for the
 CPU, and macOS with MLX for the GPU, under the tag `macos-executorch-TAG-mlx`.
@@ -72,23 +79,40 @@ The MLX job does the same with an MLX export of that model.
 Both Gemma programs run with `--help` only. Android jobs check
 imports against the API 23 NDK stubs. No phone runs these programs in this job.
 
-Each platform's publishing jobs wait for its whole build matrix to succeed.
-Every pass program of the package must be present. If one is missing from an XNNPACK package, the
-summary and `release.md` name it and scheduled benchmark runs that need it wait.
-An MLX build stops instead. Of two missing MLX packages the older one comes first.
-Fix the build and start a new run, or download the package for a manual review.
-Check `BUILD_INFO.json` and `SHA256SUMS` for the exact set of programs.
+Each version and platform can publish independently. If a build leaves no
+checked package, its publisher reports that in the summary and finishes
+successfully on the first attempt. On a rerun, a missing package fails it.
+A package that was checked and stored can publish even if a later step of its
+build failed.
+Every pass program must be present for automatic publication. If one is missing
+from an XNNPACK package, the summary and `release.md` name it and scheduled
+benchmarks that need it wait. An MLX build stops instead. Check `BUILD_INFO.json`
+and `SHA256SUMS` for the exact set of programs.
 
-Each publishing job takes only the successful build from this run and attempt. It checks
-the files, hashes, source commits and licences again, including the Llama 2
-agreement and attribution. It uploads the archives and their checksum files to
-a draft, then checks every name, size and digest on GitHub before publishing.
-It leaves the repository's latest release unchanged. After a stop it can resume
-its own unedited draft with matching uploads. It reserves draft creation once
-per label with a Git ref under `refs/runner-releases/`. If creation is uncertain,
-or an upload is incomplete or differs from a rebuild, it stops for review and
-leaves every asset in place. If a tag, another draft or a release already exists,
-inspect it on GitHub before taking any action.
+The local checker reports the sizes and SHA-256 hashes of the files it checked,
+including the notes and source licences. The build verifies those bytes, runs
+the platform checks and adds the results to the notes. It writes `checks.json`
+last. This file records the run, attempt, package label, both source commits and
+the names, sizes and hashes of the final files. It stays in the Actions artifact
+along with the source licence list. The publisher checks the artifact digest,
+the record and the files, including licences, local paths and possible keys.
+It takes packages only from this run and attempt. Rerunning just the publisher
+cannot reuse an earlier build.
+
+Each publisher creates a fresh draft and uploads only the archives and their
+checksum files. It checks the uploads on GitHub and leaves the latest release
+unchanged. If the reply to draft creation is lost, it waits briefly for the
+draft marked with this run and attempt. If it cannot confirm the draft, it
+stops. The next eligible run starts over. Old drafts stay private. The summary
+lists their IDs so you can delete them after checking that their runs stopped.
+
+An existing tag or published release stops publication. The publisher checks
+both again just before publishing. If two drafts race at that point, only one
+can create the tag. Each publisher checks the public release ID and files on
+GitHub before reporting success. The loser leaves its draft alone. If somebody
+makes the tag by hand at that moment, GitHub publishes the release at that tag.
+If the tag is not at the commit of the run, the publisher fails and asks you to
+check the release, which is already public.
 
 For a local build, sign in with `gh` and run from the root of a clean checkout.
 Use an empty or missing directory outside the checkout. On Linux x86-64, install

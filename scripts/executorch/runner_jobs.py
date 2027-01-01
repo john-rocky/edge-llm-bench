@@ -3,13 +3,14 @@ from datetime import datetime, timezone
 from functools import cache
 import hashlib, io, json, os
 from pathlib import Path
+from types import SimpleNamespace
 import re, shutil, stat, struct, subprocess, sys, tarfile, time, zipfile
 from tempfile import mkdtemp, TemporaryDirectory
 import xml.etree.ElementTree as xml
 
 sys.dont_write_bytecode = True
 import release_runners as rr
-from release_runners import require, sha
+from release_runners import require
 
 env = os.environ
 repo = env.get("GITHUB_REPOSITORY", rr.common.REPO)
@@ -17,6 +18,7 @@ api = "repos/" + repo + "/"
 upstream = "repos/pytorch/executorch/"
 here = Path(__file__).parent
 workflow = "runner-releases.yml"
+CHECKS = "checks.json"
 model = "Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-g32-emb4g32-ctx2048"
 mlx_model = "Qwen3-0.6B-ET1.5.1-mlx-4w-g64-bf16-ctx2048"
 android_check = "All packed arm64 programs passed the Android API 23 NDK stubs check. No phone result supplied."
@@ -38,7 +40,7 @@ def gh(args, **options):
 def get(*args, raw=False):
     def read():
         # At most twelve job lists in look, each with up to three tries.
-        timeout = 4 if "/jobs?" in args[-1] else 30
+        timeout = 5 if "/jobs?" in args[-1] else 30
         text = gh(args, text=True, stderr=subprocess.PIPE, timeout=timeout)
         return text if raw else json.loads(text)
     return rr.github_read(read)
@@ -73,7 +75,7 @@ def jobs(number):
 def builds(number):
     results = {}
     for job in jobs(number):
-        if not job["name"].startswith("build "):
+        if not (job.get("name") or "").startswith("build "):
             continue
         result = job["conclusion"]
         if result == "cancelled":
@@ -87,7 +89,7 @@ def builds(number):
         results[key] = result if results.get(key, result) == result else None
     return results
 
-def package(artifacts, label, rev, runs, attempt=None):
+def package(artifacts, label, rev, runs):
     """Only a live artifact from a successful build of this revision counts."""
     choices = {}
     for a in artifacts:
@@ -96,8 +98,6 @@ def package(artifacts, label, rev, runs, attempt=None):
         if a["expired"] or not match or source not in runs:
             continue
         key = int(match[1])
-        if attempt is not None and (key != attempt or not match[2]):
-            continue
         choices.setdefault((source, key), []).append(a)
     for (source, key), matches in sorted(choices.items(), reverse=True):
         if builds(source).get((label, key)) == "success":
@@ -106,7 +106,7 @@ def package(artifacts, label, rev, runs, attempt=None):
 
 def recent(history):
     # The last scheduled look lists the runs that still matter. Re-read their
-    # actual jobs, and any reruns, even when the artifacts have disappeared.
+    # actual jobs and reruns. Without that list use the newest twelve runs.
     selected, previous = {}, None
     for run in sorted(history, key=lambda r: r["id"], reverse=True):
         number = run["id"]
@@ -116,16 +116,16 @@ def recent(history):
                 or previous is not None and number not in previous):
             continue
         if len(selected) == 12:
-            return selected, run["created_at"]
+            break
         selected[number] = run
-        if previous is None and run["event"] == "schedule" and run.get("run_attempt", 1) == 1:
+        if len(selected) == 1 and run["event"] == "schedule" and run.get("run_attempt", 1) == 1:
             for job in jobs(number):
-                if job["name"] == "look" and job["conclusion"] == "success":
-                    for step in job.get("steps", []):
-                        match = re.fullmatch(r"Previous builds((?: [0-9]+)*) end", step["name"])
-                        if match and step["conclusion"] == "success":
+                if job.get("name") == "look" and job.get("conclusion") == "success":
+                    for step in job.get("steps") or []:
+                        match = re.fullmatch(r"Previous builds((?: [0-9]+)*) end", step.get("name") or "")
+                        if match and step.get("conclusion") == "success":
                             previous = set(map(int, match[1].split()))
-    return selected, None
+    return selected
 
 def attempts(label, runs, keep):
     for number in sorted(runs, reverse=True):
@@ -134,12 +134,12 @@ def attempts(label, runs, keep):
                 continue
             keep.add(number)
             rows = [j for j in jobs(number) if j.get("run_attempt") == attempt]
-            completed = next(j.get("completed_at") for j in rows if j["name"] == "build "+label)
-            tried = any(j["name"] == "publish "+label and j["conclusion"] in ("success", "failure", "timed_out")
+            completed = next(j.get("completed_at") for j in rows if j.get("name") == "build "+label)
+            tried = any(j.get("name") == "publish "+label and j["conclusion"] in ("success", "failure", "timed_out")
                         for j in rows)
             yield result, completed or runs[number]["created_at"], tried, runs[number]["event"]
 
-def schedule(label, rev, runs, artifacts, red, keep, incomplete):
+def schedule(label, rev, runs, artifacts, red, keep):
     auto = env.get("PUBLISH_RUNNERS", "").lower() == "yes"
     waiting = package(artifacts, label, rev, runs)
     if waiting:
@@ -167,10 +167,6 @@ def schedule(label, rev, runs, artifacts, red, keep, incomplete):
         elif count == 2 and not passed:
             red.append(label+" failed twice")
             return False
-    else:
-        if incomplete:
-            red.append(label+" needs a review of older runs")
-            return False
     if overdue:
         red.append(label+" has waited over a day for publication")
     if not auto:
@@ -181,32 +177,43 @@ def look():
     require(env["GITHUB_REF"] == "refs/heads/main", "Run on main")
     wanted = env["TAG"]
     tags = {t: r["published_at"] for t, r in stable(upstream).items()
-            if re.fullmatch(rr.VERSION, t) and 0 <= age(r["published_at"]) <= 1440}
-    require(not wanted or wanted in tags, "Choose a stable ExecuTorch release published in the last 60 days")
+            if re.fullmatch(rr.VERSION, t) and age(r["published_at"]) >= 0 and (t == wanted or age(r["published_at"]) <= 1440)}
+    require(not wanted or wanted in tags, "Choose a stable ExecuTorch release")
     matrix, red = {"android": [], "macos": [], "mlx": []}, []
     published = stable(api)
-    # Wait for the oldest missing MLX package to be published before comparing the next one.
-    first = min((t for t in tags if rr.release_label(t, False, True) not in published), key=rr.number, default=None)
-    todo = [(label, tag, host) for tag in tags if not wanted or tag == wanted for host in matrix
-            if host != "mlx" or tag == first
+    todo = [(label, tag, host) for host in matrix for tag in (sorted(tags, key=rr.number) if host == "mlx" else tags)
+            if not wanted or tag == wanted
             if (label := rr.release_label(tag, host == "android", host == "mlx")) not in published]
-    keep, cutoff = set(), None
+    keep = set()
     if todo and not wanted:
         since = min(tags[tag] for _, tag, _ in todo)[:10]
         history = pages(api+"actions/workflows/"+workflow+"/runs", "workflow_runs", "&branch=main&created=%3E%3D"+since)
-        history, cutoff = recent(r for r in history if str(r["id"]) != env["GITHUB_RUN_ID"] or r.get("run_attempt", 1) > 1)
+        history = recent(r for r in history if str(r["id"]) != env["GITHUB_RUN_ID"] or r.get("run_attempt", 1) > 1)
         artifacts = pages(api+"actions/artifacts", "artifacts")
-    resolve = cache(rr.resolve_tag)
+    revs = {}
+    for tag in dict.fromkeys(tag for _, tag, _ in todo):
+        try:
+            revs[tag] = rr.resolve_tag(tag)
+        except (OSError, subprocess.SubprocessError, rr.common.ReleaseError) as error:
+            print(f"Cannot resolve {tag}. {error}", flush=True)
+            red.append(f"{tag} cannot be resolved upstream")
+    require(revs or not todo, ", ".join(red))
     for label, tag, host in todo:
-        rev = resolve(tag)
         if not wanted:
             runs = {i: r for i, r in history.items() if r["created_at"] >= tags[tag]}
-            if not schedule(label, rev, runs, artifacts, red, keep, cutoff and cutoff >= tags[tag]):
+        if tag not in revs:
+            # Its earlier builds still count once the tag can be read again.
+            list(attempts(label, runs, keep))
+            continue
+        rev = revs[tag]
+        if not wanted:
+            # Keep history for all tags, but build only the oldest eligible MLX package.
+            if not schedule(label, rev, runs, artifacts, red, keep) or (host == "mlx" and matrix[host]):
                 continue
         matrix[host].append(dict(label=label, rev=rev))
     for host, entries in matrix.items():
         output(host, json.dumps(entries))
-    if not wanted and not cutoff:
+    if not wanted:
         output("previous", " ".join(map(str, sorted(keep))) or "0")
     output("red", ", ".join(red))
     if red:
@@ -325,12 +332,14 @@ def check(folder, tag, android, rev, temp, mlx, data):
         raise rr.common.ReleaseError(str(error)) from error
     return new, info["runners"]
 
-def combined(hashes):
-    """Bind the Actions artifact name to all checked bytes, including the notes and every licence."""
-    return hashlib.sha256("".join(hashes).encode()).hexdigest()
+def record(data):
+    checked = dict(run_id=int(env["GITHUB_RUN_ID"]), attempt=int(env["GITHUB_RUN_ATTEMPT"]), label=env["LABEL"],
+                   commit=env["REV"], head_sha=env["GITHUB_SHA"], files=rr.inventory(data))
+    return json.dumps(checked, sort_keys=True).encode()
 
-def fingerprint(files):
-    return combined(map(sha, files))
+def artifact_name(checked):
+    # A replacement of both the files and their record would change the upload name.
+    return f"{env['LABEL']}-{env['REV']}-{env['GITHUB_RUN_ATTEMPT']}-{hashlib.sha256(checked).hexdigest()}"
 
 def evidence(android, runners, mlx=False):
     if android:
@@ -391,46 +400,51 @@ def build():
             run("xcrun", "-sdk", "macosx", "metal", "--version")
         if not android:
             run(sys.executable, here/"fetch_models.py", mlx_model if mlx else model, model_dir=temp)
-    run(sys.executable, here/"release_runners.py", tag, "--root", root, "--build-only", "--before", previous,
-        *(["--ndk", home] if home else ["--backend", "mlx"] if mlx else []))
+    report = run(sys.executable, here/"release_runners.py", tag, "--root", root, "--build-only", "--before", previous,
+                 *(["--ndk", home] if home else ["--backend", "mlx"] if mlx else []))
     folder = root/rr.package_dir(tag, android, mlx)
-    assets, notes = rr.asset_paths(folder, tag, android, mlx) + [folder/rr.SOURCES], folder/"release.md"
-    rr.check_path(root, folder/rr.SOURCES)
-    rr.check_path(root, notes)
-    data = {p: p.read_bytes() for p in assets}
-    checked, original = [hashlib.sha256(data[p]).hexdigest() for p in assets], notes.read_bytes()
+    notes = folder/"release.md"
+    files = [*rr.asset_paths(folder, tag, android, mlx), folder/rr.SOURCES, notes]
+    for path in files:
+        rr.check_path(root, path)
+    data = {p: p.read_bytes() for p in files}
+    require(rr.inventory(data) == json.loads(report.splitlines()[-1]), "Package changed after local checks")
     new, runners = check(folder, tag, android, rev, temp, mlx, data)
     rr.check_flags(new, runners)
-    del data
     if android:
         stubs(home, new, runners)
     else:
         smoke(temp, new, mlx)
     result = evidence(android, runners, mlx)
     rr.check_path(root, notes)
-    require(checked == [sha(p) for p in assets] and notes.read_bytes() == original, "Package changed during checks")
-    text = original.decode().replace("No phone result supplied." if android else
-                                     "No Mac run has been recorded for this archive yet.", result).encode()
-    notes.write_bytes(text)
+    require(all(p.read_bytes() == raw for p, raw in data.items()), "Package changed during checks")
+    again, _ = rr.unpack_runners(folder/(rr.stem(tag, android, mlx)+".tar.gz"), temp/"again", android, mlx, data.get)
+    require(all((new/p.relative_to(again)).read_bytes() == p.read_bytes() for p in again.rglob("*") if p.is_file()),
+            "Package changed while its programs were checked")
+    placeholder = b"No phone result supplied." if android else b"No Mac run has been recorded for this archive yet."
+    data[notes] = data[notes].replace(placeholder, result.encode())
+    notes.write_bytes(data[notes])
     old = rr.previous(root, tag, host, previous, mlx)
     if old:
         before, names = rr.unpack_runners(old, temp/"old", android, mlx)
         prior = rr.package_info(before, names, android, mlx)[2]["runners"]
         summary(f"### {label} vs {old.name}\n\nRecorded options and library names match, except for new macOS frameworks named in the notes. Sizes in bytes\n")
-        for n, data in runners.items():
+        for n, runner in runners.items():
             size = prior[n]["size_bytes"] if n in prior else "new"
-            summary(f"- {n} {size} → {data['size_bytes']}")
+            summary(f"- {n} {size} → {runner['size_bytes']}")
     else:
         summary(f"### {label}\n\n"+rr.mlx_comparison(rr.read_json(new/rr.INFO), rr.TOP))
     for n in missing(tag, runners):
         summary("\n**"+rr.omitted(n)+"**")
     summary("\n"+result)
-    digest = combined([*checked, hashlib.sha256(text).hexdigest()])
-    require(digest == fingerprint([*assets, notes]), "Package changed after checks")
-    artifact = f"{label}-{rev}-{env['GITHUB_RUN_ATTEMPT']}-{digest}"
+    require(all(p.read_bytes() == raw for p, raw in data.items()), "Package changed after checks")
+    checked = record(data)
+    artifact = artifact_name(checked)
     download(env["GITHUB_RUN_ID"], artifact)
     output("artifact", artifact)
     output("folder", folder)
+    with (folder/CHECKS).open("xb") as out:
+        out.write(checked)
 
 
 def receive(artifact, temp, files):
@@ -448,12 +462,13 @@ def receive(artifact, temp, files):
     data = {}
     with zipfile.ZipFile(io.BytesIO(raw)) as archive:
         members = archive.infolist()
-        require(sorted(m.orig_filename for m in members) == sorted(p.name for p in files), "Wrong artifact files")
+        require(sorted(m.orig_filename for m in members) == sorted([CHECKS, *(p.name for p in files)]), "Wrong artifact files")
         for m in members:
             require(stat.S_IFMT(m.external_attr >> 16) in (0, stat.S_IFREG), "Linked or special artifact member")
             data[temp/m.filename] = archive.read(m)
-    digest = combined(hashlib.sha256(data[p]).hexdigest() for p in files)
-    require(artifact["name"].endswith("-"+digest), "Files changed since the build checks")
+    checked = data.pop(temp/CHECKS)
+    require(checked == record(data) and artifact["name"] == artifact_name(checked),
+            "Wrong build record or files changed since the build checks")
     return data
 
 
@@ -483,56 +498,14 @@ def wait(read, message):
         value = read()
         if value is not None:
             return value
-    raise rr.common.ReleaseError(message)
+    if message:
+        raise rr.common.ReleaseError(message)
 
 
 def lines(body):
     # GitHub can change the line endings or drop the final newline.
     text = (body or "").replace("\r\n", "\n").replace("\r", "\n")
     return text if text.endswith("\n") else text+"\n"
-
-
-def draft_body(label, head, files, notes, run_id):
-    # Only the draft carries this record. Bind it to the destination, exact notes and expected uploads.
-    record = json.dumps(files, sort_keys=True)
-    digest = hashlib.sha256((record+"\n"+notes).encode()).hexdigest()
-    return f"<!-- {repo}/{workflow} {run_id} {label} {head} {digest} {record} -->\n"+notes
-
-
-@cache
-def origin(run_id):
-    return request(f"actions/runs/{int(run_id)}")
-
-
-def owned(draft, label, names):
-    """A title or even a matching filename is not evidence that we uploaded it."""
-    bot = 41898282  # github-actions[bot]
-    head = draft["target_commitish"]
-    mark, _, notes = (draft["body"] or "").partition("\n")
-    require(draft["draft"] is True and not draft["prerelease"] and draft["author"]["id"] == bot
-            and draft["name"] == draft["tag_name"] == label and rr.common.COMMIT.fullmatch(head)
-            and mark.startswith(f"<!-- {repo}/{workflow} "), f"Leave the existing release or draft for {label} alone")
-    run_id = mark.split()[2]
-    files = json.loads(mark[mark.index("{"):-4])
-    require(files.keys() == names and draft["body"] == draft_body(label, head, files, notes, run_id),
-            f"Draft for {label} was edited")
-    if run_id == env["GITHUB_RUN_ID"]:
-        require(head == env["GITHUB_SHA"], "Wrong draft target")
-    else:
-        prior = origin(run_id)
-        require(prior["path"] == ".github/workflows/"+workflow and prior["head_branch"] == "main"
-                and prior["event"] in ("schedule", "workflow_dispatch")
-                and prior["head_sha"] == head and any(j["name"] == "publish "+label for j in jobs(int(run_id))),
-                f"Cannot verify the job that made the draft for {label}")
-    present = {}
-    for a in draft["assets"]:
-        name = a["name"]
-        require(name in files and name not in present and a["uploader"]["id"] == bot
-                and (a["state"] == "uploaded" and [a["size"], a["digest"]] == files[name]
-                     or a["state"] == "starter" and not a["size"] and not a.get("digest")),
-                f"Unexpected or changed draft asset {name}")
-        present[name] = a
-    return files, present
 
 
 def check_source(tag, rev, head):
@@ -542,84 +515,91 @@ def check_source(tag, rev, head):
 
 
 def release(label, tag, rev, head, assets, notes, data):
-    # Workflow concurrency serializes runs. Address one draft by ID, never clobber by name.
-    files = {p.name: [len(data[p]), "sha256:"+hashlib.sha256(data[p]).hexdigest()] for p in assets}
-    body = draft_body(label, head, files, notes, env["GITHUB_RUN_ID"])
-    fields = dict(tag_name=label, name=label, target_commitish=head, body=body, draft=True,
-                  prerelease=False, make_latest="false")
+    bot = 41898282  # github-actions[bot]
+    body = f"<!-- {repo}/{workflow} run {env['GITHUB_RUN_ID']} attempt {env['GITHUB_RUN_ATTEMPT']} -->\n"+notes
+
+    def releases():
+        return [r for r in pages(api+"releases") if r["tag_name"] == label]
+
     def destination():
-        matches = [r for r in pages(api+"releases") if r["tag_name"] == label]
-        require(not matches or len(matches) == 1 and matches[0]["draft"], f"Check existing releases for {label}")
+        matches = releases()
+        require(all(r["draft"] for r in matches), f"Release for {label} already exists")
         rr.check_tag(label, repo)
-        return matches[0]["id"] if matches else None
+        return matches
+
+    old = {r["id"] for r in destination()}
+    for other in sorted(old):
+        summary(f"Left draft {other} for {label} alone. You can delete it if its run stopped.")
+
+    def find():
+        ids = [r["id"] for r in destination() if r["id"] not in old and lines(r["body"]) == body]
+        require(len(ids) <= 1, f"Two drafts for this attempt of {label}")
+        return ids[0] if ids else None
+
+    created = write(request, "releases", "POST", tag_name=label, name=label, target_commitish=head,
+                    body=body, draft=True, prerelease=False, make_latest="false")
+    number = created["id"] if created else wait(find, f"Draft creation unconfirmed for {label}")
+    require(number not in old, "GitHub returned an existing draft")
+    path = f"releases/{int(number)}"
+    summary(f"Created draft {number} for {label}. If this run stops, check it before deleting it.")
+    sent, verified = [], []
+
+    def valid(row, draft):
+        return (row["id"] == number and row["draft"] is draft and not row["prerelease"] and row["author"]["id"] == bot
+                and row["name"] == row["tag_name"] == label and row["target_commitish"] == head
+                and lines(row["body"]) == (body if draft else notes))
 
     def uploads(rows):
-        return sorted((a["id"], a["name"], a["state"], a["size"], a.get("digest"), a["uploader"]["id"]) for a in rows)
+        return sorted((a["name"], a["state"], a["size"], a.get("digest"), a["uploader"]["id"], a["id"]) for a in rows)
 
     def read():
-        draft = request(path)
-        require(draft["id"] == number, "Wrong release")
-        draft["body"] = lines(draft["body"])
-        if expected is not None and draft["body"] != expected:
+        row = request(path)
+        if not valid(row, True):
             return
-        rows = draft["assets"]
-        if uploads(rows) != uploads(pages(api+path+"/assets")):
-            return
-        if sent <= {a["name"] for a in rows if a["state"] == "uploaded" and a.get("digest")}:
-            return draft
+        actual = uploads(row["assets"])
+        if (actual == uploads(pages(api+path+"/assets")) and [a[:-1] for a in actual] == sorted(sent)
+                and set(verified) <= set(actual)):
+            return actual
 
-    # A previous run's draft may not have reached the list yet.
-    number = destination()
-    if number is None:
-        time.sleep(2)
-        number = destination()
-    expected = None
-    if number is None:
-        # A draft can be missing from the list even after a restart. Only the first
-        # publisher can create this ref. Keep it even if the draft reply is lost.
-        ref = "refs/runner-releases/"+label
-        reservation = write(request, "git/refs", "POST", ref=ref, sha=head)
-        require(reservation and reservation["ref"] == ref and reservation["object"]["sha"] == head,
-                f"Draft creation already reserved or unconfirmed. Check {ref} and the releases for {label}")
-        created = write(request, "releases", "POST", **fields)
-        number = created["id"] if created else wait(destination, "Draft creation unconfirmed")
-        expected = body
-    path = f"releases/{int(number)}"
-    sent = set()
-    for _ in range(len(files)+2):
-        draft = wait(read, "Draft changed or missing an upload")
-        expected = draft["body"]
-        before, present = owned(draft, label, files.keys())
+    for p in assets:
+        verified = wait(read, "Draft changed or missing an upload")
         rr.check_tag(label, repo)
-        # A copied draft body cannot prove who uploaded an old file.
-        require(all(before[n] == files[n] and a["state"] == "uploaded" for n, a in present.items()),
-                f"Check old or incomplete uploads on draft {number}")
-        if draft["body"] != body:
-            write(request, path, "PATCH", **fields)
-            expected = body
-        elif present.keys() != files.keys():
-            p = next(p for p in assets if p.name not in present)
-            write(gh, [f"https://uploads.github.com/{api}{path}/assets?name={p.name}",
-                  "--method", "POST", "-H", "Content-Type: application/octet-stream", "--input", "-"], input=data[p])
-            sent.add(p.name)
-        else:
-            check_source(tag, rev, head)
-            require(wait(destination, "Draft missing") == number, "Draft changed")
-            latest = wait(read, "Draft changed")
-            owned(latest, label, files.keys())
-            require(uploads(latest["assets"]) == uploads(draft["assets"]), "Draft assets changed")
-            rr.check_tag(label, repo)
-            result = write(request, path, "PATCH", body=notes, target_commitish=head, draft=False, make_latest="false")
-            if not result:
-                expected = notes
-                result = wait(read, "Publication unconfirmed")
-            require(result["id"] == number and not result["draft"] and not result["prerelease"]
-                    and result["tag_name"] == result["name"] == label and result["target_commitish"] == head
-                    and lines(result["body"]) == notes and uploads(result["assets"]) == uploads(draft["assets"]),
-                    f"Check publication of {label} on GitHub")
-            summary(f"Published [{label}](https://github.com/{repo}/releases/tag/{label}).")
-            return
-    raise rr.common.ReleaseError(f"Draft for {label} kept changing")
+        write(gh, [f"https://uploads.github.com/{api}{path}/assets?name={p.name}",
+              "--method", "POST", "-H", "Content-Type: application/octet-stream", "--input", "-"], input=data[p])
+        sent.append((p.name, "uploaded", len(data[p]), "sha256:"+hashlib.sha256(data[p]).hexdigest(), bot))
+    verified = wait(read, "Draft changed or missing an upload")
+    check_source(tag, rev, head)
+    wait(read, "Draft changed before publication")
+
+    def ready():
+        # This listing also shows releases by others, so it comes last.
+        return any(r["id"] == number and valid(r, True) and uploads(r["assets"]) == verified for r in destination()) or None
+
+    wait(ready, "Draft changed before publication")
+    result = write(request, path, "PATCH", body=notes, target_commitish=head, draft=False, make_latest="false")
+
+    def published(row):
+        return valid(row, False) and uploads(row["assets"]) == verified
+
+    def public():
+        matches = [r for r in releases() if not r["draft"]]
+        if matches:
+            require(len(matches) == 1 and matches[0]["id"] == number, f"Another release won the race for {label}")
+            if published(matches[0]) and verified == uploads(pages(api+path+"/assets")):
+                return True
+
+    def tagged():
+        # GitHub ignores target_commitish when somebody has just made the tag.
+        lookup = rr.common.tag_lookup(label, f"https://github.com/{repo}.git")
+        refs = rr.github_read(rr.common.run, lookup, capture=True, env=rr.git_env()).split()
+        if refs:
+            require(refs[-2] == head, f"{label} is public but its tag is not at {head}. Check the release")
+            return True
+
+    wait(public, f"Publication unconfirmed for {label}")
+    wait(tagged, f"{label} is public but its tag is missing. Check the release")
+    require(not result or published(result), f"Check publication of {label} on GitHub")
+    summary(f"Published [{label}](https://github.com/{repo}/releases/tag/{label}).")
 
 
 def mlx_licences(commit):
@@ -669,34 +649,38 @@ def publish():
     require(env["GITHUB_REF"] == "refs/heads/main" and rr.common.COMMIT.fullmatch(head)
             and rr.common.run(rr.common.git(rr.TOP, "rev-parse", "HEAD"), capture=True, env=rr.git_env()).strip() == head,
             "Use this run's checkout of main")
-    def conclusion():
-        jobs.cache_clear()
-        builds.cache_clear()
-        return builds(number).get((label, attempt))
-    retry = f"To retry, start the workflow with `{tag}`."
-    if wait(conclusion, f"No completed build of {label} in this attempt. {retry}") != "success":
-        summary(f"No successful build of {label} in this attempt. {retry}")
-        return
-    def current():
+    def current(need_digest=False):
         artifacts = pages(api+f"actions/runs/{number}/artifacts", "artifacts")
-        found = package(artifacts, label, rev, [number], attempt)
-        if found and found.get("digest"):
-            return found
-    artifact = wait(current, f"Missing artifact or digest for {label} in this attempt. {retry}")
-    # The upload step names the files the package step checked, including the final notes.
-    builds_here = [j for j in jobs(number) if j["name"] == "build "+label and j["run_attempt"] == attempt]
-    steps = [(s["name"], s.get("conclusion")) for j in builds_here for s in j.get("steps", [])
-             if s.get("name", "").startswith(("Package and check", "Upload "))]
-    require(len(builds_here) == 1 and steps == [("Package and check", "success"), ("Upload "+artifact["name"], "success")],
-            f"No successful package and upload for {artifact['name']}. {retry}")
-    require(artifact["workflow_run"]["head_sha"] == head and artifact["workflow_run"]["head_branch"] == "main",
-            f"Missing artifact for {label} in this run")
+        prefix = f"{label}-{rev}-{attempt}-"
+        matches = [a for a in artifacts if a["name"].startswith(prefix) and not a["expired"]]
+        require(len(matches) <= 1, f"Two artifacts for {label} in this attempt")
+        if matches and (not need_digest or matches[0].get("digest")):
+            return matches[0]
+    retry = f"To retry, start the workflow with `{tag}`."
+    artifact = wait(current, None)
+    if not artifact:
+        message = f"No checked package for {label} in this attempt. {retry}"
+        require(attempt == 1, message)
+        summary(message)
+        return
+    if not artifact.get("digest"):
+        artifact = wait(lambda: current(need_digest=True), f"Missing artifact digest for {label}")
+    require(artifact["workflow_run"]["id"] == number and artifact["workflow_run"]["head_sha"] == head
+            and artifact["workflow_run"]["head_branch"] == "main", f"Wrong source run for {label}")
     with TemporaryDirectory(dir=env["RUNNER_TEMP"]) as tmp:
         folder = Path(tmp)
         assets, notes = rr.asset_paths(folder, tag, android, mlx), folder/"release.md"
         sources = folder/rr.SOURCES
         data = receive(artifact, folder, [*assets, sources, notes])
         new, runners = check(folder, tag, android, rev, folder, mlx, data)
+        privacy = SimpleNamespace(root=folder, ndk=None, private_word=[])
+        for p in new.iterdir():
+            rr.public(p.name, p.read_bytes(), privacy, p.name in runners or p.name == rr.METALLIB)
+        if android:
+            for p in (folder/"symbols").iterdir():
+                rr.public(p.name, p.read_bytes(), privacy)
+        rr.public(notes.name, data[notes], privacy)
+        rr.public(sources.name, data[sources], privacy)
         if not android:
             for name in runners:
                 check_macos(new/name, 14 if mlx else 27)

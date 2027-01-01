@@ -5,7 +5,7 @@ on:
     - cron: "23 10,18 * * *"
   workflow_dispatch:
     inputs:
-      tag: {description: "Stable ExecuTorch release within 60 days, e.g. v1.7.0. Even a manual run needs BUILD_RUNNERS=yes on main.", required: true}
+      tag: {description: "Stable ExecuTorch release of any age, e.g. v1.7.0. Even a manual run needs BUILD_RUNNERS=yes on main.", required: true}
 permissions: {}
 concurrency: runner-releases
 
@@ -77,7 +77,6 @@ jobs:
           MACOSX_DEPLOYMENT_TARGET: "27.0"
         run: python3 scripts/executorch/runner_jobs.py build
       - id: upload
-        name: Upload ${{ steps.package.outputs.artifact }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         timeout-minutes: 10
         with:
@@ -147,7 +146,7 @@ jobs:
     concurrency: publish-${{ matrix.label }}
     if: >-
       github.ref == 'refs/heads/main' && vars.BUILD_RUNNERS == 'yes' && vars.PUBLISH_RUNNERS == 'yes' &&
-      !cancelled() && needs.look.result == 'success' && needs.build-android.result == 'success' && needs.look.outputs.android != '[]'
+      !cancelled() && needs.look.result == 'success' && needs.look.outputs.android != '[]'
     name: publish ${{ matrix.label }}
     strategy: *android
     runs-on: ubuntu-24.04
@@ -166,7 +165,7 @@ jobs:
     concurrency: publish-${{ matrix.label }}
     if: >-
       github.ref == 'refs/heads/main' && vars.BUILD_RUNNERS == 'yes' && vars.PUBLISH_RUNNERS == 'yes' &&
-      !cancelled() && needs.look.result == 'success' && needs.build-macos.result == 'success' && needs.look.outputs.macos != '[]'
+      !cancelled() && needs.look.result == 'success' && needs.look.outputs.macos != '[]'
     name: publish ${{ matrix.label }}
     strategy: *macos
     runs-on: ubuntu-24.04
@@ -179,7 +178,7 @@ jobs:
     concurrency: publish-${{ matrix.label }}
     if: >-
       github.ref == 'refs/heads/main' && vars.BUILD_RUNNERS == 'yes' && vars.PUBLISH_RUNNERS == 'yes' &&
-      !cancelled() && needs.look.result == 'success' && needs.build-mlx.result == 'success' && needs.look.outputs.mlx != '[]'
+      !cancelled() && needs.look.result == 'success' && needs.look.outputs.mlx != '[]'
     name: publish ${{ matrix.label }}
     strategy: *mlx
     runs-on: ubuntu-24.04

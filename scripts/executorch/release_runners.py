@@ -599,9 +599,13 @@ def check_licences(folder, tag, commit, eigen, sources, bench, mlx_commit=None):
         require(terms and terms in texts, "Missing licence bench/LICENSE")
 
 
-def check(args, old, assets, binaries, commit, tmp, mlx=False):
+def inventory(data):
+    return {p.name: dict(size=len(raw), sha256=hashlib.sha256(raw).hexdigest()) for p, raw in data.items()}
+
+
+def check(args, old, assets, binaries, commit, tmp, data, mlx=False):
     root, ndk = args.root, args.ndk
-    after = unpack(assets[0], tmp/"new", contents(binaries, mlx))
+    after = unpack(assets[0], tmp/"new", contents(binaries, mlx), read=data.get)
     tag, rev, options, libs, info = inspect(after, binaries, ndk, mlx)
     require((tag, rev) == (args.tag, commit), "Wrong previous or new release")
     if old:
@@ -625,7 +629,7 @@ def check(args, old, assets, binaries, commit, tmp, mlx=False):
             frameworks = [p for p in libs[n] if ".framework/" in p]
             require(frameworks == new_frameworks([], frameworks), f"Check macOS frameworks for {n}: {frameworks}")
     if ndk:
-        symbols = unpack_symbols(assets[2], tmp/"symbols", after, binaries)
+        symbols = unpack_symbols(assets[2], tmp/"symbols", after, binaries, data.get)
         for p in symbols.iterdir():
             public(p.name, p.read_bytes(), args)
     src = root/"src/executorch"
@@ -640,7 +644,10 @@ def check(args, old, assets, binaries, commit, tmp, mlx=False):
     check_flags(after, binaries)
     if args.build_only:
         # Keep the exact source texts, including those from submodules, in the Actions artifact only.
-        write_json(assets[0].parent/SOURCES, sources)
+        path = assets[0].parent/SOURCES
+        write_json(path, sources)
+        data[path] = path.read_bytes()
+        require(json.loads(data[path]) == sources, "Source licences changed")
     if not old:
         return info, None, (after/SUMS).read_text(), added
     missing = object()
@@ -728,7 +735,8 @@ def release(args, host):
     with step(root, "before"):
         old = previous(root, tag, host, args.before, mlx)
     with step(root, "check"), TemporaryDirectory(dir=root) as tmp:
-        info, prior, sums, added = check(args, old, assets, binaries, commit, Path(tmp), mlx)
+        data = {p: p.read_bytes() for p in assets}
+        info, prior, sums, added = check(args, old, assets, binaries, commit, Path(tmp), data, mlx)
         require((tag == pack.TAG and not mlx) or info.get("bench_commit") == head, "Wrong benchmark commit")
     with step(root, "notes"):
         name = stem(tag, ndk, mlx)
@@ -770,12 +778,13 @@ def release(args, host):
                 note += "\n- " + (f"`{n}` ({n}.cpp) uses the runner of `{maker}`." if n in binaries else omitted(n))
         body = BODY.format(tag=tag, commit=commit, host=host, tools=f"torch {torch}, {versions}", comparison=comparison,
                            backend=args.backend.upper(),
-                           note=note, name=name, command=command, hashes=hashes(assets, sums), settings=json.dumps(settings, indent=2))
+                           note=note, name=name, command=command, hashes=hashes(assets, sums, data.get), settings=json.dumps(settings, indent=2))
         public("release notes", body.encode(), args)
         notes = assets[0].parent/"release.md"
-        if not notes.exists() or notes.read_text() != body:
+        data[notes] = body.encode()
+        if not notes.exists() or notes.read_bytes() != data[notes]:
             keep(root, notes)
-            notes.write_text(body)
+            notes.write_bytes(data[notes])
     label = release_label(tag, ndk, mlx)
     with step(root, "destination"):
         require(resolve_tag(tag) == commit, "Upstream tag moved")
@@ -791,9 +800,12 @@ def release(args, host):
             require(label not in tags and not github_read(common.github_release_exists, label),
                     f"Release or draft for {label} exists. Check gh release list --repo {common.REPO}")
             check_tag(label, common.REPO)
-        require(read_json(root/"package.json") == {str(p): sha(p) for p in assets} and notes.read_text() == body,
+        require(read_json(root/"package.json") == {str(p): sha(p) for p in assets}
+                and all(p.read_bytes() == raw for p, raw in data.items()),
                 "Release files changed after verification")
-    if not args.build_only:
+    if args.build_only:
+        print(json.dumps(inventory(data)))
+    else:
         print(shlex.join(["gh", "release", "create", label, "--repo", common.REPO, "--target", head,
                           "--title", label, "--draft", "--latest=false", "--notes-file", str(notes), *map(str, assets)]))
 

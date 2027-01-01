@@ -1068,8 +1068,10 @@ class Releases(unittest.TestCase):
 
     def test_mlx_at_hand_build_tag(self):
         self.env.update(HOST="macos", TAG=OLD, MACOSX_DEPLOYMENT_TARGET="27.0")
-        self.invoke("--backend", "mlx", "--build-only")
+        result = self.invoke("--backend", "mlx", "--build-only")
         out = self.root/f"pkg-executorch-{OLD}-mac-mlx"
+        self.assertEqual(json.loads(result.splitlines()[-1]),
+                         {p.name: dict(size=p.stat().st_size, sha256=sha(p)) for p in out.iterdir() if p.is_file()})
         folder, names = rr.unpack_runners(out/f"executorch-{OLD}-macos-arm64-mlx.tar.gz", self.base/"unpacked", False, True)
         self.assertEqual(names, {LLAMA, MULTI})
         self.assertEqual(rr.read_json(folder/INFO)["bench_commit"], BENCH)
@@ -1182,11 +1184,12 @@ class Checks(unittest.TestCase):
         if damage == "symbol":
             write(self.symbols/(LLAMA+".symbols.txt"), "wrong")
         archive = package(self.new, self.base/"out")
-        symbols = package(self.symbols, self.base/"out")
+        package(self.symbols, self.base/"out")
         if damage == "outer":
             write(archive, "wrong")
         with patch.object(pack, "command", self.command), tempfile.TemporaryDirectory(dir=self.base) as tmp:
-            return rr.check(self.args, self.old, [archive, None, symbols], self.bins, REV, Path(tmp))
+            assets = rr.asset_paths(archive.parent, TAG, True)
+            return rr.check(self.args, self.old, assets, self.bins, REV, Path(tmp), {p: p.read_bytes() for p in assets})
 
     def test_break_checksums_and_symbol_link(self):
         self.check()
