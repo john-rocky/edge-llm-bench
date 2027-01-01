@@ -1693,9 +1693,9 @@ class Runner(unittest.TestCase):
     def test_what_others_used_of_the_gpu(self):
         """It stands in the record of each launch beside the two looks at the machine, and only where the system says it."""
         looks = [(0, {"1": 1}), (4, {"1": 1.1}), (10, {"1": 2}), (14, {"1": 2}), (20, {"1": 2}), (24, {})]
-        with patch.object(places, "gpu_users", side_effect=looks):
+        with patch.object(places, "gpu_users", side_effect=looks), patch.object(places, "busy_beside", return_value=.5), patch.object(places.os, "cpu_count", return_value=4):
             self.call("--file", "4", "--processor", "cpu", "--launches", "3")
-        there = dict(before={}, after={})
+        there = dict(before={}, after={}, during=dict(busy=.5), machine_threads=4)      # what others used of the processor does too
         self.assertEqual([dict(there, gpu_others=2.5), dict(there, gpu_others=0), there], [r["state"] for r in self.records()])
 
     def test_dry_machine(self):

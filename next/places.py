@@ -13,8 +13,8 @@ else:
 
 # pieces = (length, time) of each piece of standard output as it came, on the clock of started and ended. gpu_others = gpu_share() around the program.
 # clock_limit = the first and the lowest one while the program ran, of the cores that it could use
-Done = namedtuple("Done", "exit out err started pieces ended killed peak_mb gpu_others samples cores note windows clock_limit",
-                  defaults=[None, (), None, None, None, None])
+Done = namedtuple("Done", "exit out err started pieces ended killed peak_mb gpu_others samples cores note windows clock_limit busy",
+                  defaults=[None, (), None, None, None, None, None])
 MIB = 1024 ** 2
 
 def text(path):
@@ -44,11 +44,11 @@ def cpu_times():
             return sum(map(int, fields[4:6])), sum(map(int, fields[1:]))
 
 def busy():
-    # A one-minute average still includes the previous launch.
+    # A one-minute average still includes the previous launch. Two seconds also show a program that works and rests in turns.
     before = cpu_times()
     if before:
         start, own = time.monotonic(), time.process_time()
-        time.sleep(0.1)
+        time.sleep(2)
         after = cpu_times()
         if after and after[1] > before[1]:
             load = 1 - (after[0] - before[0]) / (after[1] - before[1])
@@ -242,6 +242,32 @@ def behind(argv):
     program = home and Path(home[1]) / Path(argv[0]).name
     return ([str(program), *argv[1:]], {"__PYVENV_LAUNCHER__": str(argv[0])}) if program and program.is_file() else (argv, {})
 
+class Used:
+    """The processor time of a program and of everything that it starts."""
+    def __init__(self, process):
+        self.job = None
+        if os.name == "nt":
+            kernel = c.windll.kernel32
+            kernel.CreateJobObjectW.restype = c.c_void_p
+            self.job = kernel.CreateJobObjectW(None, None)
+            if self.job and not kernel.AssignProcessToJobObject(c.c_void_p(self.job), c.c_void_p(int(process._handle))): self.close()
+
+    def seconds(self):
+        """All of it so far. Elsewhere than on Windows: of the programs that have ended. None where the system does not say."""
+        if os.name != "nt": return sum(os.times()[2:4])
+        times = (c.c_int64 * 6)()       # JOBOBJECT_BASIC_ACCOUNTING_INFORMATION: user and kernel time, in steps of 100 ns, and four more fields
+        if self.job and c.windll.kernel32.QueryInformationJobObject(c.c_void_p(self.job), 1, times, c.sizeof(times), None): return (times[0] + times[1]) / 1e7
+
+    def close(self):
+        if self.job: c.windll.kernel32.CloseHandle(c.c_void_p(self.job))
+        self.job = None
+
+def busy_beside(before, after, own, seconds):
+    """The share of all processor cores that other programs used between two looks at cpu_times(), `own` seconds of processor time left out."""
+    if not before or not after or after[1] <= before[1] or own is None or seconds <= 0: return
+    load = 1 - (after[0] - before[0]) / (after[1] - before[1])
+    return round(max(0, load - own / seconds / os.cpu_count()), 3)
+
 def high_power(process):
     if os.name != "nt": return
     state = (c.c_uint32 * 3)(1, 1, 0)
@@ -364,11 +390,13 @@ class Here:
         with tempfile.TemporaryFile() as err, (tempfile.TemporaryDirectory() if server else nullcontext()) as tmp:
             if server: env["BENCH_SERVER_MEMORY"] = str(Path(tmp) / "memory")
             others = gpu_users()
+            had, mine, looked = sum(os.times()[2:4]), time.process_time(), cpu_times()
             started = time.monotonic()
             process = subprocess.Popen(argv, cwd=folder, env={**env, **environment, **own},
                                        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=err,
                                        creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0,
                                        bufsize=0, start_new_session=os.name != "nt")
+            used = Used(process)
             killed, note = False, high_power(process)
             try:
                 threading.Thread(target=drain, daemon=True).start()
@@ -382,13 +410,16 @@ class Here:
                 finished.wait(1)
                 if isinstance(exc, KeyboardInterrupt):
                     raise
-            ended = time.monotonic()
+            ended, now = time.monotonic(), cpu_times()
+            own = used.seconds()
+            if own is not None: own += time.process_time() - mine - (had if os.name != "nt" else 0)
+            used.close()
             err.seek(0)
             if server and (report := text(env["BENCH_SERVER_MEMORY"])):
                 with suppress(ValueError): readings, note = json.loads(report)
             return Done(process.returncode, bytes(out), err.read(), started, pieces, ended, killed,
                         max((p for _, p, _ in readings), default=None), gpu_share(others, gpu_users()),
-                        [(t, rss) for t, _, rss in readings], tied, note, [])
+                        [(t, rss) for t, _, rss in readings], tied, note, [], busy=None if killed else busy_beside(looked, now, own, ended - started))
 
 def system_text(name, version, build=""):
     """One wording of a system for new and old records: its name, its version and, where it is told, its build in brackets."""
@@ -588,10 +619,21 @@ def save_record(path, record, done, serial, given=()):
     except FileExistsError as error:
         raise ValueError(f"{error.filename} is there already. Move it away and retry.") from None
 
+BESIDE = .3     # cores. One busy core beside a program that shares each step among all cores slowed its replies by a quarter (Windows, 16 cores)
+
 def most_beside(place):
-    """The share of the processor that others may use beside a launch: a tenth of what an engine gets, which on Linux is one thread for each core."""
-    used = str(place.platform).startswith("linux-") and cores()
-    return max(.001, round(.1 * len(used) / os.cpu_count(), 3)) if used else .1      # to the digits of busy()
+    """The share of the processor that others may use beside a launch: a tenth of what an engine gets, which on Linux is one thread for each core.
+    Beside a launch on the processor at most BESIDE there and on Windows. A Mac has other work at most times, and what one core of it costs was not counted there."""
+    platform = str(place.platform)
+    used = platform.startswith("linux-") and cores()
+    most = .1 * len(used) / os.cpu_count() if used else .1
+    if getattr(place, "processor", None) in (None, "cpu") and platform.startswith(("linux-", "windows-")): most = min(most, BESIDE / os.cpu_count())
+    return max(.001, round(most, 3))      # to the digits of busy()
+
+def too_busy(place, done):
+    """Why a launch on the processor is no measurement: others used more of it meanwhile than ready() lets pass before it. None: it is one."""
+    if place.processor != "cpu" or done.busy is None or not str(place.platform).startswith(("linux-", "windows-")): return
+    if done.busy > most_beside(place): return f"Other programs kept {done.busy * os.cpu_count():.1f} cores busy during the launch."
 
 def forget(place, waited, state):
     """After a launch, reset the CPU wait if the load has cleared and update the best observed clock limit."""

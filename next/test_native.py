@@ -271,6 +271,9 @@ class Native(unittest.TestCase):
         self.assertEqual((prompt[0],threads), (115.432,12))
         decode, threads = llama_bench.samples(gen, (0, 256, 1024), 2, "auto")
         self.assertEqual((decode[1],threads), (11.8195,4))
+        part = lambda done, seconds, share: done._replace(started=0, ended=seconds, busy=share)
+        for one, two, share in ((part(pre, 10, .1), part(gen, 30, .02), .04), (part(pre, 10, None), part(gen, 30, .02), None)):
+            self.assertEqual(share, llama_bench.together(one, two).busy)      # the mean over both, as of a program that does both tests
         pair = llama_bench.together(pre._replace(gpu_others=20), gen._replace(gpu_others=0))
         self.assertEqual(pair.gpu_others, 20)
         self.assertIn(pre.out, pair.out)

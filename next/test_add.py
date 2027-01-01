@@ -599,7 +599,8 @@ class Add(unittest.TestCase):
                     else:
                         self.assertEqual(script, "next/run.py")
                         out = io.StringIO()
-                        with redirect_stdout(out), redirect_stderr(out), patch.object(runner, "Here", return_value=computer):
+                        with redirect_stdout(out), redirect_stderr(out), patch.object(runner, "Here", return_value=computer), \
+                                patch.object(places, "busy_beside", return_value=0):       # whatever else this computer does
                             if line.endswith("# network"):
                                 with patch.object(runner, "execute", return_value=0):
                                     code = runner.main(args)

@@ -280,8 +280,8 @@ class Calm(unittest.TestCase):
 
     def test_a_tenth_of_the_cores_in_use(self):
         """An engine on Linux gets one hardware thread for each core. A tenth of these is what others may use beside it."""
-        share = lambda now: dict(busy=.06 if now < 100 else .01, others=False)
-        for cores, at in ((range(8), 1100), (None, 1000)):
+        share = lambda now: dict(busy=.015 if now < 100 else .001, others=False)
+        for cores, at in (([0], 1100), (None, 1000)):
             with patch.object(places, "cores", return_value=cores and list(cores)), patch.object(os, "cpu_count", return_value=16):
                 self.clock.now = 1000
                 start, = self.measured("linux-x64", launches=1, states=share)
@@ -303,7 +303,7 @@ class Calm(unittest.TestCase):
         self.assertAlmostEqual(720 + 180, start - since, delta=10)
 
     def test_a_little_other_work(self):
-        """From a tenth of the processor on, other work is waited for. It gets the word "others" only when it is more than half, as before."""
+        """Other work is waited for. It gets the word "others" only when it is more than half, as before."""
         busy = lambda share, seconds: lambda now: dict(busy=share if now < seconds else 0.01, others=share > 0.5 and now < seconds)
         start, = self.measured("linux-x64", launches=1, states=busy(0.2, 100))
         self.assertGreaterEqual(start, 1100)
@@ -315,6 +315,50 @@ class Calm(unittest.TestCase):
         self.assertAlmostEqual(300, start - 1000, delta=10)
         before = self.records()[0]["state"]["before"]
         self.assertEqual((0.2, False), (before["busy"], before["others"]))
+
+    def crowded(self, platform, shares, *args, processor="cpu", **more):
+        """What a sitting keeps when others use these shares of 16 cores during its launches, one after the other."""
+        shares = iter(shares)
+        whole = test_run.output(extra="on GPU")
+        with patch.object(test_run, "output", lambda **_: whole._replace(busy=next(shares))), patch.object(places.os, "cpu_count", return_value=16):
+            self.measured(platform, *args, processor=processor, **more)
+        folder = self.folder()
+        return [(e["what"], e.get("how"), e.get("why")) for e in test_run.told(folder)], [json.loads(p.read_text()) for p in sorted(folder.glob("0*.json"))]
+
+    def test_other_work_during_a_launch(self):
+        why = "Other programs kept 1.0 cores busy during the launch."
+        for platform in ("linux-x64", "windows-x64"):
+            with self.subTest(platform):
+                events, (record,) = self.crowded(platform, [.06, .01], launches=1)
+                self.assertIn(("prepared", "ok", why + " It is left out."), events)
+                self.assertEqual([("ended", "ok", None)], [e for e in events if e[0] == "ended"])
+                self.assertEqual((.01, None, True), (record["state"]["during"]["busy"], record["broken"], record["passes"][0]["counts"]))
+                self.assertIn(why + " It is left out.", record["notes"])
+
+    def test_other_work_that_stays(self):
+        events, records = self.crowded("windows-x64", [.06, .07, .08, 0], launches=2, code=1)
+        self.assertEqual(["crowded", "ok"], [how for what, how, _ in events if what == "ended"])
+        self.assertNotIn("crowded", records[0])
+        self.assertEqual("Other programs kept 1.3 cores busy during the launch. So did the 2 launches before it.", records[0]["broken"])
+        self.assertFalse(any(p["counts"] for p in records[0]["passes"]))
+        self.assertIsNone(records[1]["broken"])
+
+    def test_other_work_is_only_told(self):
+        for platform, processor, share in (("mac-arm64", "cpu", .5), ("windows-x64", "gpu", .5), ("windows-x64", "cpu", .018), ("windows-x64", "cpu", None)):
+            with self.subTest((platform, processor, share)):
+                events, (record,) = self.crowded(platform, [share], launches=1, processor=processor)
+                self.assertEqual((share, None), (record["state"].get("during", {}).get("busy"), record["broken"]))
+                self.assertEqual(["ok"], [how for what, how, _ in events if what == "ended"])
+
+    def test_the_time_of_a_program_is_its_own(self):
+        """A program and the one that it starts work on one core each. None of that is other work."""
+        child = "import time; t = time.process_time()\nwhile time.process_time() - t < 1: pass"
+        code = f"import subprocess, sys; subprocess.run([sys.executable, '-c', {child!r}]); exec({child!r})"
+        place, looks = places.Here(), iter([(0, 0), (0, 4000)])
+        with patch.object(places, "cpu_times", lambda: next(looks)), patch.object(places.os, "cpu_count", return_value=1):
+            done = place.start([sys.executable, "-c", code], {}, None, 60)     # the machine says that its one core was busy all the time
+        self.assertEqual(0, done.exit)
+        self.assertAlmostEqual(2, (1 - done.busy) * (done.ended - done.started), delta=.5)
 
     def test_the_last_line_of_a_busy_machine(self):
         """When other programs took more than half of the processor beside a launch, the run ends with the command that measures again."""
@@ -420,6 +464,10 @@ class Calm(unittest.TestCase):
         self.assertIn("Other work uses 0.1% of the processor.", self.said)
         with patch.object(places, "cores", return_value=[0, 1, 2]), patch.object(os, "cpu_count", return_value=4):
             self.assertEqual(.075, places.most_beside(SimpleNamespace(platform="linux-x64")))
+        for platform, threads, most in (("linux-x64", 64, .005), ("windows-x64", 16, .019), ("mac-arm64", 16, .1)):      # three tenths of one core, but on a Mac
+            with patch.object(places, "cores", return_value=list(range(threads))), patch.object(os, "cpu_count", return_value=threads):
+                self.assertEqual(most, places.most_beside(SimpleNamespace(platform=platform)))
+                self.assertEqual(.1, places.most_beside(SimpleNamespace(platform=platform, processor="gpu")))
 
     def test_a_clock_that_was_back_in_between(self):
         """What a launch on another processor saw counts as well: a clock that was free and fell anew is waited for anew."""

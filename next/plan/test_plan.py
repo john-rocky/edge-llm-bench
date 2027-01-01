@@ -302,6 +302,27 @@ class Sitting(unittest.TestCase):
             path.write_text(path.read_text().replace("2.5", literal))
             self.assertEqual(plan.state(f)["rows"]["a"]["good"], int(rounded > 0))
 
+    def test_nights_beside_other_work_use_up_no_try(self):
+        d = spec("abab", "ab")
+        def night(sid, ends, last="done"):
+            f = self.start(dict(d, sitting=sid))
+            for lid, how in ends.items():
+                bad = dict(broken="Other programs") if how == "crowded" else {}
+                self.finish(f, lid, count=int(how in ("ok", "crowded")), how=how, **bad)
+            self.send(f, event("closed", how=last))
+            return f
+        ask = lambda *folders: plan.owed(d, folders)["ab"]
+        loud = [night(f"loud{i}", dict(a1="crowded", b1="ok", a2="ok", b2="ok")) for i in range(3)]
+        self.assertEqual((ask(*loud)["state"], ask(*loud)["tries"]), ("owed", 0))
+        self.assertEqual(sequence(plan.again(d, loud)), sequence(d))
+        cut = night("cut", dict(a1="crowded"), "abandoned")
+        self.assertEqual(ask(*loud, cut)["tries"], 0)
+        bad = [night(f"bad{i}", dict(a1="timeout", b1="ok", a2="ok", b2="ok")) for i in range(2)]
+        self.assertEqual(ask(*bad)["state"], "given-up")
+        both = [night(f"both{i}", dict(a1="crowded", b1="timeout", a2="ok", b2="ok")) for i in range(2)]
+        self.assertEqual(ask(*both)["state"], "given-up")       # other work excuses no failure of its own
+        self.assertEqual(ask(*loud, bad[0])["tries"], 1)
+
     def test_request_changes_split_success_and_exhaustion(self):
         d = spec("abba", "ab")
         d["lines"] = {"chat": {"tokens": 128, "prompt_mark": "sha:p"}}

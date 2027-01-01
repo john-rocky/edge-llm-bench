@@ -254,7 +254,7 @@ def _score(folder, answers=False):
     readings = {lid: e["why"] for lid, e in ends.items() if e["what"] == "ended" and _name(e.get("why"))}
     notes.extend(readings.values())
     records, ids = _records(root, ends, doc["sitting"], notes)
-    rows, groups, tried, never, chip = {}, {}, set(), {}, {}
+    rows, groups, tried, never, chip, faults = {}, {}, set(), {}, {}, set()
     for row in doc["rows"]:
         entry = doc.get("lines", {}).get("runtimes", {}).get(row["asked"]["runtime"], {})
         task = doc.get("lines", {}).get("tasks", {}).get(row["asked"]["task"], {})
@@ -275,6 +275,7 @@ def _score(folder, answers=False):
                 passed, issues, miss = _passes(records[lid], row, limit, ids, entry, says)
                 missed |= miss
                 good += passed
+                if passed < limit and end and end["how"] != "crowded": faults.add(rid)
                 reasons.extend(issues)
                 if passed < limit and not issues:
                     how = end.get("how", stop or "no end")
@@ -293,6 +294,10 @@ def _score(folder, answers=False):
         reading = next((readings[x["id"]] for r in group for x in r["launches"] if x["id"] in readings), None)
         groups[g] = dict(state="open" if why else "whole",
                          why=why or "; ".join(dict.fromkeys(chip[r] for r in out)) or reading or "all passes present")
+        needed = [r for r in doc["rows"] if r["id"] in ids or r["id"] in doc["base"]]
+        if why and not faults & {r["id"] for r in needed} and any(
+                ends.get(x["id"], {}).get("how") == "crowded" for r in needed for x in r["launches"]):
+            groups[g]["crowded"] = True     # other programs alone stood in its way
     result = dict(rows=rows, groups=groups, base="open" if base else "whole", closed=closed, notes=notes)
     return result, doc, members, tried, never
 
@@ -325,7 +330,7 @@ def _debt(wanted, folders, tries=2):
                 gap = "owed", sid, score["groups"][h]["why"]
                 if score["groups"][h]["state"] == "whole":
                     done = "done", sid, gap[2] if gap[2] in score["notes"] else "whole comparison"
-                elif score["closed"] and ours & began:
+                elif score["closed"] and ours & began and not score["groups"][h].get("crowded"):     # that says nothing of the program
                     failed.add(sid)
                     if len(failed) >= tries: stop = "given-up", sid, gap[2]
             for rid, why in never.items():

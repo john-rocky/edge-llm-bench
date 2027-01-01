@@ -65,7 +65,9 @@ def passes(entry, cpu, tests, prompt, tokens, replies, threads=None):
 def together(first, last):
     limits = [p.clock_limit for p in (first, last) if p.clock_limit]
     others = [p.gpu_others for p in (first, last) if p.gpu_others is not None]
+    times = [p.ended - p.started for p in (first, last)]        # other work is a mean over the launch, as where one program does both tests
     return last._replace(out=first.out + b"\n" + last.out, err=first.err + b"\n" + last.err,
                          clock_limit=(limits[0][0], min(low for _, low in limits)) if limits else None,
                          gpu_others=max(others, default=None),
+                         busy=round((first.busy * times[0] + last.busy * times[1]) / sum(times), 3) if None not in (first.busy, last.busy) and sum(times) else None,
                          started=first.started, peak_mb=max(first.peak_mb or 0, last.peak_mb or 0) or None)

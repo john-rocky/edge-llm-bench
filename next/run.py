@@ -7,7 +7,7 @@ from statistics import median
 from tempfile import TemporaryDirectory
 
 import add, engines, fetch, llama_bench, phone, places, read_lists, releases
-from places import Here, hold, no_places, outside, put_program, ready, save_record, with_home
+from places import Here, hold, no_places, outside, put_program, ready, save_record, too_busy, with_home
 from plan import plan
 from replies import problem, remark
 
@@ -17,6 +17,7 @@ BY_HAND = {"own_build", "cooled"}       # facts that no program is told; only th
 WAIT, DOWNLOAD = 5, 100         # minutes and GB, where the command says nothing
 CHANGED = "The file changed while it was measured."
 MINUTE = 60
+CROWDED = 2       # launches left out beside other work before one stays and does not count
 
 def say(message):
     print(message, file=sys.stderr, flush=True)
@@ -1296,6 +1297,7 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready, left_out=Non
         notes.append(f'The list of models says "thinking": {json.dumps(said)}, and this program has no words for it.')
     if own and tag and "version" not in entry:
         notes.append(f"The release {tag} was given by hand. The entry of {rid} has no version to ask the program for.")
+    crowded = 0
     while True:
         kept = inside(cache) if keep else None
         weights = None
@@ -1342,13 +1344,24 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready, left_out=Non
                          saved=(kept, inside(cache)) if keep else None, weights=weights)
         weight_state = record.pop("weight_state", None)
         # Only a successful start that built files can take the place of preparation, once per folder.
-        if record.get("kept_files") != "made":
+        note = None
+        if record.get("kept_files") == "made":
+            built = Path(f"{cache}.built")
+            if not (built.exists() or a.stopped or not complete(record, task) or weights and weight_state not in ("built", "loaded")):
+                built.touch()
+                note = "The start before this one still built files for this model. It is left out."
+        if note is None and getattr(a, "wait", 0) and not a.stopped and not record["broken"] and (crowd := too_busy(place, done)):
+            # One rule for every runtime: two more tries, then the launch stays as one that does not count. --wait 0 asks for no such care.
+            if a.trial: notes.append(crowd)
+            elif crowded == CROWDED:
+                record["broken"] = f"{crowd} So did the {CROWDED} launches before it."
+                for p in record["passes"]: p.update(counts=False, why=record["broken"])
+                record["crowded"] = True        # for the event: no fault of the program
+            else:
+                crowded += 1
+                note = f"{crowd} It is left out."
+        if note is None:
             break
-        built = Path(f"{cache}.built")
-        if built.exists() or a.stopped or not complete(record, task) or weights and weight_state not in ("built", "loaded"):
-            break
-        built.touch()
-        note = "The start before this one still built files for this model. It is left out."
         if left_out: left_out(start, note)
         notes.append(note)
         a.pause = doc["rest"]
@@ -1390,9 +1403,13 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready, left_out=Non
     beside = {} if done.gpu_others is None else {"gpu_others": done.gpu_others}
     if "busy" in before or "busy" in after:
         beside["machine_threads"] = os.cpu_count()      # `busy` is a share of all of them
+    during = {}
     if done.clock_limit is not None:
-        before["clock_limit"], lowest = done.clock_limit        # of the cores that the program could use. The wait looks at every group
-        beside["during"] = {"clock_limit": lowest}
+        before["clock_limit"], during["clock_limit"] = done.clock_limit        # of the cores that the program could use. The wait looks at every group
+    if done.busy is not None:
+        during["busy"] = done.busy
+        beside["machine_threads"] = os.cpu_count()
+    if during: beside["during"] = during
     versions = tag or ""
     if releases.android_driver(spec): versions += " " + spec["build"]
     record.update(start=start, state=dict(before=before, after=after, **beside), command=command,
@@ -1704,7 +1721,7 @@ def execute(a, place, installed=None):
                         print(column_message(column, book))
                     continue
                 record, done = result
-                a.pause, state = pause, record["state"]
+                a.pause, state, crowd = pause, record["state"], record.pop("crowded", False)
                 busy += any(state[k].get("others") for k in ("before", "after"))
                 places.forget(place, a.waited, state["after"])
                 if done.samples and (steady := next((p["values"]["memory_steady_mb"] for p in reversed(record["passes"]) if "memory_steady_mb" in p["values"]), None)):
@@ -1733,7 +1750,7 @@ def execute(a, place, installed=None):
                 record["way"]["system"] = record["system"]
                 path = folder / (stem + ".json")
                 save_record(path, record, done, a.on, paths)
-                event("ended", at=a.ended, launch=key, exit=done.exit, how="broken" if record["broken"] else "ok",
+                event("ended", at=a.ended, launch=key, exit=done.exit, how="crowded" if crowd else "broken" if record["broken"] else "ok",
                       records=[path.name], **(dict(why=a.reading) if a.reading else {}))
                 finished += 1
                 if a.stopped:
