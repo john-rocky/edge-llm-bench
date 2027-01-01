@@ -436,7 +436,7 @@ def smallest(files, book):
 
 def describe(source, path, entry):
     parts = source[3:].split("/", 2) if source.startswith("hf:") else []
-    return dict(id=entry.get("id"), name=path.name, mark=mark_of(path), bytes=size_of(path),
+    return dict(id=entry.get("id"), name=path.name, mark=mark_of(path, entry and whole_pin(entry)), bytes=size_of(path),
                 repository="/".join(parts[:2]) if parts else None, revision=entry.get("revision"),
                 path=parts[2] if parts else source, bits=entry.get("make_up"),
                 public=entry.get("public", source.startswith(("hf:", "https:"))))

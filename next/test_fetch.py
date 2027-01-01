@@ -274,6 +274,8 @@ class FetchTests(unittest.TestCase):
         for files in (names, names[:2]):
             mark = 'sha256:' + fetch.model_bits.content_key(dict.fromkeys(files, MARK[7:]))
             self.assertEqual(self.get('hf:example/model/', mark=mark), path)
+            # What a run writes beside its numbers is the mark that it was asked for.
+            self.assertEqual(fetch.describe('hf:example/model/', path, dict({'from': 'hf:example/model/'}, mark=mark))['mark'], mark)
         self.assertFalse(self.calls)
 
     def test_half_a_snapshot(self):
