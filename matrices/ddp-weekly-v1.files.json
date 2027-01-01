@@ -214,6 +214,13 @@
    "revision": "e3e9d26e21d7a8d9a8a7c42c6db73b2072d25da0"
   }
  },
+ "mlboydaisuke/Nemotron-Labs-Dory2.0-4B-DFlash2": {
+  "Dory2.0-4B-with-drafts.litertlm": {
+   "bytes": 2368719344,
+   "sha256": "1fbb7df0d13b88ef0c2448e3acbdb3ab14c31a2ca1f757f5a788579a4ca3dea4",
+   "revision": "2949e4453743c5a53a865cd68b42e90ec2113428"
+  }
+ },
  "litert-community/NVIDIA-Nemotron-3.5-Bolt-E4B": {
   "NVIDIA-Nemotron-3.5-Bolt-E4B_int4.litertlm": {
    "bytes": 4404805632,

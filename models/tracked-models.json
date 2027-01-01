@@ -10160,7 +10160,16 @@
      "shards": 1,
      "bytes": 2368719344,
      "set": "w4",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "on": "Linux x86_64",
+       "date": "2027-01-01",
+       "record": "results/answer-check/2027-01-01/litert-lm__mlboydaisuke_Nemotron-Labs-Dory2.0-4B-DFlash2_Dory2.0-4B-with-drafts.litertlm__cpu__2027-01-01T102542.383336.json"
+      }
+     }
     }
    ],
    "sets": {

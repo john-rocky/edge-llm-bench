@@ -538,6 +538,18 @@
    "parameterCountB": 1.73
   },
   {
+   "id": "mlboydaisuke/Nemotron-Labs-Dory2.0-4B-DFlash2/Dory2.0-4B-with-drafts",
+   "displayName": "NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16 (w4)",
+   "quantization": "body INT4 block 128; embedding INT4 block 32; head INT4 block 32",
+   "hfRepoId": "mlboydaisuke/Nemotron-Labs-Dory2.0-4B-DFlash2",
+   "hfFilePatterns": [
+    "Dory2.0-4B-with-drafts.litertlm"
+   ],
+   "primaryFile": "Dory2.0-4B-with-drafts.litertlm",
+   "onDiskSizeMB": 2369,
+   "parameterCountB": 4.12
+  },
+  {
    "id": "litert-community/SmolSwarm-9B/SmolSwarm-9B_int4_gpu_32k",
    "displayName": "SmolSwarm-9B (w4)",
    "quantization": "body INT4 per channel, INT8 per channel; embedding INT4 block 32; head INT4 block 32",

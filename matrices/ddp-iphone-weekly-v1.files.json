@@ -346,6 +346,13 @@
    "revision": "5631f9bcee58a9716fd6cf05b8ff6060eeff944b"
   }
  },
+ "mlboydaisuke/Nemotron-Labs-Dory2.0-4B-DFlash2": {
+  "Dory2.0-4B-with-drafts.litertlm": {
+   "bytes": 2368719344,
+   "sha256": "1fbb7df0d13b88ef0c2448e3acbdb3ab14c31a2ca1f757f5a788579a4ca3dea4",
+   "revision": "2949e4453743c5a53a865cd68b42e90ec2113428"
+  }
+ },
  "litert-community/Ternary-Bonsai-2-2B": {
   "Ternary-Bonsai-2-2B_int4.litertlm": {
    "bytes": 2149400576,
