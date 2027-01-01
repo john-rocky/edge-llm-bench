@@ -298,6 +298,16 @@ class Public:
         alone = dict(d, metrics=dict(first,coldRun=True), conditions=dict(c,iterationIndex=1,nativeBenchmark=dict(mapping(c.get('nativeBenchmark')),measuredIteration=1)))
         return self.builder.device_row(f,alone,{},raw_dirs=None if self.public else [str(self.root)])
 
+    def readings(self, p, r, bounded_first=False):
+        text = self.clock.clock_of(r) == self.clock.FIRST_TEXT
+        if text:
+            # An old row can lack the clock's name. Its speed then spans the same time as the clock that the page names.
+            r = dict(r, ttft_clock=self.clock.FIRST_TEXT)
+        v = printed(r, self.page, self.clock, bounded_first)
+        if text and TTFT in v:      # without that time the speed is the engine's own
+            p['first_text'] = True
+        return v
+
     def put_first(self, row, r):
         """Its values, where its first step is on record."""
         r = self.builder.as_csv_row(r)
@@ -306,7 +316,7 @@ class Public:
             r.update(self.builder.as_csv_row(columns(r,self.page._first_steps)))
         p = row[PASSES][0]
         if all((number(r.get(k)) or 0) > 0 for k in ('prompt_tokens', 'prefill_tps')):
-            p[VALUES].update({k:v for k,v in printed(r,self.page,self.clock).items() if k in (PREFILL,TTFT)})
+            p[VALUES].update({k:v for k,v in self.readings(p, r).items() if k in (PREFILL,TTFT)})
         row['details'].update({f'passes.{p[N]}.{k}':r[k] for k in CLOCK_DETAILS if r.get(k)})
 
     def prepare(self, table):
@@ -427,7 +437,7 @@ class Public:
 
     def apply(self,row,p,r):
         page, meta = self.page, row['_']
-        p[VALUES] = printed(r, page, self.clock, bounded_first=meta.get('bounded_first') and r.get('launch_pass') == '1')
+        p[VALUES] = self.readings(p, r, bounded_first=meta.get('bounded_first') and r.get('launch_pass') == '1')
         if first := meta.pop('first',None):
             self.put_first(row,first)
             warm = row[PASSES][0].get('_elapsed')

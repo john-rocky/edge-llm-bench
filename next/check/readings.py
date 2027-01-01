@@ -101,6 +101,8 @@ def summarize(groups, how, memory):
                  how=how, runs=len(groups), passes=len(passes), low=min(votes), high=max(votes))
     # With a single start the passes themselves are the runs.
     runs = groups if len(groups) > 1 else [[v] for v in passes]
+    if any(v.get("no_engine") for v in passes):
+        value["no_engine"] = True
     if how == "estimate":
         limits = []
         for end, extreme in (("low", min), ("high", max)):
@@ -109,6 +111,9 @@ def summarize(groups, how, memory):
             votes_at_end = [middle([endpoint(v, end) for v in run]) for run in runs]
             limits.append(None if None in votes_at_end else extreme(votes_at_end))
         shown = [median(v["v"] for v in run) for run in runs]
+    elif value.get("no_engine"):
+        shown = [median(v["v"] for v in run) for run in runs]
+        limits = min(shown), max(shown)
     else:
         def clock(group):
             return median(v.get("order", v["v"]) for v in group)

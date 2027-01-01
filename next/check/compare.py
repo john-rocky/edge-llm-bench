@@ -181,6 +181,8 @@ def barriers(b, a, z, mode, m, strongest, informational, w):
         line = b.aside(k)
         if (line.get("compare") is False or line.get("wrong")) and m in line.get("measures",[m]):
             why.append(b.aside_text(k))
+    if any(n.values[m].get("no_engine") for n in (a,z)):
+        why.append("no measured prompt speed from the engine")
     outside = [n for n in (a,z) if n.values[m]["how"] == "outside"]
     if len(outside) == 1 and b.lines("runtimes").get(outside[0].rt,{}).get("outside_agrees") is not True:
         why.append("timed by another clock")

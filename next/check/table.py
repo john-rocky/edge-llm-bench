@@ -608,7 +608,7 @@ class Audit:
             return self.view, pairs
         self.check("Page", "pairs", pairs, [], "orders")
         self.check("Page", "widths", self.view.get("widths", ABSENT), [], "orders")
-        fields = {*AXES[:-1], "id", "cells", "day", "coverage"}
+        fields = {*AXES[:-1], "id", "cells", "day", "coverage", "first_text", "mixed_clocks"}
         rows = []
         for row in self.view["rows"]:
             rid = row.get("id")

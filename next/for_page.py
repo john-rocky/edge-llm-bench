@@ -15,7 +15,6 @@ from importlib import import_module
 
 scoring = import_module((__package__ + "." if __package__ else "") + "scoring")
 
-
 selection = import_module((__package__ + "." if __package__ else "") + "selection")
 fields = import_module((__package__ + "." if __package__ else "") + "fields")
 standard = import_module((__package__ + "." if __package__ else "") + "standard")
@@ -281,7 +280,7 @@ def _head(view, lists):
             measure.setdefault("digits", deepcopy(DIGITS))
         if line.get("between") is False:
             measure["between"] = False
-        for field in ("worse", "improved"):
+        for field in ("worse", "improved", "first_text", "mixed_clocks"):
             if field in line:
                 measure[field] = deepcopy(line[field])
             else:
@@ -407,6 +406,17 @@ def new_releases(view, lists):
     return entries
 
 
+def _clocks(row, numbers):
+    """Use the prompt readings shown in any view, excluding those only in Details."""
+    clocks = {bool(numbers[str(i)].get("first_text")) for cell in row["cells"].values()
+              for picks in cell.get("show", {}).values() for m, i in picks.items()
+              if m in (fields.FIRST, fields.PROMPT_SPEED)}
+    row.pop("first_text", None)
+    row.pop("mixed_clocks", None)
+    if True in clocks:
+        row["first_text" if clocks == {True} else "mixed_clocks"] = True
+
+
 def add(view, pairs, lists):
     """Enrich view in place and return it. Catalogs include unknown ids in order."""
     view["contract"] = 3
@@ -444,6 +454,7 @@ def add(view, pairs, lists):
             by_row[pair["row"]].append(pair)
             by_row[pair["row_b"]].append(pair)
     for row in view.get("rows", ()):
+        _clocks(row, view["numbers"])
         _decorate(row, by_row[row["id"]], view, runtimes, measures)
     return view
 

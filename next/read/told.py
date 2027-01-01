@@ -30,19 +30,16 @@ def rests_as_told():
     finally: page._rested = asked
 
 
-def fine(d):
-    """Return the pass numbers of counted replies and replies omitted by plan."""
-    return {p.get(N) for p in d.get(PASSES) or () if isinstance(p, dict) and (p.get(COUNTS) is True or str(p.get(WHY)).startswith(BY_PLAN))}
-
-
 def rows(x, d):
     """Build a legacy summary row for each eligible reply and mark the first row as the start of the launch."""
-    rest, good = mapping(d.get(SETTINGS)).get('rest'), fine(d)
+    rest = mapping(d.get(SETTINGS)).get('rest')
+    eligible = (p for p, raw in zip(x[PASSES], d[PASSES]) if number(p.get(N))
+                and (p[COUNTS] or raw.get(COUNTS) is True or str(p.get(WHY)).startswith(BY_PLAN)))
     shared = {**_EMPTY, 'platform': PLATFORMS.get(x.get('kind'), ''), 'runtime': x[RUNTIME], 'task': x[TASK], 'timestamp': x[START] or '', 'engine_version': x.get(RELEASE) or '',
               'compare_start': 'one start', RESTED: number(rest) and rest > 0, 'ttft_how': page.prompt_clock.TIMED,
               'first_step_ms': '1e-9'}         # Prompt timing already includes the first token. Use a negligible first step in the legacy calculation.
     return [{**shared, **{m: str(v[V]) for m in SPEEDS if (v := p[VALUES].get(m)) and v.get(V)}, 'launch_pass': str(p[N]), 'cold_run': str(not i), '_counts': p[COUNTS]}
-            for i, p in enumerate(p for p in x[PASSES] if number(p.get(N)) and p[N] in good)]
+            for i, p in enumerate(eligible)]
 
 
 def launch_row(replies):
@@ -93,7 +90,7 @@ def as_today(part, record):
     for x in part:
         cores, threads = cores_beside(x, record[x[ID]]), x[SETTINGS].get('threads')
         shared = dict(campaign=x[SET], runtime=arm, device=x[MACHINE], cpu_threads=str(threads) if number(threads) else '', cold_run=str(not later),
-                      prompt_tokens=str(next((p[PROMPT] for p in x[PASSES] if p.get(PROMPT)), '')), **(dict(zip(('beside_cores', 'beside_read'), map(str, cores))) if cores else {}))
+                      prompt_tokens=str(next((p[PROMPT] for p in x[PASSES] if p[COUNTS] and p.get(PROMPT)), '')), **(dict(zip(('beside_cores', 'beside_read'), map(str, cores))) if cores else {}))
         replies = [{**r, **shared} for r in rows(x, record[x[ID]])]
         # The later replies come as the one row of their launch: without the first one before them nothing says where the next launch begins.
         if not later: made += [r for r in replies if r['_counts']]
@@ -123,24 +120,29 @@ def kept_back(plat, a, reply, shown):
 
 
 def replies(x, d):
-    """Select counted passes from the record, matching later replies separately from all other roles."""
-    later = x[CONDITIONS].get('reply') == LATER
-    return [p for p in d.get(PASSES) or () if isinstance(p, dict) and p.get(COUNTS) is True and (p.get(ROLE) == LATER) == later]
+    """Splitting a launch changes which passes count but preserves their positions."""
+    for p, raw in zip(x[PASSES], d[PASSES]):
+        if p[COUNTS]:
+            yield raw, p[VALUES]
 
 
 def by_the_wall(found):
     """Estimate wall clock reply speed from gaps between text updates and compare it with engine speed.
     Also report prompt size, time to first text and whether at least half the eligible replies were late."""
     speeds, against, first, late = [], [], [], []
-    for p in found:
-        o, (prompt, engine) = mapping(p.get('outside')), (v if number(v := mapping(mapping(p.get(VALUES)).get(k)).get(V)) and v > 0 else None for k in (PREFILL, DECODE))
+    for p, values in found:
+        engine = values.get(DECODE, {}).get(V)
+        if not engine: continue
+        o = mapping(p.get('outside'))
+        rate = values.get(PREFILL, {})
+        prompt = rate.get(ORDER, rate.get(V))
         start, end, texts, tokens = (v if number(v := o.get(k) if k != PROMPT else p.get(k)) else 0 for k in ('first_text_ms', 'last_text_ms', 'texts', PROMPT))
-        if start > 0 and tokens >= page.prompt_clock.FEWEST_TOKENS and prompt and engine:
+        if not rate.get('no_engine') and start > 0 and tokens >= page.prompt_clock.FEWEST_TOKENS and number(prompt) and prompt > 0:
             first.append((tokens, start))
             late.append(start / 1000 > page.prompt_clock.latest_first_text(tokens / prompt, engine))
         if start > 0 and texts > 1 and end > start:
             speeds.append(1000 * (texts - 1) / (end - start))
-            if engine: against.append(engine / speeds[-1])
+            against.append(engine / speeds[-1])
     middle = lambda values: statistics.median(values) if values else None
     return middle(speeds), middle(against), dict(zip(('tokens', 'ms'), map(statistics.median, zip(*first)))), bool(late) and 2 * sum(late) >= len(late)
 
@@ -182,7 +184,7 @@ def of_a_number(part, record):
         entries.append({'says': CLOCKS, 'measures': [DECODE]})
     entries += [{'says': said, 'measures': list(SPEEDS)} for said in dict.fromkeys(w for x in part for w in out_of_reach(x, record[x[ID]]))]
     entries += [{'says': says, 'as': side, 'times': times, 'measures': [m]} for m, says, side, times in best_and_last(page, a, plat)]
-    texts = [t for x in part for t in ([p['reply'] for p in replies(x, record[x[ID]]) if p.get('reply')] or [record[x[ID]].get('reply') if reply != LATER else None]) if isinstance(t, str) and t.strip()]
+    texts = [t for x in part for t in ([p['reply'] for p, _ in replies(x, record[x[ID]]) if p.get('reply')] or [record[x[ID]].get('reply') if reply != LATER else None]) if isinstance(t, str) and t.strip()]
     rests = [v if number(v := mapping(record[x[ID]].get(SETTINGS)).get('rest')) else -1 for x in part] if reply == LATER else [-1]
     if today := as_today(part, record):
         busy, asked, facts = beside(*today)

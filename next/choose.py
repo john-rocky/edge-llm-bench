@@ -356,11 +356,11 @@ class Table:
         if a["checked"] is False or b["checked"] is False: yield "answers failed the check"
         for word in self.words(a, b):
             if not (word["compare"] and not word.get("wrong")) and m in word.get("measures", (m,)): yield word["label"]
-        clocks = [n["values"][m]["how"] == "outside" for n in (a, b)]
-        if clocks[0] != clocks[1]:
-            runtime = (a if clocks[0] else b)["runtime"]
-            if not self.catalog["runtime"][runtime].get("outside_agrees"):
-                yield "timed by another clock"
+        if any(n["values"][m].get("no_engine") for n in (a, b)):
+            yield "no measured prompt speed from the engine"
+        outside = [n["runtime"] for n in (a, b) if n["values"][m]["how"] == "outside"]
+        if len(outside) == 1 and not self.catalog["runtime"][outside[0]].get("outside_agrees"):
+            yield "timed by another clock"
         for f in apart:
             if key(F.fact(a, f)) != key(F.fact(b, f)):
                 yield "another " + f

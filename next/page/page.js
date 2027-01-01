@@ -84,6 +84,18 @@ function availableMeasures(view, ids) {
   return view.measures.filter(m => found.has(m.id));
 }
 
+// A menu, a table or a single row can include both clocks.
+function clockMeasures(measures, rows) {
+  if (!rows.some(row => row.first_text || row.mixed_clocks)) return measures;
+  const clock = rows.every(row => row.first_text) ? "first_text" : "mixed_clocks";
+  return measures.map(m => m[clock] ? { ...m, ...m[clock] } : m);
+}
+
+function clockName(view, record) {
+  const first = view.measures.find(m => m.first_text?.label);
+  return record.first_text ? first?.first_text.label : first?.label;
+}
+
 // A left-out row knows since when, whose numbers it has in any view, and which runtimes it belongs to: those, or all.
 function rowsInView(view, withheld) {
   const entries = new Map(withheld.map(entry => [entry.row, entry]));
@@ -145,6 +157,7 @@ function prepare(view, request = {}) {
   const byId = new Map(offered.map(m => [m.id, m]));
   const together = (view.together ?? []).filter(group => group.measures.some(id => byId.has(id)));
   const choice = choose("measure", [...together, ...offered]);
+  choices.measure = clockMeasures(choices.measure, offeredRows);
   const measures = together.includes(choice)
     ? choice.measures.map(id => byId.get(id)).filter(Boolean) : choice ? [choice] : [];
   choose("view", view.views, mode);
@@ -628,6 +641,7 @@ function place(row, rt, measure, ctx) {
   // Also what the number next to it says of this one, where this one does not say it itself.
   const next = [...small?.texts ?? [], ...small?.sent ?? []].filter(text => !texts.includes(text.slice(rt.label.length + 2)));
   const said = [...new Set([...texts, ...next])].map(text => " · " + esc(text));
+  if (measure.first_text) said.unshift(" · " + esc(clockName(view, record)));
   const codes = [...ctx.small.letters].filter(([word]) => small?.words.has(word)).map(([, mark]) => mark);
   // Only what is not said for the column or the line stands below the number.
   const below = [];
@@ -701,7 +715,7 @@ function source(path, words) {
   return `<details><summary>${words.path}</summary><span class="path">${esc(path)}</span></details>`;
 }
 
-function measurement(value, measure, words) {
+function measurement(value, measure, words, clock) {
   if (!value) return words.dash;
   const print = n => formatValue(n, measure);
   const { high } = value;
@@ -713,7 +727,7 @@ function measurement(value, measure, words) {
   else if (low != null) range = words.from + " " + print(low);
   else if (high != null) range = words.upTo + " " + print(high);
   // A value taken over fewer runs than the record has says so itself.
-  return print(value.v) + [range, counts(value, words)].filter(Boolean).map(text => `<small>${text}</small>`).join("");
+  return print(value.v) + [range, esc(clock), counts(value, words)].filter(Boolean).map(text => `<small>${text}</small>`).join("");
 }
 
 function counts({ runs, passes }, words) {
@@ -722,7 +736,7 @@ function counts({ runs, passes }, words) {
 }
 
 const recordKeys = new Set(["runtime", "release", "label", "day", "began", "file", "draft", "context",
-  "settings", "runs", "passes", "answers", "values", "words", "notes", "command", "source"]);
+  "settings", "runs", "passes", "answers", "values", "words", "notes", "command", "source", "first_text"]);
 
 function more(record, words) {
   const lines = [];
@@ -762,6 +776,10 @@ function bitShares(text) {
   return shares.join(", ") + " · " + match[2];
 }
 
+function detailMeasures(measures, ctx, chosen) {
+  return measures.filter(m => ctx.measures.some(pick => pick.id === m.id) === chosen);
+}
+
 function detailRow(row, runtime, id, measures, ctx) {
   const { words, view, state } = ctx;
   const record = view.numbers[id];
@@ -769,11 +787,12 @@ function detailRow(row, runtime, id, measures, ctx) {
   const current = lookup(row.cells[runtime.id].show, state.view);
   const marks = measures.filter(m => lookup(current, m.id) === id);
   const partial = measures.some(m => lookup(record.values, m.id) && !marks.includes(m));
-  const labels = partial ? " · " + marks.map(m => esc(m.label)).join(", ") : "";
+  const labels = partial ? " · " + clockMeasures(marks, [record]).map(m => esc(m.label)).join(", ") : "";
   const mark = marks.length ? `<small>${words.shown}${labels}</small>` : "";
   const notes = [...(record.words ?? []), ...(record.notes ?? [])];
   const command = record.command && longText(record.command, text => `<code>${esc(text)}</code>`);
-  const values = chosen => measures.filter(m => ctx.measures.includes(m) === chosen).map(m => measurement(lookup(record.values, m.id), m, words));
+  const values = chosen => detailMeasures(measures, ctx, chosen)
+    .map(m => measurement(lookup(record.values, m.id), m, words, m.first_text && clockName(view, record)));
   const cells = [
     link(runtime.link, runtime.label) + mark,
     record.label ? `${esc(record.label)}<small>${longText(record.release)}</small>` : longText(record.release),
@@ -877,8 +896,11 @@ function details(row, runtimes, columns, ctx) {
     for (const id of lookup(row.cells, rt.id)?.all ?? []) numbers.push([rt, id]);
     for (const m of ctx.measures) plots.push(historyPlot(row, rt, m, ctx));
   }
-  const measures = availableMeasures(view, numbers.map(([, id]) => id));
-  const values = chosen => measures.filter(m => ctx.measures.includes(m) === chosen).map(m => [esc(label(m)), 116, true]);
+  const ids = numbers.map(([, id]) => id);
+  const measures = availableMeasures(view, ids);
+  const clocks = ids.map(id => view.numbers[id]).filter(n => n.values.ttft_ms || n.values.prefill_tps);
+  const values = chosen => clockMeasures(detailMeasures(measures, ctx, chosen), clocks)
+    .map(m => [esc(label(m)), 116, true]);
   const heads = [
     [words.runtime, 120, true], [words.release, 108, true], [words.day, 90, true], ...values(true),
     [words.runs, 60], [words.answers, 180], [words.file, 200], [words.bits, 170],
@@ -1124,6 +1146,7 @@ function notYet(ctx, part, drawn = []) {
 }
 
 function table(part, widest, ctx) {
+  ctx = { ...ctx, measures: clockMeasures(ctx.measures, part.rows) };
   const { measures, words, state } = ctx;
   // The columns: who has a number of the choice on a drawn line; where nobody has one, who has any number there. An opened line has all of these.
   const present = ctx.runtimes.filter(rt => part.rows.length && part.drawn.has(rt.id));
@@ -1333,7 +1356,7 @@ function compared(ctx) {
   const byMachine = view.compared[0].machines != null;
   const single = byMachine && machines.has(state.machine);
   const count = n => formats[0].format(n);
-  const measures = view.measures.filter(m => view.compared.some(entry => lookup(entry.measures, m.id)));
+  const measures = clockMeasures(view.measures, view.rows).filter(m => view.compared.some(entry => lookup(entry.measures, m.id)));
   // Builds of one release have several short names. Two programs of a runtime can share one, and then each line says whose count it is.
   const shortName = entry => {
     const names = new Set(Object.values(view.numbers).filter(n => n.runtime === entry.runtime && n.release === entry.release).map(n => n.label ?? n.release));
@@ -1405,7 +1428,7 @@ const moves = view => [...(view.changes ?? []), ...(view.unsettled ?? [])];
 
 function changeLine({ entry, index, row, unsettled }, away, ctx) {
   const { view, words } = ctx;
-  const measure = view.measures.find(m => m.id === entry.measure);
+  const measure = clockMeasures(view.measures, [row]).find(m => m.id === entry.measure);
   const runtime = view.runtimes.find(rt => rt.id === entry.runtime);
   const point = (id, value) => {
     const record = view.numbers[id];

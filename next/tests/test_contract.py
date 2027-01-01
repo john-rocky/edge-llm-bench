@@ -301,12 +301,22 @@ class Contract(unittest.TestCase):
         public.clock=None
         row={'_':{'cache':True},'details':{},'context':None}
         raw=dict(prompt_tokens=30,gen_tokens=10,context_tokens=1024,model_sha256='',prompt_version='',first_ever='False')
-        with patch('next.read.measure.printed',return_value={}):
+        with patch.object(Public,'readings',return_value={}):
             for n in (1,2):
                 public.apply(row,{'n':n},dict(raw,decode_tps_wall=str(n),first_step_ms=str(6+n)))
         self.assertEqual(row['details']['passes.1.decode_tps_wall'],'1')
         self.assertEqual(row['details']['passes.2.first_step_ms'],'8')
         self.assertFalse(row['_']['cache'])
+
+    def test_first_text_needs_its_time(self):
+        from next.read.measure import Public
+        public=object.__new__(Public)
+        public.page,public.clock=None,SimpleNamespace(FIRST_TEXT='text',clock_of=lambda r:'text')
+        for values,named in ((dict(prefill_tps={'v':9}),False),(dict(prefill_tps={'v':9},ttft_ms={'v':5}),True)):
+            p={}
+            with patch('next.read.measure.printed',return_value=values):
+                self.assertEqual(public.readings(p,{}),values)
+            self.assertEqual(p,{'first_text':True} if named else {})
 
     def test_genuine_record_in_support_path(self):
         (self.raw/'summary.jsonl').write_text('bad\n'+json.dumps(old()))

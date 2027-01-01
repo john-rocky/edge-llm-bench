@@ -164,10 +164,10 @@ def ordered(p):
     return p["order"] if valid(p.get("order")) else p["v"]
 
 
-def spanned(launches, how):
+def spanned(launches, how, read=ordered):
     """From where to where the runs of a number go: the middles of its launches, of one launch its passes. `shown` as they are printed, `low` and `high` with the ends of an estimate."""
     runs = launches if len(launches) > 1 else [[p] for p in launches[0]]
-    values = [middle(map(ordered, ps)) for ps in runs]
+    values = [middle(map(read, ps)) for ps in runs]
     shown = low, high = min(values), max(values)
     if how == "estimate":
         low, high = (bound([{k: bound(ps, k, middle)} for ps in runs], k, pick) for k, pick in (("low", min), ("high", max)))
@@ -193,11 +193,16 @@ def combined(samples):
         low, high = min(values), max(values)
         if how == "estimate":
             low, high = (bound(passes, k, middle) if m in F.POOLED else bound([{k: bound(ps, k, middle)} for ps in launches], k, middle) for k in ("low", "high"))
+        # A partial engine clock cannot be completed with times to visible text.
+        missing = any(p.get("no_engine") for p in passes)
+        read = (lambda p: p["v"]) if missing else ordered
         result[m] = dict(v=middle([p["v"] for p in passes] if m in F.POOLED else values), low=low, high=high, how=how,
-                         runs=len(values), passes=len(passes), span=spanned(launches, how))
+                         runs=len(values), passes=len(passes), span=spanned(launches, how, read))
         if m == F.TOTAL and any(p.get("made") for p in passes):
             result[m]["made"] = True
-        if how != "estimate" and any("order" in p for p in passes):
+        if missing:
+            result[m]["no_engine"] = True
+        elif how != "estimate" and any("order" in p for p in passes):
             low, high = result[m]["span"]["shown"]
             result[m]["order"] = dict(v=middle(middle(map(ordered, ps)) for ps in launches), low=low, high=high)
     return result
@@ -360,6 +365,12 @@ def without_an_end(group):
         return "all" if all(cut) else "some"
 
 
+def first_text(passes):
+    """Only counted passes with a prompt reading can name its clock."""
+    clocks = {bool(p.get("first_text")) for p in passes if (p.get("values") or {}).keys() & {F.FIRST, F.PROMPT_SPEED}}
+    return clocks == {True}
+
+
 def aggregate(group, ident, machine, answers, measures):
     launches = [x for x, *_ in group]
     first = launches[0]
@@ -382,6 +393,7 @@ def aggregate(group, ident, machine, answers, measures):
         runs.append(dict(id=x["id"], start=x.get("start"), values=timed))
         origins(known, x)
     result = combined(samples)
+    if first_text(counted): n["first_text"] = True
     w = watch(launches, counted, runs, result, need)
     if result.get(F.PROMPT_SPEED, {}).get("how") == "estimate":
         engine_speeds(group, w)

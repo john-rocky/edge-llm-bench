@@ -293,14 +293,14 @@ Use a machine id in place of `kind:Mac` to override one setting for one machine.
 
 `{"machine":"kind:Mac","setting":"reply_wait","value":0.2}`
 
-Wait this many seconds in addition to any engine `rest` between replies in one launch, outside the reply clocks. The tasks of a fixed length never wait.
+Wait this many seconds in addition to any engine `rest` between replies in one launch, outside the reply clocks. Fixed-length tasks and launches that request just one reply need no wait.
 The plan and record keep `reply_wait` separate from `rest`, so changing it leaves rows and trials together.
 If a program cannot wait, the record says so in its notes.
 
 `{"machine":"kind:Mac","setting":"first_text","value":["short-chat*","long-context*","endurance-chat-*","chat"]}`
 
 For text questions on a Mac or iPhone, the page shows the time to the first visible text and the prompt token count divided by that time in seconds.
-It ranks prompt speeds by the engine's own clock. If a pass lacks `outside.first_text_ms`, both displayed numbers are left blank.
+The page ranks prompt speeds by each engine's own clock and leaves the order open if either engine did not time every prompt in the comparison. If a pass lacks `outside.first_text_ms`, both displayed numbers are left blank.
 
 `{"machine":"kind:Mac","setting":"keep_litert","value":true}`
 
@@ -310,7 +310,7 @@ The record says `kept_files` is `made` if that start built files too. It says `n
 For `read`, the files must be nonempty and keep their identities, sizes and times. XNNPack must also name a saved weight file it loaded.
 Empty or missing files and unconfirmed loads give `unknown`.
 
-On Mac, Linux and Windows, `keep_litert` applies to both CPU and GPU runs. For text questions the first reply gives prompt speed, first-token time and total time only when `kept_files` is `read`, or `none` where LiteRT-LM keeps no files. The same holds for its memory in both replies.
+On Mac, Linux and Windows, `keep_litert` applies to both CPU and GPU runs. For text questions the first reply gives prompt speed, time to first text or token and total time only when `kept_files` is `read`, or `none` where LiteRT-LM keeps no files. The same holds for its memory in both replies.
 On a Mac the first reply to such a question gives neither of them, nor a total time, for any runtime: it is faster or slower with the runtime that ran just before it (`mac-first-order` in `withheld.jsonl`).
 On a Windows CPU, the log must also say that the program loaded the same weight file.
 

@@ -36,7 +36,7 @@ AXES = ("machine", "processor", "task")
 DECODE = "decode_tps"
 CHOICES = AXES + ("measure", "view", "compare")
 KNOWN = set("runtime release label day began runs passes file draft context settings values "
-            "answers command source words notes".split())
+            "answers command source words notes first_text".split())
 DATE = re.compile(r"\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)"
                   r"\s+(\d{1,2})\b(?:,?\s+(\d{4})\b)?")
 VOID = set("area base br col embed hr img input link meta param source track wbr".split())
@@ -637,10 +637,27 @@ class Catalogue:
             subset = parts if x == "*" else [(a, rows) for a, rows in parts if a[k] == x]
             yield from self.expand(prefix + (x,), subset)
 
+    def clock_measures(self, rows):
+        clocks = {bool(row.get("first_text")) for row in rows}
+        if any(row.get("mixed_clocks") for row in rows):
+            clocks = {True, False}
+        if True not in clocks:
+            return self.measures
+        field = "first_text" if clocks == {True} else "mixed_clocks"
+        return {key: m | m.get(field, {}) for key, m in self.measures.items()}
+
+    def clock_name(self, number):
+        first = next((m for m in self.measures.values() if m.get("first_text", {}).get("label")), None)
+        if first:
+            return (first["first_text"] if number.get("first_text") else first)["label"]
+
+    def offered_rows(self, axes):
+        return self.pools[axes] or [r for dest in self.destinations[axes] for r in self.pools[dest]]
+
     def options(self, axes, mode=None):
         mode = mode or next(iter(self.modes))
         if (axes, mode) not in self.cache:
-            rows = self.pools[axes] or [r for dest in self.destinations[axes] for r in self.pools[dest]]
+            rows = self.offered_rows(axes)
             used = set(runtimes(self.view, rows))
             values = set()
             for n in references(rows):
@@ -1842,6 +1859,7 @@ def controls(report, doc, cat, words):
                     or tag == "input" and "readonly" in control.attrs):
                 report.fault("disabled " + tag, control.text(), "usable control")
     menus = {}
+    measures = cat.clock_measures(cat.offered_rows(key(s)))
     for e in doc.origins["data-set"]:
         name, _, value = e.attrs["data-set"].partition(":")
         if name == "layout":
@@ -1851,7 +1869,8 @@ def controls(report, doc, cat, words):
         if e.tag not in ("option", "button"):
             report.fault(name + " control", e.tag, "option or button")
         offered[name].append(value)
-        label = words.get("all", "All") if value == "*" else cat.labels[name].get(value)
+        item = measures[value] if name == "measure" and value in measures else cat.items[name].get(value, {})
+        label = words.get("all", "All") if value == "*" else item.get("label")
         caption = clean(label)
         if name == "measure" and value in cat.measures and cat.measures[value].get("unit"):
             caption = clean(caption + " (" + cat.measures[value]["unit"] + ")")
@@ -1865,7 +1884,7 @@ def controls(report, doc, cat, words):
                 report.same(name + " select", menu.attrs.get("name"), name)
             report.same(f"{name} {value} label", clean(e.attrs.get("label") or e.text()), caption)
             report.same(f"{name} {value} value", e.attrs.get("value", e.text()), value)
-        tip = cat.items[name].get(value, {}).get("about")
+        tip = item.get("about")
         if tip or not cat.orders:
             report.same(f"{name} {value} title", e.attrs.get("title"), tip)
         if "aria-label" in e.attrs:
@@ -2189,8 +2208,8 @@ def small_line(cat, i):
 
 def check_change(report, cat, words, line, i, elsewhere):
     s, c = report.state, cat.changes[i]
-    labels, measures = cat.labels, cat.measures
     row, rid = cat.rows[c["row"]], c["runtime"]
+    labels, measures = cat.labels, cat.clock_measures([row])
     details = [e for e in line.inside() if "data-what" in e.attrs]
     value = clean(" ".join(outline(line, dict.fromkeys(details, "")))) if details else line.text()
     what = small_line(cat, i)
@@ -2519,6 +2538,7 @@ class Grid:
         self.made = self.view["made"]["at"]
         self.made_day = day(self.made, self.made)
         self.mids = cat.measures_of(self.s)
+        self.table_measures = cat.measures
         self.colour = self.s.get("colour") and DECODE in self.mids and not cat.orders
         self.listing_key = "unlisted" if cat.orders else "unusual"
         self.green_boxes = set()
@@ -2739,7 +2759,7 @@ class Grid:
                 else:
                     for col in cols:
                         if col in covered:
-                            label = self.labels["measure"][col[1]].lower()
+                            label = self.table_measures[col[1]]["label"].lower()
                             sentence(f"{name}, {label}: ", counts[col], sizes[col])
             self.stars.update(k for k in keys if k[1:] not in covered)
         return common
@@ -2940,7 +2960,8 @@ class Grid:
         actual = [[(e.tag, e.has("dot"), e.text()) for e in x.elements()] for x in small]
         expected = [("span", p == "·", clean(p)) for p in parts]
         report.same("small release, day, beside", actual, [expected] if parts else [], *where)
-        whole = " · ".join(filter(None, [num["release"], date, *self.titles[key]]))
+        clock = self.cat.clock_name(num) if self.cat.measures[m].get("first_text") else None
+        whole = " · ".join(filter(None, [num["release"], date, clock, *self.titles[key]]))
         report.wording("place title", title, whole, *where)
         want = " ".join([forms[0], letters, "*" if star else "", *parts])
         report.wording("place text order", td.text(), want, *where)
@@ -3456,8 +3477,9 @@ class Grid:
         report.same("compared rows", len(lines), len(entries) + 1)
         report.same("compared row groups", [x.parent.tag for x in lines], ["thead"] + ["tbody"] * len(entries))
         heads = columns(lines[0]) if lines else []
+        measures = self.cat.clock_measures(self.view["rows"])
         report.same("compared headings", [(h.tag, h.text()) for h in heads],
-                    [("th", self.words["newestRelease"])] + [("th", self.labels["measure"][m]) for m in mids])
+                    [("th", self.words["newestRelease"])] + [("th", measures[m]["label"]) for m in mids])
         self.spans(heads, [1] * (1 + len(mids)), None)
         for line, entry in zip(lines[1:], entries):
             t, release = entry["runtime"], entry["release"]
@@ -3835,6 +3857,7 @@ class Grid:
         folded_ids = hidden.intersection(r["id"] for r in matched)
         drawn = [r for r in eligible if s["others"] or r["id"] not in hidden or r["id"] in self.opened]
         visible = [r for r in drawn if r["model"] in self.found]
+        self.table_measures = self.cat.clock_measures(visible)
         count = len(folded_ids - self.opened)
         report.same("folded buttons", len(buttons), int(bool(count)), first)
         for button in buttons:
@@ -3957,7 +3980,7 @@ class Grid:
         groups = [e for e in table.inside("th", skip=("table",)) if "data-group" in e.attrs]
         report.same("data-group headings", [e.attrs["data-group"] for e in groups], self.mids, row)
         for group, mid in zip(groups, self.mids):
-            measure = self.cat.measures[mid]
+            measure = self.table_measures[mid]
             for field in ("label", "unit"):
                 if not contains(group.text(), measure.get(field, "")):
                     report.fault("group " + field, group.text(), measure[field], row)
@@ -4244,9 +4267,10 @@ class Grid:
             return
         table = tables[0]
         values = {m for _, ref in refs for m in self.view["numbers"][ref]["values"]}
-        measures = [m for m in self.view["measures"] if m["id"] in values]
+        headings = self.cat.clock_measures([n for n in records if n["values"].keys() & {"ttft_ms", "prefill_tps"}])
+        measures = [m for m in headings.values() if m["id"] in values]
         # Shown marks use catalogue order even if the group reorders measures.
-        chosen = [self.cat.measures[m] for m in self.mids if m in values]
+        chosen = [headings[m] for m in self.mids if m in values]
         other = [m for m in measures if m["id"] not in self.mids]
         schema = [(k, label) for k, label in self.schema(chosen, other)
                   if k in ("runtime", "release", "day", "measure") or k in present]
@@ -4290,14 +4314,15 @@ class Grid:
                 continue
             report.line, ref = address
             on = row["cells"][t].get("show", {}).get(self.v, {})
-            want = [m for m in measures if str(on.get(m["id"])) == ref]
+            own = self.cat.clock_measures([self.view["numbers"][ref]])
+            want = [m for m in own.values() if str(on.get(m["id"])) == ref]
             report.same(f"detail {ref} data-shown", line.attrs.get("data-shown", "missing").split(),
                         [m["id"] for m in want], row, t)
             mark = self.words.get("shown", "In the table above")
             labels = [m["label"] for m in want] if len(want) < len(self.view["numbers"][ref]["values"]) else []
             cell = columns(line)[0].text() if columns(line) else ""
             if (bool(want) != contains(cell, mark) or
-                    want and not shown_words([cell], mark, labels, self.view["measures"])):
+                    want and not shown_words([cell], mark, labels, measures)):
                 report.fault(f"detail {ref} mark", cell, [mark] + labels if want else "no mark", row, t)
             self.detail(line, row, t, ref, chosen + other, schema)
 
@@ -4333,7 +4358,7 @@ class Grid:
         expected = []
         last = None
         for text, mids in texts:
-            labels = [clean(self.labels["measure"][m]) for m in self.mids if m in mids]
+            labels = [clean(self.table_measures[m]["label"]) for m in self.mids if m in mids]
             prefix = starts
             for label in labels:
                 prefix = after(prefix, label)
@@ -4418,6 +4443,11 @@ class Grid:
                             continue
                         text = text.removesuffix(" " + count)
 
+                    if m.get("first_text") and (clock := self.cat.clock_name(n)):
+                        if not text.endswith(" " + clock):
+                            missing(m["id"] + " clock", clock)
+                        text = text.removesuffix(" " + clock)
+
                     def number(field):
                         return number_pattern(printed(value[field], m))
                     pattern = number("v")
@@ -4452,7 +4482,7 @@ class Grid:
                 self.report.same("runtime link", [(a.attrs.get("href"), a.text()) for a in cell.inside("a")],
                                  [(url, clean(expected))] if is_address(url) else [], row, rid)
                 on = row["cells"][rid].get("show", {}).get(self.v, {})
-                labels = [m["label"] for m in self.view["measures"] if str(on.get(m["id"])) == ref]
+                labels = [m["label"] for m in self.cat.clock_measures([n]).values() if str(on.get(m["id"])) == ref]
                 if labels:
                     expected += " " + self.words.get("shown", "In the table above")
                     if len(labels) != len(n["values"]):
@@ -4540,7 +4570,7 @@ class Grid:
 
         if svg.tag != "svg":
             fault("picture", svg.tag, "svg")
-        measure = self.cat.measures[mid]
+        measure = self.table_measures[mid]
         caption = picture_caption(svg)
         figure = svg.ancestor("figure")
         if figure:

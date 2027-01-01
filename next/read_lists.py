@@ -13,6 +13,7 @@ from collections import namedtuple
 from contextlib import contextmanager
 from datetime import datetime
 from decimal import Context, Decimal
+from fnmatch import fnmatchcase
 from itertools import product
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -137,6 +138,21 @@ def platform_settings(lists, machine, kind):
     rows = (lists or {}).get("platforms", {})
     if isinstance(rows, dict): rows = rows.values()
     return {r["setting"]: r["value"] for place in (f"kind:{kind}", machine) for r in rows if r["machine"] == place}
+
+
+def platform_kind(kind):
+    return {"macOS": "Mac", "iOS": "iPhone"}.get(kind, kind)
+
+
+def first_text(lists, machine, kind, task):
+    """Use the same prompt clock for the measurements and their headings."""
+    if not isinstance(task, str) or task.startswith("native-benchmark-"):
+        return False
+    tasks = (lists or {}).get("tasks", {})
+    options = platform_settings(lists, machine, kind)
+    return (any(fnmatchcase(task, pattern) for pattern in options.get("first_text", ()))
+            and not any(t.get("id") == task and t.get("family") == "native"
+                        for t in (tasks.values() if isinstance(tasks, dict) else tasks)))
 
 
 def made_elsewhere(file, machine, kind, processor, runtime=None):

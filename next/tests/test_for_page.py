@@ -23,6 +23,30 @@ def number(runtime="a", **more):
     return dict(runtime=runtime, release="1", order=None, source="", **more)
 
 
+class PromptClocks(unittest.TestCase):
+    def test_recorded_clocks_of_shown_and_older_numbers(self):
+        from next import read
+        from next.choose import choose
+        from scripts.frozen_records import unpack
+        root = Path(__file__).resolve().parents[2]
+        book = read_lists.read(root / "next/lists")
+        with TemporaryDirectory() as folder:
+            unpack(root / "scripts/testdata/records", Path(folder))
+            launches, _ = read.read(Path(folder) / "results/raw", book)
+        timed = [(p["values"], p["prompt_tokens"]) for x in launches for p in x["passes"] if p.get("first_text") and "prefill_tps" in p["values"]]
+        self.assertTrue(timed)
+        for values, tokens in timed:
+            self.assertAlmostEqual(values["prefill_tps"]["v"] * values["ttft_ms"]["v"] / 1000, tokens, delta=tokens * 1e-4)
+        page, _, where = choose(launches, book)
+        clocks = {str(i): x["first_token"]["window"] for x in launches if isinstance(where[x["id"]], list) for i in where[x["id"]]}
+        self.assertEqual(len(clocks), 26)
+        for key, n in page["numbers"].items():
+            self.assertEqual(n.get("first_text", False), clocks[key] == "call to first text", n["source"])
+        # Three rows show only text clocks but have a package time in Details.
+        self.assertEqual(sum(bool(row.get("first_text")) for row in page["rows"]), 3)
+        self.assertEqual(sum(bool(row.get("mixed_clocks")) for row in page["rows"]), 5)
+
+
 class NewReleases(unittest.TestCase):
     def setUp(self):
         self.data = view(made={"at": "2027-01-02T00:15:00+09:00"})

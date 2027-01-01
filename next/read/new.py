@@ -52,10 +52,18 @@ def fits(d, when):
     """Match all conditions in at least one of the alternatives in when."""
     return any(all(matches(d, k, v) for k, v in part.items()) for part in (when if isinstance(when, list) else [when]))
 
-def measured(d, line):
-    """Does a pass have a positive value for a listed measure? An unrestricted rule always matches."""
-    values = [mapping(p.get('values')) for p in d.get('passes') or () if isinstance(p, dict)] if isinstance(d.get('passes'), list) else []
-    return not line.get('measures') or any(number(v := mapping(p.get(m)).get('v')) and v > 0 for p in values for m in line['measures'])
+def listed_asides(a, d, lists, *, by_measure):
+    """Match general rules against the record and measure rules against each launch after withholding."""
+    seen = {**d, 'file': {**mapping(d.get('file')), 'public': mapping(a.get('file')).get('public')}}
+    for line in rows(lists, 'asides'):
+        names = line.get('measures')
+        if 'when' not in line or bool(names) != by_measure: continue
+        if names:
+            if not isinstance(d.get('passes'), list): continue      # another record can share the id
+            seen['passes'] = [{**raw, **p} for raw, p in zip(d['passes'], a['passes'])
+                              if p['counts'] and any(p['values'].get(m, {}).get('v') for m in names)]
+            if not seen['passes']: continue
+        if fits(seen, line['when']): told_by_a_line(a, line)
 
 def told_by_a_line(a, line):
     """Attach the matching aside and any ranking restrictions to the launch."""
@@ -146,17 +154,11 @@ def place(a, lists):
     machine = a.get('machine')
     device = (lists or {}).get('devices', {}).get(machine, {})
     kind = device.get('kind') or a['kind']
-    kind = {'macOS':'Mac', 'iOS':'iPhone'}.get(kind, kind)
-    return device.get('id', machine), kind
+    return device.get('id', machine), read_lists.platform_kind(kind)
 
 
 def use_first_text(a, lists):
-    task = a.get('task')
-    if not (lists or {}).get('platforms') or not isinstance(task, str) or task.startswith('native-benchmark-'):
-        return False
-    options = read_lists.platform_settings(lists, *place(a, lists))
-    return (any(fnmatchcase(task, pattern) for pattern in options.get('first_text', ()))
-            and not any(t.get('id') == task and t.get('family') == 'native' for t in rows(lists, 'tasks')))
+    return read_lists.first_text(lists, *place(a, lists), a.get('task'))
 
 
 def withhold(a, record, lists):
@@ -164,6 +166,9 @@ def withhold(a, record, lists):
     if not a.get('passes') or not isinstance(a.get('task'), str): return
     machine, kind = place(a, lists)
     for line in rows(lists, 'withheld'):
+        # A single requested reply has no gap to time. A truncated launch still needed the wait.
+        if 'reply_wait' in line['unless'] and len(a['passes']) == 1 and matches(record, 'asked_replies', 1):
+            continue
         if (line['machine'] not in (machine, f'kind:{kind}')
                 or line.get('runtime', a.get('runtime')) != a.get('runtime')
                 or not any(fnmatchcase(a['task'], pattern) for pattern in line['tasks'])
@@ -183,12 +188,13 @@ def withhold(a, record, lists):
                     p['total_unavailable'] = True
             if p['counts'] and line['says'] not in a['notes']:
                 a['notes'].append(line['says'])
+    listed_asides(a, record, lists, by_measure=True)
 
 
 def first_text(p, outside):
     """Replace both prompt readings together. A timed reading also supplies the release comparisons."""
     vals = p['values']
-    engine = vals.get('prefill_tps', {}).get('v')
+    engine = vals.get('prefill_tps', {})
     for key in ('prefill_tps', 'ttft_ms'):
         vals.pop(key, None)
         p[UNUSABLE].pop(key, None)
@@ -197,6 +203,7 @@ def first_text(p, outside):
         return 'no time to the first text (outside.first_text_ms)'
     # The decode clock starts at the first token. Adding it to the first text time would count some steps twice.
     if not p.get('_total'): p['total_unavailable'] = True
+    p['first_text'] = True
     vals['ttft_ms'] = dict(v=ms, how='timed')
     if type(tokens) is not int or tokens <= 0:
         return 'no prompt token count for the speed to the first text'
@@ -204,8 +211,10 @@ def first_text(p, outside):
     if not number(speed) or speed <= 0:
         return 'no usable prompt speed to the first text'
     vals['prefill_tps'] = dict(v=speed, how='timed')
-    if engine and engine != speed:
-        vals['prefill_tps'][ORDER] = engine
+    if engine.get('how') != 'timed':
+        vals['prefill_tps']['no_engine'] = True
+    elif engine['v'] != speed:
+        vals['prefill_tps'][ORDER] = engine['v']
 
 
 def split(a, use_text=False):
@@ -318,9 +327,7 @@ def converted(prepared, times, kinds, lists):
             a['kind'] = machines.get(m) or (kind_of(d) if full_reader else kinds.get(m,(None,None))[1])
             if machines.get(m): a['known']['kind'] = 'list'
             enrich(a, lists, files)
-            seen = {**d, 'file': {**mapping(d.get('file')), 'public': mapping(a.get('file')).get('public')}}      # who may download the file is the list's to say
-            for x in rows(lists,'asides'):
-                if 'when' in x and fits(seen, x['when']) and measured(d, x): told_by_a_line(a, x)
+            listed_asides(a, d, lists, by_measure=False)
             if not full_reader:
                 say_made_for(a, files.get(mapping(a.get('file')).get('mark')), lists)
             if isinstance(a.get('way'), dict): a['way'] = {k:v for k,v in a['way'].items() if v is not None}

@@ -169,6 +169,36 @@ class NewRecords(unittest.TestCase):
         self.assertEqual(winner['values']['prefill_tps']['order']['v'], 600)
         self.assertEqual(page['numbers'][str(pair[pair['for_best']])]['runtime'], 'ash')
 
+    def test_only_measured_engine_rates_can_order_first_text_speeds(self):
+        from next.check.stand_in import produce
+        from next.choose import choose
+        from next.tests.test_choose import LISTS, run, sample, estimate
+        book = support.read_lists.read(LISTS)
+        book['platforms'] = [dict(machine='tulip', setting='first_text', value=['verse'])]
+
+        def start(runtime, rates, ms):
+            passes = [dict(sample(10, 3000, tokens=50, prefill_tps=rate, ttft_ms=60),
+                           n=i, outside=dict(first_text_ms=ms)) for i, rate in enumerate(rates, 1)]
+            return runtime, runtime + '.json', run(runtime, runtime, passes=passes)
+
+        for rates in ([None], [estimate(600, 1, 2000)], [500, None], [estimate(800, 1, 2000)],
+                      [dict(v=800, how='outside')], [600]):
+            with self.subTest(rates=rates):
+                other = start('ash', [400, None], 100)
+                other[2]['passes'][1]['counts'] = False
+                xs = launches([start('reed', rates, 50), other], book)
+                for page, pairs, _ in (choose(xs, book), produce(xs, book)):
+                    reed = next(n for n in page['numbers'].values() if n['runtime'] == 'reed')
+                    speed = reed['values']['prefill_tps']
+                    self.assertEqual(speed['v'], 600)
+                    self.assertNotIn('order', speed)
+                    prompt = [p for p in pairs if p['measure'] == 'prefill_tps']
+                    self.assertTrue(prompt)
+                    for pair in prompt:
+                        self.assertEqual(pair['may'], rates == [600])
+                        self.assertEqual(pair['order'], 'a' if rates == [600] else 'open')
+                    self.assertTrue(any(p['may'] for p in pairs if p['measure'] == 'ttft_ms'))
+
     def test_same_row_and_trial_across_a_change_of_wait(self):
         from next.choose import choose
         from next.watch import watch

@@ -1233,6 +1233,63 @@ class PageTests(unittest.TestCase):
     def draw(self, **state):
         return Parser(node(self.view, "return p.draw(view, state, words);", **state)).root
 
+    def test_prompt_clock_in_the_menu_table_and_details(self):
+        from next import read_lists
+        from next.choose import choose
+        from next.read.new import launches
+        from next.tests.test_choose import run, sample
+
+        book = read_lists.read(HERE.parent / "lists")
+        code, fixed = "short-chat-code-gen256", "native-benchmark-20x128"
+        records = [run(kind + task, "executorch", machine=kind, kind=kind, task=task, reply_wait=.2,
+                       passes=[dict(sample(10, 3000, prefill_tps=100, ttft_ms=300), outside=dict(first_text_ms=350))])
+                    for kind in ("Mac", "iPhone", "Linux") for task in (code, fixed)]
+        fresh = launches([(x["id"], x["source"][0], x) for x in records], book)
+        self.view, _, _ = choose(fresh, book, made=dict(at="2027-01-01T00:00:00Z"))
+        for row in self.view["rows"]:
+            text = row["machine"] != "Linux" and row["task"] == code
+            name = "First text" if text else "First token"
+            end = "first visible text" if text else "token"
+            page = self.draw(machine=row["machine"], task=row["task"], measure="ttft_ms", open=[row["id"]])
+            self.assertIn(name, page.find("th", "data-group")[0].text)
+            self.assertIn(name + " (ms)", page.find("table")[1].text)
+            for option in page.find("option"):
+                if option.attrs["value"] in ("ttft_ms", "prefill_tps"):
+                    self.assertIn(end, option.attrs["title"])
+            if text:
+                self.assertNotIn("First token", page.text)
+                # The note under the page tells of both clocks. The table and its menu name only the one that was used.
+                for said in (*(t.text for t in page.find("table")), *(o.attrs.get("title", "") for o in page.find("option")), *(h.attrs.get("title", "") for h in page.find("th"))):
+                    self.assertNotIn("until the first output token", said)
+                self.assertIn("first visible text", page.find("footer")[0].text)
+        together = self.draw(machine="*", task=code, measure="prefill_tps")
+        for table in together.find("table", "data-part"):
+            end = "token" if table.attrs["data-part"].startswith("Linux ") else "first visible text"
+            self.assertIn(end, table.find("th", "data-group")[0].attrs["title"])
+
+    def test_old_prompt_time_beside_first_text(self):
+        from next import read_lists
+        from next.choose import choose
+        from next.read.new import launches
+        from next.tests.test_choose import run, sample
+
+        book = read_lists.read(HERE.parent / "lists")
+        p = sample(10, 3000, ttft_ms=54)
+        old = run("old", "mlx", kind="Mac", machine="Mac", task="short-chat", reply_wait=.2, context=None, passes=[p])
+        fresh = dict(old, runtime="llama.cpp", passes=[dict(p, outside=dict(first_text_ms=125))])
+        new, = launches([("new", "new.json", fresh)], book)
+        self.view, _, _ = choose([old, new], book, dict(orders=False), made=dict(at="2027-01-01T00:00:00Z"))
+        row, = self.view["rows"]
+        page = self.draw(measure="ttft_ms", open=[row["id"]])
+        self.assertIn("First text or token", page.find("th", "data-group")[0].text)
+        lines = page.find("tr", "data-more-of")
+        self.assertEqual(len(lines), 2)
+        for line in lines:
+            n = self.view["numbers"][line.attrs["data-number"]]
+            name = "First token" if n["runtime"] == "mlx" else "First text"
+            self.assertIn(name, line.find("td")[3].text)
+            self.assertIn(name, page.values()[row["id"], n["runtime"], "ttft_ms"].attrs["title"])
+
     def assert_value(self, td, best):
         box, = td.elements
         self.assertEqual(box.tag, "div")

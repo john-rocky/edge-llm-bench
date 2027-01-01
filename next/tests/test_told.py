@@ -9,6 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from next import read_lists
+from next.choose import choose
 from next.read import read
 from next.read.asides import board as page
 from next.tests.test_read import modern
@@ -28,7 +29,7 @@ def passes(*speeds, prompt=300, tokens=200, **more):
     return out
 
 
-def told(*records, reply="later"):
+def told(*records, reply="later", lists=None):
     """The launches of one set, as they are read, of these replies."""
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp, "results/raw/example")
@@ -36,7 +37,7 @@ def told(*records, reply="later"):
         for i, more in enumerate(records, 1):
             d = modern(id=f"example/{i}", set="example", start=f"2026-12-31T10:{i:02d}:00+09:00", **more)
             (folder / f"{i}.json").write_text(json.dumps(d), encoding="utf-8")
-        found = [x for x in read(Path(tmp), {})[0] if not x["broken"] and x["conditions"]["reply"] == reply]
+        found = [x for x in read(Path(tmp), lists or {})[0] if not x["broken"] and x["conditions"]["reply"] == reply]
     return found
 
 
@@ -287,7 +288,68 @@ class Cores(unittest.TestCase):
         self.assertEqual({round(e["unless"], 3) for e in x["for_order"] if e["says"] == self.WORD and "decode_tps" in e["measures"] and e["as"] == "behind"}, {1.04})
 
 
+def prompt_run(runtime, rate, ms, prompt=300, wait=.2):
+    replies = passes(100, 100, 100, 100, prompt=prompt, outside=dict(first_text_ms=ms))
+    for p in replies:
+        p["values"]["prefill_tps"]["v"] = rate
+        del p["values"]["ttft_ms"]
+    return dict(runtime=runtime, settings={}, file=dict(mark="leaf", public=True), release="v1",
+                task="short-chat", asked_replies=4, reply_wait=wait, passes=replies)
+
+
+def prompt_pair(kind, starts):
+    """Compare the later replies with three starts at 400 prompt tokens per second."""
+    book = read_lists.read(LISTS)
+    records = starts + [prompt_run("executorch", 400, 750)] * 3
+    launches = told(*(dict(d, kind=kind, processor="gpu" if kind == "Mac" else "cpu") for d in records), lists=book)
+    view, pairs, _ = choose(launches, book, options=dict(orders=True))
+    pair, = [p for p in pairs if p["measure"] == "prefill_tps" and p["view"] == "newest"]
+    return launches, view["numbers"], pair
+
+
 class Says(unittest.TestCase):
+    def test_withheld_prompt_speed_cannot_block_a_win(self):
+        starts = [prompt_run("llama.cpp", 1000, 300)] * 3
+        short = prompt_run("llama.cpp", 1000, 19, prompt=19, wait=0)
+        launches, numbers, pair = prompt_pair("Mac", starts + [short])
+        self.assertIn(pair["order"], ("a", "b"), pair["why"])
+        self.assertEqual(numbers[str(pair[pair["order"]])]["runtime"], "llama.cpp")
+        self.assertNotIn("too few prompt tokens for a speed", launches[3]["asides"])
+
+    def test_late_first_text_without_a_first_token_time(self):
+        launches, _, pair = prompt_pair("Linux", [prompt_run("llama.cpp", 1000, 7700)] * 3)
+        self.assertEqual(pair["order"], "open")
+        self.assertIn("the speeds do not fit the time its runs took", pair["why"])
+        self.assertEqual(launches[0]["order_facts"]["first_text"], {"tokens": 300, "ms": 7700})
+
+    def test_only_eligible_clocks_contribute_to_the_comparison(self):
+        book = read_lists.read(LISTS)
+
+        def mac(ms, wait):
+            outside = dict(first_text_ms=ms, last_text_ms=ms + 4000, texts=201)
+            return dict(kind="Mac", task="short-chat", reply_wait=wait, passes=passes(100, 100, outside=outside))
+
+        for ms in (600, 7700):
+            x, *_ = told(mac(400, .2), mac(ms, 0), mac(ms, 0), lists=book)
+            self.assertEqual(x["order_facts"]["first_text"], {"tokens": 300, "ms": 400})
+            self.assertNotIn("the speeds do not fit the time its runs took", [e["says"] for e in x["for_order"]])
+        x, = told(mac(7700, 0), lists=book)
+        self.assertNotIn("first_text", x["order_facts"])
+        self.assertNotIn("tag_ms", x["order_facts"])
+        self.assertEqual(x["order_facts"]["clocks"]["wall_reply_tps"], 50)
+        self.assertIn("two clocks disagree", x["asides"])
+        outside_only = mac(7700, .2)
+        for p in outside_only["passes"]:
+            del p["values"]["prefill_tps"]
+        x, = told(outside_only, lists=book)
+        self.assertNotIn("first_text", x["order_facts"])
+
+    def test_a_short_reply_cannot_supply_a_missing_reply_speed(self):
+        outside = dict(first_text_ms=400, last_text_ms=4400, texts=201)
+        x, = told(dict(passes=passes(100, 100, tokens=10, outside=outside)))
+        self.assertNotIn("clocks", x["order_facts"])
+        self.assertNotIn("two clocks disagree", x["asides"])
+
     def test_a_tag_that_is_kept_back(self):
         """Four tokens of the reply, on a Mac: the first text of such an engine came so much later than its first token."""
         outside = dict(first_text_ms=400, last_text_ms=2400, texts=201, end_ms=2500)

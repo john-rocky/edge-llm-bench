@@ -52,9 +52,8 @@ class Withheld(unittest.TestCase):
             for x in (first, later):
                 self.assertIsNone(x['broken'])
                 expected = REST.copy() if saved else {'decode_tps'}
-                if wait == .2 and (x is later or order):
-                    expected.add('total_ms')
-                    if x is later or saved: expected.update(PROMPT)
+                if wait == .2 and (x is later or order and saved):
+                    expected.update(PROMPT | {'total_ms'})
                 self.assertEqual(set(counted(x)['values']), expected)
                 self.assertEqual(len(x['notes']), (wait != .2) + (x is first and not order) + (x is first and not saved) + (not saved))
             self.assertEqual(d, before)
@@ -65,6 +64,42 @@ class Withheld(unittest.TestCase):
                 later, first = new.launches([('x', 'x.json', dict(question(runtime=runtime, asked_replies=2), task=task, reply_wait=.2, kept_files='read'))], self.book)
                 self.assertEqual(set(counted(first)['values']), REST)
                 self.assertEqual(set(counted(later)['values']), REST | PROMPT | {'total_ms'})
+
+    def test_only_counted_passes_with_a_speed_can_match_an_aside(self):
+        d = question(runtime='litert-lm', reply_wait=.2, asked_replies=3)
+        first, later = d['passes']
+        later['prompt_tokens'] = 300
+        d['passes'].append(dict(first, n=3, role='later', outside={}))
+        word = 'too few prompt tokens for a speed'
+        line = self.book['asides'][word]
+        book = dict(self.book, asides=[dict(id='short', when=line['when']), line])
+        for files in ('made', 'read'):
+            warm, cold = new.launches([('x', 'x.json', dict(d, kept_files=files, start_before='same'))], book)
+            self.assertEqual(warm['asides'], ['short'])
+            self.assertEqual(cold['asides'], ['short', word] if files == 'read' else ['short'])
+
+    def test_record_without_passes_under_the_same_id(self):
+        d = question(runtime='litert-lm', reply_wait=.2, asked_replies=2, kept_files='read')
+        for x in new.launches([('x', 'x.json', d)], self.book):
+            before = copy.deepcopy(x)
+            new.listed_asides(x, dict(d, passes=None), self.book, by_measure=True)
+            self.assertEqual(x, before)
+
+    def test_no_wait_between_replies_when_only_one_was_requested(self):
+        d = question(runtime='executorch', asked_replies=1, reply_wait=0, start_before='same')
+        first = dict(d, passes=d['passes'][:1])
+        x = one(first, self.book)
+        self.assertEqual(counted(x)['values']['ttft_ms'], timed(125))
+        self.assertEqual(set(counted(x)['values']), PROMPT | REST | {'total_ms'})
+        self.assertFalse(x['notes'])
+        for asked in (2, None, True, '1'):
+            x = one(dict(first, asked_replies=asked), self.book)
+            self.assertEqual(set(counted(x)['values']), REST)
+        for x in new.launches([('x', 'x.json', d)], self.book):
+            self.assertEqual(set(counted(x)['values']), REST)
+        lite = one(dict(first, runtime='litert-lm', kept_files='made'), self.book)
+        self.assertEqual(set(counted(lite)['values']), {'decode_tps'})
+        self.assertEqual(len(lite['notes']), 2)
 
     def test_desktop_files(self):
         for kind in ('Linux', 'Windows'):
@@ -85,6 +120,25 @@ class Withheld(unittest.TestCase):
                     rows = new.launches([('x', 'x.json', other)], self.book)
                     self.assertFalse(any(x['notes'] for x in rows))
                     self.assertTrue({'prefill_tps', 'memory_mb'} <= counted(rows[1])['values'].keys())
+
+    def test_first_total_includes_time_spent_making_files(self):
+        for kind in ('Mac', 'Linux', 'Windows'):
+            for clock in ('end', 'stated', 'sum', 'prompt rate', 'one token'):
+                with self.subTest(kind=kind, clock=clock):
+                    d = dict(question(runtime='litert-lm', asked_replies=2, kept_files='made', reply_wait=.2, start_before='same'), kind=kind)
+                    p = d['passes'][0]
+                    if clock != 'end': del p['outside']['end_ms']
+                    if clock != 'stated': del p['values']['total_ms']
+                    if clock == 'prompt rate': del p['values']['ttft_ms']
+                    if clock == 'one token': p['reply_tokens'] = 1
+                    later, first = new.launches([('x', 'x.json', d)], self.book)
+                    self.assertIn('total_ms', counted(later)['values'])
+                    hidden = counted(first)
+                    for values in (hidden['values'], measurements(hidden), readings(hidden, None)):
+                        self.assertNotIn('total_ms', values)
+                    d['kept_files'] = 'read'
+                    _, first = new.launches([('x', 'x.json', d)], self.book)
+                    self.assertIn('total_ms', counted(first)['values'])
 
     def test_total_cannot_return_as_a_sum(self):
         rule = dict(machine='desk', tasks=['short-*'], measures=['total_ms'], reply='later',
