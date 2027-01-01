@@ -1,5 +1,5 @@
 """Set, show or remove this user's nightly measurement."""
-import argparse, json, os, plistlib, shlex, shutil, subprocess as sp, sys, tempfile
+import argparse, json, os, plistlib, re, shlex, shutil, subprocess as sp, sys, tempfile
 from pathlib import Path
 from xml.sax.saxutils import escape
 
@@ -12,6 +12,23 @@ def run(*cmd, check=True, data=None):
     if check and p.returncode:
         raise ValueError((p.stderr or p.stdout).decode(errors="replace").strip() or f"{cmd[0]} failed")
     return p
+
+SERVICE = r"\[Service\]\nType=oneshot\nExecStart=.*night\.py.*\n"
+TIMER = r"\[Timer\]\nOnCalendar=\*-\*-\* \d\d:\d\d:00\n\[Install\]\nWantedBy=timers\.target\n"
+
+def own(true, what):
+    """Another program or a person can use the same name. Only what this file wrote is replaced or removed."""
+    if not true: raise ValueError(f"{what} was not written by clock.py and stays as it is")
+
+def unit(path, form):
+    if path.is_symlink() or path.exists():
+        own(not path.is_symlink() and path.is_file() and re.fullmatch(form,path.read_text(encoding="utf-8",errors="replace")),path)
+
+def agent(path):
+    try: doc = plistlib.loads(path.read_bytes())
+    except Exception: return False
+    return (not path.is_symlink() and set(doc)=={"Label","ProgramArguments","StandardErrorPath","StartCalendarInterval"}
+            and any(str(s).endswith("night.py") for s in doc["ProgramArguments"]))
 
 def cron(action, at, cmd):
     mark = b" # " + NAME.encode()
@@ -34,6 +51,9 @@ def change(action,at,cmd):
     home = Path.home()
     if action=="on": FAULTS.parent.mkdir(parents=True,exist_ok=True)
     if sys.platform=="win32":
+        if action!="show":
+            p = run("schtasks","/Query","/TN",NAME,"/XML",check=False)
+            own(p.returncode or b"night.py" in p.stdout.replace(b"\0",b""),"The task "+NAME)
         if action=="on":
             # /TR is too short for two full paths and the weekly options.
             # The names in the environment can be wrong, over ssh they are. The number of the account is not.
@@ -62,8 +82,11 @@ def change(action,at,cmd):
         file = home/"Library/LaunchAgents"/(NAME+".plist")
         domain = f"gui/{os.getuid()}"
         if action=="show": return file.read_text(encoding="utf-8") if file.exists() else None
+        if file.is_symlink() or file.exists(): own(agent(file),file)
         # It can still be loaded after its file has gone.
-        if not run("launchctl","print",domain+"/"+NAME,check=False).returncode:
+        p = run("launchctl","print",domain+"/"+NAME,check=False)
+        own(p.returncode or b"night.py" in p.stdout,"The loaded agent "+NAME)
+        if not p.returncode:
             run("launchctl","bootout",domain+"/"+NAME)
         file.unlink(missing_ok=True)
         if action=="on":
@@ -82,6 +105,7 @@ def change(action,at,cmd):
         if action=="show":
             if timer.exists(): return timer.read_text(encoding="utf-8")+service.read_text(encoding="utf-8")
             return cron(action,at,cmd) if shutil.which("crontab") else None
+        unit(service,SERVICE); unit(timer,TIMER)
         if shutil.which("crontab"): cron("off",at,cmd)
         if action=="off":
             if not (timer.exists() or service.exists()): return
@@ -89,7 +113,6 @@ def change(action,at,cmd):
             for path in (timer,service): path.unlink(missing_ok=True)
         else:
             folder.mkdir(parents=True,exist_ok=True)
-            for path in (timer,service): path.unlink(missing_ok=True)      # a link would lead the new text into another file
             words = " ".join(json.dumps(s,ensure_ascii=False) for s in cmd).replace("%","%%").replace("$","$$")
             service.write_text(f"[Service]\nType=oneshot\nExecStart={words}\n",encoding="utf-8")
             timer.write_text(f"[Timer]\nOnCalendar=*-*-* {at}:00\n[Install]\nWantedBy=timers.target\n",encoding="utf-8")
