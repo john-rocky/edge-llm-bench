@@ -136,6 +136,8 @@ class Nights(unittest.TestCase):
         (mine/"machines.jsonl").write_text(json.dumps(dict(id=private,label="Quiet desk",kind="Mac",public=False)))
         book = self.lab.read(TOP/"next/lists",mine)
         book.update({k:self.lab.book[k] for k in ("files","runtimes","packages")})
+        # This night asks a short question alone, and a selection moves the standard only with every trial row in it.
+        book["nights"] = {k:r for k,r in book["nights"].items() if not r.get("trial") or r["when"]["task"]==test_source.CHAT}
         self.lab.book = book
         self.lab.stack.enter_context(patch.dict(os.environ,BENCH_MINE=str(mine)))
         def measure(file,*args,**kw):
