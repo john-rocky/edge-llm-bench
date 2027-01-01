@@ -145,9 +145,9 @@ def review(book, group, dates, view, watch):
     missed = defaultdict(set)
     for o in group:
         c = o["cause"]
-        if "gap" not in o:
-            count,why = standard.comparison(book,c["runtime"],c["old"],c["new"],[o],{},view,watch)
-            o["gap"] = why if count is None else None
+        # Asked again after the page is made: the page of the night before can lack a sitting.
+        count,why = standard.comparison(book,c["runtime"],c["old"],c["new"],[o],{},view,watch)
+        o["gap"],o["exhausted"] = why if count is None else None,False
         if o["gap"]:
             days = missed[c["runtime"],c["old"],c["new"],c["row"]]
             days.add(dates[o["id"]])

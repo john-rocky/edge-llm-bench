@@ -180,6 +180,27 @@ class Night(unittest.TestCase):
         doc, = self.night(5)
         self.assertIn(("mlx","0.32.7"),self.tags(doc))
 
+    def test_a_slow_night_whose_page_failed(self):
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        tags = self.publish()
+        self.night(1)
+        tags.append("0.32.6")
+        self.night(2)
+        launch = run.launch
+        def slow(place,doc,q,*args):
+            def start(*cmd):
+                result = self.lab.launch(*cmd)
+                return result._replace(out=result.out.replace(b'"decode_tps": 100',b'"decode_tps": 27'))
+            if q["release"]!="0.32.6": return launch(place,doc,q,*args)
+            with patch.object(place,"start",start): return launch(place,doc,q,*args)
+        def no_page(file,*args,**kw):
+            if file.name=="make.py": raise ValueError("the page failed")
+            return self.lab.call(file,*args,**kw)
+        with patch.object(run,"launch",slow), patch.object(week,"call",no_page): self.assertTrue(self.night(3,error=True))
+        self.night(4)
+        self.assertNotIn("is the standard",self.said)
+        self.assertIn("slower on",self.said)
+
     def test_two_whole_trial_nights(self):
         self.book["nights"]["test"] = rule(runtime="mlx",task=[CHAT,LONG])
         self.standards(dict(runtime="mlx",machine="kind:Mac",program="mlx-lm",release="0.32.4"))
