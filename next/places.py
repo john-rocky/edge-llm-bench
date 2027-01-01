@@ -124,9 +124,15 @@ def memory(free=False):
             return int(match[1]) // 1024
 
 def clock_limit(files):
-    """Return the lowest ratio of allowed to maximum CPU frequency across core groups, rounded down to a whole percent, or None if unavailable."""
-    shares = [100 * int(files[k]) // int(files[k.replace("scaling", "cpuinfo")]) for k in files
-              if "scaling" in k and files[k].isdigit() and files.get(k.replace("scaling", "cpuinfo"), "").strip("0").isdigit()]
+    """Return the lowest ratio of allowed to maximum CPU frequency across core groups, rounded down to a whole percent, or None if unavailable.
+    Some systems allow only the highest listed frequency by name while the boost is on, and the cores go above it on their own."""
+    shares = []
+    for key in files:
+        most = files.get(key.replace("scaling", "cpuinfo"), "")
+        if not key.endswith("scaling_max_freq") or not files[key].isdigit() or not most.strip("0").isdigit(): continue
+        listed = [int(f) for f in files.get(key.replace("max_freq", "available_frequencies"), "").split() if f.strip("0").isdigit()]
+        most = min([int(most), *([max(listed)] if listed and files.get("boost") == "1" else [])])
+        shares.append(min(100, 100 * int(files[key]) // most))
     return min(shares) / 100 if shares else None
 
 def power(state):
@@ -151,8 +157,9 @@ def power(state):
         if limits:
             state["clock_limit"] = min(limits)
     else:
-        state["clock_limit"] = clock_limit({p.name + "/" + f: text(p / f) for p in Path("/sys/devices/system/cpu/cpufreq").glob("policy*")
-                                            for f in ("scaling_max_freq", "cpuinfo_max_freq")})
+        groups = Path("/sys/devices/system/cpu/cpufreq")
+        state["clock_limit"] = clock_limit({"boost": text(groups / "boost"), **{p.name + "/" + f: text(p / f) for p in groups.glob("policy*")
+                                            for f in ("scaling_max_freq", "cpuinfo_max_freq", "scaling_available_frequencies")}})
         sources, battery = [], ""
         for path in Path("/sys/class/power_supply").glob("*"):
             kind = text(path / "type")

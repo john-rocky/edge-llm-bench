@@ -72,6 +72,19 @@ class Calm(unittest.TestCase):
             self.said = self.call("--file", "4", "--processor", processor, "--launches", str(launches), "--wait", "5", *on, *args, code=code)
         return starts
 
+    def test_a_boost_above_the_listed_clocks(self):
+        """A desktop processor names 3.8 GHz as its limit and boosts to 4.85. That is its usual state. A lower limit is not."""
+        def share(now, listed="3800000 2800000 2200000", boost="1", most="4851471"):
+            return places.clock_limit({"boost": boost, **{f"policy{n}/{f}": v for n in (0, 1) for f, v in
+                                       (("scaling_max_freq", now if n else "3800000"), ("cpuinfo_max_freq", most), ("scaling_available_frequencies", listed))}})
+        self.assertEqual(1, share("3800000"))
+        self.assertEqual(.73, share("2800000"))             # one group held down by heat, the supply or a setting
+        self.assertEqual(1, share("4851471"))
+        self.assertEqual(.78, share("3800000", boost="0"))  # somebody switched the boost off
+        self.assertEqual(.78, share("3800000", listed=""))
+        self.assertEqual(.78, places.clock_limit({"policy0/scaling_max_freq": "3800000", "policy0/cpuinfo_max_freq": "4851471"}))
+        self.assertIsNone(places.clock_limit({"boost": "", "policy0/scaling_max_freq": "", "policy0/cpuinfo_max_freq": ""}))
+
     def test_rest(self):
         """Default pauses between launches are 120 seconds on phones, 30 on Mac and Windows, and zero on Linux.
         Machine settings and command-line options can override the defaults. Replaying a plan preserves its saved interval."""
