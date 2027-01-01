@@ -415,9 +415,12 @@ If either release fails to run, the row still needs two good comparisons. A sele
 Different rows can pass in different runs. Both releases must finish in turns with speeds for the first and later replies
 they give, no wrong answer, no slowdown beyond the page width and no request from the watch to measure again.
 If only the new release misses the topic of the question in a counted reply, the trial stops for you to check the answers.
+If they are right, add a dated line for that release. Otherwise the next release takes its turn.
 If both releases miss the topic on that row in the same run, the warning does not decide the comparison.
 An empty file `standards.hold` beside your `standards.jsonl` keeps all standards where they are. The comparisons go on, and after you delete the
 file the next run moves what has passed.
+After a return to an earlier release, two good runs make the newer one the standard again. To stay on the earlier one, keep `standards.hold`,
+or give the newer release a line of `releases` with `"order":null`.
 Without a standard a release is also measured alone on first use and after 28 days. Start your own history before
 scheduling measurements if you only follow the repository. Adding a standard checks the release lists and asks
 the publisher if necessary. Page builds work offline.
