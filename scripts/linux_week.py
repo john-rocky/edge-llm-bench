@@ -921,7 +921,7 @@ def firing(schedule, key, entry, args):
         fault = Failed("fault", job.EXIT_CONFIG, f"{type(exc).__name__}: {exc}", keep=True)
         words = one.failed(fault) if one else str(fault)
         code, verdict = fault.code, fault.verdict
-    if real and one and "answers" in entry:
+    if real and one and ("answers" in entry or one.state.get("answers")):    # a count entered before the switch went off comes home too
         try:
             one.collect_answers()
         except Exception as exc:

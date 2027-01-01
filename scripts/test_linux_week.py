@@ -1363,6 +1363,22 @@ class CountTest(Home):
         self.assertIn("No counts missing.; counting for up to 8 hours", line["reason"])
         self.assertEqual(len(self.calls("enter")), 5)
 
+    def test_a_count_entered_before_the_switch_went_off_comes_home_and_no_other_starts(self):
+        self.mornings()
+        self.morning()
+        self.name = self.calls("enter")[0][1].removeprefix("bench-")
+        self.report(self.record)
+        del self.entry["answers"]
+        self.queue(answers=["running", "done"])
+        self.later(days=1)
+        self.assertIn("still pending", self.morning()[1]["reason"])
+        self.later(days=1)
+        self.assertIn("brought home one count", self.morning()[1]["reason"])
+        self.assertEqual(json.loads(self.note.read_text())["answers"], {})
+        self.later(days=1)
+        self.assertNotIn("count", self.morning()[1]["reason"])
+        self.assertEqual(self.calls("enter"), [])
+
     def test_no_count_until_the_queue_answers_and_every_earlier_row_is_over(self):
         self.mornings()
         self.logs.mkdir(exist_ok=True, parents=True)
