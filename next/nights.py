@@ -441,7 +441,9 @@ def versions(book, host, name, builds, old, orders, today, dry, say, waiting, ca
         rank = lambda r: week.release_order(book,name,r) or []
         old = old if old and source else max(live,key=rank).name
         prev = next((r for r in live if key(r.name)==key(old)),None)
+        # A stopped standard still has its publisher's spelling in the build folder.
         if prev: old = prev.name
+        else: old = next((r.name for r in known if key(r.name)==key(old)),old)
         day = lambda r: getattr(r,"display_day",None) or r.day
         tags = {old: day(prev) if prev else None}
         before = rank(prev) if prev else list(week.place(book,name,old))
@@ -590,8 +592,8 @@ def due(rows, orders, status, dates, latest, today, saved, failed, waiting, scop
 
 
 class Unavailable(ValueError):
-    def __init__(self, runtime, why):
-        self.runtime = runtime
+    def __init__(self, runtime, build, why, failed=False):
+        self.runtime, self.build, self.failed = runtime, build, failed
         super().__init__(f"{runtime}: {why}")
 
 
@@ -611,16 +613,21 @@ def room(doc, a):
         for r in doc["rows"]:
             q = r["asked"]
             e = engines.on(doc["lines"]["runtimes"][q["runtime"]],host,q["settings"].get("build"))
-            week.build_time(a,e,host,q["release"])
             try:
+                week.build_time(a,e,host,q["release"])
                 files.update(releases.needed(e,q["release"],host))
             except (OSError, ValueError) as why:
-                raise Unavailable(q["runtime"], why) from why
+                raise Unavailable(q["runtime"], build_of(doc,q), why) from why
     size = sum(run.costs(files,sizes,float("inf") if dry else run.DOWNLOAD).values())
     if size:
         root = fetch._root().resolve()
         folder = next(p for p in (root,*root.parents) if p.is_dir())
         fetch._room(folder/"downloads",size)
+
+
+def phone_build(spec):
+    import releases
+    return engines.android_driver(spec) or releases.is_app(spec)
 
 
 def build_here(doc, a):
@@ -629,13 +636,16 @@ def build_here(doc, a):
     host, todo = doc["platform"], {}
     for q in (r["asked"] for r in doc["rows"]):
         e = engines.on(doc["lines"]["runtimes"][q["runtime"]],host,q["settings"].get("build"))
-        if engines.android_driver(e["programs"][host]) and not releases.is_here(e,q["release"],host): todo[q["runtime"],q["release"]] = e
+        if phone_build(e["programs"][host]) and not releases.is_here(e,q["release"],host):
+            todo[q["runtime"],build_of(doc,q),q["release"]] = e
     if not todo: return
     with week.ExitStack() as hold:
         week.machine(hold,a.on)
-        for (name,tag),e in todo.items():
+        for (name,build,tag),e in todo.items():
+            try: week.build_time(a,e,host,tag)
+            except ValueError as why: raise Unavailable(name, build, why) from why
             try: releases.fetch(e,tag,host)
-            except (OSError, ValueError) as why: raise Unavailable(name, why) from why
+            except (OSError, ValueError) as why: raise Unavailable(name, build, why, failed=True) from why
 
 
 def prepare(w):
@@ -883,7 +893,7 @@ def failures(o,scores,ans):
 
 
 def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=None, latest=None, retire=None, scores=None):
-    import week
+    import releases, week
     waiting = ans["waiting"]
     total = max(0,(a.end-a.start).total_seconds())
     today = standard.night(a.start)
@@ -913,6 +923,22 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
     def after_retry(k):
         retries[k] -= 1
         if not retries[k]: returned.append(("held",k,None,None))
+    def report(what,exc):
+        if isinstance(exc,Unavailable) and exc.failed:
+            if str(exc) not in ans["errors"]: ans["errors"].append(str(exc))
+        else: waiting.append(dict(what=what,why=str(exc)))
+    def shared(row,skip):
+        # A program whose build is known to be lost must not take time away from its neighbours.
+        for (n,b,_),(_,r) in row.cells.items():
+            tag = r["asked"]["release"]
+            if not tag or (n,b) in skip: continue
+            e = engines.on(book["runtimes"][n],host,b)
+            if not phone_build(e["programs"][host]): continue
+            if releases.slot(e,tag,host) not in releases.NOT_BUILT:      # else it was said when it failed tonight
+                if not (why := releases.stopped(e,dict(old=None,new=tag),host)): continue
+                report(n,Unavailable(n,b,why,failed=True))
+            skip.add((n,b))
+        return row.plan(skip=skip)
     cost = lambda w,minimum=False: sum(week.cost(w,r,times,minimum) for r in w["rows"])
     need = sum(cost(row.plan())/row.days for row in rows.values()) / max(1,total)
     summary = a.summary = [f"{len(rows)} rows need {need:.0%} of the night" + (". The list is long" if need>.6 else ""),
@@ -934,10 +960,10 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
         if prior: w = prior["wanted"]
         else:
             row = rows[k]
-            fresh = {(n,b) for n,b,_ in row.cells if (k,n,b) in latest and (today-latest[k,n,b]).days/row.days < .7}
+            skip = {(n,b) for n,b,_ in row.cells if (k,n,b) in latest and (today-latest[k,n,b]).days/row.days < .7}
             # After a failed trial, keep the full comparison if no other row is waiting.
-            if k in failed and all(job[1]==k for job in jobs): fresh.clear()
-            w = row.plan(name,() if name else fresh)
+            if k in failed and all(job[1]==k for job in jobs): skip.clear()
+            w = row.plan(name) if name else shared(row,skip)
             if not w: continue
         tags = rows[k].tags if reason!="open" else {}
         runtime = w["rows"][0]["asked"]["runtime"]
@@ -956,7 +982,8 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
             waiting.append(dict(what=title,why="ran out of time, will try again after seven nights"))
             continue
         again = any(job is other for other in spare)
-        timing = seconds>total or again
+        limit = window.left if again else total
+        timing = seconds>limit
         if timing and (minimum := cost(w,minimum=True))>=total:
             waiting.append(dict(what=title,why=f"fits no night, needs {seconds:.0f}s"))
             continue
@@ -982,14 +1009,12 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
                 except Unavailable as why:
                     # Only a fresh shared sitting may continue with fewer programs.
                     if prior or name: raise
-                    cells = {key:v for key,v in rows[k].cells.items() if key[0] != why.runtime}
-                    if not cells: raise
-                    rows[k].cells = cells
-                    waiting.append(dict(what=why.runtime, why=str(why)))
-                    w = doc = rows[k].plan(None,fresh)
-                    if not w: break
+                    skip.add((why.runtime,why.build))
+                    w = doc = row.plan(skip=skip)
+                    if not w: raise
+                    report(why.runtime,why)
                     runtime,title,seconds = w["rows"][0]["asked"]["runtime"],label(w),cost(w)
-            if not w: continue
+                    timing = seconds>limit
             if reason=="open": o = prior
             else:
                 if not prior and not a.dry_run:
@@ -1020,7 +1045,10 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
                     tonight["late"].append(o["id"])
         except week.Busy: raise
         except (ValueError,OSError,RuntimeError) as exc:
-            waiting.append(dict(what=title,why=str(exc)))
+            report(title,exc)
+            if retry and isinstance(exc,Unavailable) and exc.failed:
+                if retire: retire(prior,str(exc))
+                after_retry(k)
             if host=="ios-arm64":
                 import iphone
                 a.gone = iphone.over(str(exc))

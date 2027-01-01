@@ -373,6 +373,7 @@ new-table-selftest-2	2	python next/tests/test_program_changes.py	A release is ca
 new-table-selftest-2	3	python next/tests/test_withheld.py	Numbers that a record cannot give stay off the page, its totals and its comparisons.
 new-table-selftest-3	20	python next/test_coreai.py	Core AI bundles are built, launched and read back with their system release.
 new-table-selftest-3	150	python next/test_iphone.py	The simulated iPhone builds, installs and measures the apps and reads the numbers back.
+new-table-selftest-3	60	python next/test_iphone_night.py	A night on a simulated iPhone measures with every app that was built and names the one that was not.
 new-table-selftest-3	5	python next/test_native.py	The native benchmark tasks keep their fixed prompt and reply lengths.
 new-table-selftest-3	20	python next/test_night_files.py	Nightly rules keep the files of the scheduled cells they cover.
 new-table-selftest-3	90	python next/test_nights.py	The nightly list measures the right rows, releases and order within its time.

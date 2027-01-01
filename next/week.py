@@ -1009,7 +1009,8 @@ def tick(a,ans,say,idle,moved,stack,night=None):
         try:
             for build in dict.fromkeys(b for _,b in engines.ways(e,host)):
                 for home,(tag,why) in releases.spent(engines.on(e,host,build),host).items():
-                    if not any(why in d["why"] for d in ans["given_up"]+ans["waiting"]): ans["given_up"].append(dict(what=f"{name} {tag}",why=why))
+                    if not any(why in text for text in errors) and not any(why in d["why"] for d in ans["given_up"]+ans["waiting"]):
+                        ans["given_up"].append(dict(what=f"{name} {tag}",why=why))
                     if not dry: (home/"told").touch()
         except (OSError,ValueError) as exc: errors.append(f"{name}: {exc}")
     # Older orders can still have sittings waiting to be sent.

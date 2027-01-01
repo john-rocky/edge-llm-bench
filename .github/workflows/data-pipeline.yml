@@ -1515,6 +1515,9 @@ jobs:
       - name: The simulated iPhone builds, installs and measures the apps and reads the numbers back.
         if: ${{ !cancelled() }}
         run: python next/test_iphone.py
+      - name: A night on a simulated iPhone measures with every app that was built and names the one that was not.
+        if: ${{ !cancelled() }}
+        run: python next/test_iphone_night.py
       - name: The native benchmark tasks keep their fixed prompt and reply lengths.
         if: ${{ !cancelled() }}
         run: python next/test_native.py
