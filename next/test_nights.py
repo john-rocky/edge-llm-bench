@@ -142,6 +142,44 @@ class Night(unittest.TestCase):
         doc, = self.night(5)
         self.assertIn(("mlx","0.32.7"),self.tags(doc))
 
+    def estimates(self):
+        measure = run.measure
+        def estimate(*args,**kw):
+            result = measure(*args,**kw)
+            for p in result["passes"]:
+                p["values"]["memory_mb"] = dict(v=100,how="timed")
+                for m in ("decode_tps","prefill_tps"): p["values"][m]["how"] = "estimate"
+            return result
+        return patch.object(run,"measure",estimate)
+
+    def test_trial_replaces_a_night_without_speeds(self):
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        tags = self.publish()
+        self.night(1)
+        tags.append("0.32.6")
+        first, = self.night(2)
+        with self.estimates(): self.night(3)
+        self.assertIn("missing numbers",self.said)
+        tags.append("0.32.7")
+        again, = self.night(4)
+        self.assertEqual(self.tags(first),self.tags(again))
+        self.assertIn("0.32.6 is the standard",self.said)
+
+    def test_trial_gives_up_after_two_nights_without_speeds(self):
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        tags = self.publish()
+        self.night(1)
+        tags.append("0.32.6")
+        with self.estimates():
+            self.night(2)
+            self.assertFalse(self.night(2))
+            self.night(3,error=True)
+        self.assertIn("missing numbers",self.answer["given_up"][0]["why"])
+        self.assertFalse(self.night(4,error=True))
+        tags.append("0.32.7")
+        doc, = self.night(5)
+        self.assertIn(("mlx","0.32.7"),self.tags(doc))
+
     def test_two_whole_trial_nights(self):
         self.book["nights"]["test"] = rule(runtime="mlx",task=[CHAT,LONG])
         self.standards(dict(runtime="mlx",machine="kind:Mac",program="mlx-lm",release="0.32.4"))

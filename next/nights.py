@@ -138,6 +138,21 @@ def difference(cells, tags):
             return "The launch settings or environment variables differ between releases."
 
 
+def review(book, group, dates, view, watch):
+    """Keep refusals, but replace sittings that couldn't be compared."""
+    import standard, week
+    missed = defaultdict(set)
+    for o in group:
+        c = o["cause"]
+        if "gap" not in o:
+            count,why = standard.comparison(book,c["runtime"],c["old"],c["new"],[o],{},view,watch)
+            o["gap"] = why if count is None else None
+        if o["gap"]:
+            days = missed[c["runtime"],c["old"],c["new"],c["row"]]
+            days.add(dates[o["id"]])
+            if len(days)>=week.TRIES: o["exhausted"] = True
+
+
 def repeat(group, old, status, dates):
     """Keep the latest comparison for its second night unless it was given up."""
     import standard
@@ -148,8 +163,10 @@ def repeat(group, old, status, dates):
         if pair is None: pair = c["new"]
         if c["new"]!=pair: continue
         state = status(o)
-        if state=="given_up" and c["row"] not in passed: return
-        if state=="done": passed[c["row"]].add(dates[o["id"]])
+        if o.get("exhausted") or state=="given_up" and c["row"] not in passed: return
+        if state=="done":
+            days = passed[c["row"]]
+            if not o.get("gap"): days.add(dates[o["id"]])
     if passed and len(standard.common(passed))<2: return pair
 
 
@@ -244,14 +261,15 @@ def due(rows, orders, status, dates, latest, today, saved, failed, waiting):
                 if (today-dates.get(o["id"],evening(o))).days < rows[k].days: stopped[job] = o
             elif c["old"]:
                 trials[job].append(o)
-    new, tests, rest, expected = [], [], [], defaultdict(dict)
+    new, tests, rest, expected, complete = [], [], [], defaultdict(dict), set()
     for k,row in rows.items():
         for name in row.trials:
             tags = row.tags[name]
             if len(tags)==2:
                 done = trials[(k,name,*tags)]
-                expected[id(tags)][k] = {dates[o["id"]] for o in done}
-    complete = {scope for scope,days in expected.items() if len(standard.common(days))>=2}
+                expected[id(tags)][k] = {dates[o["id"]] for o in done if not o.get("gap")}
+                if any(o.get("exhausted") for o in done): complete.add(id(tags))
+    complete.update(scope for scope,days in expected.items() if len(standard.common(days))>=2)
     for k,row in rows.items():
         if k in busy: continue
         if k in stopped:
@@ -272,8 +290,7 @@ def due(rows, orders, status, dates, latest, today, saved, failed, waiting):
                 failed.append(dict(what=stopped[job]["why"],why="failed, waiting for its next turn"))
                 continue
             done = trials[job]
-            days = expected[id(tags[name])][k]
-            if days and max(days)>=today: continue
+            if any(dates[o["id"]]>=today for o in done): continue
             if not done and (why := difference(cells,tags[name])):
                 waiting.append(dict(what=name+" "+label(row.plan()),why=why))
                 continue
@@ -339,6 +356,9 @@ def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, tim
         return all((q["runtime"],None) in valid or (q["runtime"],q["processor"]) in valid
                    for q in (r["asked"] for r in o["wanted"]["rows"] if r["id"] not in o["wanted"]["base"]))
     previous = sorted((o for _,group,_,_ in jobs for o in group if allowed(o)),key=lambda o:week.stamp(o["made"]))
+    trials = [o for o in previous if o["cause"]["old"] and "row" in o["cause"] and status(o)=="done"]
+    if trials and (a.page/"watch.json").exists() and (a.page/"view.json").exists():
+        review(book,trials,dates,week.read(a.page/"view.json"),week.read(a.page/"watch.json"))
     last, cache, places, tags, scopes = {}, {}, {}, {}, []
     for o in previous:
         c = o["cause"]

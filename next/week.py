@@ -11,6 +11,7 @@ from pathlib import Path
 from plan import plan
 HERE = Path(__file__).resolve().parent
 GRACE, NET, WIN, HALT = 30, 60, os.name=="nt", []
+TRIES = 2
 ABOUT = """Check for new releases, resume unfinished measurements and build a local results page.
 Without selectors, follow nights.jsonl. With selectors, compare releases or refresh after 28 days. This command does not upload results."""
 ENDS = """exit code: 0 busy, no measurement or no new change, 10 measured with a new change, 1 failure or pending or abandoned work, 2 invalid command or list
@@ -552,7 +553,7 @@ def tick(a,ans,say,idle,moved,stack,night=None):
     seats,times,orders,seen,fresh = {},defaultdict(list),defaultdict(list),set(),set()
     dates,scores,latest,report,evenings = {},{},{},[],defaultdict(list)
     def tries(o):      # several starts in one night are one try
-        return 2+len(evenings[o["id"]])-len(set(evenings[o["id"]]))
+        return TRIES+len(evenings[o["id"]])-len(set(evenings[o["id"]]))
     try:
         lists = read_lists.read(); runtimes = lists.get("runtimes",{})
         for fault in getattr(lists,"faults",[]):
@@ -781,6 +782,13 @@ def tick(a,ans,say,idle,moved,stack,night=None):
                 import standard
                 try:
                     for o in group: status(o)
+                    if listed:
+                        nights.review(lists,group,dates,view,w)
+                        if lost := next((o for o in group if o.get("exhausted")),None):
+                            ans["given_up"].append(dict(what=lost["why"],why=f'{TRIES} nights: {lost["gap"]}'))
+                            continue
+                        last = {o["cause"]["row"]:o for o in group}
+                        group = [o for o in group if not o["gap"] or o is last[o["cause"]["row"]]]
                     new,why = standard.judge(lists,line,group,scores,view,w,name)
                     if new and not dry:
                         if listed and read_lists.key_of("standards",line) not in lists.get("standards",{}):

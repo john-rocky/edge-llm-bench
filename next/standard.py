@@ -175,6 +175,7 @@ def common(days):
 
 
 def comparison(lists,name,old,new,group,scores,view,watch):
+    """A missing count means the sitting lacks a usable comparison. Zero can be a veto."""
     expected,days = {},defaultdict(set)
     fields = ("machine","model","task","processor")
     def slot(row,mark,settings):
@@ -219,7 +220,7 @@ def comparison(lists,name,old,new,group,scores,view,watch):
         if p["new"] in again: return 0,"watch asks again on "+where
         if any(n.get("checked") is False or not n["values"].get(m,{}).get("v") for n in (a,b)):
             return 0,"broken on "+where
-        if m!="memory_mb" and (not p.get("in_turns") or a["day"]!=b["day"]): return 0,"not in turns on "+where
+        if m!="memory_mb" and (not p.get("in_turns") or a["day"]!=b["day"]): return None,"not in turns on "+where
         if m not in ("prefill_tps","decode_tps"):
             unsure.add(p["old"])
             continue
@@ -233,9 +234,9 @@ def comparison(lists,name,old,new,group,scores,view,watch):
                 a = nums[str(i)]
                 if i in paired or not belongs(lists,name,runtime,[a]) or release(i)!=old: continue
                 entry = a["session"],slot(row,a["file"]["mark"],a.get("settings",{}))
-                if entry in expected: return 0,f"{'missing numbers' if i in unsure else 'broken'} on {expected[entry]} ({row['id']})"
+                if entry in expected: return None,f"{'missing numbers' if i in unsure else 'broken'} on {expected[entry]} ({row['id']})"
     for entry,where in expected.items():
-        if entry not in seen: return 0,"missing numbers on "+where
+        if entry not in seen: return None,"missing numbers on "+where
     together = common(days)
     if not together: return 0,"no night when all rows passed"
     if len(together)<2: return 0,"one more night with all rows"
