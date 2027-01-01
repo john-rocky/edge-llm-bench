@@ -18,6 +18,7 @@ All measurements are invented. Use these expected results to check the rendered 
 | `10-estimate.json` | Dec 31, 2025 under both values, “estimate” beside 17.5 and “warm phone” beside 16.0. | Same annotations with the estimated range 7.25–28.0 in details. | The 2025 date appears once. Both annotations remain visible. |
 | `11-large.py` | One machine, 400 rows, eight runtimes. Finch 001 starts at 31.0 and 21.0 for Engine 1. | Same records across 200 models. | Same 400 rows with dates at the heads. Find Finch 200 to see the last two. |
 | `12-text.json` | 12.3 and the literal model name `光 "mini" <試作> & 'test'`. | 12.3 with the full Japanese file name through `final.bin` and literal tags in details. | Same text. Copying the command preserves Japanese, quotes, angle brackets and ampersand. |
+| `12-withheld.json` | 1 of 2 rows left out. Qwen3-4B at 4 bit has the sentence dated Dec 28. | Both rows have numbers and Details. | 1 of 3 rows left out. Qwen3-4B at 8 bit has the sentence dated Dec 31, 2025, between the two measured lines. |
 
 From the repository’s next/ directory, run `nice -n 10 python3 page/samples/11-large.py > view.json` to produce sample 11. The program reads sample 5 beside it. Run `nice -n 10 python3 page/contract.py view.json` to check a file and `nice -n 10 python3 -m unittest page.test_contract` for the suite.
 

@@ -11,12 +11,15 @@ from .identity import digest, mapping, word, UNIT_KEYS
 from .new import is_new
 from .fields import *
 HOME = re.compile(r'(?i)(?:[a-z]:)?[/\\]+(?:home|users)[/\\]+[^/\\\s"\']+')
-PRIVATE = re.compile(r'(?i)\b(?:ssh|adb|scp)\s|\bserial[:=]|host(?:name)?=|\.(?:local|lan)\b|\b[\w-]{1,40}@[a-z][\w-]*\.[a-z]+')
+# The publication check in check/plain.py keeps its own copy.
+PRIVATE = re.compile(r"(?i)([/\\](?:home|users)[/\\]|serial[ _-]*(?:number|no|num|id)?\s*['\"]?[:=]|s/n:)")
+OTHER_PRIVATE = re.compile(r'(?i)\b(?:ssh|adb|scp)\s|host(?:name)?=|\.(?:local|lan)\b|\b[\w-]{1,40}@[a-z][\w-]*\.[a-z]+')
 
 @lru_cache(maxsize=256)
 def clean(text):
-    if PRIVATE.search(text): return '[private]'
-    return HOME.sub('~',text)
+    if OTHER_PRIVATE.search(text): return '[private]'
+    text = HOME.sub('~',text)
+    return '[private]' if PRIVATE.search(text) else text
 
 def safe(text): return clean(text) if isinstance(text,str) else text
 
@@ -263,9 +266,9 @@ def details(d,c,body,known,notes):
             if role=='detail':
                 if isinstance(v,(list,dict)): extra.update(flat({path:v}))
                 else: extra[path] = safe(v)
-            elif role=='setting' and v is not None and not isinstance(v,dict): settings[ALIASES.get(k,k)] = v
+            elif role=='setting' and v is not None and not isinstance(v,dict): settings[ALIASES.get(k,k)] = safe(v)
             elif role=='condition' and path not in RULES: facts.update(flat({k:v}))
-            elif role=='note' and word(v): notes.append(v)
+            elif role=='note' and word(v): notes.append(clean(v))
     for obj in [mapping(d.get('settings')),mapping(c.get('settings'))]:
         for k,v in flat(obj).items():
             if RULES.get('conditions.engineSettings.'+k)=='detail': extra['settings.'+k]=v

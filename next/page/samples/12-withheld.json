@@ -1,0 +1,343 @@
+{
+  "contract": 1,
+  "made": {
+    "at": "2026-12-29T12:00:00Z",
+    "source": "Example lab, run 28"
+  },
+  "measures": [
+    {
+      "id": "decode_tps",
+      "label": "Decode",
+      "unit": "tokens/s",
+      "better": "high",
+      "digits": [
+        [
+          99.95,
+          0
+        ],
+        [
+          9.995,
+          1
+        ],
+        [
+          0,
+          2
+        ]
+      ]
+    }
+  ],
+  "views": [
+    {
+      "id": "newest",
+      "label": "Newest"
+    },
+    {
+      "id": "fastest",
+      "label": "Fastest"
+    },
+    {
+      "id": "day",
+      "label": "Same day",
+      "one_day": true
+    }
+  ],
+  "machines": [
+    {
+      "id": "studio",
+      "label": "Studio workstation",
+      "kind": "Desktop"
+    }
+  ],
+  "processors": [
+    {
+      "id": "gpu",
+      "label": "GPU"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "text-1k",
+      "label": "Text, 1K in, 256 out"
+    }
+  ],
+  "models": [
+    {
+      "id": "qwen3-4b",
+      "label": "Qwen3-4B",
+      "link": "https://example.org/models/4b"
+    },
+    {
+      "id": "reed-1b",
+      "label": "Reed 1B"
+    }
+  ],
+  "conditions": [
+    {
+      "id": "4bit",
+      "label": "4 bit"
+    },
+    {
+      "id": "8bit",
+      "label": "8 bit",
+      "under": "4bit"
+    }
+  ],
+  "runtimes": [
+    {
+      "id": "mlx",
+      "label": "MLX"
+    },
+    {
+      "id": "llama-cpp",
+      "label": "llama.cpp"
+    },
+    {
+      "id": "litert-lm",
+      "label": "LiteRT-LM"
+    }
+  ],
+  "withheld": [
+    {
+      "view": "newest",
+      "row": "r1",
+      "since": "2026-12-28"
+    },
+    {
+      "view": "day",
+      "row": "r3",
+      "since": "2025-12-31"
+    }
+  ],
+  "withheld_of": {
+    "newest": 2,
+    "day": 3
+  },
+  "rows": [
+    {
+      "id": "r1",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "qwen3-4b",
+      "condition": "4bit",
+      "day": "2026-12-27",
+      "cells": {
+        "mlx": {
+          "all": [
+            1
+          ],
+          "show": {
+            "fastest": {
+              "decode_tps": 1
+            },
+            "day": {
+              "decode_tps": 1
+            }
+          },
+          "best": {
+            "fastest": [
+              "decode_tps"
+            ],
+            "day": [
+              "decode_tps"
+            ]
+          },
+          "why": {
+            "newest": "Not shown."
+          }
+        },
+        "llama-cpp": {
+          "all": [
+            2
+          ],
+          "show": {
+            "fastest": {
+              "decode_tps": 2
+            },
+            "day": {
+              "decode_tps": 2
+            }
+          },
+          "best": {
+            "fastest": [
+              "decode_tps"
+            ],
+            "day": [
+              "decode_tps"
+            ]
+          },
+          "why": {
+            "newest": "Not shown."
+          }
+        },
+        "litert-lm": {
+          "all": [
+            3
+          ],
+          "show": {
+            "fastest": {
+              "decode_tps": 3
+            },
+            "day": {
+              "decode_tps": 3
+            }
+          },
+          "why": {
+            "newest": "Not shown."
+          }
+        }
+      }
+    },
+    {
+      "id": "r3",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "qwen3-4b",
+      "condition": "8bit",
+      "day": "2026-12-27",
+      "cells": {
+        "litert-lm": {
+          "all": [
+            7
+          ],
+          "why": {
+            "newest": "Not shown.",
+            "fastest": "Not shown."
+          }
+        }
+      }
+    },
+    {
+      "id": "r2",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "reed-1b",
+      "condition": "4bit",
+      "day": "2026-12-27",
+      "cells": {
+        "mlx": {
+          "all": [
+            4
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 4
+            },
+            "fastest": {
+              "decode_tps": 4
+            },
+            "day": {
+              "decode_tps": 4
+            }
+          }
+        },
+        "llama-cpp": {
+          "all": [
+            5
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 5
+            },
+            "fastest": {
+              "decode_tps": 5
+            },
+            "day": {
+              "decode_tps": 5
+            }
+          }
+        },
+        "litert-lm": {
+          "all": [
+            6
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 6
+            },
+            "fastest": {
+              "decode_tps": 6
+            },
+            "day": {
+              "decode_tps": 6
+            }
+          }
+        }
+      }
+    }
+  ],
+  "numbers": {
+    "1": {
+      "runtime": "mlx",
+      "release": "2.1",
+      "day": "2026-12-27",
+      "values": {
+        "decode_tps": {
+          "v": 42
+        }
+      }
+    },
+    "2": {
+      "runtime": "llama-cpp",
+      "release": "2.1",
+      "day": "2026-12-27",
+      "values": {
+        "decode_tps": {
+          "v": 42
+        }
+      }
+    },
+    "3": {
+      "runtime": "litert-lm",
+      "release": "2.1",
+      "day": "2026-12-27",
+      "values": {
+        "decode_tps": {
+          "v": 37
+        }
+      }
+    },
+    "4": {
+      "runtime": "mlx",
+      "release": "2.1",
+      "day": "2026-12-27",
+      "values": {
+        "decode_tps": {
+          "v": 83
+        }
+      }
+    },
+    "5": {
+      "runtime": "llama-cpp",
+      "release": "2.1",
+      "day": "2026-12-27",
+      "values": {
+        "decode_tps": {
+          "v": 88
+        }
+      }
+    },
+    "6": {
+      "runtime": "litert-lm",
+      "release": "2.1",
+      "day": "2026-12-27",
+      "values": {
+        "decode_tps": {
+          "v": 92
+        }
+      }
+    },
+    "7": {
+      "runtime": "litert-lm",
+      "release": "2.1",
+      "day": "2026-12-27",
+      "values": {
+        "decode_tps": {
+          "v": 36
+        }
+      }
+    }
+  }
+}

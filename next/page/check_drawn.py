@@ -62,6 +62,8 @@ class Report:
         self.examples = {}
         self.kinds = collections.Counter()
         self.first = []
+        self.findings = []
+        self.line = None
 
     def record(self, kind, message):
         if not self.buffered:
@@ -78,6 +80,7 @@ class Report:
             self.asked[kind].update(keys)
         self.destinations.update(other.destinations)
         self.count += other.count
+        self.findings.extend(other.findings)
         self.kinds.update(other.kinds)
         self.places += other.places
         self.first.extend(other.first[:40-len(self.first)])
@@ -97,14 +100,12 @@ class Report:
         for message in chosen[:40]:
             print(message)
 
-    def fault(self, field, got, want, row=None, runtime=None):
+    def fault(self, field, got, want, row=None, runtime=None, *, element=None):
         self.count += 1
         kind = re.sub(r"\d+", "#", field)
         kind = re.sub(r"^(letter title|data-mark text) [a-z]+$", r"\1", kind)
         kind = re.sub(r"^browser file:\S+ ", "browser ", kind)
         self.kinds[kind] += 1
-        if self.count > 40 and (not self.buffered or kind in self.examples or len(self.examples) >= 40):
-            return
         ctx = dict.fromkeys(CHOICES + ("model", "condition", "id"), "-")
         ctx.update(self.state)
         if row:
@@ -117,13 +118,32 @@ class Report:
         for k in ("sort", "by", "find", "open", "changes", "colour"):
             if self.state.get(k):
                 location += f" {k}={short(self.state[k])}"
-        observed, expected = short(got), short(want)
+        # A long working path can push the reason for a failed run out
+        # of both ends of a shortened message.
+        observed = repr(clean(got)) if field == "could not check" else short(got)
+        expected = short(want)
         if observed == expected and clean(got) != clean(want):
             # A changed entry in the middle of a long list can disappear at both ends.
             i = len(os.path.commonprefix((clean(got), clean(want))))
             near = slice(max(0, i-32), i+125)
             observed, expected = short(clean(got)[near]), short(clean(want)[near])
-        self.record(kind, f"{location} {clean(field)} saw {observed}, expected {expected}")
+        message = f"{location} {clean(field)} saw {observed}, expected {expected}"
+        finding = dict(text=message)
+        if self.state.get("view"):
+            finding["views"] = [self.state["view"]]
+        if runtime and runtime != "*":
+            finding["runtimes"] = [runtime]
+        # Headers, footers and table-wide counts use the first row only for context.
+        rid = (row or {}).get("id") if self.line is None else self.line
+        while element and not rid:
+            rid = element.attrs.get("data-line") or element.attrs.get("data-details")
+            element = element.parent
+        if rid:
+            finding["row"] = rid
+        elif field.startswith("table lines"):
+            finding["of"] = "list"
+        self.findings.append(finding)
+        self.record(kind, message)
 
     def same(self, field, got, want, *where):
         if got != want:
@@ -248,7 +268,8 @@ class Document(HTMLParser):
                        "data-on", "data-compared-more", "data-behind", "data-not-yet", "data-yet", "data-way",
                        "data-said", "data-star", "data-stars", "data-common", "data-compared",
                        "data-differs", "data-differs-count", "data-width", "data-since",
-                       "data-what", "data-unsettled", "data-colour"}:
+                       "data-what", "data-unsettled", "data-colour", "data-withheld",
+                       "data-left-out", "data-number", "data-to", "data-open"}:
                 self.origins[key].append(e)
         self.current.children.append(e)
         if tag not in VOID:
@@ -304,23 +325,47 @@ def embedded(doc):
         yield from find(obj)
 
 
-def difference(a, b, path="index.html data"):
+def differences(a, b, path=()):
     if isinstance(a, dict) and isinstance(b, dict):
-        if a.keys() != b.keys():
-            return path + " keys", sorted(a.keys() - b.keys()), sorted(b.keys() - a.keys())
-        pairs = ((k, a[k], v) for k, v in b.items())
+        for k in sorted(a.keys() - b.keys()):
+            yield path + (k,), a[k], "absent"
+        for k, value in b.items():
+            if k not in a:
+                yield path + (k,), "absent", value
+            else:
+                yield from differences(a[k], value, path + (k,))
     elif isinstance(a, list) and isinstance(b, list):
         if len(a) != len(b):
-            return path + " length", len(a), len(b)
-        pairs = ((i, x, y) for i, (x, y) in enumerate(zip(a, b)))
-    else:
-        if a != b or isinstance(a, bool) != isinstance(b, bool):
-            return path, a, b
-        return None
-    for k, x, y in pairs:
-        diff = difference(x, y, f"{path}.{k}")
-        if diff:
-            return diff
+            yield path + ("length",), len(a), len(b)
+        for i, (x, y) in enumerate(zip(a,b)):
+            yield from differences(x, y, path + (i,))
+    elif a != b or isinstance(a, bool) != isinstance(b, bool):
+        yield path, a, b
+
+
+def check_data(report, obj, view):
+    """The embedded data can disagree with the file before any cell is drawn."""
+    for path, got, want in differences(obj, view):
+        report.fault("index.html data." + ".".join(map(str,path)), got, want)
+        finding = report.findings[-1]
+        if len(path) < 2:
+            continue
+        key = path[1]
+        if path[0] == "numbers" and key.isdecimal():
+            i = int(key)
+            finding["number"] = i
+            for row in view["rows"]:
+                for rt,cell in row["cells"].items():
+                    if i in cell.get("all", ()):
+                        finding.update(row=row["id"], runtimes=[rt],
+                                       views=[v for v,picks in cell.get("show", {}).items() if i in picks.values()])
+        elif path[0] == "rows" and key != "length" and path[2:3] != ("id",):
+            finding["row"] = view["rows"][key]["id"]
+            if len(path) > 3 and path[2] == "cells":
+                finding["runtimes"] = [path[3]]
+            finding["views"] = [v["id"] for v in view["views"] if v["id"] in path[3:]]
+        elif path[0] in ("totals", "list"):
+            finding.update(of=path[0], views=[key])
 
 
 def precision_steps(measure):
@@ -448,6 +493,7 @@ def groups(view):
 
 
 def runtimes(view, rows):
+    """Choices and sorts require a stored number, in any view."""
     used = {rid for row in rows for rid, cell in row["cells"].items() if cell.get("all")}
     return [rid for rid in ids(view, "runtime") if rid in used]
 
@@ -532,6 +578,17 @@ class Catalogue:
         self.yet = {(key(e), model, t) for e in view.get("not_yet", [])
                     for models in e["views"].values() for model, ts in models.items() for t in ts}
         self.parts = list(groups(view))
+        # A place has names, but contributes no measurements, even to Details.
+        # Keep the original rows for controls and for every other view.
+        self.withheld = collections.defaultdict(dict)
+        for entry in view.get("withheld", []):
+            rid = entry["row"]
+            row = self.rows[rid]
+            names = {k: row[k] for k in AXES + ("model", "condition")}
+            own = runtimes(view, [row]) or ids(view, "runtime")
+            self.withheld[entry["view"]][rid] = dict(names, id=rid, cells={}, since=entry["since"], runtimes=own)
+        self.table_modes = [v for v in self.modes if v not in self.withheld
+                            or len(self.withheld[v]) != view["withheld_of"][v]]
         self.choices = {}
         self.pools = collections.defaultdict(list)
         for axes, rows in self.parts:
@@ -564,8 +621,9 @@ class Catalogue:
             subset = parts if x == "*" else [(a, rows) for a, rows in parts if a[k] == x]
             yield from self.expand(prefix + (x,), subset)
 
-    def options(self, axes):
-        if axes not in self.cache:
+    def options(self, axes, mode=None):
+        mode = mode or next(iter(self.modes))
+        if (axes, mode) not in self.cache:
             rows = self.pools[axes] or [r for dest in self.destinations[axes] for r in self.pools[dest]]
             used = set(runtimes(self.view, rows))
             values = set()
@@ -573,6 +631,9 @@ class Catalogue:
                 values.update(self.view["numbers"][str(n)]["values"])
                 if len(values) == len(self.measures):
                     break
+            withheld = self.withheld.get(mode, {})
+            if not values and (used or any(r["id"] in withheld for r in rows)):
+                values.update(self.measures)
             groups = {g["id"]: [m for m in g["measures"] if m in values]
                       for g in self.view.get("together", [])}
             groups = {k: ms for k, ms in groups.items() if ms}
@@ -580,19 +641,21 @@ class Catalogue:
             comparisons = [c for c, pair in self.pairs.items() if used.issuperset(pair)]
             offered = {k: self.choices[axes[:i]] for i, k in enumerate(AXES)}
             offered.update(measure=list(groups), view=list(self.modes), compare=comparisons)
-            self.cache[axes] = offered, groups
-        return self.cache[axes]
+            self.cache[axes, mode] = offered, groups
+        return self.cache[axes, mode]
 
-    def base(self, axes):
-        offered, _ = self.options(axes)
+    def base(self, axes, mode=None):
+        offered, _ = self.options(axes, mode)
         state = dict({k: (v or [""])[0] for k, v in offered.items()}, **dict(zip(AXES, axes)),
                      find="", sort="", by="", open=[], changes=False, left=False, others=False)
+        if mode:
+            state["view"] = mode
         if not self.orders:
             state["colour"] = False
         return state
 
     def measures_of(self, s):
-        return self.options(key(s))[1].get(s["measure"], [])
+        return self.options(key(s), s["view"])[1].get(s["measure"], [])
 
 
 def key(s):
@@ -636,7 +699,7 @@ def folded_search(cat):
                 if not target or any(fold(names[model]) in fold(n) for k, n in names.items() if k != model):
                     continue
                 for axes, rows in cat.parts:
-                    if mid in cat.options(key(axes))[1] and not any(r["model"] == model for r in rows):
+                    if mid in cat.options(key(axes), mode)[1] and not any(r["model"] == model for r in rows):
                         query = dict(view=mode, measure=mid, find=names[model])
                         yield dict(cat.base(key(axes)), **query)
                         yield dict(cat.base(target), others=True, **query)
@@ -648,18 +711,17 @@ def representative_states(cat):
     examples, fields_to_open, sorts, conditions = {}, {}, {}, {}
     for axes, rows in cat.parts:
         base = cat.base(key(axes))
-        offered, groups = cat.options(key(axes))
         for r in rows:
             conditions.setdefault(r["condition"], (base, r["id"]))
-        for cid in offered["compare"] or [""]:
-            pair = cat.pairs.get(cid, [])
-            eligible = [r for r in rows if selected(r, pair)]
-            for mode in cat.modes:
+        for mode in cat.modes:
+            offered, groups = cat.options(key(axes), mode)
+            for cid in offered["compare"] or [""]:
                 # Index witnesses once per view. A refusal needs a distance
                 # column somewhere in its table to be printed at all.
                 report = Report()
                 state = report.state = dict(base, compare=cid, view=mode)
                 grid = Grid(report, cat, {})
+                eligible = [r for r in rows if grid.eligible(r)]
                 fields = collections.defaultdict(dict)
                 numbers = collections.defaultdict(set)
                 together = collections.defaultdict(set)
@@ -767,11 +829,13 @@ def machine_census(cat, claims, words):
                 claims["folds"].add(("releases",))
             groups.add(group)
     for axes, _ in cat.parts:
-        if axes["machine"] in cat.behind:
+        if cat.table_modes and axes["machine"] in cat.behind:
             claims["folds"].add(("machine", axes["machine"], axes["task"]))
     # Count distinct cells, not draws. A group can expose a column that
     # disappears with just one of its measures selected.
     for state, choices in notice_choices(cat):
+        if state["view"] not in cat.table_modes:
+            continue
         report = Report()
         report.state = state
         grid = Grid(report, cat, words)
@@ -779,7 +843,7 @@ def machine_census(cat, claims, words):
             if not matches(entry, state):
                 continue
             place = key(entry)
-            rows = [r for r in cat.pools[place] if selected(r, grid.pair)]
+            rows = [r for r in cat.pools[place] if r["id"] not in grid.withheld and selected(r, grid.pair)]
             if not rows and state["machine"] == "*":
                 continue
             missing = entry["views"].get(grid.v, {})
@@ -803,17 +867,22 @@ def machine_census(cat, claims, words):
 def census(cat, words=None):
     claims = collections.defaultdict(set)
     machine_census(cat, claims, words or {"missing": "Not measured yet"})
-    claims["opened lines"].update(cat.rows)
-    for axes, rows, comparisons in broad_choices(cat):
-        for cid in comparisons:
-            for mode in cat.modes:
+    claims["withheld"].update((v, i) for v in cat.table_modes for i in cat.withheld.get(v, {}))
+    claims["opened lines"].update(i for i in cat.rows if any(
+        i not in cat.withheld.get(mode, {}) for mode in cat.table_modes))
+    for axes, rows, _ in broad_choices(cat):
+        for mode in cat.table_modes:
+            offered, groups = cat.options(axes, mode)
+            for cid in offered["compare"] or [""]:
                 report = Report()
                 report.state = dict(cat.base(axes), compare=cid, view=mode)
                 grid = Grid(report, cat, {})
                 numbers = {}
                 for row in rows:
                     line = row["id"]
-                    if not cat.orders and DECODE in cat.options(axes)[1]:
+                    if line in grid.withheld:
+                        continue
+                    if not cat.orders and DECODE in groups:
                         if not grid.pair:
                             claims["colour tables"].add(key(row) + (mode,))
                         for t in green_runtimes(cat, row, mode, grid.runtimes):
@@ -841,6 +910,19 @@ def census(cat, words=None):
 
 
 def coverage_states(cat):
+    for mode, places in cat.withheld.items():
+        for row in places.values():
+            base = cat.base(key(row), mode)
+            label = cat.labels["model"][row["model"]]
+            yield dict(base, find=label, others=True)
+            yield dict(base, find=label + "?")
+            for cid in cat.options(key(row), mode)[0]["compare"]:
+                yield dict(base, compare=cid)
+            # Inspect the retained record in a view where it can open.
+            if cat.table_modes and mode == cat.table_modes[0]:
+                other = next((v for v in cat.table_modes if row["id"] not in cat.withheld.get(v, {})), None)
+                if other:
+                    yield dict(cat.base(key(row), other), open=[row["id"]], others=True)
     if any("machines" in e for e in cat.view.get("compared", [])) or cat.behind:
         seen = set()
         for axes in cat.selections:
@@ -859,12 +941,12 @@ def coverage_states(cat):
                     models = entry["views"].get(state["view"], {})
                     if models:
                         yield dict(state, others=False, find=cat.labels["model"][next(iter(models))])
-    for axes, rows, comparisons in broad_choices(cat):
+    for axes, rows, _ in broad_choices(cat):
         base = dict(cat.base(axes), others=True)
-        groups = cat.options(axes)[1]
-        for cid in comparisons:
-            pair = cat.pairs.get(cid)
-            for mode in cat.modes:
+        for mode in cat.table_modes:
+            offered, groups = cat.options(axes, mode)
+            for cid in offered["compare"] or [""]:
+                pair = cat.pairs.get(cid)
                 needed = {m for r in rows for t, cell in r["cells"].items() if not pair or t in pair
                           for m, ref in cell.get("show", {}).get(mode, {}).items() if ref is not None}
                 colour = not cat.orders and DECODE in groups
@@ -877,6 +959,9 @@ def coverage_states(cat):
                         yield state
                         needed.difference_update(mids)
         # Limit the size of any one details tree, even on a wide task.
+        if not cat.table_modes:
+            continue
+        base = dict(cat.base(axes, cat.table_modes[0]), others=True)
         batch, size = [], 0
         for row in rows:
             batch.append(row["id"])
@@ -897,11 +982,15 @@ def elsewhere_target(cat):
         axes = key(part)
         pairs = [cid for cid in cat.options(axes)[0]["compare"] if cat.pairs[cid]]
         for i, change in enumerate(cat.changes):
+            if change["row"] in cat.withheld.get(cat.default["view"], {}):
+                continue
             row = cat.rows[change["row"]]
             cid = next((c for c in pairs if change["runtime"] not in cat.pairs[c]), None)
             score = sum(part[k] != row[k] for k in AXES), bool(cid)
             if best is None or score > best:
                 best, target = score, (i, axes, cid)
+    if best is None:
+        return
     i, axes, cid = target
     change = cat.changes[i]
     row = cat.rows[change["row"]]
@@ -943,7 +1032,7 @@ def change_targets(cat):
         entries = cat.view.get(kind, [])
         for i, change in enumerate(entries, offset):
             row = cat.rows.get(change["row"])
-            if row:
+            if row and row["id"] not in cat.withheld.get(cat.default["view"], {}):
                 state = dict(cat.base(key(row)), changes=True, measure=change["measure"])
                 yield i, state, row["id"]
                 break
@@ -985,15 +1074,19 @@ def colour_choices(cat):
     if cat.orders:
         return
     fallback = None
+    mode = list(cat.modes)[-1]
     for axes, rows in cat.parts:
-        offered, groups = cat.options(key(axes))
+        offered, groups = cat.options(key(axes), mode)
         if DECODE not in groups:
             continue
         cid = (offered["compare"] or [""])[-1]
         pair = cat.pairs.get(cid)
-        row = next(r for r in rows if selected(r, pair))
-        state = dict(cat.base(key(axes)), compare=cid, measure=DECODE, view=list(cat.modes)[-1],
-                     sort=(pair or runtimes(cat.view, rows))[0], by=DECODE, others=True,
+        row = next((r for r in rows if selected(r, pair)), None)
+        sortable = pair or runtimes(cat.view, rows)
+        if not row or not sortable:
+            continue
+        state = dict(cat.base(key(axes)), compare=cid, measure=DECODE, view=mode,
+                     sort=sortable[0], by=DECODE, others=True,
                      find=cat.labels["model"][row["model"]], open=[row["id"]])
         fallback = state
         if pair:
@@ -1055,14 +1148,16 @@ def signature(s):
 def coverage(report, required):
     counts = []
     for kind in ("numbers", "marks", "distances", "letters", "opened lines", "interactions",
-                 "release lines", "not-yet sentences", "yet cells", "folds", "colour tables"):
+                 "release lines", "not-yet sentences", "yet cells", "folds", "colour tables", "withheld"):
         target = required[kind]
-        if kind == "colour tables" and not target:
+        if kind in ("colour tables", "withheld") and not target:
             continue
         missing = target - report.asked[kind]
         counts.append(f"{kind} {len(target)-len(missing)}/{len(target)}")
         if missing:
-            report.fault("coverage " + kind, "missed " + str(min(missing)), "all checked")
+            first = min(missing)
+            where = dict(view=first[0], id=first[1]) if kind == "withheld" else None
+            report.fault("coverage " + kind, "missed " + str(first), "all checked", where)
     return ", ".join(counts)
 
 
@@ -1093,10 +1188,11 @@ def jobs(cat):
     if any("machines" in e for e in cat.view.get("compared", [])):
         covered = {item[:len(CHOICES)] for item in seen}
         for axes, _, comparisons in broad_choices(cat):
-            for measure, mode, cid in product(cat.options(axes)[1], cat.modes, comparisons):
-                if axes + (measure, mode, cid) not in covered:
-                    state = dict(cat.base(axes), measure=measure, view=mode, compare=cid)
-                    yield state, state
+            for mode in cat.modes:
+                for measure, cid in product(cat.options(axes, mode)[1], comparisons):
+                    if axes + (measure, mode, cid) not in covered:
+                        state = dict(cat.base(axes), measure=measure, view=mode, compare=cid)
+                        yield state, state
     # A deep link into a closed machine must reveal the requested line.
     for axes, rows, _ in broad_choices(cat):
         for machine, newer in cat.behind.items():
@@ -1174,10 +1270,11 @@ def ordinary_jobs(cat):
         base = cat.base(axes)
         options, groups = cat.options(axes)
         used = runtimes(view, rows)
-        if not rows:
-            for choice in groups:
-                for cid in options["compare"] or [""]:
-                    for mode in cat.modes:
+        if not used:
+            # With no stored numbers only views with a place offer measures.
+            for mode in cat.modes:
+                for choice in cat.options(axes, mode)[1] or [""]:
+                    for cid in options["compare"] or [""]:
                         state = dict(base, measure=choice, compare=cid, view=mode)
                         yield state, state
             continue
@@ -1265,6 +1362,8 @@ def ordinary_jobs(cat):
                 for j, mode in enumerate(cat.modes):
                     if (large or not specific) and j:
                         break
+                    if cid not in cat.options(axes, mode)[0]["compare"]:
+                        continue
                     state = dict(base, compare=cid, measure=choice, view=mode,
                                  open=eligible[:count] if not i and not j else [], others=bool(i))
                     yield state, state
@@ -1300,8 +1399,14 @@ def gap_states(cat, axes):
                                    sort="*", by=m, others=True)
 
 
+def open_rows(s, cat):
+    withheld = cat.withheld.get(s["view"], {})
+    return [i for i in s["open"] if i not in withheld]
+
+
 def parameters(s, cat):
-    offered, _ = cat.options(key(s))
+    s = dict(s, open=open_rows(s, cat))
+    offered, _ = cat.options(key(s), s["view"])
     first = dict(cat.default, **{k: (v or [""])[0] for k, v in offered.items()})
     first["by"] = cat.measures_of(s)[0] if s["sort"] else ""
     return {k: ",".join(v) if k == "open" else "1" if v is True else v
@@ -1323,6 +1428,22 @@ def address_cases(cat):
         return dict(state=s, read=fragment(s, cat) if url is None else url)
 
     yield case(default)
+    # Give both helpers the unfiltered ids, alone and with a neighbour that must stay open.
+    for mode, places in cat.withheld.items():
+        for rid, row in places.items():
+            base = cat.base(key(row), mode)
+            # A place matching every pair cannot make an absent sort valid.
+            if not any(references([cat.rows[rid]])):
+                used = runtimes(cat.view, cat.pools[key(row)])
+                absent = next((t for t in row["runtimes"] if t not in used), None)
+                if absent:
+                    yield case(base, "#" + urlencode(dict(parameters(base, cat), sort=absent)))
+            nearby = next((r["id"] for r in cat.pools[key(row)] if r["id"] not in places), None)
+            for opened in ([rid], [rid, nearby]) if nearby else ([rid],):
+                yield case(dict(base, open=opened), "#" + urlencode(dict(parameters(base, cat), open=",".join(opened))))
+            other = next((v for v in cat.table_modes if rid not in cat.withheld.get(v, {})), None)
+            if other:
+                yield case(dict(cat.base(key(row), other), open=[rid]))
     if not cat.orders:
         yield case(dict(default, colour=True))
         for value in ("0", "true", "yes", ""):
@@ -1357,9 +1478,9 @@ def address_cases(cat):
             break
     for _ in range(80):
         axes = rng.choice(cat.selections)
-        options, groups = cat.options(axes)
-        s = cat.base(axes)
-        for k in ("measure", "view", "compare"):
+        s = cat.base(axes, rng.choice(list(cat.modes)))
+        options, groups = cat.options(axes, s["view"])
+        for k in ("measure", "compare"):
             s[k] = rng.choice(options[k] or [""])
         pair = cat.pairs.get(s["compare"])
         rows = [r for r in cat.pools[axes] if selected(r, pair)]
@@ -1377,11 +1498,10 @@ def address_cases(cat):
     for axes in cat.selections:
         options, groups = cat.options(axes)
         combined = next(((k, ms) for k, ms in groups.items() if len(ms) > 1), None)
-        if combined and cat.pools[axes]:
+        if combined and (sortable := runtimes(cat.view, cat.pools[axes])):
             choice, mids = combined
-            rid = runtimes(cat.view, cat.pools[axes])[0]
             for m in mids[:2]:
-                yield case(dict(cat.base(axes), measure=choice, sort=rid, by=m))
+                yield case(dict(cat.base(axes), measure=choice, sort=sortable[0], by=m))
             break
     # Also test known ids which are no longer offered under the preceding choices.
     for field in ("processor", "task", "measure", "compare"):
@@ -1394,6 +1514,8 @@ def address_cases(cat):
                 p[field] = invalid
                 yield case(s, "#" + urlencode(p))
                 break
+    if not cat.pools[key(default)]:
+        return
     first = cat.pools[key(default)][0]
     yield case(dict(default, find="__hidden_by_search__", open=[first["id"]]))
     for axis in AXES:
@@ -1401,7 +1523,7 @@ def address_cases(cat):
         if axes:
             s = dict(cat.base(axes), open=[cat.pools[axes][0]["id"]])
             p = parameters(s, cat)
-            p["open"] += "," + first["id"]
+            p["open"] = ",".join([*s["open"], first["id"]])
             yield case(s, "#" + urlencode(p))
     yield case(default, "#" + urlencode({k: "__unknown__" for k in (*CHOICES, "sort", "by", "open")}))
 
@@ -1522,7 +1644,7 @@ def same_address(url, state, cat):
         params["compare"] = params["compare"].replace(",", "~")
     if "open" in params and "open" in want:
         # The address names a set of rows. The table fixes their order.
-        if sorted(params["open"].split(",")) == sorted(state["open"]):
+        if sorted(params["open"].split(",")) == sorted(want["open"].split(",")):
             params["open"] = want["open"]
     return len(params) == len(pairs) and params == want
 
@@ -1551,6 +1673,7 @@ def check_reader(report, defaults, text, got):
     for k, expected in state.items():
         value = got.get(k)
         if k == "open":
+            expected = open_rows(state, defaults)
             if isinstance(value, str):
                 value = value.split(",") if value else []
             if isinstance(value, list):
@@ -1574,6 +1697,10 @@ MEANING = dict(dash="—", better="better", worse="worse", slower="slower", fast
                fileChanged="the file changed too", settingChanged="a setting changed too",
                upTo="up to", **{"from": "from"},
                updated="Updated", differs="Checked by a second program, which got another answer in",
+               withheldOne="An automatic check left out 1 of the {N} rows that this view has for all machines, "
+                           "models and tasks. It is marked where it would stand.",
+               withheldMany="An automatic check left out {n} of the {N} rows that this view has for all machines, "
+                            "models and tasks. Each is marked where it would stand.",
                stillOlder="more still with an older release",
                moreReleases="more, on machines whose newest release is an older one",
                newReleasesHere="The newest release that the tables show for this machine. The counts are for all the machines "
@@ -1660,14 +1787,14 @@ def plain_attributes(report, doc, words):
             continue
         if e.tag == "div" and e.has("sub") and e.parent.tag == "td":
             continue
-        report.fault("unexpected title", (e.tag, a["title"]), "no other tooltip")
+        report.fault("unexpected title", (e.tag, a["title"]), "no other tooltip", element=e)
     for e in doc.origins["style"]:
         style = e.attrs["style"]
         if ("data-part" in e.attrs and re.fullmatch(r"--columns:\d+;--count:\d+;--gaps:0", style) or
                 e.tag in ("th", "table") and re.fullmatch(r"width:\d+px", style) or
                 e.has("detail") and style == f"--hide:'{words['hide']}'"):
             continue
-        report.fault("inline style", (e.tag, style), "table dimensions or Details caption")
+        report.fault("inline style", (e.tag, style), "table dimensions or Details caption", element=e)
 
 
 def controls(report, doc, cat, words):
@@ -1737,7 +1864,7 @@ def controls(report, doc, cat, words):
         key_name = menu.attrs.get("name")
         if key_name not in CHOICES or menus.setdefault(key_name, menu) is not menu:
             report.fault("extra select", key_name, "one menu per choice")
-    for k, choices in cat.options(key(s))[0].items():
+    for k, choices in cat.options(key(s), s["view"])[0].items():
         if k == "compare" and len(cat.pairs) < 2:
             choices = []
         elif k == "compare" and len(choices) == 1 and not offered[k]:
@@ -1805,19 +1932,22 @@ def toggle(report, doc, field, present, optional=False):
 
 
 def differs(report, doc, cat):
-    entries = cat.view.get("differs", [])
+    mode = report.state.get("view")
+    withheld = cat.withheld.get(mode, {})
+    entries = {i: x for i, x in enumerate(cat.view.get("differs", [])) if x.get("row") not in withheld}
+    details = mode in cat.table_modes
     counts = doc.origins["data-differs-count"]
     report.same("data-differs-count lines", [e.tag for e in counts], ["p"] if entries else [])
-    lines = check_lines(report, doc, "differ", "li", range(len(entries)), True)
+    lines = check_lines(report, doc, "differ", "li", entries, details)
     folds = [e for e in doc.tags["details"] if e.has("differs")]
-    report.same("differs fold", len(folds), int(bool(entries)))
+    report.same("differs fold", len(folds), int(bool(entries) and details))
     for fold in folds:
         report.same("differs closed", "open" in fold.attrs, False)
     report.same("differs markers", doc.origins["data-differs"], folds)
     if not entries:
         return ""
-    cells = {(x["row"], x["runtime"]) for x in entries if "row" in x and "runtime" in x}
-    others = sum("row" not in x or "runtime" not in x for x in entries)
+    cells = {(x["row"], x["runtime"]) for x in entries.values() if "row" in x and "runtime" in x}
+    others = sum("row" not in x or "runtime" not in x for x in entries.values())
     parts = []
     if cells:
         parts.append(f"{len(cells)} cell" + ("s" if len(cells) != 1 else ""))
@@ -1842,7 +1972,7 @@ def differs(report, doc, cat):
         outer = fold.ancestor("details")
         if (outer and "data-behind" not in outer.attrs) or fold.ancestor("footer") or fold.ancestor("table"):
             report.fault("differs position", "nested", "visible at the tables")
-    for i, (line, entry) in enumerate(zip(lines, entries)):
+    for line, (i, entry) in zip(lines, entries.items()):
         row = cat.rows.get(entry.get("row"))
         names = {k: cat.labels[k][row[k]] for k in ("machine", "processor", "model", "condition")} if row else {}
         names.update({k: cat.labels[k][entry[k]] for k in ("runtime", "measure", "view") if k in entry})
@@ -1902,7 +2032,7 @@ def footer(report, doc, text, view, words, found, pair):
     left = {i: item for i, item in enumerate(view.get("left_out", []))
             if matches(item, s, known) and (not pair or "runtime" not in item or item["runtime"] in pair)
             and (not s["find"] or item.get("model") is None or item["model"] in found)}
-    label = words.get("leftOut", words.get("left", "Left out"))
+    label = words.get("left", words.get("leftOut", "Left out"))
     buttons = [e for e in doc.origins["data-set"] if e.attrs["data-set"].startswith("left:")]
     summary = buttons[0].text() if buttons and contains(buttons[0].text(), label) else text
     counts = list(count_at(summary, label)) or list(count_at(text, label))
@@ -1960,6 +2090,8 @@ def change_groups(cat, s):
     pair = cat.pairs.get(s["compare"])
     chosen, elsewhere = {}, {}
     for i, c in enumerate(cat.changes):
+        if c["row"] in cat.withheld.get(s["view"], {}):
+            continue
         row = cat.rows[c["row"]]
         if (matches(row, s) and (not pair or c["runtime"] in pair)
                 and fold(s["find"]) in fold(cat.labels["model"][row["model"]])):
@@ -2018,7 +2150,9 @@ def changes(report, doc, text, cat, words, pair):
     report.same("data-what count", len(doc.origins["data-what"]),
                 sum(bool(small_line(cat, i)) for i in visible))
     for line, i in zip(lines, visible):
+        report.line = cat.changes[i]["row"]
         check_change(report, cat, words, line, i, i in elsewhere)
+        report.line = False
     split = len(chosen) if s["changes"] else 0
     section = [actual, *(e.text() for e in lines[:split]), *(e.text() for e in more),
                *(e.text() for e in lines[split:])]
@@ -2187,9 +2321,11 @@ def plain_claims(report, cat):
     quoted = re.compile(r"(?:^|: )(" + runtime + r") ([\d,.]+)$")
     metric = re.compile(r"\b(?:highest|fastest) (decode|whole reply)\b")
 
-    def neutral(field, text, *where):
+    def neutral(field, text, *where, number=None):
         if ranking.search(text):
             report.fault("plain " + field, text, "numbers and conditions without a runtime ranking", *where)
+            if number is not None:
+                report.findings[-1]["number"] = int(number)
 
     def excluded(n):
         if n.get("checked") is False or n["values"][DECODE].get("how") == "estimate":
@@ -2213,14 +2349,16 @@ def plain_claims(report, cat):
             report.same("plain view " + mode["id"], label[1], about[1])
     for ref, n in view["numbers"].items():
         for text in n.get("notes", []):
-            neutral("record " + ref, text, None, n["runtime"])
+            neutral("record " + ref, text, None, n["runtime"], number=ref)
     for row in cat.rows.values():
         for t, cell in row["cells"].items():
             for mode, shown_ids in cell.get("show", {}).items():
+                report.state = dict(view=mode)
                 if shown_ids.get(DECODE) is not None:
                     n = view["numbers"][str(shown_ids[DECODE])]
                     if not n.get("uncoloured") and excluded(n):
                         report.fault("plain record " + mode, shown_ids[DECODE], "uncoloured Decode with a mark", row, t)
+                        report.findings[-1]["number"] = shown_ids[DECODE]
                 for entry in cell.get("beside", {}).get(mode, []):
                     word = entry if isinstance(entry, dict) else {"text": entry}
                     neutral("beside", word["text"], row, t)
@@ -2231,6 +2369,7 @@ def plain_claims(report, cat):
                         if ref is not None:
                             value = view["numbers"][str(ref)]["values"][mid]["v"]
                             report.same("plain beside " + mode, claim[2], printed(value, cat.measures[mid])[0], row, t)
+    report.state = {}
 
 
 def green_runtimes(cat, row, mode, runtimes):
@@ -2268,6 +2407,7 @@ class Grid:
         self.report, self.cat, self.words = report, cat, {**MEANING, **words}
         self.view, self.labels = cat.view, cat.labels
         self.s = report.state
+        report.line = False
         self.made = self.view["made"]["at"]
         self.made_day = day(self.made, self.made)
         self.mids = cat.measures_of(self.s)
@@ -2280,7 +2420,10 @@ class Grid:
         self.pair = cat.pairs.get(self.s["compare"], [])
         self.found = {k for k, label in self.labels["model"].items()
                       if fold(self.s["find"]) in fold(label)}
-        self.opened = set(self.s["open"])
+        self.opened = set(open_rows(self.s, cat))
+        self.withheld = cat.withheld.get(self.v, {})
+        self.whole = self.v not in cat.table_modes
+        self.withheld_here = {}
         self.sort_marks = set()
         self.sort_available = set()
         self.runtimes = [t for t in self.labels["runtime"] if not self.pair or t in self.pair]
@@ -2529,10 +2672,10 @@ class Grid:
 
     def notice_address(self, href, entry, models):
         target = entry["at"], entry["processor"], entry["task"]
-        offered, groups = self.cat.options(target)
+        offered, groups = self.cat.options(target, self.v)
         # Reapply choices in the destination's catalogue, independently of
         # both the address writer and the reader used to follow the link.
-        state = self.cat.base(target)
+        state = self.cat.base(target, self.v)
         for k in ("measure", "compare", "view"):
             if self.s[k] in offered[k]:
                 state[k] = self.s[k]
@@ -2541,7 +2684,7 @@ class Grid:
                 continue
             state[k] = self.s[k]
         rows = self.cat.pools[target]
-        state["open"] = [i for i in self.s["open"] if key(self.cat.rows[i]) == target]
+        state["open"] = [i for i in self.s["open"] if i in self.opened and key(self.cat.rows[i]) == target]
         pair = self.cat.pairs.get(state["compare"])
         mids = groups.get(state["measure"], [])
         sort = self.s["sort"]
@@ -2555,7 +2698,7 @@ class Grid:
         destination = Report()
         destination.state = state
         grid = Grid(destination, self.cat, self.words)
-        eligible = [r for r in rows if selected(r, pair)]
+        eligible = [r for r in rows if grid.eligible(r)]
         hidden, _ = grid.visibility(eligible)
         # One visible match for a model cannot stand in for another runtime.
         promised, visible = set(), set()
@@ -2588,8 +2731,10 @@ class Grid:
         where = row, rid
         key = row["id"], rid, m
         a = td.attrs
+        report.line = False
         for k, want in (("data-row", row["id"]), ("data-runtime", rid), ("data-measure", m)):
             report.same(k, a.get(k), want, *where)
+        report.line = row["id"]
         cell = row["cells"].get(rid)
         ref = shown(row, rid, self.v, m)
         report.same("data-number", a.get("data-number"), None if ref is None else str(ref), *where)
@@ -2663,6 +2808,121 @@ class Grid:
         for name in self.letters[key]:
             report.asked["letters"].add(claim + (name,))
 
+    def check_withheld(self, doc):
+        report = self.report
+        seen = set()
+        for tr in doc.origins["data-withheld"]:
+            rid = tr.attrs["data-withheld"]
+            row = self.withheld.get(rid)
+            if not row:
+                report.fault("withheld without entry", rid, "no line", dict(id=rid))
+            elif rid in seen:
+                report.fault("withheld duplicate", rid, "one line", row)
+            elif rid not in self.withheld_here:
+                field = "filters" if self.eligible(row) else "runtimes"
+                report.fault("withheld " + field, rid, "no line", row)
+            else:
+                table = tr.ancestor("table")
+                part = table.attrs.get("data-part") if table and tr.parent.tag in ("tbody", "table") else None
+                report.same("withheld placement", (tr.tag, clean(part)),
+                            ("tr", row["machine"] + " " + row["processor"]), row)
+            seen.add(rid)
+        for rid, row in self.withheld_here.items():
+            if rid not in seen:
+                report.fault("withheld missing line", "absent", rid, row)
+
+        # A stray record can also turn up in another row, a plot, or Changes.
+        if not self.withheld:
+            return
+        refs = {str(ref): row for rid, row in self.withheld.items() for ref in references([self.cat.rows[rid]])}
+        for attr in ("data-number", "data-to", "data-row", "data-line", "data-open", "data-gap",
+                     "data-details", "data-more-of", "data-change"):
+            for node in doc.origins[attr]:
+                value = node.attrs[attr]
+                if attr == "data-change":
+                    if not value.isdecimal() or int(value) >= len(self.cat.changes):
+                        continue
+                    value = self.cat.changes[int(value)]["row"]
+                row = (refs if attr in ("data-number", "data-to") else self.withheld).get(value)
+                if row:
+                    field = "opened" if attr in ("data-open", "data-details") else "number elsewhere"
+                    report.fault("withheld " + field, (attr, value), "absent", row)
+
+    def left_out(self, doc):
+        report = self.report
+        lines = doc.origins["data-left-out"]
+        n = len(self.withheld)
+        wanted = {}
+        if self.whole:
+            wanted["view"] = self.words["withheldView"].format(day=self.made_day)
+        else:
+            if n:
+                total = self.view["withheld_of"][self.v]
+                caption = MEANING["withheldOne" if n == 1 else "withheldMany"]
+                wanted[""] = caption.format(n=f"{n:,}", N=f"{total:,}")
+            for entry in self.view.get("withheld_parts", []):
+                if entry["view"] == self.v:
+                    part = entry["of"]
+                    name = self.words["withheldParts"][part]
+                    wanted[part] = self.words["withheldPart"].format(part=name, day=self.made_day)
+                    if not n and part in ("totals", "list"):
+                        wanted[part] += " " + self.words["rowsStand"]
+
+        actual = [(e.tag, e.attrs["data-left-out"]) for e in lines]
+        report.same("withheld parts", actual, [("p", part) for part in wanted])
+        summaries = [e for e in lines if not e.attrs["data-left-out"]]
+        if "" not in wanted:
+            report.same("withheld unexpected summary", len(summaries), 0)
+        elif not summaries:
+            report.fault("withheld missing summary", "absent", wanted[""])
+        else:
+            report.same("withheld summary count", len(summaries), 1)
+            text = summaries[0].text()
+            counts = re.findall(r"\d[\d,]*", text)
+            if text != clean(wanted[""]) and len(counts) == 2:
+                report.same("withheld n", counts[0], f"{n:,}")
+                report.same("withheld N", counts[1], f"{total:,}")
+        for line in lines:
+            part = line.attrs["data-left-out"]
+            if part in wanted:
+                field = "summary" if not part else "view text" if part == "view" else "part text"
+                report.wording("withheld " + field, line.text(), wanted[part])
+        return " ".join(wanted.values())
+
+    def withheld_line(self, tr, row, width, last):
+        report = self.report
+        before = report.count
+        cells = columns(tr)
+        report.same("withheld cells", [c.tag for c in tr.elements()], ["th", "td"], row)
+        if len(cells) != 2:
+            return
+        th, td = cells
+        self.spans(cells, [1, width], row)
+        report.same("withheld colspan", td.attrs.get("colspan"), str(width), row)
+        report.same("withheld head", th.attrs.get("scope"), "row", row)
+        self.head(th, row, last)
+        date = day(row["since"], self.made)
+        text = td.text()
+        nodes = [tr, *tr.inside()]
+        if any(e.tag in ("button", "details") or "data-open" in e.attrs or "onclick" in e.attrs
+               or e.attrs.get("role") == "button" for e in nodes):
+            report.fault("withheld button", tr.text(), "no button", row)
+        if any(e.has("best") or re.search(r"(?:color|background)\s*:", e.attrs.get("style", ""), re.I) for e in nodes):
+            report.fault("withheld colour", tr.text(), "no colour", row)
+        if "*" in text or any(e.tag == "sup" or "data-star" in e.attrs or "data-mark" in e.attrs for e in nodes):
+            report.fault("withheld mark", text, "no star or letter", row)
+        if re.search(r"\d", DATE.sub("", text)) or any(
+                "data-number" in e.attrs or e.has("v") or e.has("n") for e in nodes):
+            report.fault("withheld number", text, "no number", row)
+        printed_days = days(text)
+        if printed_days and printed_days != [date]:
+            report.fault("withheld day", printed_days, date, row)
+        else:
+            report.wording("withheld sentence", text, self.words["withheld"].format(day=date), row)
+        report.places += 1
+        if report.count == before:
+            report.asked["withheld"].add((self.v, row["id"]))
+
     def check(self, doc):
         report = self.report
         for e in doc.hidden:
@@ -2703,21 +2963,28 @@ class Grid:
         change_text = changes(report, doc, after, self.cat, self.words, self.pair)
         footer(report, doc, after, self.view, self.words, self.found, self.pair)
         expected, apart = {}, {}
-        for axes, rows in self.cat.parts:
+        for axes, rows in (() if self.whole else self.cat.parts):
             if not matches(axes, self.s):
                 continue
-            eligible = [r for r in rows if selected(r, self.pair)]
+            if self.withheld:
+                rows = [self.withheld.get(r["id"], r) for r in rows]
+            eligible = [r for r in rows if self.eligible(r)]
             matched = [r for r in eligible if r["model"] in self.found]
             name = axes["machine"] + " " + axes["processor"]
             if not matched:
                 continue
             hidden, _ = self.visibility(eligible)
+            for r in matched:
+                if r["id"] in self.withheld:
+                    self.withheld_here[r["id"]] = r
             if self.pair and not self.s["others"] and all(r["id"] in hidden and r["id"] not in self.opened for r in matched):
                 apart[name] = matched
             else:
                 expected[name] = rows, eligible
+        self.check_withheld(doc)
         expected = self.machine_folds(doc, expected)
-        self.prepare_notices(expected)
+        if not self.whole:
+            self.prepare_notices(expected)
         actual = [(e.tag, clean(e.attrs["data-part"])) for e in tables]
         report.same("data-part tables", actual, [("table", p) for p in expected])
         folded = 0
@@ -2731,7 +2998,7 @@ class Grid:
             plain_attributes(report, doc, self.words)
             for e in doc.best:
                 if e not in self.green_boxes:
-                    report.fault("unexpected green", e.text(), "only eligible Decode numbers")
+                    report.fault("unexpected green", e.text(), "only eligible Decode numbers", element=e)
             report.same("distance column", len(doc.origins["data-gap"]), 0)
         want = self.sort_available.intersection({(self.s["sort"], self.s["by"])})
         report.same("active sort", self.sort_marks, want)
@@ -2754,7 +3021,7 @@ class Grid:
                     len(doc.origins["data-folded"]))
         named = self.named(doc.origins["data-apart"], apart)
         extra = self.check_notices(doc, None, self.notices[None])
-        search = self.search(doc, expected, apart)
+        search = "" if self.whole else self.search(doc, expected, apart)
         for attr in ("data-way", "data-yet", "data-not-yet", "data-note", "data-said",
                      "data-mark", "data-stars", "data-star", "data-common", "data-width"):
             report.same(attr + " count", len(doc.origins[attr]), self.mark_counts[attr])
@@ -2804,7 +3071,7 @@ class Grid:
                 report.same("table machine fold", actual, machine if machine in behind else None, expected[name][0][0])
         return ordered
 
-    def below(self, table, blocks, first):
+    def below(self, table, blocks, first, differences):
         report = self.report
         row, said, notes = self.tails[table]
         anchor = table.parent if table.parent.has("scroll") else table
@@ -2841,7 +3108,7 @@ class Grid:
             actual.append((e.tag, e.attrs["data-note"], e.text()))
         report.same("table notes", actual, [("p", i, text) for i, text in notes], row)
         if first:
-            for tag, name, present in (("p", "about", self.legend), ("details", "differs", self.view.get("differs"))):
+            for tag, name, present in (("p", "about", self.legend), ("details", "differs", differences)):
                 if present:
                     e = following.pop(0) if following else None
                     if not e or e.tag != tag or not e.has(name):
@@ -2874,7 +3141,8 @@ class Grid:
             wanted.append(self.words["noColour" if self.colour else "colour"])
             if self.colour:
                 wanted.append(self.words["aboutColour"])
-        self.legend = " · ".join(filter(None, (self.mode.get("about"), self.view.get("legend"))))
+        wanted.append(self.left_out(doc))
+        self.legend = "" if self.whole else " · ".join(filter(None, (self.mode.get("about"), self.view.get("legend"))))
         about = [e for e in doc.tags["p"] if e.has("about")]
         self.report.same("legend count", len(about), int(bool(self.legend)))
         for e in about:
@@ -2887,11 +3155,11 @@ class Grid:
             name = clean(table.attrs["data-part"])
             if name in self.summaries:
                 wanted.append(self.summaries[name])
-            wanted.extend(self.below(table, blocks, name == self.first_table))
+            wanted.extend(self.below(table, blocks, name == self.first_table, differences))
             if name == self.first_table:
                 wanted.extend(legend)
         wanted.append(missing)
-        if not self.tails:
+        if not self.tails and not self.whole:
             wanted.extend(legend)
         self.compared(doc, blocks, wanted)
         self.report.same("data-unsettled count", len(doc.origins["data-unsettled"]), self.mark_counts["data-unsettled"])
@@ -3100,15 +3368,25 @@ class Grid:
         if expected or apart or not fold(self.s["find"]):
             self.report.same("search links", len(links), 0)
             return "" if expected or apart else self.words.get("empty", "No rows match these choices.")
-        def lines(rows, wanted):
-            runtimes = self.pair if wanted is all else self.labels["runtime"]
-            return any(r["model"] in self.found and any(wanted(shown(r, t, self.v, m) is not None for t in runtimes)
-                                                       for m in self.mids) for r in rows)
-        places = [axes for axes, rows in self.cat.parts if lines(rows, any)]
-        kept = [not self.pair or lines(self.cat.pools[key(a)], all) for a in places]
+        places = []
+        for axes, rows in self.cat.parts:
+            found = [r for r in rows if r["model"] in self.found]
+            left = [r for r in found if r["id"] in self.withheld]
+            numbers = [(r, m) for r in found if r["id"] not in self.withheld for m in self.mids
+                       if any(shown(r, t, self.v, m) is not None for t in r["cells"])]
+            if not numbers and not left:
+                continue
+            # The same numbered line and measure must supply both sides.
+            if numbers:
+                fits = any(all(shown(r, t, self.v, m) is not None for t in self.pair) for r, m in numbers)
+            else:
+                fits = any(self.eligible(r) for r in left)
+            stays = not self.pair or (fits and self.s["compare"] in
+                                      self.cat.options(key(axes), self.v)[0]["compare"])
+            places.append((axes, stays, numbers, left))
         everybody = next((c for c in self.view.get("compares", []) if not c.get("runtimes")), {})
         names = [" · ".join(self.labels[k][a[k]] for k in AXES) + ("" if stays else f" ({everybody['label']})")
-                 for a, stays in zip(places[:6], kept)]
+                 for a, stays, _, _ in places[:6]]
         known = any(r["model"] in self.found for r in self.view["rows"])
         self.report.same("search places", [(a.tag, a.text()) for a in links], [("a", clean(n)) for n in names])
         sentence = ("Not in this table. See " + ", ".join(names) if names else
@@ -3121,7 +3399,7 @@ class Grid:
         text = doc.root.text()
         if clean(sentence) not in text.replace(" ,", ",").replace(", and ", " and "):
             self.report.fault("search sentence", text[-250:], sentence)
-        for link, axes, stays in zip(links, places, kept):
+        for link, (axes, stays, numbers, left) in zip(links, places):
             href = link.attrs.get("href", "")
             params = dict(reversed(parse_qsl(href[1:], keep_blank_values=True)))
             target = ()
@@ -3130,7 +3408,7 @@ class Grid:
             for k in AXES:
                 options = self.cat.choices[target]
                 target += (params[k] if params.get(k) in options else options[0],)
-            offered, groups = self.cat.options(target)
+            offered, groups = self.cat.options(target, self.v)
             chosen = {k: params[k] if params.get(k) in offered[k] else (offered[k] or [""])[0]
                       for k in ("view", "measure", "compare")}
             self.report.same("search comparison", chosen["compare"], self.s["compare"] if stays else everybody["id"])
@@ -3138,15 +3416,21 @@ class Grid:
             destination.state = dict(self.cat.base(target), **chosen, find=params.get("find", ""),
                                      others=params.get("others") == "1", open=params.get("open", "").split(","))
             grid = Grid(destination, self.cat, self.words)
-            rows = [r for r in self.cat.pools[target] if selected(r, grid.pair)]
+            rows = [r for r in self.cat.pools[target] if grid.eligible(r)]
             hidden, _ = grid.visibility(rows)
-            hits = [r["id"] for r in rows if r["model"] in self.found and r["model"] in grid.found
-                    and any(shown(r, t, grid.v, m) is not None for t in grid.runtimes
-                            for m in grid.mids if m in self.mids)]
+            if numbers:
+                hits = [r["id"] for r, m in numbers if r["model"] in grid.found and m in grid.mids
+                        and any(shown(r, t, grid.v, m) is not None for t in grid.runtimes)]
+            else:
+                hits = [r["id"] for r in left if r["model"] in grid.found and grid.eligible(r)]
             if not href.startswith("#") or target != key(axes) or grid.v != self.v or not hits:
                 self.report.fault("search address", href, axes)
-            elif not grid.s["others"] and all(i in hidden and i not in grid.opened for i in hits):
-                self.report.fault("search address folded", href, "visible match or others=1")
+                continue
+            folded = all(i in hidden for i in hits)
+            if folded and not grid.s["others"]:
+                self.report.fault("search address folded", href, "others=1")
+            elif left and not folded and grid.s["others"] and not self.s["others"]:
+                self.report.fault("search address folded", href, "visible without others=1")
         return sentence
 
     def named(self, marks, apart):
@@ -3242,9 +3526,11 @@ class Grid:
     def check_gap(self, td, row, mid):
         def same(field, got, want):
             self.report.same("gap " + field, got, want, row, self.first)
-        same("green", any(x.has("best") for x in [td, *td.inside()]), False)
+        self.report.line = False
         same("row", td.attrs.get("data-gap"), row["id"])
         same("measure", td.attrs.get("data-by"), mid)
+        self.report.line = row["id"]
+        same("green", any(x.has("best") for x in [td, *td.inside()]), False)
         g = self.gap(row, mid)
         same("rival", td.attrs.get("data-to"), str(g["to"]) if g else None)
         title = clean(td.attrs.get("title", ""))
@@ -3295,6 +3581,12 @@ class Grid:
         want = f'{label} {other["release"]} · {date} · {amount}{line}{tie}'
         same("title", title, clean(want))
 
+    def eligible(self, row):
+        place = self.withheld.get(row["id"])
+        if place:
+            return not self.pair or any(t in place["runtimes"] for t in self.pair)
+        return selected(row, self.pair)
+
     def visibility(self, rows):
         # Establish ordinary lines before applying under. Opening a line
         # can neither supply a missing measurement nor change its group.
@@ -3302,10 +3594,15 @@ class Grid:
         children = []
         for r in rows:
             model, condition = r["model"], r["condition"]
-            present = {(t, m) for m in self.mids for t in self.runtimes
-                       if shown(r, t, self.v, m) is not None}
+            # A place can put its model first, but takes no part in folding.
+            place = self.withheld.get(r["id"])
+            if place:
+                if len(set(self.runtimes).intersection(place["runtimes"])) >= 2:
+                    paired.add(model)
+                continue
+            present = {(t, m) for m in self.mids for t in self.runtimes if shown(r, t, self.v, m) is not None}
             together = len(present) > len({m for t, m in present})
-            if condition in self.cat.unlisted or not present or (self.pair and not together):
+            if condition in self.cat.unlisted or not present or self.pair and not together:
                 hidden.add(r["id"])
                 continue
             if together:
@@ -3345,17 +3642,24 @@ class Grid:
             report.wording("folded text", button.text().replace(",", "", 1) if count >= 1000
                            else button.text(), expected, first)
 
-        def available(lines):
-            return [t for t in self.runtimes if any(shown(r, t, self.v, m) is not None
-                                                    for r in lines for m in self.mids)]
-        all_chosen = available(rows)
-        empty = [t for t in self.runtimes if t not in all_chosen and any(t in r["cells"] for r in rows)]
+        # Column choices precede search. Withheld places have empty cells.
         full = [t for t in self.runtimes if any(r["cells"].get(t, {}).get("all") for r in drawn)]
-        used = available(drawn) or full
+        used = [t for t in full if any(shown(r, t, self.v, m) is not None for r in drawn for m in self.mids)] or full
+        if not used and self.withheld:
+            # A place can match every pair without owning a single column.
+            own = runtimes(self.view, (self.cat.rows[r["id"]] for r in drawn if r["id"] in self.withheld))
+            used = [t for t in self.runtimes if t in own]
+        # Ignore borrowed headings in the footer only when withheld lines stand alone.
+        has_lines = any(r["id"] not in self.withheld for r in visible)
+        borrowed = bool(visible) and not has_lines
+        empty = [t for t in self.runtimes if (borrowed or t not in used) and any(t in r["cells"] for r in rows)
+                 and not any(shown(r, t, self.v, m) is not None for r in rows for m in self.mids)]
         self.gaps = {m for m in self.mids if any(self.gap(r, m) for r in visible)}
-        lines = self.headers(table, first, used, visible)
-        missing = self.no_numbers(table, [t for t in empty if t not in used], rows, bool(visible), tasks)
         width = 1 + len(self.places(used)) if visible else 1
+        if not used and any(r["id"] in self.withheld for r in visible):
+            width = 2  # Row heading and the sentence.
+        lines = self.headers(table, first, used, visible, width)
+        missing = self.no_numbers(table, empty, rows, bool(visible), tasks)
         feet = [tr for tr in table.inside("tr", skip=("table",)) if tr.ancestor("tfoot")]
         notices = self.notices[key(first)]
         report.same("table footer rows", len(feet), int(bool(buttons or missing or notices)), first)
@@ -3366,14 +3670,14 @@ class Grid:
             caption = clean(" ".join(outline(tr, dict.fromkeys(buttons, ""))))
             report.wording("table footer text no numbers reason", caption.replace(") ,", "),").replace(") .", ")."), missing, first)
         notes = [(str(i), clean(n["text"])) for i, n in enumerate(self.view.get("notes", []))
-                 if visible and "table" in n and self.cat.kinds[first["machine"]] in n["table"]["kind"]
+                 if has_lines and "table" in n and self.cat.kinds[first["machine"]] in n["table"]["kind"]
                  and n["table"]["one_day"] == self.one_day]
         self.mark_counts["data-note"] += len(notes)
         self.mark_counts["data-said"] += int(bool(self.said))
         for attr, _, _, _ in self.said:
             self.mark_counts[attr] += 1
         self.tails[table] = first, self.said, notes
-        self.body(visible, used, lines, first, paired, full)
+        self.body(visible, used, lines, first, paired, full, width)
 
     def spans(self, cells, widths, row, corner=False):
         for i, (cell, width) in enumerate(zip(cells, widths)):
@@ -3410,7 +3714,7 @@ class Grid:
         self.report.same("group width " + mid, widths, expected, row)
         self.report.wording("group text", group.text(), text, row)
 
-    def headers(self, table, row, used, visible):
+    def headers(self, table, row, used, visible, width):
         report = self.report
         headings, lines = [], []
         for tr in table.inside("tr", skip=("table",)):
@@ -3418,7 +3722,7 @@ class Grid:
                 headings.append(tr)
             elif tr.ancestor("tfoot"):
                 continue
-            elif sum(a in tr.attrs for a in ("data-line", "data-alone", "data-details")) == 1:
+            elif sum(a in tr.attrs for a in ("data-line", "data-alone", "data-details", "data-withheld")) == 1:
                 lines.append(tr)
             else:
                 report.fault("unexpected body row", tr.text(), "identified line, divider or details", row)
@@ -3428,7 +3732,7 @@ class Grid:
         names = [self.labels[k][row[k]] for k in AXES[:2]]
         title = clean(" · ".join(names))
         key = self.words.get("green", "best, or too close to call")
-        report.same("head rows", len(headings), 2 if visible else 1, row)
+        report.same("head rows", len(headings), 2 if visible and used else 1, row)
         upper = columns(headings[0]) if headings else []
         if upper:
             corner = upper[0]
@@ -3441,9 +3745,10 @@ class Grid:
                                                 for b in x.elements()], [("b", True, True, key)], row)
         report.same("head green", [x.text() for head in headings for x in head.inside() if x.has("best")],
                     [key] if self.green else [], row)
-        if not visible:
+        report.same("runtime headings data-by data-sort and gaps", actual, self.places(used) if visible else [], row)
+        if not visible or not used:
             report.same("empty table head", [tr.text() for tr in headings], [title], row)
-            self.spans(upper, [1], row)
+            self.spans(upper, [width], row)
             return lines
         groups = [e for e in table.inside("th", skip=("table",)) if "data-group" in e.attrs]
         report.same("data-group headings", [e.attrs["data-group"] for e in groups], self.mids, row)
@@ -3455,7 +3760,6 @@ class Grid:
             if measure.get("about") or not self.cat.orders:
                 report.same("group title", group.attrs.get("title"), measure.get("about"), row)
             self.measure_heading(group, row, mid, measure)
-        report.same("runtime headings data-by data-sort and gaps", actual, self.places(used), row)
         widths = [len(used) + int(mid in self.gaps) for mid in self.mids]
         lower = columns(headings[1]) if len(headings) >= 2 else []
         self.spans(upper, [1, *widths], row, corner=True)
@@ -3505,7 +3809,7 @@ class Grid:
         report.measure = None
         return lines
 
-    def body(self, visible, used, lines, first, paired, full):
+    def body(self, visible, used, lines, first, paired, full, width):
         report, s = self.report, self.s
         if s["sort"] in used:
             mid = s["by"]
@@ -3521,46 +3825,71 @@ class Grid:
             visible.sort(key=lambda r: self.percent(r, s["by"]) if self.gap(r, s["by"]) else math.inf)
         elif not s["sort"]:
             visible.sort(key=lambda r: r["model"] not in paired)
-        expected = []
+        expected = {}
         previous = None
-        def crowded(r):
-            return any(sum(shown(r, t, self.v, m) is not None for t in self.runtimes) > 1 for m in self.mids)
-        # An opened line below the divider can make its claim false.
-        true = not any(crowded(r) for r in visible if r["model"] not in paired)
+        # The divider describes actual comparisons, including opened lines.
+        compared = {r["model"] for r in visible
+                    if any(sum(shown(r, t, self.v, m) is not None for t in used) > 1 for m in self.mids)}
+        has_place = any(r["id"] in self.withheld for r in visible)
+        divider = not s["sort"] and compared <= paired and (not has_place or bool(compared))
         for r in visible:
-            if true and not s["sort"] and previous in paired and r["model"] not in paired:
-                expected.append(("data-alone", r))
+            if r["id"] in self.withheld:
+                expected["data-withheld", r["id"]] = r
+                continue
+            if divider and previous in paired and r["model"] not in paired:
+                expected["data-alone", ""] = r
             previous = r["model"]
-            expected.append(("data-line", r))
+            expected["data-line", r["id"]] = r
             if r["id"] in self.opened:
-                expected.append(("data-details", r))
-        actual = [("data-alone", "") if "data-alone" in e.attrs else
-                  ("data-line", e.attrs["data-line"]) if "data-line" in e.attrs
-                  else ("data-details", e.attrs["data-details"]) for e in lines]
-        report.same("table lines sorted by " + s["by"] if s["sort"] else "table lines",
-                    actual, [(k, "" if k == "data-alone" else r["id"]) for k, r in expected], first, s["sort"] or None)
+                expected["data-details", r["id"]] = r
+        actual = [(k, "" if k == "data-alone" else e.attrs[k]) for e in lines
+                  for k in ("data-alone", "data-line", "data-details", "data-withheld") if k in e.attrs]
+        if collections.Counter(actual) != collections.Counter(expected.keys()):
+            report.fault("missing, repeated or unexpected table lines", actual, list(expected), first)
+        else:
+            report.same("table lines sorted by " + s["by"] if s["sort"] else "table lines",
+                        actual, list(expected), first, s["sort"] or None)
         places = self.places(used)
-        last = None
-        for tr, (attr, row) in zip(lines, expected):
-            if attr not in tr.attrs:
+        place = None
+        prior = {r["id"]:p["model"] for p,r in zip(visible,visible[1:])}
+        for tr, (attr, rid) in zip(lines, actual):
+            row = expected.pop((attr, rid), None)
+            if not row:
+                self.green_boxes.update(tr.inside())  # Already rejected as a structural fault.
+                continue
+            if attr == "data-withheld":
+                place = row
+                self.withheld_line(tr, row, width - 1, prior.get(rid))
                 continue
             cells = columns(tr)
             if attr != "data-line":
-                self.spans(cells, [1 + len(places)], row)
+                self.spans(cells, [width], row)
             if attr == "data-details":
+                report.line = rid
                 self.details(tr, row, full)
+                report.line = False
                 report.asked['opened lines'].add(row['id'])
                 continue
             if attr == "data-alone":
                 report.same("data-alone caption", tr.text(), "One runtime per line", row)
                 continue
-            self.spans(cells, [1] * (1 + len(places)), row)
+            if place and s["sort"]:
+                number = (self.gap(row, s["by"]) if s["sort"] == "*" else
+                          shown(row, s["sort"], self.v, s["by"]))
+                if number is not None:
+                    report.fault("table lines with withheld before number", place["id"], "after " + row["id"], place, s["sort"])
+            self.spans(cells, [1] * width, row)
             if not cells or cells[0].tag != "th" or cells[0].attrs.get("scope") != "row":
                 report.fault("line head", cells[0].tag if cells else "", "th scope=row", row)
             if cells:
-                self.head(cells[0], row, last)
-            last = row["model"]
+                report.line = rid
+                self.head(cells[0], row, prior.get(rid))
+                report.line = False
             actual_cells = cells[1:]
+            if not places and has_place:
+                report.same("empty cell", [(c.tag, c.text(), len(c.elements())) for c in actual_cells],
+                            [("td", "", 0)], row)
+                continue
             report.same("places in line", len(actual_cells), len(places), row)
             if len(actual_cells) != len(places):
                 continue
@@ -3572,13 +3901,15 @@ class Grid:
                     self.check_gap(td, row, m)
                 else:
                     self.check_cell(td, row, t, m, green)
+                report.line = False
                 report.measure = None
 
     def head(self, th, row, last):
         report = self.report
         head = th.text()
         buttons = [(e.attrs.get("data-open"), e.attrs.get("aria-expanded")) for e in th.inside("button")]
-        report.same("details button", buttons, [(row["id"], str(row["id"] in self.opened).lower())], row)
+        withheld = row["id"] in self.withheld
+        report.same("details button", buttons, [] if withheld else [(row["id"], str(row["id"] in self.opened).lower())], row)
         name = self.labels["model"][row["model"]]
         label = self.labels["condition"][row["condition"]]
         if not self.cat.orders:
@@ -3621,8 +3952,8 @@ class Grid:
         stamp = clean(date + (" · " + tally[0] if tally else ""))
         report.same("line small", [e.text() for e in th.inside("small")],
                     extra + ([stamp] if stamp else []), row)
-        action = "Hide" if row["id"] in self.opened else "Details"
-        report.same("line action", [e.text() for e in th.inside("button")], [action], row)
+        action = "" if withheld else "Hide" if row["id"] in self.opened else "Details"
+        report.same("line action", [e.text() for e in th.inside("button")], [action] if action else [], row)
         report.wording("line heading text", head,
                        " ".join([name, condition, *extra, stamp, action]), row)
 
@@ -3668,8 +3999,10 @@ class Grid:
             k = clean(svg.attrs["data-history"])
             if k in histories:
                 self.history(svg, row, *histories[k])
+        report.line = False
         if refs or tables:
             report.same("detail tables", len(tables), 1, row)
+        report.line = row["id"]
         # Replace checked blocks by boundaries, retaining every word between
         # them. In particular a paragraph before About is not part of About.
         blocks = dict.fromkeys(lines, "[about]")
@@ -3713,6 +4046,7 @@ class Grid:
         other = [m for m in measures if m["id"] not in self.mids]
         schema = [(k, label) for k, label in self.schema(chosen, other)
                   if k in ("runtime", "release", "day", "measure") or k in present]
+        report.line = False
         heads, body = [], []
         for line in table.inside("tr", skip=("table",)):
             cells = columns(line)
@@ -3727,6 +4061,7 @@ class Grid:
             else:
                 if "data-more-of" not in line.attrs:
                     report.fault("unexpected detail row", line.text(), "data-more-of", row)
+                report.same(f"detail {line.attrs.get('data-number')} columns", len(cells), len(schema), row)
                 body.append(line)
         labels = [label for _, label in schema]
         if len(heads) != len(labels) or any(not contains(a.casefold(), b.casefold())
@@ -3739,13 +4074,17 @@ class Grid:
             if actual.casefold() not in [x.casefold() for x in options]:
                 report.fault("detail heading text", actual, options, row)
         actual = [(e.attrs.get("data-more-of"), e.attrs.get("data-number")) for e in body]
+        expected = {(row["id"], ref): t for t, ref in refs}
         counts = collections.Counter(actual)
         for t, ref in refs:
             report.same(f"detail {ref} count", counts[row["id"], ref], 1, row, t)
-        report.same("detail order", actual, [(row["id"], ref) for _, ref in refs], row)
-        for line, (t, ref) in zip(body, refs):
-            if line.attrs.get("data-number") != ref:
+        field = "table lines in detail order" if counts == collections.Counter(expected.keys()) else "detail order"
+        report.same(field, actual, list(expected), row)
+        for line, address in zip(body, actual):
+            t = expected.pop(address, None)
+            if t is None:
                 continue
+            report.line, ref = address
             on = row["cells"][t].get("show", {}).get(self.v, {})
             want = [m for m in measures if str(on.get(m["id"])) == ref]
             report.same(f"detail {ref} data-shown", line.attrs.get("data-shown", "missing").split(),
@@ -3836,7 +4175,6 @@ class Grid:
     def detail(self, tr, row, rid, ref, measures, schema):
         n = self.view["numbers"][ref]
         cells = columns(tr)
-        self.report.same(f"detail {ref} columns", len(cells), len(schema), row, rid)
         measures = iter(measures)
         file = n.get("file") or {}
         dash = self.words.get("dash", "—")
@@ -4345,8 +4683,8 @@ def browser_states(cat):
                                             if item.get("task") in cat.choices[key(base)[:2]]), base["task"]))
     yield dict(cat.base(key(base)[:2] + (task,)), changes=True, left=True)
     row = next((r for r in cat.rows.values() if any(c.get("all") for c in r["cells"].values())),
-               cat.pools[key(base)][0])
-    yield dict(cat.base(key(row)), open=[row["id"]])
+               next(iter(cat.rows.values()), None))
+    yield dict(cat.base(key(row)), open=[row["id"]]) if row else base
     other = base
     for axes in cat.selections:
         if axes[:2] != key(base)[:2]:
@@ -4359,7 +4697,7 @@ def browser_states(cat):
             other = state
             break
     yield dict(other, others=True)
-    model = cat.pools[key(base)][0]["model"]
+    model = next((r["model"] for r in cat.pools[key(base)]), next(iter(cat.labels["model"])))
     yield dict(base, find=cat.labels["model"][model], view=list(cat.modes)[-1])
     marked = marked_state(cat)
     if marked:
@@ -5320,20 +5658,18 @@ def check(args, report):
     if not data:
         report.fault("index.html data", "missing or unreadable", "embedded view.json")
     for obj in data:
-        diff = difference(obj, view)
-        if diff:
-            report.fault(*diff)
+        check_data(report, obj, view)
     # Keep the digits written in the file even when two speeds map to one JS number.
     cat = Catalogue(view, None if view.get("orders") else json.loads(raw, parse_float=Decimal)["numbers"])
     del raw
     if not cat.orders:
         plain_claims(report, cat)
-    report.lines = len(view["rows"])
+    report.lines = len(view["rows"]) if cat.table_modes else 0
     required = census(cat, words)
     required["interactions"].update(map(signature, interaction_states(cat)))
     work = list(jobs(cat))
-    total = sum(len(cat.modes) * max(1, len(groups)) * max(1, len(options["compare"]))
-                for options, groups in map(cat.options, cat.selections))
+    total = sum(max(1, len(groups)) * max(1, len(options["compare"]))
+                for options, groups in (cat.options(axes, v) for axes in cat.selections for v in cat.modes))
     sample = list(address_cases(cat))
     browser = list(browser_states(cat)) if cat.selections and args.browser else []
     texts = execute(args, report, cat, words, work, sample, browser)
@@ -5372,6 +5708,7 @@ def main():
     parser.add_argument("--browser", metavar="PROGRAM")
     parser.add_argument("--least", type=int, default=0, metavar="N")
     parser.add_argument("--progress", action="store_true", help="say on stderr how far the check is, also outside a terminal")
+    parser.add_argument("--findings", action="store_true", help="return the complete private check results as JSON")
     args = parser.parse_args()
     if args.least and not args.browser:
         parser.error("--least needs --browser")
@@ -5388,6 +5725,9 @@ def main():
             RuntimeError, StopIteration, subprocess.SubprocessError, ArithmeticError) as exc:
         report.fault("could not check", f"{type(exc).__name__} {exc}", "readable inputs and working page")
         status = 2
+    if args.findings and status != 2:
+        print(json.dumps(dict(ran=True, findings=report.findings)))
+        return 0
     report.flush()
     print(f"{report.count} faults")
     print(f"{report.places} places compared")

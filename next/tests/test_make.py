@@ -37,7 +37,7 @@ HEADS = {
     "read": ("read/__init__.py", "read(folder, lists=None, *, originals=None, prefix='', scope='', tree=None)"),
     "went": ("read/__init__.py", "went(records, where)"),
     "choose": ("choose.py", "choose(launches, lists, options=None, made=None, *, source=None, records=None)"),
-    "faults": ("check/table.py", "faults(launches, lists, view, pairs, inputs, options=None, *, where=None, records=None, today=None)"),
+    "faults": ("check/table.py", "faults(launches, lists, view, pairs, inputs, options=None, *, where=None, records=None, today=None, omitted=None)"),
     "placed": ("check/placement.py", "placed(seen, written, lists)"),
     "add": ("for_page.py", "add(view, pairs, lists)"),
     "watch": ("watch.py", "watch(view, lists, before=None)"),
@@ -119,7 +119,7 @@ return view, pairs, where
 CHECK = """
 assert options == view["supplied"]
 assert where == {x["id"]: [i] for i, x in enumerate(launches, 1)}
-return ["Cell differs"] if launches else []
+return []
 """
 
 
@@ -271,12 +271,49 @@ def fail_one_read(fingerprint, target):
 
 # Run inside the private package. Stop immediately after the selected syscall
 # (or immediately before the first move / retirement), bypassing all finallys.
-STOPPED = inspect.getsource(fail_one_read) + """
+def old_diagnostics(args, out, before, began):
+    """Construct an older builder's staging area to exercise crash recovery.
+    New refusals never install diagnostics, even on a first build.
+    """
+    from next import make
+    with make.Stage() as stage:
+        folder = stage.mkdir(make.siblings(out)[1])
+        dest = stage.mkdir(folder / make.REJECTED)
+        launches, raw = make.call("read.read", args.records[0].path, {})
+        view, pairs, where = make.call("choose.choose", launches, {}, {}, {})
+        for name,data in zip(make.DATA, (view, pairs, raw, {})):
+            make.write(stage, dest / name, data)
+        if (make.HERE / "watch.py").exists():
+            make.write(stage, dest / make.WATCH, {})
+        if "faults" in args.legacy:
+            make.write(stage, dest / make.FAULTS, {})
+        if "draft" in args.legacy:
+            draft = folder / make.PAGE
+            draft.mkdir()
+            (draft / make.INDEX).write_bytes(b"draft")
+        files = {k:v for k,v in before[1].items() if k in make.OUTPUTS} if before else {}
+        files.update(stage.inventory(folder, make.DIAGNOSTICS))
+        make.write_manifest(stage, folder / make.MANIFEST, files, dict.fromkeys(make.CHECKS, "unknown"))
+        make.publish(out, folder, before, True)
+    return 1
+
+
+def legacy_builder(flags):
+    def build(args, *rest):
+        args.legacy = flags
+        return old_diagnostics(args, *rest)
+    return build
+
+
+STOPPED = inspect.getsource(fail_one_read) + inspect.getsource(old_diagnostics) + inspect.getsource(legacy_builder) + """
 import os, signal, sys
 from pathlib import Path
 from next import make
 
 mode, at, *args = sys.argv[1:]
+if mode.startswith("legacy"):
+    make.build = legacy_builder(mode)
+    mode = "swap"
 count = 0
 
 def stop():
@@ -344,8 +381,11 @@ class Make(unittest.TestCase):
         self.next = self.root / "next"
         self.put(self.next / "__init__.py", "")
         shutil.copyfile(NEXT / "make.py", self.next / "make.py")
+        shutil.copyfile(NEXT / "leave_out.py", self.next / "leave_out.py")
+        self.report = self.root.parent / "private.json"
         self.put(self.next / "lists/__init__.py", LISTS)
         self.put(self.next / "check/__init__.py", "")
+        self.put(self.next / "check/plain.py", "import re\nPRIVATE = re.compile('(?!)')\n")
         self.part("read_lists", READ_LISTS)
         self.reader(READ, WENT)
         self.part("choose", CHOOSE)
@@ -354,7 +394,9 @@ class Make(unittest.TestCase):
         self.put(self.next / "page/check_drawn.py", """
 import sys
 from pathlib import Path
-_, dist, folder, jobs, count = sys.argv
+_, dist, folder, jobs, count, flag = sys.argv
+assert flag == "--findings"
+print('{"ran":true,"findings":[]}')
 assert (dist, jobs, count) == ("--dist", "--jobs", "1")
 assert all((Path(folder) / name).is_file() for name in ("index.html", "view.json"))
 """)
@@ -446,12 +488,15 @@ assert all((Path(folder) / name).is_file() for name in ("index.html", "view.json
             args = ("--made-at", EPOCH, *args)
         result = subprocess.run(
             [sys.executable, "-B", self.next / "make.py",
-             "--records", self.records, "--out", out_arg or self.out, *args],
+             "--records", self.records, "--out", out_arg or self.out, "--report", self.report, *args],
             cwd=cwd or self.root, capture_output=True, encoding="utf-8", timeout=20, env=self.env)
         self.assertEqual(result.returncode, code, result.stderr)
         self.assertEqual(result.stdout, "")
         self.assertEqual(snapshot(self.root, self.out), before)
         return result.stderr
+
+    def findings(self):
+        return json.loads(self.report.read_bytes())["passes"][0]
 
     def files(self):
         return {path.name: path.read_bytes() for path in self.out.iterdir() if path.is_file()}
@@ -463,8 +508,8 @@ assert all((Path(folder) / name).is_file() for name in ("index.html", "view.json
         self.save("a.json", record("one"))
         self.save("b.json", record("two", "pine", 19))
         self.put(self.records / "bad.json", "{")
-        self.assertEqual(self.cli(code=4).splitlines(), [
-            *MISSING, "check: Cell differs", "Check found 1 fault."])
+        self.assertEqual(self.cli().splitlines(), MISSING)
+        self.assertEqual(self.findings(), [])
         self.assertEqual(set(self.files()), STANDARD)
         self.assertEqual(self.data("view.json")["numbers"],
                          {"1": record("one"), "2": record("two", "pine", 19)})
@@ -484,7 +529,7 @@ assert all((Path(folder) / name).is_file() for name in ("index.html", "view.json
         ]
         self.reader('return [{"id": "shared"}], ["ledger"]',
                     f'assert records == ["ledger"] and where == {{"shared": [1]}}\nreturn {entries!r}')
-        self.cli(code=4)
+        self.cli()
         self.assertEqual(set(self.files()), STANDARD)
         self.assertEqual(self.data("inputs.json"), entries)
 
@@ -507,12 +552,12 @@ assert all((Path(folder) / name).is_file() for name in ("index.html", "view.json
         given = ("--made-at", "2026-12-30T09:00:00+09:00", "--made-source", "edge-llm-bench of 30 December",
                  "--made-link", "https://example.invalid/records")
         self.save("a.json", record("one"))
-        self.cli(*given, code=4)
+        self.cli(*given)
         first = self.files()
         self.assertEqual(self.data("view.json")["made"], {
             "at": "2026-12-30T09:00:00+09:00", "source": "edge-llm-bench of 30 December",
             "link": "https://example.invalid/records"})
-        self.cli(*given, code=4)
+        self.cli(*given)
         second = self.files()
         for files in (first, second):
             files.pop(self.make.MANIFEST)
@@ -564,7 +609,7 @@ assert all((Path(folder) / name).is_file() for name in ("index.html", "view.json
         for _ in range(2):
             self.cli(code=1)
             self.assertEqual(self.data("watch.json"), {"changes": [], "seen": None, "run": 0})
-            self.assertEqual(self.data("not-built/watch.json"), {"changes": [], "seen": 0, "run": 1})
+            self.assertFalse((self.out / "not-built").exists())
         (self.next / "page/build.py").unlink()
         self.cli()
         self.assertEqual(self.data("watch.json"), {"changes": [], "seen": 0, "run": 1})
@@ -578,7 +623,7 @@ assert all((Path(folder) / name).is_file() for name in ("index.html", "view.json
         self.assertEqual(self.data("watch.json"), {"changes": [], "seen": None, "run": 0})
 
     # The list reader decides which option names and value types are valid. The
-    # command reports the reader’s diagnostic and exits with status 2 without
+    # command reports the reader’s diagnostic and exits with status 1 without
     # writing any files or applying additional checks.
     JUDGING_READER = """
         from .lists import load
@@ -594,8 +639,8 @@ assert all((Path(folder) / name).is_file() for name in ("index.html", "view.json
             with self.subTest(value=value):
                 self.put(self.root / "overlay/options.jsonl", json.dumps(dict(id="inside", value=value)))
                 self.part("read_lists", self.JUDGING_READER)
-                error, = self.cli("--lists", "overlay", code=2).splitlines()
-                self.assertEqual(error, "read_lists.read: overlay/options.jsonl:1: "
+                error, = self.cli("--lists", "overlay", code=1).splitlines()
+                self.assertEqual(error, "Required input: read_lists.read: failed its test: overlay/options.jsonl:1: "
                                         f"option 'inside' is true or false, not {value!r}")
                 self.assertFalse(self.out.exists())
         self.put(self.root / "overlay/options.jsonl", json.dumps(dict(id="inside", value="false")))
@@ -618,7 +663,7 @@ assert all((Path(folder) / name).is_file() for name in ("index.html", "view.json
                 done = subprocess.run([sys.executable, "-B", str(NEXT / "make.py"), "--records", str(self.root / "none"),
                                        "--out", str(self.root / "real-out"), "--lists", str(overlay)],
                                       capture_output=True, encoding="utf-8", env=self.env, cwd=NEXT.parent)
-                self.assertEqual(done.returncode, 2, "the real reader of the lists let it through:\n" + done.stderr[-800:])
+                self.assertEqual(done.returncode, 1, "the real reader of the lists let it through:\n" + done.stderr[-800:])
                 self.assertIn("read_lists.read:", done.stderr)
                 self.assertIn(f"options.jsonl:{len(lines)}:", done.stderr)   # the file and the line that holds it
                 self.assertIn("inside", done.stderr)
@@ -680,13 +725,14 @@ import sys, json
 view = json.loads(Path(sys.argv[2]).read_bytes())
 assert view["placed"] is True and view["changes"] == []
 assert sys.argv[5] == "--pairs" and json.loads(Path(sys.argv[6]).read_bytes()) == []
-folders = sys.argv[7:]  # those that make.py read itself, in their order: a line of the later one wins
+folders = sys.argv[7:-1]  # those that make.py read itself, in their order: a line of the later one wins
 assert folders[::2] == ["--lists"] * 2 and [Path(x).name for x in folders[1::2]] == ["lists", "overlay"] and all(Path(x).is_absolute() for x in folders[1::2])
 {note}("page")
+print(json.dumps(dict(ran=True, findings=[])))
 (Path(sys.argv[4]) / "index.html").write_text("page", encoding="utf-8")
 """)
         self.put(self.root / "overlay/tasks.jsonl", json.dumps(dict(id="a", label="A")))
-        self.assertEqual(self.cli("--lists", "overlay"), "")
+        self.assertEqual(self.cli("--lists", "overlay").strip(), "0 rows left out.")
         self.assertEqual(log.read_text(encoding="utf-8").split(), ["check", "place", "watch", "page"])
         view = self.data("view.json")
         self.assertEqual((view["placed"], view["numbers"]["1"]["beside"], view["numbers"]["1"]["details"]),
@@ -718,6 +764,23 @@ assert folders[::2] == ["--lists"] * 2 and [Path(x).name for x in folders[1::2]]
         self.part("watch", 'return {"changes": [], "meta": {}}')
         self.cli()
         self.assertNotIn("unsettled", self.data("view.json"))
+
+    def test_watch_fields_match_the_answer_even_after_writing(self):
+        self.save("a.json", record("one"))
+        self.part("watch", 'return dict(changes=["faster"], meta=dict(compared=[1], unordered=[2], unsettled=[3]))')
+        write = self.make.write
+        for key in ("changes", "compared", "unordered", "unsettled", "watch"):
+            def damage(stage, path, data):
+                if path.name == ".view":
+                    if key == "watch":
+                        data["numbers"]["1"]["watch"] = {}
+                    else:
+                        data[key][0] = "slower"
+                write(stage, path, data)
+
+            with self.subTest(key=key), patch.object(self.make, "write", damage):
+                self.assertIn("The new page was not published:", self.run_local(code=1))
+                self.assertFalse(self.out.exists())
 
     def test_a_table_without_orders_compares_no_releases(self):
         # The page's file has nothing of the watch then; watch.json keeps it all.
@@ -773,14 +836,14 @@ assert folders[::2] == ["--lists"] * 2 and [Path(x).name for x in folders[1::2]]
         items = [("a.json", record("y", "cedar")), ("b.json", record("x"))]
         for name, item in items:
             self.save(name, item)
-        message = self.cli(code=4)
+        message = self.cli()
         first = self.files()
         self.assertEqual(self.data("view.json")["numbers"]["1"]["id"], "x")
         for name, _ in items:
             (self.records / name).unlink()
         for name, item in reversed(items):
             self.save(name, dict(reversed(list(item.items()))))
-        self.assertEqual(self.cli(code=4), message)
+        self.assertEqual(self.cli(), message)
         second = self.files()
         for files in (first, second):
             files.pop(self.make.MANIFEST)
@@ -792,7 +855,7 @@ assert folders[::2] == ["--lists"] * 2 and [Path(x).name for x in folders[1::2]]
             self.put(self.root / first / "tasks.jsonl",
                      json.dumps(dict(id="fable", label=first)) + '\n{"id":"poem","label":"Verse"}\n')
             self.put(self.root / last / "tasks.jsonl", json.dumps(dict(id="fable", label=last)))
-            self.cli("--lists", first, "--lists", last, code=4)
+            self.cli("--lists", first, "--lists", last)
             tasks = self.data("view.json")["tasks"]
             self.assertEqual([t["id"] for t in tasks[-2:]], ["fable", "poem"])
             self.assertEqual([t["label"] for t in tasks if t["id"] == "fable"], [last])
@@ -811,7 +874,7 @@ assert folders[::2] == ["--lists"] * 2 and [Path(x).name for x in folders[1::2]]
     def test_command_has_no_chooser_switches(self):
         for flags in [("--inside",), ("--best-across",), ("--best-days", "same"),
                       ("--fastest-by", "measure"), ("--at", "2026-04-01"), ("--kee",), ("--keep",),
-                      ("--before", "old.json")]:
+                      ("--strict",)]:
             error, = self.cli(*flags, code=2).splitlines()
             self.assertIn("unrecognized arguments: " + " ".join(flags), error)
         self.assertFalse(self.out.exists())
@@ -829,16 +892,16 @@ assert folders[::2] == ["--lists"] * 2 and [Path(x).name for x in folders[1::2]]
             assert str(inputs[0]["to"][0]) in view["numbers"]
             return ["Independent disagreement"]
         """)
-        message = self.cli("--lists", "extra", code=4)
-        self.assertEqual(message.splitlines(), [
-            *MISSING, "check: Independent disagreement", "Check found 1 fault."])
-        self.assertEqual(set(self.files()), STANDARD)
+        message = self.cli("--lists", "extra", code=1)
+        self.assertEqual(message.splitlines(), [*MISSING, "The new page was not published: Independent disagreement"])
+        self.assertEqual(self.findings()[0]["text"], "Independent disagreement")
+        self.assertFalse(self.out.exists())
 
     def test_check_agrees(self):
         self.save("a.json", record("one"))
         self.install_page()
         self.part("faults", "return []")
-        self.assertEqual(self.cli(code=0).splitlines(), MISSING[:-1])
+        self.assertEqual(self.cli(code=0).splitlines(), [*MISSING[:-1], "0 rows left out."])
         self.assertNotIn("differs", self.data("view.json"))
         self.assertEqual(set(self.files()), STANDARD | {"index.html"})
 
@@ -849,16 +912,9 @@ assert folders[::2] == ["--lists"] * 2 and [Path(x).name for x in folders[1::2]]
             assert view["numbers"]["1"]["id"] == "one"
             return ["Row r1, juniper, view newest, decode_tps differs."]
         """)
-        self.assertEqual(self.cli(code=4).splitlines(), [
-            *MISSING[:-1],
-            "check: Row r1, juniper, view newest, decode_tps differs.",
-            "Check found 1 fault."])
-        self.assertEqual(set(self.files()), STANDARD | {"index.html"})
-        self.assertEqual(self.files()["index.html"], b"<header>1</header>")
-        self.assertEqual(self.data("view.json")["differs"], [{"text": "Row r1, juniper, view newest, decode_tps differs."}])
-        self.assertTrue(self.data("view.json")["numbers"])
-        self.assertEqual(self.data("pairs.json"), [])
-        self.assertEqual(self.data("inputs.json")[0]["to"], [1])
+        self.assertIn("The new page was not published:", self.cli(code=1))
+        self.assertFalse(self.out.exists())
+        self.assertIn("decode_tps differs", self.findings()[0]["text"])
 
     def test_all_faults_in_order(self):
         self.save("a.json", record("one"))
@@ -866,9 +922,8 @@ assert folders[::2] == ["--lists"] * 2 and [Path(x).name for x in folders[1::2]]
             return [f"Row r{i:03}, juniper,\\nview day differs." for i in range(125, 0, -1)]
         """)
         expected = [f"check: Row r{i:03}, juniper, view day differs." for i in range(1, 126)]
-        self.assertEqual(self.cli(code=4).splitlines(), [
-            *MISSING, *expected, "Check found 125 faults."])
-        self.assertEqual([entry["text"] for entry in self.data("view.json")["differs"]], [line[len("check: "):] for line in expected])
+        self.assertIn("The new page was not published:", self.cli(code=1))
+        self.assertEqual([entry["text"] for entry in self.findings()], [line[len("check: "):] for line in expected])
 
     def test_check_shared_source(self):
         self.put(self.records / "runs.jsonl",
@@ -878,25 +933,23 @@ assert folders[::2] == ["--lists"] * 2 and [Path(x).name for x in folders[1::2]]
             assert [r["to"] for r in inputs] == [[1], [2]]
             return ["Cannot read a benchmark field (Record runs.jsonl belongs to more than one launch.)."]
         """)
-        self.assertEqual(self.cli(code=4).splitlines(), [
-            *MISSING,
-            "check: Cannot read a benchmark field (Record runs.jsonl belongs to more than one launch.).",
-            "Check found 1 fault."])
-        self.assertEqual(set(self.files()), STANDARD)
+        self.assertIn("The new page was not published:", self.cli(code=1))
+        self.assertIn("more than one launch", self.findings()[0]["text"])
+        self.assertFalse(self.out.exists())
 
     def test_raising_part_stops_build(self):
         self.save("a.json", record("one"))
         for name, part in (("faults", "check"), ("choose", "choose")):
             self.part(name, 'raise RuntimeError("first\\nsecond")')
             message = self.cli(code=1)
-            self.assertEqual(message.splitlines(), [*MISSING, f"{part}.{name}: first", f"{part}.{name}: second"])
+            self.assertIn(f"Program error: {part}.{name}: first second", message)
             self.assertFalse(self.out.exists())
 
     def test_ends_two_for_what_cannot_be_used_and_one_for_a_fault_while_working(self):
-        # Exit 2 indicates invalid arguments, lists or input.
+        # Exit 2 indicates invalid arguments or folders.
         # Exit 1 indicates a processing failure, including a lock held by another build.
         self.save("a.json", record("one"))
-        self.cli(code=4)   # an earlier output (the stand-in check names one cell)
+        self.cli()   # an earlier output (the stand-in check names one cell)
         earlier = tree(self.out)
 
         def ends(code, *args, records=None, env=None):
@@ -917,7 +970,7 @@ assert folders[::2] == ["--lists"] * 2 and [Path(x).name for x in folders[1::2]]
         self.assertIn("is not a directory", ends(2, records=self.root / "a-file"))
         self.put(self.root / "overlay/options.jsonl", json.dumps(dict(id="inside", value="false")))
         self.part("read_lists", self.JUDGING_READER)   # The reader of the lists refuses it, not this command
-        self.assertIn("inside", ends(2, "--lists", "overlay"))
+        self.assertIn("inside", ends(1, "--lists", "overlay"))
         self.part("read_lists", READ_LISTS)
         (self.root / "overlay/options.jsonl").unlink()
         self.part("choose", 'raise RuntimeError("the choice stopped")')
@@ -950,19 +1003,19 @@ assert folders[::2] == ["--lists"] * 2 and [Path(x).name for x in folders[1::2]]
 
     def test_a_row_of_no_launch_without_set_stops_the_run(self):
         # If a nonduplicate record without launches lacks set, report the row
-        # and the missing field, exit with status 2 and write nothing, even on a first build.
+        # and the missing field, exit with status 1 and write nothing, even on a first build.
         # Report missing optional modules first.
-        stop = [*MISSING, "read.read: the row of 'b.json' (record None) names no launch and has no field 'set'"]
+        stop = [*MISSING, "Required input: the row of 'b.json' (record None) names no launch and has no field 'set'"]
         self.reader(READ_NO_SET, WENT)
         self.save("a.json", record("one"))
-        self.cli(code=4)   # an earlier build (the stand-in check names one cell)
+        self.cli()   # an earlier build (the stand-in check names one cell)
         before = tree(self.out)
         self.put(self.records / "b.json", "{")
         self.part("choose", "raise AssertionError('the run went on to the choice')")
-        self.assertEqual(self.cli(code=2).splitlines(), stop)
+        self.assertEqual(self.cli(code=1).splitlines(), stop)
         self.assertEqual(tree(self.out), before)
         self.out = self.root / "first"   # and where nothing was built before, nothing is made
-        self.assertEqual(self.cli(code=2).splitlines(), stop)
+        self.assertEqual(self.cli(code=1).splitlines(), stop)
         self.assertFalse(self.out.exists())
 
     def test_a_copy_and_a_row_of_a_launch_need_no_set(self):
@@ -1067,10 +1120,10 @@ assert folders[::2] == ["--lists"] * 2 and [Path(x).name for x in folders[1::2]]
 
     def test_broken_lists(self):
         (self.next / "read_lists.py").unlink()
-        self.assertIn("read_lists", self.cli("--lists", "missing", code=2))
+        self.assertIn("read_lists", self.cli("--lists", "missing", code=1))
         for bad in ("{", '["hello"]', '{"id":"a"}'):
             self.put(self.root / "overlay/tasks.jsonl", '{"id":"a"}\n' + bad)
-            message = self.cli("--lists", "overlay", code=2)
+            message = self.cli("--lists", "overlay", code=1)
             self.assertIn("read_lists", message)
             self.assertRegex(message, r"tasks.jsonl.*2")
         self.assertFalse(self.out.exists())
@@ -1105,17 +1158,18 @@ assert view.name == "view.json" and view.parent != out
 data = json.loads(view.read_bytes())
 assert not faults(data)
 (out / "view.json").write_text("{}", encoding="utf-8")
-(out / "index.html").write_text(f"<header>{len(data.get('differs', []))}</header>", encoding="utf-8")
+assert "differs" not in data
+(out / "index.html").write_text("<header></header>", encoding="utf-8")
+print(json.dumps(dict(ran=True, findings=[])))
 """)
 
     def test_page_command(self):
         self.save("a.json", record("one"))
         self.install_page()
-        self.cli(code=4, cwd=self.records)
+        self.cli(cwd=self.records)
         self.assertEqual(set(self.files()), STANDARD | {"index.html"})
-        count = len(self.data("view.json")["differs"])
-        self.assertGreater(count, 0)
-        self.assertEqual(self.files()["index.html"], f"<header>{count}</header>".encode())
+        self.assertEqual(self.findings(), [])
+        self.assertEqual(self.files()["index.html"], b"<header></header>")
         self.assertTrue(self.data("view.json")["numbers"])
 
     def test_across_and_awards_pass_through(self):
@@ -1136,7 +1190,7 @@ assert not faults(data)
                            ("best_across", True), ("best_days", "same")):
             with self.subTest(key=key, value=value):
                 self.put(self.root / "overlay/options.jsonl", json.dumps(dict(id=key, value=value)))
-                error, = self.cli("--lists", "overlay", code=2).splitlines()
+                error, = self.cli("--lists", "overlay", code=1).splitlines()
                 for word in (key, "choose", "check"):
                     self.assertIn(word, error)
                 self.assertFalse(self.out.exists())
@@ -1155,7 +1209,7 @@ assert not faults(data)
         """)
         self.cli("--lists", "extra")
 
-    def test_check_answer_goes_into_view_differs_as_it_is(self):
+    def test_check_answer_goes_into_private_report(self):
         # A list of objects, of which only "text" is needed; copied, not sorted.
         self.save("a.json", record("one"))
         answer = [
@@ -1165,13 +1219,12 @@ assert not faults(data)
             {"text": "A sentence\nover two lines.", "row": "r1"},
         ]
         self.part("faults", f"return {answer!r}")
-        lines = self.cli(code=4).splitlines()
-        self.assertEqual([line for line in lines if line.startswith("check: ")], [
-            "check: " + answer[0]["text"], "check: " + answer[1]["text"], "check: A sentence over two lines."])
-        self.assertIn("Check found 3 faults.", lines)
-        view = self.data("view.json")
-        self.assertEqual(view["differs"], answer)
-        self.assertNotIn("check_faults", view)
+        self.assertIn("The new page was not published:", self.cli(code=1))
+        findings = self.findings()
+        for f in findings:
+            self.assertEqual(f.pop("check"), self.make.TABLE)
+        self.assertEqual(findings, answer)
+        self.assertFalse(self.out.exists())
 
     def test_check_answer_without_text_refuses_the_build(self):
         self.save("a.json", record("one"))
@@ -1179,7 +1232,7 @@ assert not faults(data)
             with self.subTest(answer=answer):
                 self.part("faults", f"return {answer!r}")
                 lines = self.cli(code=1).splitlines()
-                self.assertTrue(any(line.startswith("check.faults: entry ") and line.endswith(" of the answer has no text")
+                self.assertTrue(any(line.startswith("Program error: check.faults: entry ") and line.endswith(" of the answer has no text")
                                     for line in lines), lines)
                 self.assertFalse(self.out.exists())
 
@@ -1199,7 +1252,7 @@ assert not faults(data)
                           options={"inside": {"id": "inside", "value": True}})
         """, preamble="""
 class Tables(dict):
-    faults = ["ignored invalid row"]
+    faults = []
     notes = ["overlay note"]
 
 """)
@@ -1208,9 +1261,11 @@ class Tables(dict):
             assert lists["options"]["inside"]["value"] is True and lists.notes == ["overlay note"]
             return []
         """)
+        for name in ("east", "west"):
+            (self.root / name).mkdir()
         for flags, label in (((), "defaults"), (("--lists", "east", "--lists", "west"), "west")):
             self.assertEqual(self.cli(*flags).splitlines(), [
-                "read_lists.read: ignored invalid row", "read_lists.read: overlay note", *MISSING])
+                "read_lists.read: overlay note", *MISSING])
             self.assertEqual(self.data("view.json")["tasks"], [dict(id="fable", label=label)])
 
     def test_reader_supplied_went(self):
@@ -1246,7 +1301,7 @@ class Tables(dict):
             assert lists.where("options", "title") == "source"
             assert "title" not in view and "changes" not in view
             assert view["numbers"]["1"]["watch"] == {"detail": 1}
-            return ["Cell A differs", "Cell B differs"]
+            return []
         """)
         self.part("add", """
             assert pairs == [{"a": 2}]
@@ -1269,12 +1324,14 @@ assert (v, o) == ("--view", "--out")
 view = json.loads(Path(source).read_bytes())
 assert view["title"] == "Fable" and view["changes"][0]["way"] == "slower"
 assert all("watch" not in n for n in view["numbers"].values())
-(Path(dest) / "index.html").write_text(f"<header>{len(view['differs'])}</header>", encoding="utf-8")
+assert "differs" not in view
+(Path(dest) / "index.html").write_text("<header></header>", encoding="utf-8")
+print(json.dumps(dict(ran=True, findings=[])))
 """)
-        self.assertEqual(self.cli(code=4).splitlines(), [
-            "check: Cell A differs", "check: Cell B differs", "Check found 2 faults."])
+        self.assertEqual(self.cli().strip(), "0 rows left out.")
+        self.assertEqual(self.findings(), [])
         self.assertEqual(set(self.files()), STANDARD | {"watch.json", "index.html"})
-        self.assertEqual(self.files()["index.html"], b"<header>2</header>")
+        self.assertEqual(self.files()["index.html"], b"<header></header>")
         view, watch = self.data("view.json"), self.data("watch.json")
         self.assertEqual(view["numbers"], {"1": {}, "2": {}})
         self.assertEqual(view["changes"], watch["changes"])
@@ -1294,16 +1351,16 @@ assert all("watch" not in n for n in view["numbers"].values())
         self.part("faults", "return []")
         self.assertEqual(self.cli().splitlines(), MISSING)
         self.assertEqual(set(self.files()), STANDARD)
-        self.assertEqual(self.data("view.json"), {"numbers": {"1": {}}})
+        self.assertEqual(self.data("view.json")["numbers"], {"1": {}})
 
     def test_no_stale_page(self):
         self.save("a.json", record("one"))
         self.install_page()
-        self.cli(code=4)
+        self.cli()
         self.assertIn("index.html", self.files())
         (self.next / "page/build.py").unlink()
         self.save("b.json", record("two", "pine"))
-        self.assertIn(NO_PAGE, self.cli(code=4))
+        self.assertIn(NO_PAGE, self.cli())
         self.assertEqual(set(self.files()), STANDARD)
         self.assertEqual(len(self.data("view.json")["numbers"]), 2)
 
@@ -1311,13 +1368,13 @@ assert all("watch" not in n for n in view["numbers"].values())
         (self.next / "read_lists.py").unlink()
         path = self.root / "overlay/tasks.jsonl"
         self.put(path, '{"id":"a"}\n{\n[1]\n{"id":"a"}\n')
-        message = self.cli("--lists", "overlay", code=2)
+        message = self.cli("--lists", "overlay", code=1)
         for n in (2, 3, 4):
             self.assertIn(f"tasks.jsonl:{n}:", message)
         self.put(path, '{"id":"a"}\n{"id":"b","label":"one\u2028two"}\n')
-        self.assertIn("tasks.jsonl:2:", self.cli("--lists", "overlay", code=2))
+        self.assertIn("tasks.jsonl:2:", self.cli("--lists", "overlay", code=1))
         path.write_bytes(b'{"id":"a"}\n\xff\n')
-        self.assertIn("tasks.jsonl:2:", self.cli("--lists", "overlay", code=2))
+        self.assertIn("tasks.jsonl:2:", self.cli("--lists", "overlay", code=1))
 
     def test_broken_keyed_lists_keep_each_location(self):
         self.part("read_lists", """
@@ -1327,8 +1384,9 @@ class BrokenList(ValueError):
     pass
 
 """)
-        self.assertEqual(self.cli(code=2).splitlines(), [
-            "read_lists.read: a.jsonl:2: repeated key", "read_lists.read: b.jsonl:9: invalid object"])
+        message = self.cli(code=1)
+        for text in ("a.jsonl:2: repeated key", "b.jsonl:9: invalid object"):
+            self.assertIn(text, message)
         self.assertFalse(self.out.exists())
 
     def test_new_output_and_parents(self):
@@ -1422,6 +1480,8 @@ class BrokenList(ValueError):
             return {"tasks": {"order": {"id": "order", "label": "|".join(map(str, folders))}}}
         """)
         (self.root / "mine/lists").mkdir(parents=True)
+        for name in ("personal", "one", "two"):
+            (self.root / name).mkdir()
         for layer in (str(self.root / "mine/lists"), "personal"):
             if layer == "personal":
                 self.env["BENCH_MINE"] = layer
@@ -1563,13 +1623,13 @@ class BrokenList(ValueError):
         self.install_page()
         self.part("watch", "return {'changes': []}")
         old = self.out.stat()
-        self.cli(code=4)
+        self.cli()
         self.assert_owned(ALL_OUTPUTS)
         self.assertFalse(os.path.samestat(old, self.out.stat()))
         old = self.out.stat()
         (self.next / "watch.py").unlink()
         (self.next / "page/build.py").unlink()
-        self.cli(code=4)
+        self.cli()
         self.assert_owned(DATA)
         self.assertFalse(os.path.samestat(old, self.out.stat()))
 
@@ -1577,7 +1637,7 @@ class BrokenList(ValueError):
         self.save("a.json", record("one"))
         self.install_page()
         self.part("watch", "return {'changes': []}")
-        self.cli(code=4)
+        self.cli()
         before = tree(self.out, [self.make.MANIFEST])
         self.save("b.json", record("two", "pine"))
         self.put(self.next / "page/build.py", """
@@ -1591,14 +1651,11 @@ sys.exit("page failed\\nsecond reason")
         self.env["TMPDIR"] = str(self.out)
         for _ in range(2):
             lines = self.cli(code=1).splitlines()
-            self.assertEqual(lines[-2:], ["page/build.py: page failed", "page/build.py: second reason"])
-            self.assertIn("Check found", lines[-3])
-            self.assert_owned(ALL_OUTPUTS | {"not-built/" + n for n in DATA | {self.make.WATCH}})
-            after = tree(self.out)
-            self.assertEqual({k: after[k] for k in before}, before)
-            self.assertEqual(len(self.data("not-built/view.json")["numbers"]), 2)
+            self.assertIn("page/build.py: page failed second reason", lines[-1])
+            self.assert_owned(ALL_OUTPUTS)
+            self.assertEqual(tree(self.out, [self.make.MANIFEST]), before)
         self.install_page()
-        self.cli(code=4)
+        self.cli()
         self.assert_owned(ALL_OUTPUTS)
         self.assertFalse((self.out / "not-built").exists())
 
@@ -1611,18 +1668,10 @@ for i in range({total}):
 sys.exit(2)
 """)
             lines = self.cli(code=1).splitlines()
-            faults = [f"page/build.py: rows[{i}]: number missing" for i in range(total)]
-            expected = [*MISSING[:-1], *faults[:200]]
-            names = {"not-built/" + name for name in DATA}
-            if total > 200:
-                path = self.out / "not-built/faults.txt"
-                names.add("not-built/faults.txt")
-                expected.append(f"… and 13 more (all in {path})")
-                self.assertEqual(path.read_text(encoding="utf-8").splitlines(), faults)
-            self.assertEqual(lines, expected)
-            self.assert_owned(names)
-        self.put(self.out / "not-built/keep", "important")
-        self.refusal("not-built/keep")
+            self.assertIn("Program error", lines[-1])
+            failure = json.loads(self.report.read_bytes())["failure"]
+            self.assertEqual(failure.count("number missing"), total)
+            self.assertFalse(self.out.exists())
 
     def test_failed_or_invalid_late_parts(self):
         self.out.mkdir()
@@ -1641,14 +1690,14 @@ sys.exit(2)
                 path = self.next / module
                 self.put(path, code)
                 self.assertIn(part + ":", self.cli(code=1))
-                self.assert_owned({"not-built/" + n for n in DATA})
+                self.assertEqual(tree(self.out), {})
                 path.unlink()
 
     def test_early_failure_with_previous(self):
         self.cli()
         old = tree(self.out)
         self.put(self.next / "read_lists.py", "raise RuntimeError('broken module')")
-        self.assertIn("read_lists.read: broken module", self.cli(code=2))
+        self.assertIn("read_lists.read: broken module", self.cli(code=1))
         self.assertEqual(tree(self.out), old)
 
     def test_missing_lock_modules_refuse_before_writing(self):
@@ -1701,7 +1750,7 @@ sys.exit(2)
                 if refused:
                     before = tree(self.out)
                     self.put(self.next / "lists/tasks.jsonl", "{")
-                    self.run_local(code=2)
+                    self.run_local(code=1)
                     self.assertEqual(tree(self.out), before)
                 else:
                     self.run_local()
@@ -1780,7 +1829,7 @@ with make.locked(Path("out")):
             self.assertEqual(tree(self.out), original)
             self.assertEqual(lock.stat().st_mtime_ns, taken.st_mtime_ns)
         self.assertFalse(lock.exists())
-        self.cli("--lists", "missing", code=2)
+        self.cli("--lists", "missing", code=1)
         self.assertFalse(lock.exists())
         self.assertEqual(tree(self.out), original)
 
@@ -1824,7 +1873,7 @@ with make.locked(Path("out")):
         self.install_page()
         self.save("a.json", record("one"))
         with patch.object(subprocess, "Popen", wraps=subprocess.Popen) as start:
-            self.run_local(code=4)
+            self.run_local()
         ours = [call.args[0] for call in start.call_args_list if any(str(word).endswith((os.path.join("page", "build.py"), "check_drawn.py")) for word in call.args[0])]
         self.assertEqual(len(ours), 2)
         for words in ours:
@@ -1834,17 +1883,17 @@ with make.locked(Path("out")):
     def test_rebuild_after_refused_page(self):
         self.install_page()
         self.save("a.json", record("one"))
-        self.cli(code=4)
+        self.cli()
         self.save("b.json", record("two"))
-        self.cli(code=4)
+        self.cli()
         previous = tree(self.out, [self.make.MANIFEST])
         self.save("c.json", record("three"))
         self.put(self.next / "page/build.py", "raise SystemExit(2)")
         self.cli(code=1)
         self.assertEqual({k: v for k, v in tree(self.out).items() if k in previous}, previous)
-        self.assertEqual(len(self.data("not-built/view.json")["numbers"]), 3)
+        self.assertFalse((self.out / "not-built").exists())
         self.install_page()
-        self.cli(code=4)
+        self.cli()
         self.assert_owned(DATA | {"index.html"})
         self.assertFalse((self.out / "not-built").exists())
         self.assertEqual(len(self.data("view.json")["numbers"]), 3)
@@ -1858,9 +1907,9 @@ for i in range(201):
 raise SystemExit(2)
 """)
         lines = self.cli(code=1).splitlines()
-        self.assertEqual(lines[-2], "page/build.py: 雪")
-        self.assertEqual((self.out / "not-built/faults.txt").read_bytes(),
-                         "page/build.py: 雪\n".encode() * 201)
+        self.assertIn("page/build.py: 雪", lines[-1])
+        self.assertEqual(json.loads(self.report.read_bytes())["failure"].count("雪"), 201)
+        self.assertFalse(self.out.exists())
 
     def test_retire_rechecks_bytes_after_the_snapshot(self):
         self.run_local()
@@ -1907,9 +1956,9 @@ raise SystemExit(2)
         self.save("a.json", record("one"))
         self.install_page()
         self.part("watch", "return {'changes': []}")
-        self.cli(code=4)
+        self.cli()
         self.put(self.next / "page/build.py", "import sys\nprint('fault\\n' * 201, file=sys.stderr)\nsys.exit(2)")
-        self.cli(code=1)
+        self.legacy("faults")
         (self.next / "page/build.py").unlink()
         self.save("b.json", record("two"))
         expected = ALL_OUTPUTS | set(self.make.DIAGNOSTICS)
@@ -1944,7 +1993,7 @@ raise SystemExit(2)
                     if name in expected:
                         self.assertEqual(after[path][3], old[3], name)
                         self.assertEqual(after[path][1], old[1], name)
-        self.cli(code=4)
+        self.cli()
 
     @contextmanager
     def signal_setting(self, number, handler=signal.SIG_IGN):
@@ -1971,7 +2020,7 @@ raise SystemExit(2)
                         signal.raise_signal(number)
 
                 with patch.object(subprocess, "Popen", Start):
-                    self.run_local(code=4)
+                    self.run_local()
                 self.assertEqual(seen, [signal.SIG_IGN, signal.SIG_IGN])  # builder and checker
                 self.assertEqual({n: signal.getsignal(n) for n in self.make.STOP}, settings)
                 self.assert_owned(DATA | {"index.html"})
@@ -2028,10 +2077,10 @@ raise SystemExit(2)
             if refusal:
                 self.put(self.next / "page/build.py", "import sys\nprint('fault\\n' * 201, file=sys.stderr)\nsys.exit(2)")
             self.out = self.root / ("refused" if refusal else "good")
-            self.run_local(code=1 if refusal else 4)
+            self.run_local(code=1 if refusal else 0)
             steps, at = [], None
             with patch.object(self.make, "creating", guarded):
-                self.run_local(code=1 if refusal else 4)
+                self.run_local(code=1 if refusal else 0)
             before = tree(self.out)
             neighbors = snapshot(self.root, self.out)
             self.assertGreaterEqual(len(steps), 8)
@@ -2096,10 +2145,10 @@ raise SystemExit(2)
     def test_empty_out_beside_a_kept_output_of_diagnostics_only(self):
         self.put(self.next / "page/build.py", "raise SystemExit(2)")
         self.save("a.json", record("old"))
-        self.run_local(code=1)               # the first build is refused: --out = the list and not-built/
+        self.legacy()               # the first build is refused: --out = the list and not-built/
         earlier = tree(self.out)
         self.save("a.json", record("new"))
-        self.stop_run(1)                     # stopped for good between the two renames
+        self.stop_run(1, "legacy")                     # stopped for good between the two renames
         old, _ = self.make.siblings(self.out)
         self.assertFalse(self.out.exists())
         self.assertEqual(tree(old), earlier)
@@ -2116,10 +2165,10 @@ raise SystemExit(2)
             with self.subTest(case=case):
                 self.out = self.root / case
                 self.save("a.json", record("old"))
-                self.run_local(code=1)
+                self.legacy()
                 earlier = tree(self.out)
                 self.save("a.json", record("new"))
-                self.stop_run(1)
+                self.stop_run(1, "legacy")
                 old, fresh = self.make.siblings(self.out)
                 self.assertFalse(self.out.exists())
                 self.assertEqual(tree(old), earlier)
@@ -2142,8 +2191,12 @@ raise SystemExit(2)
                 self.assertIn(str(old), line)
                 self.assertEqual(tree(self.root), before)
 
+    def legacy(self, flags=""):
+        with patch.object(self.make, "build", legacy_builder(flags)):
+            self.run_local(code=1)
+
     def stop_run(self, at, mode="swap"):
-        args = ["--records", self.records, "--out", self.out, "--made-at", EPOCH]
+        args = ["--records", self.records, "--out", self.out, "--made-at", EPOCH, "--report", self.report]
         if mode in ("repair", "interrupt", "refused"):
             args.extend(["--lists", "missing"])
         result = subprocess.run([sys.executable, "-B", "-c", STOPPED, mode, str(at), *args],
@@ -2154,9 +2207,9 @@ raise SystemExit(2)
         # A broken list keeps a new build from hiding what recovery did.
         with patch("sys.stderr", new_callable=StringIO) as stderr, patch.dict(os.environ, self.env, clear=True):
             status = self.make.main(["--records", str(self.records), "--out", str(self.out),
-                                     "--lists", str(self.root / "missing")])
+                                     "--lists", str(self.root / "missing"), "--report", str(self.report)])
         lines = stderr.getvalue().splitlines()
-        self.assertEqual(status, 2, lines)
+        self.assertEqual(status, 1, lines)
         self.assertIn("missing", lines[-1])
         if restored is not None:
             self.assertEqual(len(lines), 1 + restored, lines)
@@ -2171,7 +2224,7 @@ raise SystemExit(2)
 
     def stopped_between_moves(self):
         self.save("a.json", record("old"))
-        self.run_local(code=4)
+        self.run_local()
         earlier = tree(self.out)
         self.save("a.json", record("new"))
         self.stop_run(1)
@@ -2189,7 +2242,7 @@ raise SystemExit(2)
         self.restart(False)
         self.assertEqual(tree(self.out), new)
         self.assertEqual({p.name for p in self.root.iterdir()}, {"next", "records", "out"})
-        self.cli(code=4)
+        self.cli()
         self.assertEqual(self.data("view.json")["numbers"]["1"]["id"], "new")
 
     def test_empty_replacement_restores_before_a_refusal(self):
@@ -2260,7 +2313,7 @@ raise SystemExit(2)
                 self.out = self.root / kind
                 if kind == "changed":
                     self.save("a.json", record("replacement"))
-                    self.run_local(code=4)
+                    self.run_local()
                     self.out.rename(self.root / "replacement")
                 earlier, old, fresh = self.stopped_between_moves()
                 if kind == "foreign":
@@ -2313,8 +2366,8 @@ raise SystemExit(2)
             for stopped in (False, True):
                 with self.subTest(unreadable=unreadable, stopped=stopped):
                     self.out = self.root / f"out-{unreadable}-{stopped}"
-                    self.run_local(code=1)
-                    self.stop_run(1)
+                    self.legacy()
+                    self.stop_run(1, "legacy")
                     old, fresh = self.make.siblings(self.out)
                     self.make.inspect_output(old)
                     self.out.mkdir()
@@ -2333,7 +2386,7 @@ raise SystemExit(2)
                 with self.subTest(kind=kind, stopped=stopped):
                     self.out = self.root / f"{kind}-{stopped}"
                     self.save("a.json", record("old"))
-                    self.run_local(code=4)
+                    self.run_local()
                     earlier = tree(self.out)
                     self.save("a.json", record("new"))
                     self.stop_run(3)  # Retirement just moved .before to .new.
@@ -2358,9 +2411,9 @@ raise SystemExit(2)
             with self.subTest(at=at):
                 self.out = self.root / f"out-{at}"
                 self.save("a.json", record("old"))
-                self.run_local(code=1)
+                self.legacy()
                 self.save("a.json", record("new"))
-                self.stop_run(at)
+                self.stop_run(at, "legacy draft")
                 old, fresh = self.make.siblings(self.out)
                 self.make.inspect_output(old)
                 self.assertEqual(set(os.listdir(old)), {"not-built", self.make.MANIFEST})
@@ -2390,7 +2443,7 @@ raise SystemExit(2)
             with self.subTest(at=at):
                 self.out = self.root / str(at)
                 self.save("a.json", record("old"))
-                self.run_local(code=4)
+                self.run_local()
                 old = tree(self.out)
                 self.save("a.json", record("new"))
                 self.stop_run(at, "retiring" if at == "unlink" else "swap")
@@ -2411,16 +2464,16 @@ raise SystemExit(2)
             # Exercise the same swap without starting a builder for every
             # step of recovery. The page fields refuse the view instead.
             self.part("add", "if view['numbers']['1']['id'] != 'published': raise ValueError('bad view')")
-        self.run_local(code=4)
+        self.run_local()
         if use_page:
             self.put(self.next / "page/build.py", "raise SystemExit(2)")
         if not first:
             self.save("a.json", record("old"))
-            self.run_local(code=1)
+            self.legacy()
         public = self.public_files()
         previous = self.files()[self.make.MANIFEST]
         self.save("a.json", record("new"))
-        self.stop_run(at)
+        self.stop_run(at, "legacy")
         return public, previous
 
     def test_stopped_refusal(self):
@@ -2445,10 +2498,10 @@ raise SystemExit(2)
         self.part("watch", "return {'changes': [], 'last': before and before['now'], "
                            "'now': view['numbers']['1']['id']}")
         self.save("a.json", record("old"))
-        self.run_local(code=4)
+        self.run_local()
         self.save("a.json", record("new"))
         self.stop_run(1)
-        self.assertEqual(self.run_local(code=4).count("was put back"), 1)
+        self.assertEqual(self.run_local().count("was put back"), 1)
         self.assertEqual(self.data("watch.json")["last"], "old")
         self.make.inspect_output(self.out)
 
@@ -2461,7 +2514,7 @@ raise SystemExit(2)
                 with self.subTest(case=case, step=step):
                     if case in ("gap", "installed"):
                         self.save("a.json", record("old"))
-                        self.run_local(code=4)
+                        self.run_local()
                         self.save("a.json", record("new"))
                         self.stop_run(1 if case == "gap" else 2)
                     else:
@@ -2629,7 +2682,7 @@ raise SystemExit(2)
 
     def run_local(self, code=0):
         with patch("sys.stderr", new_callable=StringIO) as stderr, patch.dict(os.environ, self.env, clear=True):
-            status = self.make.main(["--records", str(self.records), "--out", str(self.out), "--made-at", EPOCH])
+            status = self.make.main(["--records", str(self.records), "--out", str(self.out), "--made-at", EPOCH, "--report", str(self.report)])
             self.assertEqual(status, code, stderr.getvalue())
             return stderr.getvalue()
 
@@ -2675,7 +2728,7 @@ raise SystemExit(2)
     def test_interrupt_in_cleanup_recovers_prior_data(self):
         self.save("a.json", record("one"))
         self.install_page()
-        self.cli(code=4)
+        self.cli()
         (self.next / "page/build.py").unlink()
         old = self.files()
         prior = self.out.stat()
@@ -2693,7 +2746,7 @@ raise SystemExit(2)
         self.assert_owned(DATA | {self.make.INDEX})
         for name in DATA | {self.make.INDEX}:
             self.assertEqual(self.files()[name], old[name])
-        self.cli(code=4)
+        self.cli()
         self.assert_owned(DATA)
 
     def test_fixed_name_collision_never_registers_cleanup(self):
@@ -2725,19 +2778,19 @@ raise SystemExit(2)
         self.put(self.root / "layer/options.jsonl", '{"id":"inside"}')
         self.assertIn("option 'inside' has no value", self.cli("--lists", "layer"))
 
-    def test_early_failure_leaves_no_parents(self):
-        self.cli("--lists", "missing", code=2, out_arg=self.out / "a/b")
+    def test_early_failure_leaves_no_page(self):
+        self.cli("--lists", "missing", code=1, out_arg=self.out / "a/b")
         self.assertFalse(self.out.exists())
 
     def test_invalid_enrichment(self):
         self.cli()
         self.part("add", "return 99")
         self.assertIn("for_page.add:", self.cli(code=1))
-        self.assert_owned(DATA | {"not-built/" + name for name in DATA})
+        self.assert_owned(DATA)
 
     def test_link_in_diagnostics(self):
         self.put(self.next / "page/build.py", "raise SystemExit(2)")
-        self.cli(code=1)
+        self.legacy()
         folder = self.out / self.make.REJECTED
         file = folder / self.make.INPUTS
         outside = self.root / "outside"
@@ -2751,7 +2804,7 @@ raise SystemExit(2)
     def test_interrupted_diagnostics_retain_last_build_and_refusal(self):
         self.cli()
         self.put(self.next / "page/build.py", "raise SystemExit(2)")
-        self.cli(code=1)
+        self.legacy()
         self.save("a.json", record("one"))
         before = self.files()
         diagnostics = tree(self.out / self.make.REJECTED)
@@ -2767,7 +2820,7 @@ raise SystemExit(2)
                     raise KeyboardInterrupt
 
             with patch.object(os, "rename", interrupt), self.assertRaises(KeyboardInterrupt):
-                self.run_local()
+                self.legacy()
             self.assertEqual(self.files(), before)
             self.assertEqual(tree(self.out / self.make.REJECTED), diagnostics)
             self.assertEqual(snapshot(self.root, self.out), neighbors)
@@ -2795,7 +2848,7 @@ raise SystemExit(2)
         self.assertTrue(self.data("view.json")["numbers"])
         self.assertNotEqual(self.files()["view.json"], first["view.json"])
         self.assertEqual(snapshot(self.root, self.out), neighbors)
-        self.cli(code=4)
+        self.cli()
         self.assert_owned(DATA)
 
     def test_interrupt_after_retirement_keeps_the_refusal_and_the_last_build(self):
@@ -2804,7 +2857,8 @@ raise SystemExit(2)
         self.put(self.next / "page/build.py", "raise SystemExit(2)")
         self.save("a.json", record("one"))
         neighbors = snapshot(self.root, self.out)
-        self.interrupt_after_retirement()
+        with patch.object(self.make, "build", legacy_builder("")):
+            self.interrupt_after_retirement()
         self.assert_owned(DATA | {"not-built/" + name for name in DATA})
         after = tree(self.out)
         self.assertEqual({key: after[key] for key in public}, public)
@@ -2829,7 +2883,7 @@ raise SystemExit(2)
                 raise KeyboardInterrupt
 
         with patch.object(Path, "rmdir", stop), self.assertRaises(KeyboardInterrupt):
-            self.run_local()
+            self.legacy()
         self.assertEqual(len(stopped), 1)
         self.assert_owned(DATA)
         self.assertEqual(tree(self.out, [self.make.MANIFEST]), public)
@@ -2845,12 +2899,12 @@ raise SystemExit(2)
         left = self.root / ".next-make-out.new/page"
         self.assertEqual((left / "index.html").read_text(encoding="utf-8"), "my saved draft")
         self.assertEqual((left / "view.json").read_text(encoding="utf-8"), "mine too")
-        self.assertIn("page/build.py: rows[0]: number missing", lines)
+        self.assertIn("Program error: page/build.py: rows[0]: number missing", lines)
         kept, = [line for line in lines if str(left) in line]
         self.assertTrue(kept.endswith(" is left as it is: it is not empty."), kept)
-        self.assert_owned({"not-built/" + name for name in DATA})
+        self.assertFalse(self.out.exists())
         self.assertEqual({path.name for path in self.root.iterdir()},
-                         {"next", "records", "out", left.parent.name})
+                         {"next", "records", left.parent.name})
 
     def somebody_else_writes(self, interrupt=False):
         """A stand-in for subprocess.Popen: before the builder starts, somebody else writes at its two names.
@@ -2893,7 +2947,7 @@ raise SystemExit(2)
         with patch.object(self.make.subprocess, "Popen", self.somebody_else_writes(interrupt=True)), \
                 patch("sys.stderr", new_callable=StringIO) as stderr, \
                 patch.dict(os.environ, self.env, clear=True), self.assertRaises(KeyboardInterrupt):
-            self.make.main(["--records", str(self.records), "--out", str(self.out), "--made-at", EPOCH])
+            self.make.main(["--records", str(self.records), "--out", str(self.out), "--made-at", EPOCH, "--report", str(self.report)])
         left = self.root / ".next-make-out.new/page"
         self.assertEqual((left / "index.html").read_text(encoding="utf-8"), "my saved draft")
         self.assertEqual((left / "view.json").read_text(encoding="utf-8"), "mine too")
@@ -2926,7 +2980,7 @@ time.sleep(30)
         with patch.object(self.make.subprocess, "Popen", Start), \
                 patch("sys.stderr", new_callable=StringIO) as stderr, \
                 patch.dict(os.environ, self.env, clear=True), self.assertRaises(KeyboardInterrupt):
-            self.make.main(["--records", str(self.records), "--out", str(self.out), "--made-at", EPOCH])
+            self.make.main(["--records", str(self.records), "--out", str(self.out), "--made-at", EPOCH, "--report", str(self.report)])
         # The builder would sleep for 30 s: the interrupt does not wait for it.
         self.assertLess(time.monotonic() - began, 15)
         self.assertEqual(stderr.getvalue().splitlines(), MISSING[:-1])
@@ -2945,7 +2999,7 @@ sys.stderr.write("held back in the builder: %d\\n" % len(held))
 raise SystemExit(2)
 """)
         lines = self.run_local(code=1).splitlines()
-        self.assertIn("page/build.py: held back in the builder: 0", lines)
+        self.assertIn("Program error: page/build.py: held back in the builder: 0", lines)
 
     def test_interrupt_and_request_to_end_together_leave_nothing_beside(self):
         # SIGINT and SIGTERM both arrive while the builder runs (a supervisor that sends one after the
@@ -2977,7 +3031,7 @@ time.sleep(30)
             with patch.object(self.make.subprocess, "Popen", Start), \
                     patch("sys.stderr", new_callable=StringIO), \
                     patch.dict(os.environ, self.env, clear=True), self.assertRaises(KeyboardInterrupt):
-                self.make.main(["--records", str(self.records), "--out", str(self.out), "--made-at", EPOCH])
+                self.make.main(["--records", str(self.records), "--out", str(self.out), "--made-at", EPOCH, "--report", str(self.report)])
             self.assertEqual({path.name for path in self.root.iterdir()}, {"next", "records"})
 
     def test_error_then_interrupt_still_stops_the_builder(self):
@@ -3021,7 +3075,7 @@ time.sleep(30)
             sys.settrace(trace)
             try:
                 with self.assertRaises(KeyboardInterrupt):
-                    self.make.main(["--records", str(self.records), "--out", str(self.out), "--made-at", EPOCH])
+                    self.make.main(["--records", str(self.records), "--out", str(self.out), "--made-at", EPOCH, "--report", str(self.report)])
             finally:
                 sys.settrace(None)
         self.assertTrue(state["sent"])

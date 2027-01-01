@@ -390,7 +390,9 @@ class Replacements(unittest.TestCase):
 class Samples(unittest.TestCase):
     def test_good(self):
         files = sorted(SAMPLES.glob("*.json"))
-        self.assertEqual([p.name[:2] for p in files], [f"{i:02}" for i in range(1, 40) if i != 11])
+        self.assertIn(SAMPLES / "12-withheld.json", files)
+        self.assertEqual([p.name[:2] for p in files if p.name != "12-withheld.json"],
+                         [f"{i:02}" for i in range(1, 41) if i != 11])
         for path in files:
             with self.subTest(sample=path.name):
                 view = load(path)

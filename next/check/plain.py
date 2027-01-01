@@ -41,7 +41,9 @@ def valid_value(value, key, measure):
             and (number == 0 or measure.get("better") == "high"))
 
 
-def inspect(xs,lists,view,pairs,inputs,errors,sources=None,exclusions=()):
+def inspect(xs,lists,view,pairs,inputs,errors,sources=None,exclusions=(),row_of=None,omitted=None,affected=()):
+    removed = (omitted or {}).get("numbers", ())
+    absent = (omitted or {}).get("rows", ())
     numbers, seen, claims = view["numbers"], Counter(), defaultdict(list)
     for name,doc in (("view",view),("pairs",pairs),("inputs",inputs)):
         if not isinstance(doc,dict if name=="view" else list):
@@ -58,7 +60,7 @@ def inspect(xs,lists,view,pairs,inputs,errors,sources=None,exclusions=()):
     for name,ids in catalogs.items():
         if len(ids) != len(view[name]):
             errors.append(f"Page {name} needs one entry per text id")
-    if set(numbers) != {str(i+1) for i in range(len(numbers))}:
+    if set(numbers) | set(map(str,removed)) != {str(i+1) for i in range(len(numbers)+len(removed))}:
         errors.append("Number ids must run from 1 without gaps")
     listed = {c["id"] for c in view["conditions"] if c.get("listed") is True}
     display = defaultdict(set)
@@ -72,7 +74,8 @@ def inspect(xs,lists,view,pairs,inputs,errors,sources=None,exclusions=()):
     originals = defaultdict(list)
     for entry in inputs:
         if entry.get("went") != "duplicate":
-            originals[entry.get("source")].append(entry.get("to"))
+            key = entry.get("source"),entry.get("record")
+            originals[key[0]].append((entry.get("to"),key in affected))
     for entry in inputs:
         p,to = entry.get("source"),entry.get("to")
         key = (p,entry.get("record"))
@@ -80,12 +83,20 @@ def inspect(xs,lists,view,pairs,inputs,errors,sources=None,exclusions=()):
         if not isinstance(p,str) or not p.strip() or "record" not in entry or "why" not in entry:
             errors.append(f"Input {p} needs source, record and why, found {entry}")
         sentence = isinstance(entry.get("why"),str) and entry["why"].strip()
+        by_check = entry.get("why") == "left out by a check"
+        if by_check and key not in affected:
+            errors.append(f"Record {key} claims a number left out by a check but none of its numbers is out")
         other_kind = (entry.get("went") == "left-out" and
-                      (key in exclusions or entry.get("why") == "Another kind of measurement"))
+                      (key in exclusions or entry.get("why") in ("Another kind of measurement",
+                                                              "A word in this record is not for publication.")))
         if key not in sources and (other_kind or entry.get("went") in ("duplicate","unreadable")):
             # A duplicate names the record that it repeats, and may name its numbers.
             copy = entry.get("went") == "duplicate"
-            if not sentence or not (to in originals.get(entry["why"].removeprefix("Duplicate of "),()) if copy else to == []):
+            origin = entry["why"].removeprefix("Duplicate of ") if sentence else ""
+            marked = origin.endswith("; left out by a check")
+            if marked:
+                origin = origin.removesuffix("; left out by a check")
+            if not sentence or not ((to,marked) in originals.get(origin,()) if copy else to == []):
                 errors.append(f"Input {p} has no launch, expected reasoned exclusion or the numbers of the record that it repeats, got {entry}")
             continue
         if key not in sources:
@@ -100,7 +111,7 @@ def inspect(xs,lists,view,pairs,inputs,errors,sources=None,exclusions=()):
                 claims[i].append(metadata(x,lists))
                 destinations[x["id"]].add(i)
             if ({i for i,_ in resolved} != set(to) or any(str(i) not in numbers for i in to)
-                    or entry.get("why") not in ("",None)):
+                    or entry.get("why") not in ("",None) and not by_check):
                 errors.append(f"Record {p} needs existing numbers without exclusion, got {entry}")
         elif entry.get("went") != "left-out" or to != [] or not sentence:
             errors.append(f"Record {p} needs exactly one destination per contributing launch or a reason, got {entry}")
@@ -120,7 +131,11 @@ def inspect(xs,lists,view,pairs,inputs,errors,sources=None,exclusions=()):
     keys, occurrences, shown, green, rows = {}, Counter(), {}, set(), set()
     for key,n in numbers.items():
         i = int(key)
-        loc = place(tuple(claims[i][0].get(k) for k in AXES[:4]) if claims[i] else "?",n.get("runtime"),i=i)
+        homes = {row_of(x) for x in claims[i]} if row_of else set()
+        home = homes.pop() if len(homes) == 1 else None
+        loc = place(home or (tuple(claims[i][0].get(k) for k in AXES[:4]) if claims[i] else "?"),n.get("runtime"),i=i)
+        if row_of:
+            errors.locate(number=i, row=home, runtimes=[n["runtime"]] if n.get("runtime") else [])
         if not isinstance(key,str) or str(i) != key or i<1 or not claims[i]:
             errors.append(f"Number {key} needs a decimal text id and a launch group, got {len(claims[i])} sources")
         if claims[i]:
@@ -173,15 +188,17 @@ def inspect(xs,lists,view,pairs,inputs,errors,sources=None,exclusions=()):
                         or not all(positive(x) and printed(x) == x for x in clock.values())
                         or not clock["low"] <= clock["v"] <= clock["high"]):
                     errors.append(f"{where} invalid order values {clock}")
+    if row_of:
+        errors.locate()
     owners, members = {}, {}
     for row in view["rows"]:
         rid = row.get("id")
         if not isinstance(rid,str) or not rid or rid in rows:
-            errors.append(f"Row {rid} expected a unique text id, got {rid!r}")
+            errors.append(f"{place(rid)} expected a unique text id, got {rid!r}")
         rows.add(rid)
         for k in AXES[:-1]:
             if row.get(k) not in catalogs[k+"s"]:
-                errors.append(f"Row {rid} expected catalogued {k}, got {row.get(k)}")
+                errors.append(f"{place(rid)} expected catalogued {k}, got {row.get(k)}")
         for rt,c in row["cells"].items():
             ids = c.get("all")
             loc = place(rid,rt)
@@ -209,6 +226,10 @@ def inspect(xs,lists,view,pairs,inputs,errors,sources=None,exclusions=()):
                         errors.append(f"{loc} expected known view in {k}, got {v}")
             for v in sorted(catalogs["views"]):
                 picks = c.get("show",{}).get(v,{})
+                if (v,rid) in absent:
+                    if picks:
+                        errors.append(f"{place(rid,rt,v)} expected no picks after withholding, got {picks}")
+                    continue
                 why = c.get("why",{})
                 if not isinstance(picks,dict):
                     errors.append(f"{place(rid,rt,v)} show has wrong form {picks}, expected object")
@@ -236,7 +257,12 @@ def inspect(xs,lists,view,pairs,inputs,errors,sources=None,exclusions=()):
                     green.add(k)
     for i in map(int,numbers):
         if occurrences[i]!=1:
-            errors.append(f"{place('*',i=i)} occurs {occurrences[i]} times in all, expected once")
+            home = row_of(claims[i][0]) if row_of and claims[i] else None
+            if row_of:
+                errors.locate(**({"number":i} if not occurrences[i] else {}))
+            errors.append(f"{place(home or '*',i=i)} occurs {occurrences[i]} times in all, expected once")
+    if row_of:
+        errors.locate()
     for change in view.get("changes",[]):
         rid,rt,m = (change.get(k) for k in ("row","runtime","measure"))
         ids = [change.get("from"),change.get("to")]
@@ -250,6 +276,10 @@ def inspect(xs,lists,view,pairs,inputs,errors,sources=None,exclusions=()):
     for p in pairs:
         v,m,a,z = (p.get(k) for k in ("view","measure","a","b"))
         ra,rz = shown.get((v,m,a)),shown.get((v,m,z))
+        if row_of:
+            homes = [owners[i] for i in (a,z) if i in owners]
+            errors.locate(views=[v], rows=sorted({r for r,t in homes}), row=p.get("row"),
+                          runtimes=sorted({t for r,t in homes}))
         if p.get("strongest") is True:
             rz = owners.get(z)
             if (not ra or not rz or ra[0] != rz[0] or p.get("row") != ra[0] or ra[1] == rz[1]
@@ -285,6 +315,8 @@ def inspect(xs,lists,view,pairs,inputs,errors,sources=None,exclusions=()):
         if compared and (v,m,loser) in green and (not p.get("strongest") or loser==a):
             rt = shown.get((v,m,loser),(None,"?"))[1]
             errors.append(f"{place(p.get('row'),rt,v,m,loser)} marked best but loses in {p}")
+    if row_of:
+        errors.locate()
     for v,m,i in sorted(green-comparable):
         rid,rt = shown.get((v,m,i),("?","?"))
         errors.append(f"{place(rid,rt,v,m,i)} marked best without a comparable pair")

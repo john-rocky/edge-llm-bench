@@ -84,9 +84,18 @@ function availableMeasures(view, ids) {
   return view.measures.filter(m => found.has(m.id));
 }
 
+// A left-out row knows since when, whose numbers it has in any view, and which runtimes it belongs to: those, or all.
+function rowsInView(view, withheld) {
+  const entries = new Map(withheld.map(entry => [entry.row, entry]));
+  return view.rows.map(row => {
+    if (!entries.has(row.id)) return row.withheld === undefined ? row : { ...row, withheld: undefined };
+    const own = Object.keys(row.cells).filter(id => numbersOf(row.cells[id]).length);
+    return { ...row, withheld: { since: entries.get(row.id).since, own, runtimes: own.length ? own : view.runtimes.map(rt => rt.id) } };
+  });
+}
+
 // Keep a task of the earlier machine selectable even before the first measurement here.
-function selectedRows(view, state, choose) {
-  let rows = view.rows;
+function selectedRows(view, state, choose, rows) {
   let missing = [];
   for (const key of filters) {
     const ids = new Set(rows.map(row => row[key]));
@@ -110,15 +119,19 @@ function prepare(view, request = {}) {
   const choices = {};
   const defaults = {};
   const state = {};
-  function choose(key, items) {
+  const pick = (key, items) => items.find(item => item.id === request[key]) ?? items[0];
+  function choose(key, items, selected = pick(key, items)) {
     choices[key] = items;
     defaults[key] = items[0]?.id ?? "";
-    const selected = items.find(item => item.id === request[key]) ?? items[0];
     state[key] = selected?.id ?? "";
     return selected;
   }
 
-  const { rows, offeredRows } = selectedRows(view, state, choose);
+  const mode = pick("view", view.views);
+  const withheld = view.withheld?.filter(entry => entry.view === mode.id) ?? [];
+  const allRows = rowsInView(view, withheld);
+  const differs = (Array.isArray(view.differs) ? view.differs : []).filter(entry => !withheld.some(({ row }) => row === entry.row));          // of a left-out line only the line speaks
+  const { rows, offeredRows } = selectedRows(view, state, choose, allRows);
   const byRow = new Map(rows.map(row => [row.id, row]));
   const available = new Set();
   const ids = [];
@@ -128,15 +141,16 @@ function prepare(view, request = {}) {
       for (const id of numbersOf(cell)) ids.push(id);
     }
   }
-  const offered = availableMeasures(view, ids);
+  const offered = !ids.length && offeredRows.some(row => row.withheld) ? view.measures : availableMeasures(view, ids);
   const byId = new Map(offered.map(m => [m.id, m]));
   const together = (view.together ?? []).filter(group => group.measures.some(id => byId.has(id)));
   const choice = choose("measure", [...together, ...offered]);
   const measures = together.includes(choice)
     ? choice.measures.map(id => byId.get(id)).filter(Boolean) : choice ? [choice] : [];
-  const mode = choose("view", view.views);
+  choose("view", view.views, mode);
   if (typeof request.compare === "string" && !view.compares?.some(item => item.id === request.compare)) {
-    request = { ...request, compare: request.compare.replaceAll(",", "~") };          // as a reader writes it by hand
+    const pair = view.compares?.find(item => item.id.replaceAll("~", ",") === request.compare);
+    if (pair) request = { ...request, compare: pair.id };
   }
   const compare = choose("compare", view.compares?.length >= 2 ? view.compares.filter(item =>
     !item.runtimes || item.runtimes.every(id => available.has(id))) : []);
@@ -148,7 +162,7 @@ function prepare(view, request = {}) {
   const query = fold(state.find);
   const matches = query && new Set(view.models.filter(m => fold(m.label).includes(query)).map(m => m.id));
   const open = Array.isArray(request.open) ? request.open : String(request.open ?? "").split(",");
-  const expanded = new Set(open.filter(id => byRow.has(id)));
+  const expanded = new Set(open.filter(id => byRow.has(id) && !byRow.get(id).withheld));
   const others = [true, 1, "1"].includes(request.others);
   const conditions = indexById(view.conditions);
   const scope = { mode, measures, pair, runtimes, conditions, matches, expanded, others };
@@ -163,7 +177,7 @@ function prepare(view, request = {}) {
   state.changes = request.changes === "all" ? "all" : [true, 1, "1"].includes(request.changes);
   state.left = [true, 1, "1"].includes(request.left);
 
-  return { view, state, defaults, choices, byRow, ...scope,
+  return { view, state, defaults, choices, byRow, allRows, withheld, differs, ...scope,
     tables: tables.filter(t => t.rows.length || t.folded),
     grouped: state.machine === "*" || state.processor === "*" };
 }
@@ -172,15 +186,22 @@ function indexById(items) {
   return new Map(items.map((item, index) => [item.id, { ...item, index }]));
 }
 
+function fitsChoice(row, mode, measures, pair) {
+  if (row.withheld) return !pair || pair.some(id => row.withheld.runtimes.includes(id));
+  return measures.some(m => {
+    const has = id => shown(lookup(row.cells, id), mode.id, m.id) != null;
+    return pair ? pair.every(has) : Object.keys(row.cells).some(has);
+  });
+}
+
 function groupRows(rows, { mode, measures, pair, conditions, matches, expanded, others }) {
   // The search changes the lines and counts, never the columns or sort choices.
   const parts = new Map();
-  // A line of its own: a list names its condition, and the view shows a number of the choice on it.
+  // A left-out line decides nothing about the others: no column, no fold, no line beside which another one stands.
+  const own = row => !row.withheld && conditions.get(row.condition).listed !== false && fitsChoice(row, mode, measures, pair);
   const has = (row, m) => id => shown(lookup(row.cells, id), mode.id, m.id) != null;
-  const own = row => conditions.get(row.condition).listed !== false &&
-    measures.some(m => pair ? pair.every(has(row, m)) : Object.keys(row.cells).some(has(row, m)));
-  const place = (row, ...rest) => JSON.stringify([row.machine, row.processor, row.task, row.model, ...rest]);
   const sides = row => Object.keys(row.cells).filter(id => (!pair || pair.includes(id)) && measures.some(m => has(row, m)(id)));
+  const place = (row, ...rest) => JSON.stringify([row.machine, row.processor, row.task, row.model, ...rest]);
   const numbers = row => sides(row).flatMap(id => measures.filter(m => has(row, m)(id)).map(m => place(row, id, m.id)));
   const together = row => measures.some(m => sides(row).filter(has(row, m)).length > 1);          // two runtimes side by side
   const standing = new Set(rows.filter(own).map(row => place(row, row.condition)));
@@ -191,8 +212,18 @@ function groupRows(rows, { mode, measures, pair, conditions, matches, expanded, 
   for (const row of rows) {
     const key = row.machine + " " + row.processor;
     if (!parts.has(key)) parts.set(key, { key, row, rows: [], seen: new Map(), missed: new Map(), all: new Set(), drawn: new Set(),
-      told: new Set(), compared: new Set(), beside: new Set(), folded: 0 });
+      told: new Set(), compared: new Set(), placed: new Set(), beside: new Set(), out: new Set(), left: false, folded: 0 });
     const part = parts.get(key);
+    if (row.withheld) {
+      if (!fitsChoice(row, mode, measures, pair)) continue;
+      // It stands where it would, never folded: its model with those of several runtimes when it had several itself.
+      const chosen = ids => ids.filter(id => !pair || pair.includes(id));
+      if (chosen(row.withheld.runtimes).length > 1) part.placed.add(row.model);
+      for (const id of chosen(row.withheld.own)) part.out.add(id);
+      part.left = true;
+      if (!matches || matches.has(row.model)) part.rows.push(row);
+      continue;
+    }
     const present = [];
     for (const [id, cell] of Object.entries(row.cells)) {
       if (pair && !pair.includes(id)) continue;
@@ -215,6 +246,11 @@ function groupRows(rows, { mode, measures, pair, conditions, matches, expanded, 
     if (folded && !expanded.has(row.id)) part.folded++;
     if (visible) part.rows.push(row);
     if (visible && together(row)) part.beside.add(row.model);
+  }
+  for (const part of parts.values()) {
+    for (const model of part.compared) part.placed.add(model);
+    part.lent = !part.drawn.size;
+    if (part.lent) part.drawn = part.out;          // nothing else stands there: the columns are those of the left-out lines
   }
   return [...parts.values()];
 }
@@ -856,7 +892,7 @@ function orderedRows(part, ctx) {
     }
   }
   // Without a sort the models that can be compared stand first, each part in the order of the lists.
-  const alone = row => part.compared.has(row.model) ? 0 : 1;
+  const alone = row => part.placed.has(row.model) ? 0 : 1;
   return part.rows.sort((a, b) =>
     (state.sort ? values.get(a) - values.get(b) : alone(a) - alone(b)) || listed(a, b, ctx));
 }
@@ -898,7 +934,7 @@ function untilGreenEnds(m, place, { view, words }) {
 function tableHead(part, runtimes, withGap, ctx) {
   const { state, measures, words } = ctx;
   const name = partName(part.row, ctx);
-  if (!runtimes.length) return `<thead><tr><th>${name}</th></tr></thead>`;
+  if (!runtimes.length) return `<thead><tr><th${part.rows.some(row => row.withheld) ? ' colspan="2"' : ""}>${name}</th></tr></thead>`;
   const green = ctx.view.orders && part.rows.some(row => runtimes.some(rt => measures.some(m => isBest(lookup(row.cells, rt.id), m, ctx))));
   const groups = [];
   const heads = [];
@@ -946,9 +982,9 @@ function lineHead(row, first, open, ctx) {
   const tip = [condition.label, condition.about].filter(Boolean).join(" · ");
   const sub = `<span title="${esc(tip)}">${esc(cut(condition.label, 40))}</span>` +
     (condition.listed === false ? `<small>${unusual(ctx)}</small>` : "");
-  const more = `<button data-open="${esc(row.id)}" aria-expanded="${open}">${open ? words.hide : words.details}</button>`;
+  const more = row.withheld ? "" : `<button data-open="${esc(row.id)}" aria-expanded="${open}">${open ? words.hide : words.details}</button>`;
   let date = mode.one_day || !ctx.lineDay ? "" : day(ctx.lineDay, ctx);
-  if (mode.one_day) {
+  if (mode.one_day && !row.withheld) {
     // One day of measuring can go past midnight. The line says when its records began, as Details does.
     const [first, ...later] = [...new Set(ctx.lineDays)].sort();
     const when = first ?? (typeof row.day === "string" ? row.day : lookup(row.day, mode.id));
@@ -1047,33 +1083,41 @@ function table(part, widest, ctx) {
   // The columns: who has a number of the choice on a drawn line; where nobody has one, who has any number there. An opened line has all of these.
   const present = ctx.runtimes.filter(rt => part.rows.length && part.drawn.has(rt.id));
   const runtimes = part.told.size ? present.filter(rt => part.told.has(rt.id)) : present;
-  const empty = ctx.runtimes.filter(rt => part.seen.has(rt.id) && !part.all.has(rt.id) && !runtimes.includes(rt));
+  const alone = part.rows.every(row => row.withheld);          // no line with a place under these columns tells why it is empty
+  const empty = ctx.runtimes.filter(rt => part.seen.has(rt.id) && !part.all.has(rt.id) && (alone || !runtimes.includes(rt)));
   const withGap = measuresWithGap(part, ctx);
   const columns = measures.length * runtimes.length + withGap.length;
+  const span = columns || Number(part.rows.some(row => row.withheld));          // the sentence of a left-out line needs one cell
   const rows = [...part.rows].sort((a, b) => listed(a, b, ctx));          // as a reader meets them, whatever the table is sorted by
   ctx.small = smallType(rows, runtimes, ctx);
   ctx.heads = new Map(measures.flatMap(m => runtimes.map(rt => [column(m, rt), most(rows
     .map(row => shown(lookup(row.cells, rt.id), ctx.mode.id, m.id)).filter(id => id != null).map(id => brief(ctx.view.numbers[id])))])));
   const body = [];
-  const alone = [...part.beside].every(model => part.compared.has(model));          // else the sentence is not true of a line that somebody opened
-  let previous;
+  // Else the sentence is not true of a line that somebody opened, or it stands below left-out lines alone.
+  const divided = [...part.beside].every(model => part.compared.has(model)) && (part.beside.size || !part.left);
+  let previous, above;          // the model of the line before, and of the last one before with numbers
   for (const row of orderedRows(part, ctx)) {
     const open = ctx.expanded.has(row.id);
     ctx.lineDays = lineDays(row, runtimes, ctx);
     ctx.lineDay = ctx.mode.one_day ? "" : most(ctx.lineDays);
     ctx.green = coloured(row, ctx);
-    if (alone && !state.sort && part.compared.has(previous) && !part.compared.has(row.model)) {
+    if (divided && !state.sort && !row.withheld && part.placed.has(above) && !part.placed.has(row.model)) {
       body.push(`<tr data-alone><td colspan="${columns + 1}"><div>${words.alone}</div></td></tr>`);
     }
     const head = lineHead(row, previous !== row.model, open, ctx);
     previous = row.model;
+    if (!row.withheld) above = row.model;
     const cells = [];
-    for (const m of measures) {
+    if (row.withheld) {
+      const sentence = words.withheld.replace("{day}", day(row.withheld.since, ctx));
+      cells.push(`<td colspan="${span}"><div>${sentence}</div></td>`);
+    } else for (const m of measures) {
       for (const rt of runtimes) cells.push(place(row, rt, m, ctx));
       if (withGap.includes(m)) cells.push(gapPlace(row, m, ctx));
     }
-    body.push(`<tr data-line="${esc(row.id)}">${head}${cells.join("")}</tr>`);
-    if (open) body.push(details(row, present, columns, ctx));
+    if (!cells.length && span) cells.push("<td></td>");
+    body.push(`<tr data-${row.withheld ? "withheld" : "line"}="${esc(row.id)}">${head}${cells.join("")}</tr>`);
+    if (open) body.push(details(row, part.lent ? [] : present, span, ctx));
   }
   let foot = "";
   if (part.rows.length && empty.length) {
@@ -1089,11 +1133,11 @@ function table(part, widest, ctx) {
       `${action} (${words.folded})</button>`;
   }
   foot += notYet(ctx, part);
-  if (foot) foot = `<tfoot><tr><td colspan="${columns + 1}"><div>${foot}</div></td></tr></tfoot>`;
+  if (foot) foot = `<tfoot><tr><td colspan="${span + 1}"><div>${foot}</div></td></tr></tfoot>`;
   const sizes = `--columns:${widest};--count:${columns};--gaps:${withGap.length}`;
   return `<div class="scroll"><table data-part="${esc(part.key)}" style="${sizes}">` +
     tableHead(part, runtimes, withGap, ctx) + `<tbody>${body.join("")}</tbody>${foot}</table></div>` +
-    (part.rows.length ? legend(ctx.small, ctx) + tableNotes(part, ctx) : "");
+    (part.rows.some(row => !row.withheld) ? legend(ctx.small, ctx) + tableNotes(part, ctx) : "");
 }
 
 // Where a model that was looked for has numbers, when the chosen table has none: the first places in the order of the lists.
@@ -1101,27 +1145,33 @@ function table(part, widest, ctx) {
 function places(ctx) {
   const { view, state, words, mode, measures, matches, pair } = ctx;
   if (!matches) return words.empty;
-  const rows = view.rows.filter(row => matches.has(row.model));
+  const rows = ctx.allRows.filter(row => matches.has(row.model));
   const found = new Map();
   for (const row of rows) {
-    const has = m => id => shown(lookup(row.cells, id), mode.id, m.id) != null;
-    if (!measures.some(m => Object.keys(row.cells).some(has(m)))) continue;
+    if (!fitsChoice(row, mode, measures)) continue;
     const at = filters.map(key => view[key + "s"].findIndex(item => item.id === row[key]));
-    const both = !pair || found.get(at.join())?.both || measures.some(m => pair.every(has(m)));
-    found.set(at.join(), { at, both });
+    const place = found.get(at.join()) ?? { at, both: !pair, measured: false };
+    // A left-out line leads somewhere only by itself: where there are numbers, they decide what the way shows.
+    if (row.withheld ? !place.measured : true) {
+      if (!row.withheld && !place.measured) Object.assign(place, { both: !pair, measured: true });
+      place.both ||= fitsChoice(row, mode, measures, pair);
+    }
+    found.set(at.join(), place);
   }
   if (!found.size) return rows.length ? words.unused : words.nowhere + onward("model", ctx);
   const near = [...found.values()].sort(({ at: a }, { at: b }) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
-  const everyone = view.compares?.find(line => !line.runtimes);
-  const links = near.slice(0, 6).map(({ at, both }) => {
+  const everyone = view.compares?.find(line => !line.runtimes?.length);
+  const links = near.slice(0, 6).map(({ at, both, measured }) => {
     const items = filters.map((key, i) => view[key + "s"][at[i]]);
     const there = { ...state, ...Object.fromEntries(filters.map((key, i) => [key, items[i].id])) };
     if (!both) there.compare = everyone.id;
     const target = prepare(view, there);
-    const seen = row => target.measures.some(m => target.runtimes[target.pair ? "every" : "some"](rt => shown(lookup(row.cells, rt.id), target.mode.id, m.id) != null));
-    if (!target.tables.some(part => part.rows.some(seen))) there.others = true;          // the lines that have the number are folded there
+    const everybody = pair && !target.pair;          // a line that a check left out can stand where the two are no choice
+    if (everybody) there.compare = everyone.id;
+    const seen = row => !row.withheld && fitsChoice(row, target.mode, measures, target.pair);
+    if (measured && !target.tables.some(part => part.rows.some(seen))) there.others = true;          // the lines that have the number are folded there
     return `<a data-place href="${esc(address(view, there))}">${items.map(item => esc(item.label)).join(" · ")}` +
-      `${both ? "" : ` (${esc(everyone.label)})`}</a>`;
+      `${everybody ? ` (${esc(everyone.label)})` : ""}</a>`;
   });
   return `${words.notHere}. ${words.see} ${links.join(", ")}${near.length > 6 ? ` ${words.and} ${near.length - 6} ${words.morePlaces}` : ""}`;
 }
@@ -1184,11 +1234,11 @@ function tables(ctx) {
 }
 
 // Summarize differences found by the second checker for the page header and the expandable list.
-function differing({ view, words }) {
+function differing({ words, differs: entries }) {
   // One cell can differ in several views and measures: it counts once. An entry that names no cell counts by itself.
-  const inCells = view.differs.filter(entry => entry.row && entry.runtime);
+  const inCells = entries.filter(entry => entry.row && entry.runtime);
   const cells = new Set(inCells.map(entry => JSON.stringify([entry.row, entry.runtime]))).size;
-  const others = view.differs.length - inCells.length;
+  const others = entries.length - inCells.length;
   const count = (n, one, many) => n ? [`${n} ${n === 1 ? one : many}`] : [];
   const counted = [...count(cells, words.cell, words.cells),
     ...(cells ? count(others, words.otherPlace, words.otherPlaces) : count(others, words.place, words.places))].join(` ${words.and} `);
@@ -1197,9 +1247,9 @@ function differing({ view, words }) {
 
 function differs(ctx) {
   const { view } = ctx;
-  if (!view.differs?.length) return "";
+  if (!ctx.differs.length) return "";
   const rows = new Map(view.rows.map(row => [row.id, row]));
-  const lines = view.differs.map((entry, i) => {
+  const lines = ctx.differs.map(entry => {
     const parts = [];
     const row = rows.get(entry.row);
     if (row) parts.push(partName(row, ctx), esc(ctx.models.get(row.model).label),
@@ -1208,7 +1258,7 @@ function differs(ctx) {
       if (entry[key]) parts.push(esc(view[key + "s"].find(item => item.id === entry[key]).label));
     }
     parts.push(esc(entry.text));
-    return `<li data-differ="${i}">${parts.join(" · ")}</li>`;
+    return `<li data-differ="${view.differs.indexOf(entry)}">${parts.join(" · ")}</li>`;
   });
   return `<details class="differs" data-differs><summary>${differing(ctx)}</summary>` +
     `<ul>${lines.join("")}</ul></details>`;
@@ -1349,16 +1399,17 @@ function changes(ctx) {
   const { view, state, words, byRow, matches, pair } = ctx;
   const entries = moves(view);
   if (!entries.length) return { section: "", apart: unordered(ctx) };
-  const rows = new Map(view.rows.map(row => [row.id, row]));
+  const rows = new Map(ctx.allRows.map(row => [row.id, row]));
   const here = [], away = [];
   // Keep the index in the whole file even when the two lists interleave.
   for (const [index, entry] of entries.entries()) {
     const row = rows.get(entry.row);
-    if (!row) continue;
+    if (!row || row.withheld) continue;
     const fits = byRow.has(entry.row) && (!matches || matches.has(row.model)) && (!pair || pair.includes(entry.runtime));
     const unsettled = index >= (view.changes?.length ?? 0);
     (fits ? here : away).push({ entry, index, row, unsettled });
   }
+  if (!here.length && !away.length) return { section: "", apart: unordered(ctx) };
   const all = state.changes === "all";
   const lines = [changeHeading(here, ctx)];
   if (state.changes) for (const line of here) lines.push(changeLine(line, false, ctx));
@@ -1407,6 +1458,26 @@ function footer({ view, words, state, matches, pair }, apart) {
   return `<footer>${notes.join("")}</footer>`;
 }
 
+// Every row of this view is left out: one sentence stands for the tables.
+function wholeViewOut({ withheld, mode, view }) {
+  return withheld.length > 0 && withheld.length === view.withheld_of[mode.id];
+}
+
+function withheldNotes(ctx) {
+  const { withheld, mode, view, words } = ctx;
+  const n = withheld.length;
+  if (wholeViewOut(ctx)) return "";
+  const notes = (view.withheld_parts ?? []).filter(part => part.view === mode.id).map(({ of }) => {
+    const text = words.withheldPart.replace("{part}", words.withheldParts[of]).replace("{day}", day(view.made.at, ctx));
+    return `<p data-left-out="${esc(of)}">${text}${!n && ["totals", "list"].includes(of) ? " " + words.rowsStand : ""}</p>`;
+  });
+  if (n) {
+    const text = n === 1 ? words.withheldOne : words.withheldMany;
+    notes.unshift(`<p data-left-out>${text.replace("{n}", formats[0].format(n)).replace("{N}", formats[0].format(view.withheld_of[mode.id]))}</p>`);
+  }
+  return notes.join("");
+}
+
 function markup(ctx, words) {
   const { view } = ctx;
   ctx.words = words;
@@ -1418,13 +1489,13 @@ function markup(ctx, words) {
   const made = view.made;
   const ways = (view.links ?? []).map((way, i) =>
     `<a data-link="${i}" href="${esc(way.link)}">${esc(way.label)}</a>`).join("");
-  const results = tables(ctx);
+  const results = wholeViewOut(ctx) ? `<p data-left-out="view">${words.withheldView.replace("{day}", day(made.at, ctx))}</p>` : tables(ctx);
   const moved = changes(ctx);
   return `<header><h1>${esc(view.title || words.title)}</h1>` +
     `<div>${words.updated} ${day(made.at, ctx)} · ${link(made.link, made.source)}</div>` +
     ways + `<button data-theme-button>${words.dark}</button></header>` +
-    (view.differs?.length ? `<p data-differs-count>${differing(ctx)}</p>` : "") +
-    controls(ctx) + colourChoice(ctx) + results + compared(ctx) + moved.section + footer(ctx, moved.apart);
+    (ctx.differs.length ? `<p data-differs-count>${differing(ctx)}</p>` : "") +
+    controls(ctx) + colourChoice(ctx) + withheldNotes(ctx) + results + compared(ctx) + moved.section + footer(ctx, moved.apart);
 }
 
 function draw(view, state, words) {

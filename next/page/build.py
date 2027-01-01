@@ -46,6 +46,7 @@ def main():
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--pairs", type=Path)
     parser.add_argument("--lists", type=Path, action="append", default=[])
+    parser.add_argument("--findings", action="store_true", help="return the private check results as JSON")
     args = parser.parse_args()
     raw = args.view.read_bytes()
     try:
@@ -53,23 +54,28 @@ def main():
     except ValueError as error:
         parser.error(str(error))
 
-    errors += faults(view)
-    differs = []
+    if isinstance(view, dict) and "differs" in view:
+        del view["differs"]
+        raw = json.dumps(view, ensure_ascii=False).encode()
+    found = []
+    if args.findings and isinstance(view, dict):
+        found.extend(faults(view, located=True))
+    else:
+        errors.extend(faults(view))
     if not args.pairs:
         print("Words were not checked. Supply --pairs to check them.")
     elif not errors:
         try:
-            differs = check_pairs(view, args.pairs, args.lists)
+            found.extend(check_pairs(view, args.pairs, args.lists))
         except (OSError, ValueError, KeyError, TypeError) as error:
             parser.error(f"Cannot check words with {args.pairs}: {error}")
     if errors:
         print(*errors, sep="\n", file=sys.stderr)
         return 2
-    if differs:
-        # Another answer than the one in the file is no reason to have no page: the page says it at its top, and the end is 4.
-        print(*differs, sep="\n", file=sys.stderr)
-        view["differs"] = [*view.get("differs", ()), *({"text": text} for text in differs)]
-        raw = json.dumps(view, ensure_ascii=False).encode()
+    if args.findings:
+        print(json.dumps(dict(ran=True, findings=found)))
+    elif found:
+        print(*(d["text"] for d in found[:40]), sep="\n", file=sys.stderr)
 
     words = json.loads(asset("words.json"))
     page = f"""<!doctype html>
@@ -92,7 +98,7 @@ def main():
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "index.html").write_text(page, encoding="utf-8")
     (args.out / "view.json").write_bytes(raw)
-    return 4 if differs else 0
+    return 0
 
 
 if __name__ == "__main__":

@@ -55,6 +55,9 @@ To measure a model of your own and see it in the table, read [ADDING.md](ADDING.
   every runtime alike.
 - **Details** in a row opens the release, the file, the day, the settings, the command and the record of its numbers, as far as they were
   recorded. It also says what does not stand beside a number: answers that nobody checked, another program that ran at the same time.
+- **A row can be left out of a view.** A message in place of its numbers says when it was first left out. It returns when it passes the checks.
+  A drawing error affects just that view. A disputed number disappears everywhere. A view can lose its total or list.
+  If every row in a view is left out, a message takes the place of that view.
 
 ## When there is a new release
 
@@ -82,13 +85,16 @@ Use the one for your computer to check every Friday at 05:30.
 
 | `make.py` ends with | What it means |
 |---|---|
-| 0 | The page is built. |
-| 1 | There is no new page. The reason is on the screen. An older page in `--out` stays as it was. |
-| 2 | An option, a folder or a line of the lists cannot be used. The screen names it. Nothing was replaced. |
-| 4 | The page is built, but a check found a difference, for example a second program that works out every cell by itself and got another answer. The screen names it. Do not publish this page. |
+| 0 | The page was written. The command says how many rows were left out, counting each view separately. |
+| 1 | The previous page stays in place. A program or required file failed, a check found a problem that could not be isolated, or more than half the rows across all views were left out. |
+| 2 | Check the command or the destination folder. |
 
-The page builder skips unreadable records. It reports a wrong field in a record and goes on, or ends with 1 where the page needs that field. If a list line contains invalid
-JSON, the build stops because the entry cannot be identified. The page lists omissions and reasons at the bottom where it knows the machine. `inputs.json` lists each record’s results or explains its exclusion. Without Node the drawn page is not checked, and the screen says so. `--every-check` ends with 2 in that case.
+For `--out mine/page`, the private report is beside the page folder at `mine/page.left-out.json` unless you give `--report FILE`.
+A wrong heading or label, a repeated or missing line, an incorrect record receipt or private information stops publication.
+The checks run again after each omission. If they still find a problem on the fourth pass, the previous page stays in place.
+
+Without Node the drawn page is not checked, and the screen says so.
+The command still ends with 0 and writes the page. That copy is not for publication.
 
 `--out` belongs to this command alone. It refuses a folder that holds anything else.
 

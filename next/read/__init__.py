@@ -1,4 +1,5 @@
 """Translate raw records into launches and an input ledger."""
+import json
 import re
 import importlib
 from collections import defaultdict
@@ -9,6 +10,7 @@ from .tables import say_made_for
 from .identity import (Files, label_facts, tables as lists_api, engine, hardware, mapping, annotate, release_order,
                        system_name, word, build_day, program_digest, release_and_build)
 from .records import command, flat, details, records, time_of, date_of, put_away, HELPED, HELPER, SPEED_TASK, NOT_TAKEN
+from .records import PRIVATE, safe
 from .group import comparisons, join, selected, repeated
 from .checks import check
 from . import wrong
@@ -247,6 +249,8 @@ def common(row,d):
         if k in settings and settings[k]!=v: extra['asked.'+k]=settings[k]
         settings[k]=v
     for k,v in list(settings.items()):
+        v = settings[k] = safe(v)
+        if v == '[private]': continue  # Keep it visible until we check the grouping fields.
         label=re.sub(r'([a-z])([A-Z])',r'\1_\2',k)
         if len(k)>80 or BLOCK.search(label) or BLOCK.search(k) or isinstance(v,(list,dict)) or len(str(v))>80 or str(v).startswith(('[','{','/')):
             extra['settings.'+k]=settings.pop(k)
@@ -503,6 +507,7 @@ def _read(root, lists, public, originals, copies):
                 if not new: e[WHY]='Missing next/read/new.py'; continue
                 key=names.of(e[SOURCE])
                 out,said,no_launch=wrong.mended(d)
+                if not public_names(out,e,flat(mapping(out.get(SETTINGS)))): continue
                 if said: wrong.lost(d,out)
                 if not word(out.get(SET)):       # as a record of the older tools: without a name of its set it is one of its machine and date
                     out=dict(out,**{SET:' '.join(filter(None,(word(out.get(MACHINE)),word(out.get(START))[:10])))})
@@ -510,6 +515,7 @@ def _read(root, lists, public, originals, copies):
             else:
                 d,said,no_launch=wrong.mended(d)
                 row=one(path,d,*args[2:],files,root)
+                if not public_names(row,e,row[SETTINGS]): continue
                 row[NOTES].extend(said.values())
                 if no_launch: row[BROKEN]=no_launch
                 for p in row[PASSES]:
@@ -527,6 +533,7 @@ def _read(root, lists, public, originals, copies):
     words,facts=public.finish(asides,way)
     lost=sorted((words.keys()|facts.keys())-keys)
     if lost: raise LookupError(f'{len(lost)} records of the summary have no launch here, the first is {lost[0]}')
+    rows = [r for r in rows if publishable(r, ledger[r[ID]], words.get(r[ID]), facts.get(r[ID]))]
     set_days=calendar(rows,tables,fresh)
     # Different repository names can refer to one measured file. Resolve
     # unknown spellings only from a unique listed model for the same digest.
@@ -567,7 +574,6 @@ def _read(root, lists, public, originals, copies):
         for x in new.launches([(k,e[SOURCE],d,said) for k,e,d,said in fresh],tables):
             e,d=originals[x[ID] if x[ID] in originals else x[ID].removesuffix('#first')]
             x['records']=[{k:e[k] for k in (SOURCE,RECORD)}]
-            e[TO].append(x[ID])
             if isinstance(x.get(MACHINE),str):
                 x[MACHINE]=tables['devices'].get(x[MACHINE],{}).get(ID,x[MACHINE])
             if (not isinstance(x.get('known'),dict) or not isinstance(x.get(CONDITIONS),dict)
@@ -607,6 +613,8 @@ def _read(root, lists, public, originals, copies):
                 lists_api.complete(tables,x)
                 attach(x,[],{}, {})
                 validate(x)
+            if not publishable(x,e): continue
+            e[TO].append(x[ID])
             launches.append(x)
     public.check_numbers(launches)
     for n,x in enumerate(launches):      # one that gives no number still stands in the order in which its set ran
@@ -635,6 +643,44 @@ def _read(root, lists, public, originals, copies):
 
 TOLD = (MACHINE,PROCESSOR,MODEL,TASK,RUNTIME)
 BAD = (TypeError,AttributeError,ValueError,LookupError,ArithmeticError,RecursionError)
+
+
+def public_names(row, entry, settings):
+    """Check before a record can supply the system name or date for another record."""
+    for k in (RELEASE, PROGRAM, SYSTEM, TASK):
+        if k in row: row[k] = safe(row[k])
+        if row.get(k) == '[private]': return omit_private(row,entry)
+    if '[private]' in settings.values() or PRIVATE.search(word(row.get('kind'))):
+        return omit_private(row,entry)
+    return True
+
+
+def publishable(row, entry, *evidence):
+    """Check the text of one record, including the notes and settings added by the reader."""
+    row[NOTES] = [safe(s) for s in row.get(NOTES) or ()]
+    if isinstance(row.get('command'),list):
+        row['command'] = [safe(s) for s in row['command']]
+    way = mapping(row.get('way'))
+    for k in ('program', 'release file', 'sampler', 'system'):
+        if k in way:
+            way[k] = safe(way[k])
+            if way[k] == '[private]': return omit_private(row,entry)
+    # The reader's bookkeeping and the clocks used to calculate totals are not page fields.
+    fields = {k:v for k,v in row.items() if k != '_'}
+    fields[PASSES] = [{k:v for k,v in p.items() if k != '_elapsed'} for p in row[PASSES]]
+    if ('[private]' in mapping(row.get(SETTINGS)).values()
+            or PRIVATE.search(json.dumps((fields,evidence),ensure_ascii=False))):
+        return omit_private(row,entry)
+    return True
+
+
+def omit_private(row,entry):
+    """Keep only public identifiers on the receipt. Hidden settings must never group unrelated runs."""
+    entry.update(went=LEFT, why='A word in this record is not for publication.')
+    for k in TOLD:
+        value = safe(word(row.get(k)))
+        if value and value != '[private]' and not PRIVATE.search(value): entry[k] = value
+    return False
 
 
 def receipt(e,content,root,files):

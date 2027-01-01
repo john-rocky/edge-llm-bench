@@ -47,25 +47,22 @@ import json, sys
 from pathlib import Path
 view = json.loads(Path(sys.argv[2]).read_bytes())
 number = view["numbers"]["1"]["speed"]
-assert "--pairs" in sys.argv and "--lists" in sys.argv
+assert "--pairs" in sys.argv and "--lists" in sys.argv and "--findings" in sys.argv
+print(json.dumps(dict(ran=True, findings=[])))
 (Path(sys.argv[4]) / "index.html").write_text(str(number), encoding="utf-8")
 """
 CHECK = """
 import json, sys
 from pathlib import Path
-_, dist, folder, jobs, n = sys.argv
+_, dist, folder, jobs, n, flag = sys.argv
+assert flag == "--findings"
 assert (dist, jobs, n) == ("--dist", "--jobs", "1")
 path = Path(folder)
 speed = json.loads((path / "view.json").read_bytes())["numbers"]["1"]["speed"]
 shown = (path / "index.html").read_text(encoding="utf-8")
 print("1 states drawn, 1 of 1 selections before sort, folds, search and details")
-if shown != str(speed):
-    print(f"speed {shown} differs from {speed}")
-    print("1 faults")
-    print("1 places compared")
-    raise SystemExit(1)
-print("0 faults")
-print("1 places compared")
+findings = [] if shown == str(speed) else [dict(text=f"speed {shown} differs from {speed}")]
+print(json.dumps(dict(ran=True, findings=findings)))
 """
 
 
@@ -117,143 +114,86 @@ class Checks(base.Make):
         self.drop_word()
         self.save("one.json", dict(base.record("one", speed=49), beside=[{"text": "steady"}]))
         with patch.object(subprocess, "Popen", wraps=subprocess.Popen) as start:
-            message = run_checked(self, code=4)
+            self.assertIn("The new page was not published:", run_checked(self, code=1))
         self.assertEqual([call.args[0][2] for call in start.call_args_list],
                          ["next/page/build.py", "next/" + DRAWN])
-        self.assertIn("placement.placed: steady disappeared", message)
+        self.assertIn("steady disappeared", self.report.read_text())
         view = self.data("view.json")
-        self.assertEqual(view["numbers"]["1"]["beside"], [])
-        self.assertEqual(view["differs"], [{"text": "placement.placed: steady disappeared"}])
+        self.assertEqual(view["numbers"]["1"]["beside"], [{"text": "steady", "details": True}])
+        self.assertNotIn("differs", view)
         self.assertEqual(self.data("watch.json")["changes"], [])
-        self.assertEqual((self.out / "index.html").read_bytes(), b"49")
+        self.assertEqual((self.out / "index.html").read_bytes(), b"47")
         self.assertEqual(list(self.data(self.make.MANIFEST)["checks"].values()), ["ran"] * 5)
-        blocked(self, "view.json", "differs", "1")
+        self.assertFalse(self.make.not_to_publish(self.out))
 
     def test_both_findings_without_watch(self):
         self.drop_word()
         self.part("faults", 'return [{"text": "wrong row", "row": "r1"}]')
         (self.next / "watch.py").unlink()
-        self.put(self.next / "page/build.py", BUILD.replace("str(number)", 'json.dumps(view)'))
-        self.put(self.next / DRAWN, CHECK.split("if shown")[0] +
-                 'assert json.loads(shown) == json.loads((path / "view.json").read_bytes())')
-        message = self.cli(code=4)
-        self.assertLess(message.index("wrong row"), message.index("steady disappeared"))
-        view = self.data("view.json")
-        self.assertEqual(view["differs"], [
-            {"text": "check.faults: wrong row", "row": "r1"},
-            {"text": "placement.placed: steady disappeared"}])
-        self.assertEqual(self.data("index.html"), view)
-        blocked(self, "differs", "2")
+        self.assertIn("The new page was not published:", self.cli(code=1))
+        self.assertEqual([f["text"] for f in self.findings()], ["wrong row", "steady disappeared"])
+        self.assertFalse(self.out.exists())
 
     def test_changed_digit(self):
         self.cli()
         self.put(self.next / "page/build.py", BUILD.replace("str(number)", "str(number + 1)"))
-        with patch.object(subprocess, "Popen", wraps=subprocess.Popen) as start:
-            message = run_checked(self, code=4)
-        self.assertEqual([call.args[0][2] for call in start.call_args_list],
-                         ["next/page/build.py", "next/" + DRAWN])
-        self.assertIn(DRAWN + ": speed 48 differs from 47", message)
-        self.assertEqual((self.out / "index.html").read_bytes(), b"48")
-        self.assertEqual(self.data("view.json")["numbers"]["1"]["speed"], 47)
-        self.assertNotIn("differs", self.data("view.json"))
-        self.assertTrue((self.out / "watch.json").exists())
-        self.assertEqual(self.data(self.make.MANIFEST)["checks"][DRAWN], "found 1 line")
-        blocked(self, DRAWN, "found", "1")
+        self.assertIn("The new page was not published:", run_checked(self, code=1))
+        self.assertEqual(self.findings()[0]["text"], "speed 48 differs from 47")
+        self.assertEqual(self.data(self.make.MANIFEST)["checks"][DRAWN], "ran")
+        self.assertFalse(self.make.not_to_publish(self.out))
 
     def test_builder_findings(self):
-        # The builder ends with 4: a page is there, and its own view says what differs.
-        found = BUILD.replace("str(number)", "json.dumps(view)").replace("(Path(sys.argv[4])", """
-view["differs"] = [*view.get("differs", ()), {"text": "no words for steady"}]
-print("no words for steady", file=sys.stderr)
-print("Unlisted word 'steady'.")
-(Path(sys.argv[4]) / "view.json").write_text(json.dumps(view), encoding="utf-8")
-(Path(sys.argv[4])""") + "raise SystemExit(4)\n"
-        same = CHECK.split("if shown")[0] + 'assert json.loads(shown) == json.loads((path / "view.json").read_bytes())'
-        self.put(self.next / DRAWN, same)
+        self.cli()
+        found = BUILD.replace("findings=[]", 'findings=[dict(text="no words for steady")]')
         self.put(self.next / "page/build.py", found)
-        message = self.cli(code=4)
-        self.assertIn("page/build.py: no words for steady", message)
-        self.assertIn("page/build.py: Unlisted word 'steady'.", message)      # said, and no fault
-        self.assertEqual(self.data("view.json")["differs"], [{"text": "no words for steady"}])
-        self.assertEqual(self.data("index.html"), self.data("view.json"))
-        self.assertEqual(list(self.data(self.make.MANIFEST)["checks"].values()), ["ran"] * 5)
-        self.assertEqual(len(blocked(self, "view.json", "differs", "1")), 1)
-        # Behind the findings of the two checks before it.
+        self.assertIn("The new page was not published:", self.cli(code=1))
+        self.assertEqual([f["text"] for f in self.findings()], ["no words for steady"])
+        self.assertNotIn("differs", self.data("view.json"))
+        self.assertFalse(self.make.not_to_publish(self.out))
         self.drop_word()
         self.part("faults", 'return [{"text": "wrong row", "row": "r1"}]')
-        self.cli(code=4)
-        self.assertEqual([entry["text"] for entry in self.data("view.json")["differs"]],
-                         ["check.faults: wrong row", "placement.placed: steady disappeared", "no words for steady"])
-        self.assertEqual(self.data("index.html"), self.data("view.json"))
-        # A 4 without a finding, without its view, or with another view is a broken builder.
-        before = {name: (self.out / name).read_bytes() for name in ("view.json", "index.html", "pairs.json")}
-        for body in (
-            found.replace('print("no words for steady", file=sys.stderr)', ""),
-            found.replace('{"text": "no words for steady"}', ""),
-            found.replace('view["differs"] = [', 'view["numbers"]["1"]["speed"] += 1; view["differs"] = ['),
-            found.replace('[*view.get("differs", ()), ', "["),
-            found.replace('(Path(sys.argv[4]) / "view.json").write_text(json.dumps(view), encoding="utf-8")', ""),
-        ):
-            with self.subTest(body=body):
-                self.assertNotEqual(body, found)
-                self.put(self.next / "page/build.py", body)
-                self.assertIn("page/build.py: ", self.cli(code=1))
-                self.assertEqual({name: (self.out / name).read_bytes() for name in before}, before)
+        self.assertIn("The new page was not published:", self.cli(code=1))
+        self.assertEqual([f["text"] for f in self.findings()],
+                         ["wrong row", "steady disappeared", "no words for steady"])
+        before = base.tree(self.out)
+        for bad in ("{}", '{"ran": false, "findings": []}', '{"ran": true}', 'invalid'):
+            body = found.replace('json.dumps(dict(ran=True, findings=[dict(text="no words for steady")]))', repr(bad))
+            self.put(self.next / "page/build.py", body)
+            self.assertIn("page/build.py: ", self.cli(code=1))
+            self.assertEqual(base.tree(self.out), before)
 
-    def test_watch_cannot_take_a_finding_away(self):
+    def test_watch_cannot_write_findings(self):
         self.cli()
-        before = {name: (self.out / name).read_bytes() for name in ("view.json", "index.html", "pairs.json")}
-        self.part("faults", 'return [{"text": "wrong row", "row": "r1"}]')
-        for body in ('view.pop("differs")', 'view["differs"].clear()', 'view["differs"][0]["text"] = "fine"',
-                     'view["differs"].append({"text": "one more"})'):
-            with self.subTest(body=body):
-                self.part("watch", body + "\nreturn {'changes': []}")
-                self.assertIn("watch.watch: changed `differs`", self.cli(code=1))
-                self.assertEqual({name: (self.out / name).read_bytes() for name in before}, before)
-        self.part("watch", "return {'changes': []}")
-        self.cli(code=4)
-        blocked(self, "differs", "1")
+        before = base.tree(self.out)
+        self.part("watch", 'view["differs"] = [dict(text="wrong")]\nreturn {"changes": []}')
+        self.assertIn("watch.watch:", self.cli(code=1))
+        self.assertEqual(base.tree(self.out), before)
 
     def test_report_counts_lines(self):
         self.drop_word()
         self.put(self.next / DRAWN, """
-print("1 states drawn, 1 of 1 selections before sort, folds, search and details")
-for n in range(40):
-    print(f"difference {n}")
-print("75 faults")
-print("100 places compared")
-raise SystemExit(1)
+import json
+print(json.dumps(dict(ran=True,findings=[dict(text=f"difference {i}") for i in range(75)])))
 """)
-        message = self.cli("--every-check", code=4).splitlines()
-        for n in range(40):
-            self.assertIn(f"{DRAWN}: difference {n}", message)
-        self.assertIn(f"{DRAWN}: 75 faults", message)
-        self.assertEqual(self.data(self.make.MANIFEST)["checks"][DRAWN], "found 75 lines")
-        self.assertEqual(len(blocked(self, DRAWN, "found 75 lines")), 2)
-        blocked(self, "differs", "1")
+        self.assertIn("The new page was not published:", self.cli("--every-check", code=1))
+        self.assertEqual([f["text"] for f in self.findings()[1:]], [f"difference {i}" for i in range(75)])
+        self.assertFalse(self.out.exists())
 
     def test_progress_does_not_hide_what_was_found(self):
-        # Words on standard error that are no failure (which portion is drawn, a second try) leave the report as it is.
         self.put(self.next / DRAWN, """
-import sys
+import sys, json
 print("Node portion 1, draws 1-48 of 460", file=sys.stderr)
-print("Node portion 2, draws 49-96 of 460 (retrying)", file=sys.stderr)
-print("difference A")
-print("1 faults")
-print("9 places compared")
-raise SystemExit(1)
+print(json.dumps(dict(ran=True,findings=[dict(text="difference A")])))
 """)
-        message = self.cli("--every-check", code=4).splitlines()
-        self.assertIn(f"{DRAWN}: difference A", message)
-        self.assertEqual(self.data(self.make.MANIFEST)["checks"][DRAWN], "found 1 line")
-        blocked(self, DRAWN, "found 1 line")
+        self.assertIn("The new page was not published:", self.cli("--every-check", code=1))
+        self.assertEqual(self.findings()[0]["text"], "difference A")
+        self.assertFalse(self.out.exists())
 
     def test_a_word_without_a_line_is_told(self):
-        # The builder ends with 0 and says it on standard output, which a make keeps empty.
-        self.put(self.next / "page/build.py", BUILD + """
+        self.put(self.next / "page/build.py", """
 print("Unlisted word 'a new timer was used'.")
 print("Unlisted reason 'no sunshine'.")
-""")
+""" + BUILD)
         message = run_checked(self).splitlines()
         self.assertEqual([line for line in message if "Unlisted" in line],
                          ["page/build.py: Unlisted word 'a new timer was used'.", "page/build.py: Unlisted reason 'no sunshine'."])
@@ -289,22 +229,24 @@ print("Unlisted reason 'no sunshine'.")
             blocked(self, name, "page/build.py is absent")
 
     def test_no_node(self):
+        self.part("choose", base.CHOOSE.replace("dict(numbers=", "dict(rows=[], numbers="))
+        page = """'<script type="application/json" id="view">' + json.dumps(view) + '</script>'"""
+        self.put(self.next / "page/build.py", BUILD.replace("str(number)", page))
         self.env.update(NODE="", PATH=str(self.records))
         self.put(self.next / DRAWN, "raise SystemExit('must not start')")
-        self.assertEqual(self.cli().splitlines(), [NO_NODE])
-        self.assertEqual((self.out / "index.html").read_bytes(), b"47")
-        checks = self.data(self.make.MANIFEST)["checks"]
-        self.assertIn("no Node", checks[DRAWN])
-        self.assertEqual(list(checks.values()).count("ran"), 4)
-        self.assertEqual(len(blocked(self, DRAWN, "no Node")), 1)
+        for flags in ([],["--every-check"]):
+            self.assertIn(NO_NODE, self.cli(*flags))
+            self.assertIn(b'"speed": 47', (self.out / "index.html").read_bytes())
+            self.assertEqual(self.data(self.make.MANIFEST)["checks"][DRAWN], NO_NODE)
+            blocked(self, DRAWN, "no Node")
         before = base.tree(self.out)
-        self.assertEqual(self.cli("--every-check", code=2).splitlines(), [NO_NODE])
-        self.assertEqual(base.tree(self.out), before)
-        # A refused rebuild must not confer its own check history on the old page.
         self.env["NODE"] = sys.executable
         self.cli(code=1)
         self.assertEqual(base.tree(self.out), before)
-        self.assertEqual(len(blocked(self, DRAWN, "no Node")), 1)
+        self.env["NODE"] = ""
+        (self.next / DRAWN).unlink()
+        self.assertIn(DRAWN, self.cli(code=1))
+        self.assertEqual(base.tree(self.out), before)
 
     def test_complete_and_legacy(self):
         self.cli()
@@ -339,21 +281,18 @@ print("Unlisted reason 'no sunshine'.")
 
     def test_refusal_limit(self):
         self.put(self.next / DRAWN, "for i in range(207): print(i)\nraise SystemExit(1)")
-        lines = self.cli(code=1).splitlines()
-        self.assertEqual(lines[:-1], [f"{DRAWN}: {i}" for i in range(200)])
-        self.assertIn("7 more", lines[-1])
-        self.assertEqual(len((self.out / "not-built/faults.txt").read_bytes().splitlines()), 207)
-        self.assertFalse((self.out / "index.html").exists())
+        self.cli(code=1)
+        self.assertEqual(len(json.loads(self.report.read_bytes())["failure"].splitlines()), 207)
+        self.assertFalse(self.out.exists())
 
     def test_placement_limit(self):
         self.put(self.next / "check/placement.py", """
 def placed(seen, written, lists):
     return [{"text": str(i)} for i in range(203)]
 """)
-        lines = self.cli(code=4).splitlines()
-        self.assertEqual(lines, [f"placement.placed: {i}" for i in range(203)])
-        self.assertEqual(self.data("view.json")["differs"], [{"text": line} for line in lines])
-        blocked(self, "differs", "203")
+        self.assertIn("The new page was not published:", self.cli(code=1))
+        self.assertEqual([f["text"] for f in self.findings()], list(map(str,range(203))))
+        self.assertFalse(self.out.exists())
 
     def test_checker_cannot_claim_a_replacement(self):
         self.cli()
@@ -499,6 +438,8 @@ class SampleFaults:
 
         def drop(*args):
             view = place(*args)
+            if view.get("withheld"):
+                return view
             for row in view["rows"]:
                 for cell in row["cells"].values():
                     for group in (cell.get("beside", {}), *cell.get("beside_in", {}).values()):
@@ -510,15 +451,16 @@ class SampleFaults:
 
         with patch.object(for_page, "place", drop), patch.object(subprocess, "Popen", wraps=subprocess.Popen) as start:
             message = self.found()
-        self.assertEqual(start.call_count, 2 if NODE else 1)
-        self.assertRegex(message, r"placement\.placed: rows\..*\.beside.* shows missing, expected")
-
+        self.assertGreaterEqual(start.call_count, 4)
+        self.assertIn("placement.placed", message)
+        self.assertIn("beside", message)
         view = json.loads((self.out / "view.json").read_bytes())
-        self.assertIn("placement.placed:", view["differs"][0]["text"])
+        self.assertNotIn("differs", view)
+        self.assertTrue(view["withheld"])
         html = (self.out / "index.html").read_text(encoding="utf-8")
         embedded = re.search(r'<script [^>]*id="view">(.+?)</script>', html)
         self.assertEqual(json.loads(embedded[1]), view)
-        blocked(self, "differs")
+        self.assertTrue(all(v=="ran" for v in json.loads((self.out / self.make.MANIFEST).read_bytes())["checks"].values()))
 
     @needs_node
     def test_sample_digit(self):
@@ -529,17 +471,22 @@ class SampleFaults:
             move(stage, source, target)
             if target.name == "index.html":
                 inputs.append((target.parent / "view.json").read_bytes())
+                if len(inputs)>1:
+                    return
                 html = target.read_text(encoding="utf-8")
-                match = re.search(r'"v":-?([0-9])', html)
+                # Number 2 of the one-row fixture is shown only in Fastest.
+                start = html.index('"2":', html.index('"numbers":'))
+                match = re.compile(r'"v":-?([0-9])').search(html, start)
                 digit = str(int(match[1]) % 9 + 1)
                 target.write_text(html[:match.start(1)] + digit + html[match.end(1):], encoding="utf-8")
 
         with patch.object(self.make.Stage, "move", change):
-            message = self.found()
-        self.assertIn(DRAWN + ":", message)
+            message = self.found(code=1)
+        self.assertIn(DRAWN, message)
         self.assertIn("index.html data.", message)
-        self.assertEqual(inputs, [(self.out / "view.json").read_bytes()])
-        blocked(self, DRAWN, "found")
+        self.assertIn("The new page was not published:", message)
+        self.assertEqual(len(inputs), 1)
+        self.assertEqual((self.out / "index.html").read_bytes(), self.before)
 
 
 class Assembly(SampleFaults, base.Make):
@@ -553,7 +500,9 @@ class Assembly(SampleFaults, base.Make):
             import json
             from pathlib import Path
             path = Path(__file__).parent / "page/samples/02-releases.json"
-            return json.loads(path.read_bytes()), [], {}
+            view = json.loads(path.read_bytes())
+            del view["notes"]  # This list fixture has no notes.
+            return view, [], {}
         """)
         self.part("faults", "return []")
         self.part("watch", "return {'changes': []}")
@@ -562,9 +511,11 @@ class Assembly(SampleFaults, base.Make):
         run_checked(self)
         self.before = (self.out / "index.html").read_bytes()
 
-    def found(self):
-        message = run_checked(self, code=4)
-        self.assertNotEqual((self.out / "index.html").read_bytes(), self.before)
+    def found(self, code=0):
+        run_checked(self, code=code)
+        message = self.report.read_text()
+        if not code:
+            self.assertNotEqual((self.out / "index.html").read_bytes(), self.before)
         return message
 
     @needs_node
@@ -614,16 +565,11 @@ class Pair(base.Make):
             return view, pairs, where
 
         with patch.object(choose, "choose", omit):
-            message, calls = traced(self, code=4)
+            message, calls = traced(self)
         assert_order(self, calls)
-        self.assertIn(word, message)
-        finding, = self.data("view.json")["differs"]
-        self.assertIn("shows beside", finding["text"])
-        self.assertIn(word, finding["text"])
-        first, *others = self.data(self.make.MANIFEST)["checks"].values()
-        self.assertTrue(first.startswith("ran, skipped the legacy leaderboard comparison: "), first)     # the records of this test are not the tree's own
-        self.assertEqual(others, ["ran"] * 4)
-        blocked(self, "differs", "1")
+        self.assertIn(word, self.report.read_text())
+        self.assertNotIn("differs", self.data("view.json"))
+        self.assertEqual(list(self.data(self.make.MANIFEST)["checks"].values()), ["ran"] * 5)
 
 
 class Records(SampleFaults, unittest.TestCase):
@@ -649,11 +595,12 @@ class Records(SampleFaults, unittest.TestCase):
         self.assertEqual(status, 0, err.getvalue())
         self.before = (self.out / "index.html").read_bytes()
 
-    def found(self):
+    def found(self, code=0):
         with redirect_stderr(StringIO()) as err:
-            self.assertEqual(self.make.main(self.args), 4, err.getvalue())
-        self.assertNotEqual((self.out / "index.html").read_bytes(), self.before)
-        return err.getvalue()
+            self.assertEqual(self.make.main(self.args), code, err.getvalue())
+        if not code:
+            self.assertNotEqual((self.out / "index.html").read_bytes(), self.before)
+        return (self.out.parent / "built.left-out.json").read_text()
 
 
 def load_tests(loader, tests, pattern):

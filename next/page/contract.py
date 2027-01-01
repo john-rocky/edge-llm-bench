@@ -172,6 +172,7 @@ class _Check:
         self.root = root
         self.positions = {}
         self.errors = []
+        self.findings = []
         self.version = 1
         self.unlisted = set()       # conditions, and runtimes, that no list names: they are compared with nothing
         self.unlisted_runtimes = set()
@@ -235,7 +236,36 @@ class _Check:
 
     def error(self, where, message, *, at=None):
         order = self.position(at if at is not None else where)
-        self.errors.append((order, f"{self.place(where)}: {message}"))
+        text = f"{self.place(where)}: {message}"
+        self.errors.append((order, text))
+        entry = dict(text=text)
+        if len(where) > 1 and where[0] == "numbers" and str(where[1]).isdigit():
+            entry["number"] = int(where[1])
+            number = self.numbers.get(where[1])
+            if isinstance(number, dict) and number.get("runtime"):
+                entry["runtimes"] = [number["runtime"]]
+            rows = self.root.get("rows")
+            for row in rows if isinstance(rows, list) else ():
+                if not isinstance(row, dict) or not isinstance(row.get("cells"), dict):
+                    continue
+                for cell in row["cells"].values():
+                    if (isinstance(cell, dict) and isinstance(cell.get("all"), list)
+                            and entry["number"] in cell["all"]):
+                        entry["row"] = row.get("id")
+                        if isinstance(cell.get("show"), dict):
+                            entry["views"] = [v for v,picks in cell["show"].items()
+                                              if isinstance(picks,dict) and entry["number"] in picks.values()]
+        elif len(where) > 1 and where[0] == "rows":
+            row = self.root["rows"][where[1]]
+            if isinstance(row, dict) and row.get("id"):
+                entry["row"] = row["id"]
+                if len(where) > 3 and where[2] == "cells":
+                    entry["runtimes"] = [where[3]]
+                for key in where[3:]:
+                    if key in self.ids.get("views", {}):
+                        entry["views"] = [key]
+                        break
+        self.findings.append(entry)
 
     def obj(self, value, where):
         if isinstance(value, dict):
@@ -635,7 +665,7 @@ class _Check:
         if row_day and day and day != row_day:
             self.error(where, f"{_name(measure)} names number {key} from {day}, but the row's day is {row_day}")
 
-    def cell(self, cell, runtime, row_days, where):
+    def cell(self, cell, runtime, row_days, withheld, where):
         if not isinstance(cell, dict):
             self.error(where, "expected a cell object")
             return set()
@@ -665,7 +695,7 @@ class _Check:
                 if self.reference(measure, "measures", place):
                     self.shown(ref, measure, all_ids, row_days.get(view), place)
         if isinstance(cell.get("show", {}), dict) and isinstance(cell.get("why", {}), dict):
-            self.gaps(show, why, where)
+            self.gaps(show, why, withheld, where)
         self.best(cell.get("best", {}), show, where + ("best",))
         if self.version >= 2 and "best_in" in cell:
             path = where + ("best_in",)
@@ -749,7 +779,7 @@ class _Check:
         if note.get("details") is True:
             self.error(where, "a word for the details alone keeps nothing back")
 
-    def gaps(self, show, why, where):
+    def gaps(self, show, why, withheld, where):
         # A sentence covers all measures. Invalid reasons have already been
         # reported and should not cause an error for every missing measure.
         fallback = why.get("*", {})
@@ -759,6 +789,8 @@ class _Check:
         if fallback:
             measures = [key for key in measures if key not in fallback]
         for view in self.ids["views"]:
+            if view in withheld:
+                continue
             reasons = why.get(view, {})
             if view in why and (self.version < 3 or not isinstance(reasons, dict)):
                 continue
@@ -833,8 +865,75 @@ class _Check:
                 if counts != true:
                     self.error(path, "the line shows numbers of {} of {} runtimes".format(*true))
 
+    def withheld(self, root):
+        by_row, counts = {}, {}
+        rows = root.get("rows")
+        known = {str(r.get("id")) for r in rows if isinstance(r, dict)} if isinstance(rows, list) else None
+        made = _at(root, "made", "at")
+        today = _day(made[:10]) if isinstance(made, str) else None
+        for i, entry in enumerate(self.array(root.get("withheld", []), ("withheld",))):
+            where = ("withheld", i)
+            if not isinstance(entry, dict):
+                self.error(where, "expected an object")
+                continue
+            row, view = entry.get("row"), entry.get("view")
+            self.fields(entry, where, ("row",))
+            since = self.day(entry.get("since"), where + ("since",))
+            if since and today and since > today:
+                self.error(where + ("since",), f"later than the page's day {today}")
+            if not self.reference(view, "views", where + ("view",)):
+                view = None          # the row is still looked for
+            if not _text(row):
+                continue
+            views = by_row.setdefault(row, {})
+            if view is None:
+                views[None, where] = where          # each such entry is told by itself
+                continue
+            if view in views:
+                self.error(where, f"row {_name(row)} is already withheld in view {_name(view)}")
+                continue
+            views[view] = where
+            if known is None or row in known:
+                counts[view] = counts.get(view, 0) + 1
+
+        totals = root.get("withheld_of", {})
+        if not isinstance(totals, dict):
+            self.error(("withheld_of",), "expected an object")
+            totals = dict.fromkeys(counts)
+        for view, total in totals.items():
+            path = ("withheld_of", view)
+            self.reference(view, "views", path)
+            if total is None and totals is not root.get("withheld_of"):
+                continue
+            rows = [r for r in root["rows"] if isinstance(r, dict)] if isinstance(root.get("rows"), list) else []
+            least = counts.get(view, 0) + sum(any(_at(c, "show", view) for c in r["cells"].values()) for r in rows
+                                              if isinstance(r.get("cells"), dict) and view not in by_row.get(str(r.get("id")), {}))
+            if type(total) is not int or not _finite(total):
+                self.error(path, "expected a nonnegative integer")
+            elif not least <= total <= len(rows):
+                self.error(path, f"expected {least} to {len(rows)}: the rows withheld and those with a number, at most every row")
+        said = set()
+        for i, part in enumerate(self.array(root.get("withheld_parts", []), ("withheld_parts",))):
+            path = ("withheld_parts", i)
+            if not isinstance(part, dict):
+                self.error(path, "expected an object")
+                continue
+            of, view = part.get("of"), part.get("view")
+            if of not in ("totals", "list"):
+                self.error(path + ("of",), "expected totals or list")
+                of = None
+            if self.reference(view, "views", path + ("view",)) and of:
+                if (of, view) in said:
+                    self.error(path, f"{of} is already named for view {_name(view)}")
+                said.add((of, view))
+        for view in counts:
+            if view not in totals:
+                self.error(("withheld_of", view), "missing row count for this view")
+        return by_row
+
     def rows(self, root):
         ids = self.ids["rows"] = {}
+        withheld = self.withheld(root)
         combinations = {}
         for i, row in enumerate(self.array(root.get("rows"), ("rows",))):
             if not isinstance(row, dict):
@@ -881,14 +980,22 @@ class _Check:
             if self.version >= 2 and _text(row.get("id")):
                 self.row_cells[row["id"]] = by_runtime
             cells = self.obj(row.get("cells"), where + ("cells",))
+            hidden = withheld.get(row["id"], {}) if _text(row.get("id")) else {}
+            for view, path in hidden.items():
+                if any(_at(cell, "show", view) for cell in cells.values()):
+                    self.error(path, f"row {_name(row['id'])} still shows a number in view {_name(view)}")
             for runtime, cell in cells.items():
                 path = where + ("cells", runtime)
                 self.reference(runtime, "runtimes", path)
-                by_runtime[runtime] = self.cell(cell, runtime, days, path)
+                by_runtime[runtime] = self.cell(cell, runtime, days, hidden, path)
                 if _text(row.get("condition")) and row["condition"] in self.unlisted and _winner(cell):
                     self.error(path, "a line that is compared with nothing has a best number")
                 elif runtime in self.unlisted_runtimes and _winner(cell):
                     self.error(path, "a runtime that is compared with nothing has a best number")
+        for row, views in withheld.items():
+            for path in views.values():
+                if row not in ids:
+                    self.error(path + ("row",), f"{_name(row)} is no row of the table")
 
     def replacements(self, rows):
         machines = {key: self.root["machines"][path[1]] for key, path in self.ids["machines"].items()}
@@ -1234,9 +1341,11 @@ class _Check:
         return [message for _, message in sorted(self.errors, key=lambda error: error[0])]
 
 
-def faults(view):
+def faults(view, *, located=False):
     """Return all contract violations in a decoded JSON document."""
-    return _Check(view).check()
+    check = _Check(view)
+    errors = check.check()
+    return check.findings if located and isinstance(view, dict) else errors
 
 
 def read(stream):

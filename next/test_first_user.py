@@ -187,6 +187,15 @@ class FirstUser(unittest.TestCase):
         self.assertNotRegex(said["older"], r"older matrix$")
         self.assertRegex(said["older"], r"\./bench|older program")
 
+    def test_page_with_omissions(self):
+        text = " ".join((TREE / "next/README.md").read_text(encoding="utf-8").split())
+        self.assertIn("Without Node the drawn page is not checked, and the screen says so.", text)
+        self.assertIn("which can take another hour", text)
+        self.assertIn("mine/page.left-out.json", text)
+        self.assertRegex(text, r"\| 0 \| [^|]*left out")
+        self.assertRegex(text, r"\| 1 \| [^|]*more than half")
+        self.assertIn("in place of", text)
+
     def test_a_new_release_has_a_section(self):
         """The README shows how to check for releases manually and on a weekly schedule."""
         text = (TREE / "next/README.md").read_text(encoding="utf-8")

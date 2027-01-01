@@ -56,7 +56,7 @@ class Folders(unittest.TestCase):
             # table and placement checks all run on the actual records.
             if kwargs.get("drawn"):
                 self.assertEqual(command[0], "next/page/check_drawn.py")
-                return drawn
+                return [{"text": "a drawing difference"}] if drawn else []
             return page(command, *args, **kwargs)
 
         with redirect_stdout(out), patch.object(out, "isatty", return_value=stdout), \
@@ -199,18 +199,17 @@ class Folders(unittest.TestCase):
         for folder in ("a", "b", "left", "right"):      # each by itself is a table as before
             self.cli(folder)
 
-    def test_build_reports_skipped_legacy_comparison(self):
+    def test_legacy_comparison_only_for_complete_tree(self):
         for folders, said in (((self.raw,), "ran"), ((self.raw, self.mine), "ran"), ((self.mine, self.raw), "ran"),
                               ((self.mine,), "ran, "), ((self.other, self.mine), "ran, "), ((self.raw / SET,), "ran, ")):
             checked = Mock(wraps=make.checker())
             with patch.object(make, "checker", return_value=checked):
                 self.cli(*folders)
             result = self.data(make.MANIFEST)["checks"][make.TABLE]
-            self.assertTrue(result == said if said == "ran" else result.startswith(said) and "legacy leaderboard" in result, result)
+            self.assertEqual(result, "ran")
             self.assertEqual(checked.call_args.kwargs.get("today"), None if said == "ran" else False)
             reasons = make.not_to_publish(self.out)
-            self.assertEqual(len(reasons), (said != "ran") + (folders not in ((self.raw,), (self.raw / SET,))), reasons)
-            self.assertEqual("only a part" in result, folders == (self.raw / SET,))
+            self.assertEqual(len(reasons), int(folders not in ((self.raw,), (self.raw / SET,))), reasons)
 
     def test_tree_copy_keeps_bound(self):
         # Three passes per side and a clear lead, so the bound is the
@@ -313,7 +312,7 @@ class Folders(unittest.TestCase):
         self.assertEqual(self.sources(), {"other/results/raw/" + FILE, BASE + FILE})
         self.assertEqual([r["source"] for r in self.data(make.INPUTS)], ["other/results/raw/" + FILE, FILE])
         self.cli(self.raw / SET)
-        self.assertIn("only a part", *make.not_to_publish(self.out))
+        self.assertEqual(make.not_to_publish(self.out), [])
         self.assertEqual(self.sources(), {BASE + FILE})
 
     def test_links(self):
@@ -367,7 +366,7 @@ class Folders(unittest.TestCase):
         for folders in [(self.mine,), (self.raw, self.mine)]:
             self.cli(*folders)
             reasons = make.not_to_publish(self.out)
-            self.assertEqual(len(reasons), 1 if self.raw in folders else 2)
+            self.assertEqual(len(reasons), 1)
             self.assertIn("results/raw", reasons[0])
         self.cli(self.raw)
         self.assertEqual(make.not_to_publish(self.out), [])
@@ -394,15 +393,17 @@ class Folders(unittest.TestCase):
         self.assertEqual(path.read_bytes(), b"{}")
 
     def test_terminal(self):
-        self.assertEqual(self.cli(self.mine), [])
-        self.assertEqual(self.cli(self.mine, stdout=True), [])
-        for drawn, code in [(0, 0), (1, 4)]:
-            lines = self.cli(self.mine, tty=True, drawn=drawn, code=code)
-            self.assertEqual(len(lines), 5)
-            self.assertEqual(lines[-1], "page: " + str(self.out / make.INDEX))
+        for stdout in (True,False):
+            self.assertEqual(self.cli(self.mine, stdout=stdout), ["0 rows left out."])
+        lines = self.cli(self.mine, tty=True)
+        self.assertIn("0 rows left out.", lines)
+        self.assertEqual(lines[-1], "page: " + str(self.out / make.INDEX))
+        self.assertEqual(self.cli(self.mine, tty=True, drawn=1, code=1)[-1],
+                         "The new page was not published: a drawing difference")
+        before = (self.out / make.INDEX).read_bytes()
         with patch.dict(make.OPTIONAL, {make.BUILD: "missing.py"}):
-            lines = self.cli(self.mine, tty=True)
-        self.assertFalse((self.out / make.INDEX).exists())
+            lines = self.cli(self.mine, tty=True, code=1)
+        self.assertEqual((self.out / make.INDEX).read_bytes(), before)
         self.assertFalse(any(line.startswith("page: ") for line in lines))
 
     def test_checkout_and_absolute_argument(self):

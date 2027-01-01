@@ -1233,6 +1233,9 @@ jobs:
       - name: The reader joins shared rows and long answers to the right source records.
         if: ${{ !cancelled() }}
         run: python next/tests/test_join.py
+      - name: Only the checked rows are published and the private report accounts for each omission.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_left_out.py
       - name: The reader accepts new records and reports malformed entries without losing valid ones.
         if: ${{ !cancelled() }}
         run: python next/tests/test_new.py

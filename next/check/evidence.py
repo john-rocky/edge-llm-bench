@@ -24,6 +24,8 @@ LABELLED = "bits as labelled, not read from the file"
 
 def metadata(x, lists):
     """Apply explicit release overrides without changing reader evidence."""
+    if (name := x.get("processor")) and name != (key := "-".join(name.split())):
+        x = dict(x, processor=key)
     if not x.get("release"):
         x = dict(x, release="not told")
     line = lists.get("releases",{}).get((x.get("runtime"),x.get("release")), {})
@@ -365,7 +367,9 @@ class Evidence:
         groups, seen, newest_kind, measures = defaultdict(list), set(), {}, set()
         sequence_only = []
         self.kinds = {k:v.get("kind") for k,v in self.lines("machines").items()}
+        self.processor_labels = {}
         for x in sorted(launches, key=lambda a:(a.get("day") or "", instant(a), a["id"])):
+            label = x.get("processor")
             x = metadata(x,self.lists)
             lid, rt = x["id"], x.get("runtime") or None
             if lid in seen or not x.get("source"):
@@ -385,6 +389,8 @@ class Evidence:
                 self.sources[path,lid] = PRIVATE if private else reason
             if private:
                 continue
+            if label:
+                self.processor_labels.setdefault(x["processor"], label)
             if reason:
                 self.exclude(x, base, rt, reason)
                 if x.get("in_sequence") is True:
@@ -428,6 +434,8 @@ class Evidence:
             for axis,v in zip((*BASE,"runtime"),key):
                 if v is not None:
                     extra[axis+"s"][v] = dict(id=v,label=v)
+        for key,label in self.processor_labels.items():
+            extra["processors"][key]["label"] = label
         for name, items in extra.items():
             for k in sorted(items):
                 self.catalog[name].setdefault(k, items[k])

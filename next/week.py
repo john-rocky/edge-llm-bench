@@ -463,10 +463,8 @@ def tick(a,ans,say,idle,moved,stack):
             ans["given_up" if lost else "waiting"].append(dict(what=name+" "+o["cause"]["new"]+" "+g,
                                                             why=o.get("stop") or why or d["why"]))
     if not dry:
-        try:   # 4 = a new page that differs from its check
-            msg,code = call(HERE/"make.py","--records",root,"--out",a.page,ok=(0,4))
-            first,*more = (msg or "it differs from its check").splitlines()
-            if code: errors.append(f"do not publish this page: {first}"+f" ({len(more)} more)"*bool(more))
+        try:
+            call(HERE/"make.py","--records",root,"--out",a.page)
             if (a.page/"watch.json").exists():
                 w = read(a.page/"watch.json"); ans["moved"] = bool(w["new"])
                 for name,group in orders.items():

@@ -10,7 +10,6 @@ from . import plain, today as current
 from .column import read, lines, encode, unique, invalid
 from .compare import width
 from .evidence import Evidence, AXES, instant, ordered, PRIVATE
-from .limits import digit_steps
 from .plain import place
 from .rules import Replay
 from .page import Page, answers_text, orders
@@ -43,11 +42,13 @@ def check_bits(launches, files, errors):
             if match:
                 bits, told = match[1], True
         got = (x.get("conditions") or {}).get("bits", ABSENT)
+        errors.locate(launch=x["id"])
         if got != bits:
             errors.add("bits", f"Launch {x['id']} shows conditions.bits {show(got)}, expected {show(bits)}")
         claim = x.get("bits_told", ABSENT)
         if claim is not told:
             errors.add("bits", f"Launch {x['id']} shows bits_told {show(claim)}, expected {show(told)}")
+    errors.locate()
 
 
 def check_began(launches, errors):
@@ -67,12 +68,12 @@ def check_began(launches, errors):
         local = dates[name].get(machine)
         # A machine without a start may share another machine's set date.
         allowed = [local] if local else sorted(set(dates[name].values()))
-        for x in group:
-            if "began" in x and x["began"] not in allowed:
-                expected = " or ".join(allowed) if allowed else "no date because the set has no start"
-                errors.add("began", f"Machine {machine}, set {name} shows began {x['began']!r}, "
-                           f"expected {expected}")
-                break
+        bad = [x for x in group if "began" in x and x["began"] not in allowed]
+        if bad:
+            errors.locate(launches=[x["id"] for x in bad])
+            expected = " or ".join(allowed) if allowed else "no date because the set has no start"
+            errors.add("began", f"Machine {machine}, set {name} shows began {bad[0]['began']!r}, expected {expected}")
+    errors.locate()
 
 
 def measures_changed(got, want):
@@ -161,7 +162,14 @@ def beside_in(replay, page, row, rt):
 
 
 class Audit:
-    def __init__(self,b,view,errors):
+    def __init__(self,b,view,errors,omitted=None):
+        self.publishing = omitted is not None
+        self.absent = (omitted or {}).get("rows", ())
+        self.removed = (omitted or {}).get("numbers", ())
+        self.inventory = {}
+        self.withdrawn = set()
+        self.by_view = defaultdict(set)
+        self.counts = {}
         self.b,self.view,self.errors = b,view,errors
         self.rows = {}
         self.receipts = None
@@ -183,7 +191,7 @@ class Audit:
 
     def at(self,n,v=None,m="*"):
         modes = v or "/".join(k for k in self.b.views if k in self.display[n.id]) or "all"
-        return place(self.b.names[n.row],n.rt,modes,m,n.id)
+        return place(self.b.names[n.row],n.rt,modes,m,n.id or "*")
 
     def page_metadata(self):
         b,view = self.b,self.view
@@ -208,6 +216,7 @@ class Audit:
     def catalogs(self):
         self.page_metadata()
         b,view = self.b,self.view
+        machines = {key[0] for key in b.rows}
         for name,index in b.catalog.items():
             ids = []
             for line in view[name]:
@@ -216,25 +225,28 @@ class Audit:
                     self.errors.append(f"Page {name} expected text id, got {k}")
                     continue
                 ids.append(k)
-                if name == "measures":
-                    digit_steps(line)
-                if k not in index:
+                # Standalone checks can also receive the full, unprojected list.
+                if k not in index or not self.publishing and line == index[k]:
                     continue
                 src = index[k]
-                for field in ("label","unit","kind","digits","better","link","about","listed","one_day","when","apart","pick","against"):
-                    if field in src and (field in line or field not in ("when","apart","pick","one_day","against")):
-                        self.check(f"Entry {k} in {name}",field,line.get(field,ABSENT),src[field])
-                if name=="measures":
-                    self.check(f"Entry {k} in measures","digits",line.get("digits",ABSENT),src.get("digits",ABSENT))
-                    self.check(f"Entry {k} in measures","between",line.get("between",True),src.get("between",True))
-                if name=="views":
-                    self.check(f"View {k}","one_day",line.get("one_day",False),src.get("one_day",False))
-                if name=="conditions":
-                    if "facts" in line:
-                        self.check(f"Column {k}","facts",line["facts"],src["when"])
-                    self.check(f"Column {k}","listed",line.get("listed",ABSENT),src["listed"])
-                    self.check(f"Column {k}","under",line.get("under",ABSENT),src.get("under",ABSENT))
-            expected = list(index)
+                fields = {"label","unit","kind","digits","better","link","about","listed","under","worse","improved"}
+                if name == "views":
+                    fields.update(b.lines(name).get(k,{}))
+                if name == "runtimes" and k not in b.lines(name):
+                    src = dict(src,listed=False)
+                if name == "machines" and "behind" in src:
+                    # Only the last successor with a row appears in the link.
+                    chain, last, seen = k, ABSENT, set()
+                    while (chain := index.get(chain,{}).get("behind")) and chain not in seen:
+                        seen.add(chain)
+                        if chain in machines:
+                            last = chain
+                    src = dict(src,behind=last)
+                    fields.add("behind")
+                for field in sorted((line.keys() | (fields & src.keys())) - {"id"}):
+                    default = {"between": True, "one_day": False}.get(field, ABSENT)
+                    want = src.get("when" if field == "facts" and name == "conditions" else field,default)
+                    self.check(f"Entry {k} in {name}",field,line.get(field,default),want)
             keep = set(ids) if name not in ("views","measures") else set(index)
             if name not in ("views","measures"):
                 axis = name[:-1]
@@ -243,7 +255,7 @@ class Audit:
                     keep.update(n.rt for n in b.numbers)
                 if axis in (*AXES[:4],"runtime"):
                     keep.update(k[(*AXES[:4],"runtime").index(axis)] for k in b.left)
-            self.check("Page",name+" in list order",ids,[k for k in expected if k in keep])
+            self.check("Page",name+" in list order",ids,[k for k in index if k in keep])
 
     def check_watch(self,n,watch):
         """Locate the exact vote or completeness flag, including loss of precision."""
@@ -290,50 +302,56 @@ class Audit:
             if key not in self.sources:
                 continue
             group = self.sources[key]
+            ids = [i for i in item.get("to") or [] if type(i)==int]
             if group is self.sources.loose.get(p):
                 if item.get("went")=="number":
-                    ids = [i for i in item.get("to") or [] if type(i)==int]
                     named[p].update(ids)
-                    for i,x in claimed_launches(self.view["numbers"],ids,group):
-                        if x["id"] in b.support:
-                            targets[b.support[x["id"]]].add(i)
                 elif item.get("went")=="left-out":
                     reasons[p].add(item.get("why"))
-                continue
-            lid = group[0]["id"]
-            contributors = [x for x in group if x["id"] in b.support]
-            why = None if contributors else b.sources[p,lid]
-            self.check(f"Record {key} of launch {lid}","destination",item.get("went"),"left-out" if why else "number")
-            if why:
-                self.check(f"Record {p} must be left out","why",item.get("why"),why)
             else:
-                ids = [i for i in item.get("to") or [] if type(i)==int]
-                self.check(f"Record {key}","destination count",len(ids),len({b.support[x["id"]] for x in contributors}))
-                for i,x in claimed_launches(self.view["numbers"],ids,group):
-                    if x in contributors:
-                        targets[b.support[x["id"]]].add(i)
+                ns = {b.support[x["id"]] for x in group if x["id"] in b.support}
+                live = ns - self.withdrawn - self.lost
+                if ns & self.withdrawn:
+                    self.check(f"Record {key}", "why", item.get("why"), "left out by a check")
+                self.check(f"Record {key}","destination",item.get("went"),"number" if live else "left-out")
+                if not live:
+                    why = "left out by a check" if ns & self.withdrawn else PRIVATE if ns else b.sources[p,group[0]["id"]]
+                    self.check(f"Record {p} must be left out","why",item.get("why"),why)
+                self.check(f"Record {key}","destination count",len(ids),len(live))
+            for i,x in claimed_launches(self.view["numbers"],ids,group):
+                if x["id"] in b.support:
+                    targets[b.support[x["id"]]].add(i)
         return targets, named, reasons
 
     def check_numbers(self, targets, links):
         b = self.b
-        hints = {}
-        for k,obj in self.view["numbers"].items():
-            for vote in obj.get("watch",{}).get("launches",[]):
-                hints[vote.get("id")] = int(k)
+        hints = {vote.get("id"):int(k) for k,obj in self.view["numbers"].items()
+                 for vote in obj.get("watch",{}).get("launches",[])}
         used = set()
         # make.write_view omits the watch field from every saved result. watch.watch uses it in memory.
         watched = any("watch" in obj for obj in self.view["numbers"].values())
         for n in b.numbers:
+            if n not in self.withdrawn:
+                n.id = min(targets[n],default=hints.get(n.ids[0]))
+            self.errors.locate(row=b.names[n.row], runtimes=[n.rt], number=n.id, missing=n if n.id is None else None)
+            if n in self.withdrawn:
+                if str(n.id) in self.view["numbers"]:
+                    self.errors.append(f"{self.at(n)} still present after withholding")
+                continue
             choices = targets[n]
-            n.id = min(choices,default=hints.get(n.ids[0],n.id))
+            if n.id is None and any(r == b.names[n.row] for _,r in self.absent):
+                continue
             if len(choices)!=1 or n.id in used:
                 self.errors.append(f"{self.at(n)} launches {n.ids} need one distinct number, got {len(choices)} destinations {sorted(choices)}")
+            if n.id is None:
+                continue
             used.add(n.id)
             obj = self.view["numbers"].get(str(n.id))
             if obj is None:
                 self.errors.append(f"{self.at(n)} is missing for launch {n.ids[0]}, expected {n.values}")
                 continue
             self.check_number(n, obj, links, watched)
+        self.errors.locate()
 
     def check_number(self, n, obj, links, watched):
         loc = self.at(n)
@@ -373,10 +391,10 @@ class Audit:
             key = item.get("source"),item.get("record")
             if (key in self.sources and self.sources[key] is not self.sources.loose.get(key[0])
                     and isinstance(item.get("to"),list)):
-                ids = {b.support[x["id"]].id for x in self.sources[key] if x["id"] in b.support}
+                ids = {b.support[x["id"]].id for x in self.sources[key] if x["id"] in b.support and b.support[x["id"]] not in self.withdrawn} - {None}
                 self.check(f"Record {key}","destinations",sorted(item["to"],key=str),sorted(ids,key=str))
         for p,group in self.sources.loose.items():
-            ids = {b.support[x["id"]].id for x in group if x["id"] in b.support}
+            ids = {b.support[x["id"]].id for x in group if x["id"] in b.support and b.support[x["id"]] not in self.withdrawn} - {None}
             if ids - named[p]:
                 self.errors.append(f"Record {p} expected once in inputs for each missing number {sorted(ids-named[p])}")
             self.check(f"Record {p}","destination count",len(named[p]),len(ids))
@@ -385,6 +403,11 @@ class Audit:
             # either half contributes. Only wholly excluded records have why.
             excluded = {b.sources[p,parts[0]["id"]] for parts in self.sources.groups[p]
                         if not any(x["id"] in b.support for x in parts)}
+            if any(x["id"] in b.support and b.support[x["id"]] in self.withdrawn for x in group):
+                if "left out by a check" in reasons[p]:
+                    excluded.add("left out by a check")
+            if any(b.support.get(x["id"]) in self.lost for x in group) and PRIVATE in reasons[p]:
+                excluded.add(PRIVATE)
             if excluded - reasons[p]:
                 self.errors.append(f"Record {p} expected once in inputs for exclusions {sorted(excluded-reasons[p])}")
             self.check(f"Record {p} must be left out","reasons",sorted(reasons[p],key=str),sorted(excluded))
@@ -417,28 +440,37 @@ class Audit:
             source = min(p for x in xs for p in x["source"])
             self.check(loc,"source",entry.get("source"),base+source)
 
-    def check_manifest(self,records,inputs):
+    def check_manifest(self,records,inputs,where):
         b = self.b
         if any(isinstance(r,(dict,tuple)) for r in records):
             expected = {(r["source"],r["record"]) if isinstance(r,dict) else r for r in records}
             seen = {(e["source"],e["record"]):e for e in inputs}
             for entry in records:
-                if isinstance(entry,dict):
-                    item = seen.get((entry["source"],entry["record"]),{})
-                    # Check ordinary launches separately. For duplicates, map supported launch IDs to result IDs.
-                    launched = any(isinstance(i,str) for i in entry.get("to") or ())
+                if not isinstance(entry,dict):
+                    continue
+                key = entry["source"],entry["record"]
+                item = seen.get(key,{})
+                want = dict(entry)
+                lids = entry.get("to") or ()
+                if any(isinstance(i,str) for i in lids):
                     copy = entry.get("went") == "duplicate"
-                    for k in () if launched and not copy else ("went","to","why"):
-                        if k in entry:
-                            # A copy leads to the numbers of the record that it repeats.
-                            want = sorted({b.support[i].id for i in entry[k] if i in b.support}) if launched and k == "to" else entry[k]
-                            self.check(f"Record {entry['source']} {entry['record']}",k,item.get(k,ABSENT),want)
+                    ids = {b.support[i].id for i in lids if i in b.support} - {None}
+                    if where is not None:
+                        ids = {n for i in lids if isinstance(where.get(i),list) for n in where[i]}
+                    if not ids and not copy:
+                        continue  # Exclusion reasons are checked against the launches.
+                    want["to"] = sorted(ids.difference(self.removed))
+                    if ids.intersection(self.removed):
+                        want["why"] = (entry["why"] + "; " if copy else "") + "left out by a check"
+                    if not copy:
+                        want["went"] = "number" if want["to"] else "left-out"
+                for k in ("went","to","why"):
+                    if k in want:
+                        self.check(f"Record {key}",k,item.get(k,ABSENT),want[k])
         else:
             expected,seen = set(records),{e["source"] for e in inputs}
-        for key in sorted(expected-set(seen),key=repr):
-            self.errors.append(f"Record {key} is missing from inputs")
-        for key in sorted(set(seen)-expected,key=repr):
-            self.errors.append(f"Input {key} has no record file")
+        for key in sorted(expected ^ set(seen),key=repr):
+            self.errors.append(f"Record {key} is missing from inputs" if key in expected else f"Input {key} has no record file")
 
     def kept_beside(self):
         entries = self.view.get("kept_beside", ABSENT)
@@ -460,24 +492,46 @@ class Audit:
 
     def destinations(self,where):
         # The internal launch mapping is optional evidence in addition to inputs.
-        expected = {lid:[n.id] for lid,n in self.b.support.items()}
+        expected = {lid:[] if n.id is None else [n.id] for lid,n in self.b.support.items() if n.id is not None or lid in where}
         expected.update({lid:PRIVATE for (_,lid),reason in self.b.sources.items() if reason==PRIVATE})
         for key,xs in self.b.left.items():
             for x in xs:
                 expected[x["id"]] = key[-1]
         for lid in sorted(expected.keys() | where.keys()):
+            self.errors.locate(launch=lid)
             self.check(f"Launch {lid}","where",where.get(lid,ABSENT),expected.get(lid,ABSENT))
+        self.errors.locate()
 
     def map_rows(self):
         b = self.b
+        keys = {rid:key for key,rid in b.names.items()}
+        given = set()
+        self.errors.locate(identity=True)
         for row in self.view["rows"]:
-            key = tuple(row.get(k) for k in AXES[:4])+(row["condition"],)
+            rid = row.get("id")
+            given.add(rid)
+            if rid not in keys:
+                continue
+            key = keys[rid]
+            self.check(place(rid),"rows in list order",tuple(row.get(k) for k in AXES[:-1]),key,"rows")
             if key in self.rows:
-                self.errors.append(f"Row {key} occurs twice, expected once")
-            self.rows[key] = row
-            if key in b.names:
-                self.check(place(b.names[key]),"id",row.get("id",ABSENT),b.names[key],"rows")
-        self.check("Page","rows in list order",list(self.rows),list(b.rows))
+                self.errors.append(f"{place(rid)} occurs twice, expected once for {key}")
+            self.rows.setdefault(key,row)
+        wanted = set(keys)
+        for rid in sorted(wanted - given):
+            self.errors.add("rows", f"{place(rid)} missing from page, expected among rows in list order")
+        for rid in sorted(given - wanted):
+            if not any(r == rid for _,r in self.absent):
+                self.errors.add("rows", f"{place(rid)} extra row on page, expected no such row")
+        self.errors.locate()
+        expected = [k for k in b.rows if not self.placeholder(k)]
+        actual = [k for k in self.rows if k in b.rows and not self.placeholder(k)]
+        if len(actual) == len(expected):
+            self.check("Page","rows in list order",actual,expected)
+
+    def placeholder(self, key):
+        return (not self.rows.get(key, {}).get("cells") and
+                any(r == self.b.names[key] for _,r in self.absent))
 
     def check_row_reasons(self, row, rid, cells, field, wanted):
         given = row.get(field,{})
@@ -486,12 +540,14 @@ class Audit:
             return
         for v in sorted(given.keys() | wanted.keys()):
             loc = place(rid,"/".join(cells),v,"/".join(self.b.measures))
-            self.check(loc,field,given.get(v,ABSENT),wanted.get(v,ABSENT))
+            self.check(loc,field,given.get(v,ABSENT),ABSENT if (v,rid) in self.absent else wanted.get(v,ABSENT))
 
     def scoped(self,rid,rt,field,given,wanted):
         """Compare every key, including empty branches where none should exist."""
         depth = 3 if field == "refused" else 2
         def visit(got,want,path=()):
+            if len(path)==2 and (path[1],rid) in self.absent:
+                want = ABSENT
             if got is want:
                 return
             left = {} if got is ABSENT else got
@@ -581,16 +637,29 @@ class Audit:
             self.widths(replay.pairs)
             blocked = refused(replay,page.compares)
         self.check("Page","compares",self.view.get("compares",ABSENT),page.compares)
+        self.check_inventory(replay)
+        removed = self.removed | {None} if self.absent else self.removed
         for key,cells in b.rows.items():
             row = self.rows.get(key,{})
             rid,actual = b.names[key],row.get("cells",{})
+            if not row or self.placeholder(key):
+                continue
             self.check(place(rid),"runtimes",sorted(actual),sorted(cells))
             if key in replay.days:
-                self.check(place(rid,mode=next(iter(replay.by_day[key]))),"newest shared day",row.get("day"),replay.days[key])
+                days = replay.days[key]
+                if isinstance(days,dict):
+                    days = {v:day for v,day in days.items() if (v,rid) not in self.absent}
+                elif ("day",rid) in self.absent:
+                    days = None
+                self.check(place(rid,mode="/".join(replay.by_day[key])),"newest shared day",row.get("day"),days)
             elif row.get("day") is not None:
                 self.check(place(rid),"newest shared day",row["day"],None)
             self.check(place(rid),"days",row.get("days",ABSENT),ABSENT)
-            self.check(place(rid),"coverage",row.get("coverage",{}),replay.coverage.get(key,{}))
+            gone = sum(bool(ns) and rt in b.lines("runtimes") and all(n.id in removed for n in ns) for rt,ns in cells.items())
+            coverage = {v:[shown,held-gone] for v,(shown,held) in replay.coverage.get(key,{}).items() if (v,rid) not in self.absent}
+            actual_coverage = row.get("coverage",{})
+            for v in sorted(coverage.keys() | actual_coverage.keys()):
+                self.check(place(rid,mode=v),"coverage",actual_coverage.get(v,ABSENT),coverage.get(v,ABSENT))
             if b.orders:
                 self.row_orders(key, row, cells, page, blocked)
             for rt,ns in cells.items():
@@ -598,12 +667,39 @@ class Audit:
         if b.orders:
             self.check_pairs(replay,pairs)
 
+    def check_inventory(self, replay):
+        """Derive the original membership again, including rows missing from the writer."""
+        b = self.b
+        for key,cells in b.rows.items():
+            rid = b.names[key]
+            names = dict(zip(AXES, key))
+            by_runtime = {}
+            for rt,ns in cells.items():
+                shown = {v:{m:n.id for m,n in replay.places[key,v,rt].picks.items()} for v in b.views}
+                by_runtime[rt] = dict(show=shown, all=[n.id for n in ns])
+                for v in b.views:
+                    self.by_view[v].update(n.id or n for n in replay.places[key,v,rt].picks.values())
+            self.inventory[rid] = dict(names, id=rid, cells=by_runtime)
+        for v in b.views:
+            wanted = [r for r,row in self.inventory.items() if (v,r) not in self.absent
+                      and any(c["show"][v] for c in row["cells"].values())]
+            actual = [row.get("id") for row in self.view["rows"] if any(
+                c.get("show", {}).get(v) for c in row["cells"].values())]
+            self.counts[v] = set(wanted) | set(actual)
+            for kind,value in (("totals",len(wanted)), ("list",wanted)):
+                if v in self.view.get(kind, {}):
+                    self.check("View "+v,kind,self.view[kind][v],value,"rows")
+            if self.absent:
+                self.check("View "+v,"rows in list order",actual,wanted,"rows")
+                self.check("View "+v,"totals",len(actual),len(wanted),"rows")
+
     def row_orders(self, key, row, cells, page, blocked):
         b, rid = self.b, self.b.names[key]
         self.scoped(rid,next(iter(b.catalog["runtimes"]), "*"),"refused",row.get("refused",ABSENT),blocked.get(key,ABSENT))
         given,wanted = row.get("gap",{}),page.gap.get(key,{})
         for choice,v in sorted({(c,v) for g in (given,wanted) for c in g for v in g[c]}):
-            got,want = (g.get(choice,{}).get(v,{}) for g in (given,wanted))
+            got = given.get(choice,{}).get(v,{})
+            want = {} if (v,rid) in self.absent else wanted.get(choice,{}).get(v,{})
             for m in sorted(got.keys() | want.keys()):
                 self.check(place(rid,"/".join(cells),v,m),f"gap {choice}",got.get(m,ABSENT),want.get(m,ABSENT),"gap")
         for field, expected in (("open",page.open),("undecided",page.undecided)):
@@ -611,8 +707,10 @@ class Audit:
 
     def check_cell(self,replay,page,key,rt,ns,c):
         b, rid = self.b, self.b.names[key]
-        self.check(place(rid,rt),"all newest first",c.get("all"),[n.id for n in ordered(ns)])
-        self.check(place(rid,rt,"newest"),"history",c.get("history",[]),replay.history[key,rt])
+        self.check(place(rid,rt),"all newest first",c.get("all"),[n.id for n in ordered(ns) if n.id is not None and n.id not in self.removed])
+        history = [] if ("newest",rid) in self.absent else [
+            i for i in replay.history[key,rt] if i is not None and i not in self.removed]
+        self.check(place(rid,rt,"newest"),"history",c.get("history",[]),history)
         reasons = c.get("why",{})
         if "*" in reasons:
             # A per-measure entry may still need the common fallback,
@@ -642,6 +740,8 @@ class Audit:
                 self.check(place(rid,rt),"best_in "+scope,got,ABSENT)
                 continue
             for v in sorted(got.keys() | want.keys()):
+                if (v,rid) in self.absent and v not in got:
+                    continue
                 measures = measures_changed(got.get(v,[]),want.get(v,[]))
                 self.check(place(rid,rt,v,measures),"best_in "+scope,
                            got.get(v,[]),want.get(v,[] if v in b.views else ABSENT))
@@ -650,6 +750,8 @@ class Audit:
         b, rid = self.b, self.b.names[key]
         reasons = c.get("why",{})
         for v in b.views:
+            if (v,rid) in self.absent:
+                continue
             _,picks,why = replay.places[key,v,rt]
             shown = c.get("show",{}).get(v,{})
             shown = shown if isinstance(shown,dict) else {}
@@ -685,6 +787,9 @@ class Audit:
             pending[key] = p
         for match in replay.pairs:
             v,m,a,z,strong = match.view,match.measure,match.a,match.b,match.strongest
+            self.errors.locate(row=b.names[a.row], row_b=b.names[z.row], views=[v], runtimes=[a.rt,z.rt])
+            if (v,b.names[a.row]) in self.absent or (v,b.names[z.row]) in self.absent:
+                continue
             why,order = match.why,match.order
             grounds = replay.grounds[v,m,a,z]
             item = pending.pop((v,m,a.id,z.id),{})
@@ -700,56 +805,128 @@ class Audit:
                               strongest=True if strong else ABSENT,
                               **{f:grounds.get(f,ABSENT) for f in ("width","width_key","factor","by")}).items():
                 self.check(loc,k,item.get(k,ABSENT),None if k=="why" and not why and item.get(k) is None else val,kind)
+        self.errors.locate()
         for (v,m,a,z),p in pending.items():
             rt = self.view["numbers"].get(str(a),{}).get("runtime","?")
             self.errors.add("pair",f"{place(p.get('row'),rt,v,m,a)} extra or reversed pair with {z}, expected no such pair")
 
-def finding(text):
-    """One discrepancy: a whole sentence, and the coordinates that it names alone."""
-    result = dict(text=text)
-    row = re.match(r"Row (\S+), runtime ",text)
-    found = re.match(r"Row .*?, runtime ([^,]+), view ([^,]+), measure ([^,]+), number ",text)
-    names = dict(zip(("runtime","view","measure"),found.groups())) if found else {}
-    if row:
-        names["row"] = row[1]
-    result.update((k,names[k]) for k in ("row","view","measure","runtime") if names.get(k,"*") not in ("*","all","?") and "/" not in names[k])
+class Review(list):
+    """Check the final public claims against the first replay and the previous page."""
+    def omissions(self,view,omitted,before,stamp):
+        since = {(e["view"],e["row"]):min(e["since"],stamp["at"][:10]) for e in before.get("withheld",())}
+        counts = {v: len(ids | {r for w,r in omitted["rows"] if w == v}) for v,ids in self.counts.items()}
+        rows = [dict(view=v,row=r,since=since.get((v,r),stamp["at"][:10])) for v,r in sorted(omitted["rows"])]
+        parts = [dict(view=v,of=k) for v,k in sorted(omitted["parts"])]
+        for field,want in (("made",stamp),("withheld",rows),("withheld_parts",parts),("withheld_of",counts)):
+            if encode(view.get(field)) != encode(want):
+                yield dict(text=f"Page shows {field} {view.get(field)!r}, expected {want!r}")
+
+
+def finding(text, coordinates=None):
+    """Keep the original sentence, even when it names more than one view."""
+    result = dict(text=plain.clean([text])[0])
+    if plain.PRIVATE.search(text):
+        return result
+    found = re.match(r"Row (.+?), runtime ([^,]+), view ([^,]+), measure ([^,]+), number (\d+|[^ ]+)",text)
+    if found:
+        row,rt,mode,measure,i = found.groups()
+        if row not in ("*", "?") and not row.startswith("("):
+            result["row"] = row
+        if mode not in ("*", "all", "history"):
+            result["views"] = mode.split("/")
+        if rt not in ("*", "?"):
+            result["runtimes"] = rt.split("/")
+        if measure != "*" and "/" not in measure:
+            result["measure"] = measure
+    else:
+        section = re.match(r"View (\S+) shows (totals|list|rows in list order)", text)
+        if section:
+            result.update(views=[section[1]], of="totals" if section[2]=="totals" else "list")
+        elif text.startswith("Page shows rows in list order"):
+            result["of"] = "list"
+    result.update({k:v for k,v in (coordinates or {}).items() if v is not None})
+    for many,one in (("runtimes","runtime"),("views","view")):
+        if len(result.get(many,())) == 1:
+            result[one] = result[many][0]
     return result
 
 
-def faults(launches,lists,view,pairs,inputs,options=None,*,where=None,records=None,today=None):
+def faults(launches,lists,view,pairs,inputs,options=None,*,where=None,records=None,today=None,omitted=None):
     """Audit the documents. Records supplies paths, record keys or a reader manifest.
     Set today to a checkout path to ask its renderer, False to skip it, or
     leave it unset to ask only for records from this checkout.
     """
     errors, structure = Findings(), Findings()
+    audit = None
     try:
         xs = list(launches)
         check_began(xs,errors)
         b = Evidence(xs,lists,options)
         check_bits(xs,b.files,errors)
-        audit = Audit(b,view,errors)
-        records = list(records) if records is not None else None
+        audit = Audit(b,view,errors,omitted)
+        audit.lost = {n for n in b.numbers if where is not None and all(where.get(i,[]) == [] for i in n.ids)}
+        # A missing receipt cannot supply an address. The launch-to-id
+        # ledger identifies removed numbers without supplying any value.
+        if audit.removed:
+            for n in b.numbers:
+                ids = {i for lid in n.ids for i in (where or {}).get(lid, ()) if i in audit.removed}
+                if len(ids) == 1:
+                    n.id = ids.pop()
+                    audit.withdrawn.add(n)
+        records = None if records is None else list(records)
         audit.sources = index(xs,records,inputs)
         audit.receipts = receipts(b,xs,records)
+        # Reader keys resolve records even when one path has several receipts.
+        ledger = {(r["source"],r["record"]):r["to"] for r in records or () if isinstance(r,dict) and r.get("to")}
+        for key,group in audit.sources.items():
+            if group is not audit.sources.loose.get(key[0]):
+                ledger.setdefault(key,[x["id"] for x in group])
+        affected = {key for key,lids in ledger.items() if any(b.support.get(i) in audit.withdrawn for i in lids)}
         exclusions = {(r["source"],r["record"]) for r in records or ()
                       if isinstance(r,dict) and r.get("went") == "left-out"}
         # Print replay discrepancies first, so even a truncated report gives
         # the expected value before secondary reference errors.
-        audit.display = plain.inspect(xs,b.lists,*audit.reference_docs(pairs),inputs,structure,audit.sources,exclusions)
+        def row_of(x):
+            n = b.support.get(x["id"])
+            return b.names[n.row] if n else None
+        audit.display = plain.inspect(xs,b.lists,*audit.reference_docs(pairs),inputs,structure,
+                                      audit.sources,exclusions,row_of,omitted,affected)
         audit.catalogs()
         audit.map_rows()
         audit.records(inputs,xs)
         if where is not None:
             audit.destinations(where)
         if records is not None:
-            audit.check_manifest(records,inputs)
+            audit.check_manifest(records,inputs,where)
         audit.cells(pairs)
         root = current.checkout(today,records,inputs) if b.orders else None
         if root is not None:
             structure.extend(current.faults(root,view,pairs,inputs,xs,b.lists))
     except (KeyError,ValueError,TypeError,AttributeError,IndexError,OverflowError,RecursionError) as e:
+        if omitted is not None:
+            raise
         errors.append(f"Expected well-formed benchmark documents, found {type(e).__name__} {e}")
-    return [finding(text) for text in plain.clean(errors + structure)]
+    answer = Review()
+    for group in (errors, structure):
+        for i,text in enumerate(group):
+            entry = finding(text,group.coordinates.get(i))
+            lids = ledger.get(tuple(entry["record"]), ()) if "record" in entry else entry.get("launches") or [entry.get("launch")]
+            targets = {b.support[lid] for lid in lids if lid in b.support} if audit else set()
+            if targets:
+                for n in sorted(targets - audit.withdrawn, key=lambda n:n.ids):
+                    answer.append(dict(entry, row=b.names[n.row], runtimes=[n.rt],
+                                       **({"number":n.id} if n.id is not None else {}),
+                                       views=[v for v in b.views if (n.id or n) in audit.by_view[v]]))
+                continue
+            if audit and "number" in group.coordinates.get(i,{}):
+                key = entry.pop("missing",None) or entry.get("number")
+                if "number" not in entry:
+                    entry["identity"] = True
+                entry["views"] = [v for v in b.views if key in audit.by_view[v]]
+            answer.append(entry)
+    answer.counts = audit.counts if audit else {}
+    answer.inventory = audit.inventory if audit else {}
+    return answer
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)

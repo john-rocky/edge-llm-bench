@@ -347,7 +347,7 @@ class Result:
         # The global runtime selector and aggregate counters have no one
         # owner. Check them separately. "new" indexes changes, not numbers.
         doc = walk(dict(self.view, watch=self.watch, pairs=self.pairs, inputs=self.inputs), '')
-        for field in ('compared', 'unordered', 'compares'):
+        for field in ('compared', 'unordered', 'compares', 'withheld_of'):
             doc.pop(field, None)
         del doc['watch']['meta'], doc['watch']['new']
         self.projections[target] = doc
@@ -504,6 +504,7 @@ class TwoMacs(unittest.TestCase):
         for field in ('points', 'pairs', 'without_watch', 'calls', 'drops', 'changes'):
             with self.subTest(field=field):
                 same(add(meta[0][field], meta[1][field]), meta[2][field], field)
+        same(add(old.view['withheld_of'], new.view['withheld_of']), both.view['withheld_of'], 'rows of each view')
         selectors = {c['id'] for result in (old, new) for c in result.view['compares']}
         same(selectors, {c['id'] for c in both.view['compares']}, 'comparison selector')
         same(totals(old, new), totals(both), 'compared by release')

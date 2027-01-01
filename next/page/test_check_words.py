@@ -56,7 +56,7 @@ class Words(unittest.TestCase):
                                 "order": "open", "may": False, "why": why}, **fields))
 
     def check(self):
-        return check_words.faults(self.view, self.pairs, self.words)
+        return [f["text"] for f in check_words.faults(self.view, self.pairs, self.words)]
 
     def reason_fault(self, text, measure="rate"):
         errors = self.check()
@@ -382,7 +382,7 @@ class Best(unittest.TestCase):
     def missing(self):
         return [tuple(part for part in ("a", "b", "c", "rate", "wait", "size", "now", "then")
                       if f" {part}," in f" {error}," or f" {part}:" in error)
-                for error in check_words.faults(self.view, self.pairs, [])]
+                for error in (f["text"] for f in check_words.faults(self.view, self.pairs, []))]
 
     def test_a_mark_is_enough(self):
         self.assertEqual(self.missing(), [("a", "rate", "now")])
@@ -414,7 +414,7 @@ class Best(unittest.TestCase):
                             (False, [pair(1, 2, view="then")]), (False, [pair(1, 2, measure="size")]), (False, [pair(1, 2, order="a")]),
                             (False, [pair(1, 2, row_b="other")])):
             with self.subTest(pairs=pairs):
-                self.assertEqual(any("no mark" in x for x in check_words.faults(self.view, pairs, lines)), not good)
+                self.assertEqual(any("no mark" in x["text"] for x in check_words.faults(self.view, pairs, lines)), not good)
 
     def test_no_mark_is_missed_without_orders(self):
         """The best number of a line needs a green or a reason only where the table has its orders."""
@@ -476,29 +476,29 @@ class Build(unittest.TestCase):
         self.assertIn("--pairs", run.stdout)
         self.assertTrue((self.output / "index.html").is_file())
 
-    def test_a_wrong_holds_is_said_by_the_page(self):
+    def test_a_wrong_holds_stays_private(self):
         self.layer({"text": "first", "place": "head", "holds": "always"})
         self.entries.append("first")
         self.view["differs"] = [{"text": "said before"}]
         run = self.build([])
-        self.assertEqual(run.returncode, 4)
+        self.assertEqual(run.returncode, 0)
         self.assertIn("first", run.stderr)
         self.assertIn("decode_tps", run.stderr)
         self.assertTrue((self.output / "index.html").is_file())
-        before, found = json.loads((self.output / "view.json").read_text(encoding="utf-8"))["differs"]
-        self.assertEqual((before, found["text"]), ({"text": "said before"}, run.stderr.strip()))
+        self.assertNotIn("differs", json.loads((self.output / "view.json").read_bytes()))
+        self.assertNotIn("said before", (self.output / "index.html").read_text(encoding="utf-8"))
 
     def test_reports_all_pair_faults(self):
         self.layer()
         run = self.build([{"row": "r1", "view": "newest", "measure": "decode_tps", "a": 1, "b": 2,
                            "order": "open", "may": False, "why": "unknown one; unknown two"}])
-        self.assertEqual(run.returncode, 4)
+        self.assertEqual(run.returncode, 0)
         view = json.loads((self.output / "view.json").read_text(encoding="utf-8"))
-        for text in ("unknown one", "unknown two"):          # not in `open`: told, and carried by the page
+        for text in ("unknown one", "unknown two"):          # missing from `open`
             self.assertIn(f"Unlisted reason {text!r}.", run.stdout)
             self.assertIn(text, run.stderr)
-            self.assertEqual(sum(text in entry["text"] for entry in view["differs"]), 1)
-        self.assertIn("differs", (self.output / "index.html").read_text(encoding="utf-8"))
+            self.assertEqual(run.stderr.count(text), 1)
+        self.assertNotIn("differs", view)
 
     def test_a_new_reason_stops_nothing(self):
         self.layer()

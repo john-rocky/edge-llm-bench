@@ -158,7 +158,7 @@ def _check_entries(row, rules, reasons, errors):
         if comparison is not None:
             location += f", comparison {comparison}"
         found = "absent" if actual is missing else repr(actual)
-        errors.append(f"{location}, {word['text']!r}: holds is {found}, expected {wanted or 'absent'}.")
+        errors.append(dict(row=row["id"], views=[name], runtimes=[runtime], text=f"{location}, {word['text']!r}: holds is {found}, expected {wanted or 'absent'}."))
     return covered
 
 
@@ -185,10 +185,10 @@ def _check_reason(row, reason, rules, covered, errors):
     opened = _reported(row.get("open", {}).get(name, ()), reason, rules)
     undecided = _reported(row.get("undecided", {}).get(name, ()), reason, rules)
     if indirect and reason not in covered and not undecided:
-        errors.append(f"{where}: no word holding this measure says this reason.")
+        errors.append(dict(row=row["id"], views=[name], runtimes=[a,b], text=f"{where}: no word holding this measure says this reason."))
     if (opened, undecided) != (not reason.compared, reason.compared):
         field = "undecided" if reason.compared else "open"
-        errors.append(f"{where}: expected this reason in {field} alone.")
+        errors.append(dict(row=row["id"], views=[name], runtimes=[a,b], text=f"{where}: expected this reason in {field} alone."))
 
 
 def _check_best(row, numbers, pairs, rules, errors):
@@ -209,8 +209,9 @@ def _check_best(row, numbers, pairs, rules, errors):
                 if values[runtime] != best(values.values()) or number in opened:
                     continue
                 if measure not in row["cells"][runtime].get("best", {}).get(name, ()):
-                    errors.append(f"{row['id']}, view {name}, runtime {runtime}, {measure}: the best number has no mark, "
-                                  "and neither a word beside the line's numbers nor an open order says why.")
+                    errors.append(dict(row=row["id"], views=[name], runtimes=[runtime],
+                                       text=f"{row['id']}, view {name}, runtime {runtime}, {measure}: the best number has no mark, "
+                                  "and neither a word beside the line's numbers nor an open order says why."))
 
 
 def faults(view, pairs, words):

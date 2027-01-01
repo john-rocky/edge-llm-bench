@@ -55,6 +55,15 @@ RULES = {
 
 
 class Findings(list):
+    """Keep the CLI strings and their machine addresses separate."""
+    def __init__(self):
+        super().__init__()
+        self.coordinates = {}
+        self.current = None
+
+    def locate(self, **where):
+        self.current = where
+
     def add(self, kind, text):
         self.append(text + f" [{kind} | rule {RULES[kind]}]")
 
@@ -68,6 +77,8 @@ class Findings(list):
             elif "number" in text.lower():
                 kind = "number"
             text += f" [{kind} | rule {RULES[kind]}]"
+        if self.current:
+            self.coordinates[len(self)] = self.current
         super().append(text)
 
 

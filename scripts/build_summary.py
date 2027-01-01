@@ -358,7 +358,7 @@ def reply_fell_of(f, d, raw_dirs=None):
     try:
         with open(os.path.join(camp or "", REPLY_FELL), encoding="utf-8") as fh:
             percent = json.load(fh)["runs"].get(str(d.get("id")))
-    except (OSError, ValueError, KeyError, AttributeError):
+    except (OSError, ValueError, KeyError, AttributeError, TypeError):
         return []
     return [] if percent is None else [f"reply-fell-{percent}"]
 

@@ -1,0 +1,87 @@
+{
+  "contract": 3,
+  "made": {"at": "2027-01-02T12:00:00Z", "source": "Example lab", "link": "https://example.org/lab"},
+  "measures": [
+    {"id": "decode_tps", "label": "Decode", "unit": "tokens/s", "better": "high", "digits": 1}
+  ],
+  "views": [
+    {"id": "newest", "label": "Newest"},
+    {"id": "fastest", "label": "Fastest"},
+    {"id": "day", "label": "Same day", "one_day": true}
+  ],
+  "machines": [{"id": "studio", "label": "Studio workstation", "kind": "Desktop"}],
+  "processors": [{"id": "gpu", "label": "GPU"}],
+  "tasks": [{"id": "text-1k", "label": "Text, 1K in, 256 out"}],
+  "models": [
+    {"id": "qwen3-4b", "label": "Qwen3-4B", "link": "https://example.org/models/4b"},
+    {"id": "reed-1b", "label": "Reed 1B"},
+    {"id": "lark-2b", "label": "Lark_2.0B"}
+  ],
+  "conditions": [
+    {"id": "4bit", "label": "4 bit"},
+    {"id": "8bit", "label": "8 bit", "listed": false}
+  ],
+  "runtimes": [
+    {"id": "mlx", "label": "MLX"},
+    {"id": "llama-cpp", "label": "llama.cpp"},
+    {"id": "litert-lm", "label": "LiteRT-LM"}
+  ],
+  "compares": [
+    {"id": "all", "label": "All runtimes", "runtimes": []},
+    {"id": "mlx~llama-cpp", "label": "MLX and llama.cpp", "runtimes": ["mlx", "llama-cpp"]},
+    {"id": "mlx~litert-lm", "label": "MLX and LiteRT-LM", "runtimes": ["mlx", "litert-lm"]},
+    {"id": "llama-cpp~litert-lm", "label": "llama.cpp and LiteRT-LM", "runtimes": ["llama-cpp", "litert-lm"]}
+  ],
+  "notes": [
+    {"title": "Signs", "text": "A dash means no speed is shown.", "table": {"kind": ["Desktop"], "one_day": false}}
+  ],
+  "differs": [
+    {"row": "r1", "runtime": "mlx", "view": "fastest", "text": "The speed differs."},
+    {"text": "The build date differs."}
+  ],
+  "withheld_parts": [
+    {"of": "list", "view": "newest"},
+    {"of": "totals", "view": "day"},
+    {"of": "list", "view": "day"}
+  ],
+  "withheld_of": {"newest": 3, "fastest": 3},
+  "withheld": [
+    {"view": "newest", "row": "r1", "since": "2027-01-01"},
+    {"view": "newest", "row": "r3", "since": "2025-11-02"},
+    {"view": "fastest", "row": "r3", "since": "2026-12-30"}
+  ],
+  "rows": [
+    {
+      "id": "r1", "machine": "studio", "processor": "gpu", "task": "text-1k",
+      "model": "qwen3-4b", "condition": "4bit", "day": "2026-12-27",
+      "cells": {
+        "mlx": {"all": [1], "show": {"fastest": {"decode_tps": 1}, "day": {"decode_tps": 1}},
+                "why": {"newest": "No number in this view."}},
+        "litert-lm": {"all": [3], "show": {"fastest": {"decode_tps": 3}, "day": {"decode_tps": 3}},
+                      "why": {"newest": "No number in this view."}}
+      }
+    },
+    {
+      "id": "r2", "machine": "studio", "processor": "gpu", "task": "text-1k",
+      "model": "reed-1b", "condition": "4bit", "day": "2026-12-27",
+      "cells": {
+        "mlx": {"all": [4], "show": {"newest": {"decode_tps": 4}, "fastest": {"decode_tps": 4}, "day": {"decode_tps": 4}}},
+        "llama-cpp": {"all": [5], "show": {"newest": {"decode_tps": 5}, "fastest": {"decode_tps": 5}, "day": {"decode_tps": 5}}},
+        "litert-lm": {"all": [6], "show": {"newest": {"decode_tps": 6}, "fastest": {"decode_tps": 6}, "day": {"decode_tps": 6}}}
+      }
+    },
+    {
+      "id": "r3", "machine": "studio", "processor": "gpu", "task": "text-1k",
+      "model": "lark-2b", "condition": "8bit", "day": "2026-12-27",
+      "cells": {"mlx": {"all": [7], "why": {"newest": "Not shown.", "fastest": "Not shown.", "day": "Not shown."}}}
+    }
+  ],
+  "numbers": {
+    "1": {"runtime": "mlx", "release": "2.1", "day": "2026-12-27", "values": {"decode_tps": {"v": 42}}},
+    "3": {"runtime": "litert-lm", "release": "2.1", "day": "2026-12-27", "values": {"decode_tps": {"v": 37}}},
+    "4": {"runtime": "mlx", "release": "2.1", "day": "2026-12-27", "values": {"decode_tps": {"v": 83}}},
+    "5": {"runtime": "llama-cpp", "release": "2.1", "day": "2026-12-27", "values": {"decode_tps": {"v": 88}}},
+    "6": {"runtime": "litert-lm", "release": "2.1", "day": "2026-12-27", "values": {"decode_tps": {"v": 92}}},
+    "7": {"runtime": "mlx", "release": "2.1", "day": "2026-12-27", "values": {"decode_tps": {"v": 21}}}
+  }
+}

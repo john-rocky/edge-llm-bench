@@ -159,6 +159,17 @@ class Facts(unittest.TestCase):
             self.assertIn('library', bad['out']['*'])
             self.assertEqual(bad['way']['reply flags'], 'the reply repeats itself')
 
+    def test_side_files_must_be_objects(self):
+        folder = self.root / 'set'
+        folder.mkdir()
+        (folder / 'SESSION.json').write_text('[]')
+        (folder / 'reply_fell.json').write_text('null')
+        with self.subTest(file='SESSION.json'):
+            self.assertEqual(way.of_records(folder, []), {})
+            self.assertTrue(way.dashboard.session_admitted(str(folder)))
+        with self.subTest(file='reply_fell.json'):
+            self.assertEqual(way.build_summary.reply_fell_of(str(folder / 'r.json'), row()), [])
+
     def test_origins(self):
         (self.root / 'set').mkdir()
         (self.root / 'set/SESSION.json').write_text('{"admitted":false}')

@@ -373,6 +373,65 @@ class Reader(unittest.TestCase):
             self.assertEqual(x['conditions']['context'],expected)
             self.assertEqual(x['known']['context'],'list')
 
+    def test_public_words(self):
+        from next.check import plain
+        from next.read.records import PRIVATE, clean
+        self.assertEqual((PRIVATE.pattern, PRIVATE.flags), (plain.PRIVATE.pattern, plain.PRIVATE.flags))
+        for text in ('serial:', 'serial number: ', 'SERIAL_NO=', 'serial-Num =', "serial id':", 'serial":', 'S/N:'):
+            self.assertEqual(clean(text+'zq77341'), '[private]', text)
+        for home in ('/home/ana', '/Users/ana', r'C:\Users\ana'):
+            d=record(program=home+'/tool', engineVersion=home+'/build', task='long-context-'+home+'/a')
+            d['conditions'].update(sampler='file '+home+'/settings', campaignNote='read '+home+'/model')
+            d['device']['systemVersion']='16 '+home
+            new,old=self.load(modern(system='16 '+home, release=home+'/build', program=home+'/tool',
+                                     task='long-context-'+home+'/a', observed_settings={'sampler':'file '+home+'/settings'}),d)
+            for x in (old,new):
+                self.assertEqual((x['release'],x['program'],x['task']),('~/build','~/tool','long-context-~/a'))
+                self.assertIn('16 ~',x['system'])
+                self.assertEqual(x['settings']['sampler'],'file ~/settings')
+            self.assertIn('read ~/model',old['notes'])
+
+    def test_cleaning_notes_preserves_the_measurements(self):
+        notes=['read /home/ana/a',r'read C:\Users\ana\b','serial number: zq77341','kept']
+        original=self.load(record(),modern())
+        changed=self.load(record(notes=notes),modern(notes=notes))
+        self.assertEqual(len(original),2)
+        self.assertEqual(len(changed),2)
+        for before,after in zip(original,changed):
+            self.assertIsNone(after['broken'])
+            self.assertEqual(after.pop('notes'),['read ~/a',r'read ~\b','[private]','kept']+before.pop('notes'))
+            self.assertEqual(after,before)
+
+    def test_private_record_has_its_own_receipt(self):
+        from next.check import plain, stand_in
+        from next.check.tests.test_table import catalog
+        from next.read import went
+        secret='serial: zq77341'
+        rows=[modern(id='good')]
+        for field in ('system','release','program','task','runtime'):
+            rows.append(modern(id=field,start='2026-03-03T11:00:00Z',**{field:secret}))
+        rows.extend([modern(id='one',settings={'sampler':secret}),
+                     modern(id='two',settings={'sampler':'s/n: zq77342'}),
+                     record(id='three',conditions={'sampler':secret}),
+                     record(id='four',conditions={'promptVersion':'/Users/ana/prompt'})])
+        launches,entries=self.write_and_read(*rows)
+        self.assertEqual(len(launches),1)
+        self.assertEqual(launches[0]['kind'],'os')
+        self.assertEqual(entries[0]['to'],[launches[0]['id']])
+        self.assertEqual(len(entries),len(rows))
+        for e in entries[1:]:
+            self.assertEqual((e['went'],e['to'],e['set']),('left-out',[],'sample'))
+            self.assertEqual(e['why'],'A word in this record is not for publication.')
+        for token in ('zq7734','/Users/ana'):
+            self.assertNotIn(token,json.dumps([launches,entries]))
+        # The independent check can also read these receipts without the reader's ledger.
+        lists=catalog()
+        view,pairs,_=stand_in.produce([],lists)
+        inputs=went(entries[1:],{})
+        self.assertEqual(plain.faults([],lists,view,pairs,inputs),[])
+        inputs[0]['why']='Other'
+        self.assertTrue(plain.faults([],lists,view,pairs,inputs))
+
     def test_settings_vs_details(self):
         a,b=record(engineArtifact='one'),record(engineArtifact='two')
         a['conditions'].update(threads=4,sampler='greedy',regime='cold',cpusAllowedList='2-3',

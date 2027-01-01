@@ -323,7 +323,8 @@ def withdrawn_words(session):
 @functools.lru_cache(maxsize=1024)
 def _admitted(path, _stamp):
     with open(path) as fh:
-        return bool(json.load(fh).get("admitted", True))
+        session = json.load(fh)
+    return not isinstance(session, dict) or bool(session.get("admitted", True))
 
 
 def session_admitted(campaign):
@@ -385,8 +386,11 @@ def load_admission(raw_dirs=None):
     for rdir in roots:
         for f in glob.glob(os.path.join(rdir, "**", "SESSION.json"), recursive=True):
             try:
-                d = json.load(open(f))
+                with open(f) as stream:
+                    d = json.load(stream)
             except (OSError, ValueError):
+                continue
+            if not isinstance(d, dict):
                 continue
             camp_dir = os.path.dirname(f)
             admitted = bool(d.get("admitted", True))

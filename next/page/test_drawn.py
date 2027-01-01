@@ -1423,6 +1423,321 @@ class DrawnTest(unittest.TestCase):
         result = subprocess.run([sys.executable, "-B", *args], text=True, capture_output=True, timeout=timeout)
         return result.returncode, result.stdout
 
+    def withheld_page(self, data=None, **options):
+        view = data or json.loads(CHECK.with_name("samples").joinpath("40-withheld.json").read_bytes())
+        words = json.loads(CHECK.with_name("words.json").read_bytes())
+        cat = checker.Catalogue(view)
+        checker.worker_init(cat, words)
+        state = dict(cat.default, **options)
+        with tempfile.TemporaryFile() as output:
+            checker.run_node(CHECK.parent, view, words, [state], [], output)
+            line = output.readline()
+        result = checker.inspect_state((state, line))
+        self.assertEqual(result.count, 0, result.first)
+        return cat, result, json.loads(line)
+
+    def apart_tables(self):
+        samples = CHECK.with_name("samples")
+        under = json.loads((samples / "12-withheld.json").read_bytes())
+        # The only speed for this model is under the condition left out.
+        under["withheld_of"]["newest"] = 3
+        under["rows"][1]["cells"]["litert-lm"].update(
+            show={"newest": {"decode_tps": 7}}, why={"fastest": "Not shown."})
+        single = json.loads((samples / "40-withheld.json").read_bytes())
+        # Leave Reed with one speed. Lark matches every pair but supplies no choice.
+        for data in (under, single):
+            reed = next(r for r in data["rows"] if r["id"] == "r2")
+            reed["cells"] = {"mlx": reed["cells"]["mlx"]}
+            del data["numbers"]["5"], data["numbers"]["6"]
+        single["rows"][2]["cells"] = {}
+        del single["numbers"]["7"]
+        return under, single
+
+    def test_withheld_apart(self):
+        under, single = self.apart_tables()
+        for mode, line in (("newest", "r1"), ("day", "r3")):
+            with self.subTest(view=mode):
+                _, report, html = self.withheld_page(under, view=mode)
+                self.assertEqual(report.asked["withheld"], {(mode, line)})
+                self.assertEqual("data-alone" in html, mode == "day")
+                if mode == "newest":
+                    self.assertIn(("r3", "litert-lm", mode, "decode_tps", ""), report.asked["numbers"])
+        for options in ({}, dict(view="fastest"), dict(find="Lark"), dict(compare="mlx~litert-lm"),
+                        dict(others=True), dict(sort="mlx", by="decode_tps")):
+            with self.subTest(options=options):
+                cat, _, html = self.withheld_page(single, **options)
+                if not options:
+                    self.assertEqual(cat.options(checker.key(cat.default))[0]["compare"], ["all", "mlx~litert-lm"])
+                    self.assertIn("#sort=llama-cpp", [case["read"] for case in checker.address_cases(cat)])
+                    self.assertEqual(re.findall(r'data-differ="(\d+)"', html), ["1"])
+                    self.assertEqual(re.findall(r'data-sort="([^"]+)"', html), ["mlx"])
+                if options.get("view") == "fastest":
+                    self.assertRegex(html, r'data-withheld="r3".*?<tr data-alone>.*?data-line="r2"')
+        single["differs"].pop()
+        single["rows"][1]["cells"]["litert-lm"] = {"why": {"*": "No run."}}
+        self.withheld_page(single)
+
+    def test_withheld_apart_faults(self):
+        under, single = self.apart_tables()
+        self.plant([('<tr data-withheld="r3">.*?</tr>', "", "withheld missing line")], under, view="day")
+        divider = '<tr data-alone><td colspan="3">One runtime per line</td></tr>'
+        self.plant([
+            ('<tr data-line="r3">.*?</tr>', "", "table lines"),
+            ('<tr data-line="r2">', divider + r'\g<0>', "table lines"),
+        ], under)
+        self.plant([
+            ('data-folded="1"', 'data-folded="2"', "folded count"),
+            ('</table></div>', r'\g<0><p data-note="0">A dash means no speed is shown.</p>', "table notes"),
+        ], single, compare="mlx~litert-lm")
+        option = '<option data-set="compare:mlx~llama-cpp" value="mlx~llama-cpp">MLX and llama.cpp</option>'
+        self.plant([
+            ('</tr></thead>', '<th><button data-sort="litert-lm" data-by="decode_tps">LiteRT-LM</button></th>'
+             r'\g<0>', "runtime headings data-by"),
+            ('(<select name="compare".*?)</select>', r'\1' + option + '</select>', "compare choices"),
+            ('<li data-differ="1">', r'<li data-differ="0">The speed differs.</li>\g<0>', "data-differ lines"),
+            ('data-differ="1"', 'data-differ="0"', "data-differ lines"),
+            ('1 place</p>', '1 cell and 1 other place</p>', "data-differs-count text"),
+        ], single)
+        for mode, key, count, pronoun in (("fastest", "withheldOne", "1", "It"),
+                                          ("newest", "withheldMany", "{n}", "Each")):
+            old = f"An automatic check left {count} of {{N}} rows out of this view. {pronoun} is marked in its place."
+            self.plant([('(<p data-left-out>).*?</p>', r'\1' + old.format(n=2, N=3) + '</p>',
+                         "withheld summary")], single, view=mode)
+            self.check_words_copy(key, old)
+
+    def withheld_ways(self):
+        data = json.loads(CHECK.with_name("samples").joinpath("40-withheld.json").read_bytes())
+        qwen, reed, lark = data["rows"]
+        data["tasks"].extend([dict(id="other", label="Other"), dict(id="bare", label="Bare")])
+        reed["task"] = "other"  # Start the search here, with every pair available.
+        # On the folded Qwen line LiteRT-LM has only Wait. Its Decode is on the left-out line.
+        data["measures"].append(dict(id="wait", label="Wait", unit="ms", better="low", digits=1))
+        data["together"] = [dict(id="both", label="Speed and wait", measures=["decode_tps", "wait"])]
+        data["numbers"]["4"]["values"]["wait"] = {"v": 2}
+        cells = {}
+        for ref, t in enumerate(("mlx", "llama-cpp", "litert-lm"), 8):
+            mid = "wait" if t == "litert-lm" else "decode_tps"
+            data["numbers"][str(ref)] = dict(data["numbers"]["4"], runtime=t, values={mid: {"v": ref}})
+            cells[t] = dict(all=[ref], show={"newest": {mid: ref}})
+        data["rows"].append(dict(qwen, id="r4", condition="8bit", cells=cells))
+        # Lark also has a place with no stored number. A folded line gives it a foot.
+        data["rows"].extend([dict(lark, id="r5", task="bare", cells={}),
+                             dict(lark, id="r6", task="bare", condition="4bit", cells={})])
+        data["withheld"].append(dict(view="newest", row="r5", since="2026-12-30"))
+        data["withheld_of"]["newest"] = 5
+        for row in data["rows"]:
+            for cell in row["cells"].values():
+                cell.setdefault("why", {}).setdefault("*", "No run.")
+        return data
+
+    def test_withheld_ways(self):
+        data = self.withheld_ways()
+        for model in ("Qwen", "Lark"):
+            for pair in ("all", "mlx~llama-cpp", "mlx~litert-lm", "llama-cpp~litert-lm"):
+                with self.subTest(model=model, pair=pair):
+                    self.withheld_page(data, task="other", find=model, compare=pair)
+        for options in ({}, dict(others=True, measure="decode_tps"), dict(task="bare", measure="wait"),
+                        dict(task="bare", view="day", measure="")):
+            with self.subTest(options=options):
+                self.withheld_page(data, **options)
+        cat = checker.Catalogue(data)
+        bare = {(s["view"], s["measure"]) for s, _ in checker.jobs(cat) if s["task"] == "bare"}
+        self.assertEqual(bare, {("newest", "both"), ("newest", "decode_tps"), ("newest", "wait"),
+                                ("fastest", ""), ("day", "")})
+        self.assertFalse(any(c["state"]["sort"] for c in checker.address_cases(cat) if c["state"]["task"] == "bare"))
+
+    def test_withheld_ways_faults(self):
+        data = self.withheld_ways()
+        self.plant([
+            ("&amp;others=1", "", "search address folded"),
+            ("#find=Qwen", "#compare=mlx%7Elitert-lm&amp;find=Qwen", "search comparison"),
+        ], data, task="other", find="Qwen", compare="mlx~litert-lm")
+        self.plant([("find=Lark", "find=Lark&amp;others=1", "search address folded")],
+                   data, task="other", find="Lark", compare="mlx~llama-cpp")
+        self.plant([
+            ("<small>No numbers here: .*?</small>", "", "no numbers runtimes"),
+            (r"LiteRT-LM \(No run.\)", "LiteRT-LM", "table footer text no numbers reason"),
+        ], data, others=True, measure="decode_tps")
+        self.plant([
+            ("</thead>", '<tr><th><button data-sort="mlx" data-by="wait">MLX</button></th></tr></thead>',
+             "runtime headings data-by"),
+            ('<th colspan="2">', "<th>", "colspan at cell 1"),
+            ('<td colspan="1">', "<td>", "withheld colspan"),
+            ('<td colspan="2">', "<td>", "colspan at cell 1"),
+            ('<option data-set="measure:decode_tps".*?</option>', "", "measure choices"),
+        ], data, task="bare", measure="wait")
+
+    def test_withheld_alone(self):
+        data = self.withheld_ways()
+        # With r4 folded, MLX borrows a heading and llama.cpp does not.
+        # Unfolding the pair gives both their own columns, even without Wait.
+        for options in (dict(measure="wait"), dict(measure="decode_tps", compare="mlx~litert-lm"),
+                        dict(measure="wait", compare="mlx~llama-cpp", others=True),
+                        dict(task="bare", measure="wait", open=["r6"])):
+            with self.subTest(options=options):
+                self.withheld_page(data, **options)
+
+    def test_withheld_alone_after_a_search(self):
+        """The search leaves a withheld line alone. The lines of the other models still say why a runtime has no number."""
+        data = json.loads(CHECK.with_name("samples").joinpath("40-withheld.json").read_bytes())
+        for cell in data["rows"][1]["cells"].values():
+            del cell["show"]["newest"]
+            cell["why"] = {"newest": "No run today."}
+        self.withheld_page(data, find="Lark", others=True)
+
+    def test_withheld_alone_faults(self):
+        data = self.withheld_ways()
+        self.plant([
+            (r"MLX \(No run\.\), ", "", "no numbers runtimes"),
+            (r"MLX \(No run\.\)", "MLX", "table footer text no numbers reason"),
+        ], data, measure="wait")
+        self.plant([("No numbers here: ", "No numbers here: MLX, ", "table footer text no numbers reason")],
+                   data, measure="decode_tps", others=True)
+        self.plant([
+            ('<td></td>', '', "grid cells"),
+            ('<td></td>', '<td>1</td>', "empty cell"),
+            ('(<tr data-details="r6"><td colspan=")2"', r'\g<1>1"', "colspan at cell 1"),
+        ], data, task="bare", measure="wait", open=["r6"])
+
+    def test_withheld(self):
+        report = checker.Report(buffered=True)
+        cases = [
+            (("r1", "r3"), dict(open=["r1", "r2"], others=True)),
+            (("r1", "r3"), dict(sort="mlx", by="decode_tps")),
+            (("r3",), dict(find="L.a_r-K")),
+            ((), dict(find="R.e_e-d")),
+            ((), dict(find="absent")),
+            (("r3",), dict(view="fastest", open=["r1"])),
+            ((), dict(view="day", open=["r3"])),
+        ]
+        for mode, lines in [("newest", ("r1", "r3")), ("fastest", ("r3",)), ("day", ())]:
+            for pair in ("all", "mlx~llama-cpp", "mlx~litert-lm", "llama-cpp~litert-lm"):
+                shown = tuple(i for i in lines if i != "r3" or pair != "llama-cpp~litert-lm")
+                cases.append((shown, dict(view=mode, compare=pair, others=True, colour=True)))
+        for lines, options in cases:
+            with self.subTest(options=options):
+                cat, result, _ = self.withheld_page(**options)
+                self.assertEqual(result.asked["withheld"], {(result.state["view"], i) for i in lines})
+                if result.state["sort"]:
+                    self.assertEqual(result.places, 5)
+                report.merge(result)
+        wanted = {("newest", "r1"), ("newest", "r3"), ("fastest", "r3")}
+        required = checker.census(cat)
+        self.assertEqual(required["withheld"], wanted)
+        self.assertIn("withheld 3/3", checker.coverage(report, required))
+        self.assertEqual(report.count, 0, report.first)
+        report.asked["withheld"].remove(("fastest", "r3"))
+        self.assertIn("withheld 2/3", checker.coverage(report, required))
+        self.assertIn("coverage withheld", report.examples)
+        states = [s for s, _ in checker.jobs(cat)]
+        for mode, rid in wanted:
+            label = "Qwen3-4B" if rid == "r1" else "Lark_2.0B"
+            here = [s for s in states if s["view"] == mode and s["compare"] == "all"]
+            self.assertTrue(any(s["find"] == label for s in here))
+            self.assertTrue(any(checker.fold(s["find"]) not in checker.fold(label) for s in here))
+        self.assertTrue(any(s["view"] != "newest" and "r1" in s["open"] for s in states))
+        # Move Lark out of this table on each axis. The summary still counts it.
+        for axis in checker.AXES:
+            data = copy.deepcopy(cat.source)
+            data[axis + "s"].append(dict(id="other", label="Other"))
+            data["rows"][2][axis] = "other"
+            _, local, _ = self.withheld_page(data, **{axis: data["rows"][0][axis]})
+            self.assertEqual(local.asked["withheld"], {("newest", "r1")})
+        # A row with no numbers of its own belongs to every runtime.
+        spare = copy.deepcopy(cat.source)
+        spare["rows"][2]["cells"] = {}
+        del spare["numbers"]["7"]
+        for axis in ("machine", "processor"):
+            spare[axis + "s"].append(dict(id="other", label="Other"))
+            spare["rows"][2][axis] = "other"
+        # The other table supplies the pair only when both machines are selected.
+        lost, local, _ = self.withheld_page(spare, compare="llama-cpp~litert-lm", find="Lark")
+        self.assertEqual(local.asked["withheld"], {("newest", "r3")})
+        axes = {k: spare["rows"][2][k] for k in checker.AXES}
+        self.assertEqual(lost.options(checker.key(axes))[0]["compare"], ["all"])
+        self.withheld_page(spare, view="day", measure="", **axes)
+        self.assertTrue(any(checker.key(s) == checker.key(axes) and s["find"] == "Lark_2.0B"
+                            for s, _ in checker.jobs(lost)))
+        self.assertTrue(list(checker.browser_states(lost)))
+        # In a one-day view the left-out line has no day in its heading.
+        data = json.loads((self.samples / "12-withheld.json").read_bytes())
+        for others in (False, True):
+            _, local, _ = self.withheld_page(data, view="day", others=others)
+            self.assertEqual(local.asked["withheld"], {("day", "r3")})
+        whole = copy.deepcopy(cat.source)
+        whole["withheld_of"]["newest"] = 2
+        self.assertEqual(checker.census(checker.Catalogue(whole))["withheld"], {("fastest", "r3")})
+        for options in ({}, dict(find="absent"), dict(view="fastest", open=["r1"])):
+            self.withheld_page(whole, **options)
+
+    def test_withheld_faults(self):
+        order = dict(sort="mlx", by="decode_tps")
+        cat, _, html = self.withheld_page(**order)
+        _, _, other = self.withheld_page(view="day")
+        totals = re.search(r'<p data-left-out="totals">.*?</p>', other)[0]
+        line = r'(<tr data-withheld="r1">.*?</tr>)'
+        notice = r'(<p data-left-out>.*?</p>)'
+        cell = r'(<td colspan="3">)'
+        self.plant([
+            (line, "", "withheld missing line"),
+            (cell + r'<div>[^<]+', r'\1<div>', "withheld sentence"),
+            ("Jan 1", "Jan 2", "withheld day"),
+            ('data-withheld="r1"', 'data-withheld="r2"', "withheld without entry"),
+            (line, r'\1\1', "withheld duplicate"),
+            (cell, r'\1<b class="v">37.0</b>', "withheld number"),
+            (cell, r'\1<button></button>', "withheld button"),
+            (cell, r'\1<sup>a</sup>', "withheld mark"),
+            (cell, r'\1<span data-star="r1">*</span>', "withheld mark"),
+            (cell, r'<td colspan="3" class="best">', "withheld colour"),
+            (cell, r'<td colspan="2">', "withheld colspan"),
+            ('>Qwen3-4B<', '>Reed 1B<', "model heading"),
+            ('<footer>', '<footer><i data-number="3"></i>', "withheld number elsewhere"),
+            ('<footer>', '<footer><div data-details="r1"></div>', "withheld opened"),
+            (notice, "", "withheld missing summary"),
+            (notice, r'\1\1', "withheld summary count"),
+            (notice + r'(.*?</table></div>)', r'\2\1', "page text"),
+            (r'(data-left-out>.*?)2', r'\g<1>1', "withheld n"),
+            (r'(data-left-out>.*?)3', r'\g<1>4', "withheld N"),
+            (r'(<tr data-line="r2">.*?</tr>)' + line, r'\2\1', "withheld before number"),
+            (r'<p data-left-out="list">.*?</p>', "", "withheld parts"),
+            ('<div class="scroll">', totals + r'\g<0>', "withheld parts"),
+            ("Jan 2[.]", "Jan 3.", "withheld part text"),
+        ], cat.source, **order)
+        extra = re.search(r'<tr data-withheld="r3">.*?</tr>', html)[0].replace('colspan="3"', 'colspan="2"')
+        self.plant([("</tbody>", extra + "</tbody>", "withheld runtimes")],
+                   cat.source, compare="llama-cpp~litert-lm")
+        count = re.search(notice, html)[0]
+        self.plant([('<div class="scroll">', count + r'\g<0>', "withheld unexpected summary")],
+                   json.loads((self.samples / "09-best.json").read_bytes()))
+        self.plant([(" The rows are not affected.", "", "withheld part text")], cat.source, view="day")
+        whole = copy.deepcopy(cat.source)
+        whole["withheld_of"]["newest"] = 2
+        table = re.search(r'<div class="scroll">.*?</table></div>', html)[0]
+        self.plant([("<footer>", table + "<footer>", "data-part tables"),
+                    ("<footer>", count + "<footer>", "withheld unexpected summary"),
+                    ("Jan 2 did", "Jan 3 did", "withheld view text")], whole)
+
+        sample = list(checker.address_cases(cat))
+        words = json.loads(CHECK.with_name("words.json").read_bytes())
+        with tempfile.TemporaryFile() as output:
+            checker.run_node(CHECK.parent, cat.source, words, [], sample, output)
+            answers = json.loads(output.readline())
+        report = checker.Report(buffered=True)
+        checker.addresses(report, sample, answers, cat)
+        self.assertEqual(report.count, 0, report.first)
+        i = next(i for i, case in enumerate(sample) if case["state"]["view"] == "newest"
+                 and case["state"]["open"] == ["r1", "r2"] and "r1" in case["read"])
+        for field in ("got", "round", "url"):
+            with self.subTest(address=field):
+                bad = copy.deepcopy(answers)
+                if field == "url":
+                    bad[i][field] = "#open=r1,r2"
+                else:
+                    bad[i][field]["open"].append("r1")
+                report = checker.Report(buffered=True)
+                checker.addresses(report, sample, bad, cat)
+                self.assertIn("address parameters" if field == "url" else "open saw", " ".join(report.first))
+
     def test_plain(self):
         self.view = plain_table()
         source = CHECK.with_name("page.js").read_text()
@@ -3755,7 +4070,11 @@ module.exports.readAddress=(v,q)=>{let s=readAddress(v,q); s.open=new Set(s.open
             with self.subTest(sample=file.name):
                 self.view = json.loads(file.read_text())
                 if self.view["contract"] in (1, 2):
-                    self.run_page()
+                    if self.view.get("withheld"):
+                        self.run_page(CHECK.with_name("page.js").read_text(),
+                                      labels=json.loads(CHECK.with_name("words.json").read_bytes()))
+                    else:
+                        self.run_page()
 
     def test_the_page_itself(self):
         # Everything above tries the check on a page made for it. Here it reads the real one.

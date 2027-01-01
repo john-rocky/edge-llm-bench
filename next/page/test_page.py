@@ -16,7 +16,7 @@ from urllib.parse import parse_qs
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
-from next import output
+from next.page.contract import faults
 
 NODE = os.environ.get("NODE") or shutil.which("node")
 STEPS = [[99.95, 0], [9.995, 1], [0, 2]]
@@ -209,7 +209,7 @@ class Element:
         return [(b.attrs["data-by"], b.attrs["data-sort"]) for b in self.find("button", "data-sort")]
 
     def lines(self):
-        return [r.attrs["data-line"] for r in self.find("tr", "data-line")]
+        return [tr.attrs.get("data-line") or tr.attrs["data-withheld"] for tr in self.find("tr") if {"data-line", "data-withheld"} & tr.attrs.keys()]
 
     def values(self):
         return {(td.attrs["data-row"], td.attrs["data-runtime"], td.attrs["data-measure"]): td
@@ -262,6 +262,426 @@ def node(view, code, /, **state):
     if result.returncode:
         raise AssertionError(result.stderr)
     return json.loads(result.stdout)
+
+
+class WithheldTests(unittest.TestCase):
+    line = ("Left out of this view since {day}: an automatic check of this row did not pass. "
+            "It returns when the check passes.")
+    one = "An automatic check left out 1 of the {N} rows that this view has for all machines, models and tasks. It is marked where it would stand."
+    many = "An automatic check left out {n} of the {N} rows that this view has for all machines, models and tasks. Each is marked where it would stand."
+
+    def setUp(self):
+        self.view = json.loads((HERE / "samples/12-withheld.json").read_text(encoding="utf-8"))
+        self.first, self.missing = self.view["withheld"]
+        self.made = "Dec 29"          # the day of the build
+
+    def draw(self, **state):
+        return Parser(node(self.view, "return p.draw(view, state, words);", **state)).root
+
+    def trs(self, page):
+        return [tr for tr in page.find("tr") if {"data-line", "data-withheld"} & tr.attrs.keys()]
+
+    def test_row(self):
+        page = self.draw(open=["r1"], others=True)
+        self.assertEqual(page.lines(), ["r1", "r3", "r2"])
+        row = self.trs(page)[0]
+        self.assertEqual([x.tag for x in row.elements], ["th", "td"])
+        head, cell = row.elements
+        self.assertEqual(head.text, "Qwen3-4B4 bit")
+        self.assertEqual(cell.text, self.line.format(day="Dec 28"))
+        self.assertEqual(cell.attrs["colspan"], "3")
+        self.assertFalse(row.find("button") + row.find("sup") + row.find("b") + row.find("td", "data-row"))
+        self.assertFalse(page.find("tr", "data-details") + page.find("tr", "data-more-of"))
+        self.assertEqual(node(self.view, 'return p.readAddress(view, "#open=r1,r2").open;'), ["r2"])
+        other = self.draw(view="fastest", open=["r1"])
+        self.assertEqual(len(other.find("tr", "data-more-of")), 3)
+        self.assertEqual(other.places()["r1", "mlx"].find("b")[0].text, "42.0")
+        self.assertNotIn("automatic check", other.text)
+
+    def test_a_row_of_one_view(self):
+        page = self.draw(view="day")
+        self.assertEqual(page.lines(), ["r1", "r3", "r2"])
+        head, cell = self.trs(page)[1].elements
+        self.assertEqual(head.text, "Qwen3-4B8 bit")
+        self.assertEqual(cell.text, self.line.format(day="Dec 31, 2025"))
+        self.assertEqual(cell.attrs["colspan"], "3")
+        self.assertNotIn("r3", self.draw().lines())
+
+    def test_columns(self):
+        self.view = json.loads((HERE / "samples/30-distance.json").read_text(encoding="utf-8"))
+        row = self.view["rows"][1]
+        del row["gap"]
+        row["cells"]["litert-lm"]["show"].clear()
+        self.view.update(withheld=[dict(self.missing, row="r2", view="newest")], withheld_of={"newest": 3},
+                         together=[item("both", "Both", measures=["decode_tps", "ttft_ms"])])
+        page = self.draw(sort="*")
+        self.assertEqual(page.lines(), ["r1", "r2"])
+        self.assertEqual(len(page.columns()), 8)
+        cell, = self.trs(page)[1].find("td")
+        self.assertEqual(cell.attrs["colspan"], "8")
+
+    def test_changes(self):
+        self.view["numbers"]["7"] = dict(self.view["numbers"]["1"], values={"decode_tps": {"v": 40}})
+        self.view["rows"][0]["cells"]["mlx"]["all"].append(7)
+        self.view["changes"] = [{"row": "r1", "runtime": "mlx", "measure": "decode_tps",
+                                 "from": 7, "to": 1, "way": "faster", "percent": 5}]
+        self.assertFalse(self.draw(changes="all").find("button", "data-change"))
+        self.assertEqual(len(self.draw(view="fastest", changes="all").find("button", "data-change")), 1)
+
+    def test_choices(self):
+        for key in ("machine", "processor", "task"):
+            self.view[key + "s"].append(item("other", "Other " + key))
+            self.view["rows"][1][key] = "other"
+        choices = dict(view="day", machine="other", processor="other", task="other", find="qwen 3")
+        page = self.draw(**choices)
+        self.assertEqual(page.lines(), ["r3"])
+        self.assertIn("Other machine · Other processor", page.find("thead")[0].text)
+        self.assertEqual(page.find("td")[0].attrs["colspan"], "1")
+        self.assertNotIn("r3", self.draw(**dict(choices, find="reed")).lines())
+        self.assertNotIn("r3", self.draw(view="day", machine="studio").lines())
+        self.assertNotIn("r3", self.draw(view="day", processor="gpu").lines())
+        self.assertNotIn("r3", self.draw(view="day", task="text-1k").lines())
+
+    def test_runtime_sort(self):
+        self.view["compares"] = [item("all", "All"), item("yes", "With", runtimes=["mlx", "litert-lm"]),
+                                 item("no", "Without", runtimes=["mlx", "llama-cpp"])]
+        self.assertEqual(self.draw(view="day", compare="yes").lines(), ["r1", "r3", "r2"])
+        self.assertEqual(self.draw(view="day", compare="no", others=True).lines(), ["r1", "r2"])
+        self.assertEqual(self.draw(view="day", sort="mlx").lines(), ["r2", "r1", "r3"])
+        self.assertEqual(self.draw(sort="mlx").lines(), ["r2", "r1"])
+
+    def test_the_way_to_a_left_out_line(self):
+        """A model that is looked for elsewhere: the way says "all runtimes" where the two that are compared are no choice."""
+        self.view["machines"].append(item("phone", "Phone"))
+        self.view["compares"] = [item("all", "All"), item("two", "Two", runtimes=["mlx", "llama-cpp"])]
+        row = next(r for r in self.view["rows"] if r["id"] == "r3")
+        row.update(machine="phone", model="reed-1b")
+        row["cells"] = {"mlx": dict(all=[7])}
+        self.view["numbers"]["7"]["runtime"] = "mlx"
+        self.view["withheld"] = [dict(view=v["id"], row="r3", since="2026-12-28") for v in self.view["views"]]
+        self.view["withheld_of"] = {v["id"]: 3 for v in self.view["views"]}
+        self.view["rows"][-1]["model"] = "qwen3-4b"
+        for compare, said in (("two", "Phone · GPU · Text, 1K in, 256 out (All)"), ("all", "Phone · GPU · Text, 1K in, 256 out")):
+            way, = [a for a in self.draw(machine="studio", compare=compare, find="reed").find("a", "data-place")]
+            self.assertEqual(way.text, said)
+            self.assertNotIn("compare=two", way.attrs["href"])
+
+    def test_a_left_out_line_folds_nothing_and_is_not_folded(self):
+        """A left-out line decides nothing about the others, and stands where it would, also where the others of its kind are folded."""
+        self.view["conditions"][1]["under"] = "4bit"
+        self.view["withheld"] = [dict(view="newest", row="r1", since="2026-12-28")]
+        self.view["withheld_of"] = {"newest": 3}
+        r3 = self.view["rows"][1]
+        r3["cells"]["litert-lm"]["show"] = {v: {"decode_tps": 7} for v in ("newest", "fastest", "day")}
+        page = self.draw()
+        self.assertEqual(page.lines(), ["r1", "r3", "r2"])          # below a line with the same runtime it would be folded
+        self.assertFalse(page.find("button", "data-folded"))
+        self.assertEqual(self.draw(view="fastest").lines(), ["r1", "r2"])
+        self.view["withheld"][0]["row"] = "r3"
+        r3["cells"]["litert-lm"]["show"].pop("newest")
+        self.view["rows"][0]["cells"]["litert-lm"]["show"]["newest"] = {"decode_tps": 3}
+        for kind in ("under", "listed"):
+            with self.subTest(kind=kind):
+                self.assertEqual(self.draw().lines(), ["r2", "r1", "r3"])
+                self.view["conditions"][1] = item("8bit", "8 bit", listed=False)
+
+    def test_columns_and_the_word_alone_come_from_the_lines_with_numbers(self):
+        r1, r3, r2 = self.view["rows"]
+        self.view["numbers"]["9"] = dict(self.view["numbers"]["7"], runtime="core")
+        self.view["runtimes"].append(item("core", "Core"))
+        r1["cells"]["core"] = dict(all=[9])
+        r3["cells"]["litert-lm"]["show"] = {"newest": {"decode_tps": 7}}
+        self.view["withheld"] = [dict(view="newest", row="r1", since="2026-12-28"), dict(view="day", row="r3", since="2026-12-28")]
+        page = self.draw()
+        self.assertEqual(len(page.columns()), 3)          # none for the fourth runtime, which only the left-out line has
+        r2["cells"] = {"mlx": r2["cells"]["mlx"]}
+        r3["model"] = "reed-1b"
+        self.assertFalse(self.draw().find("tr", "data-alone"))          # nothing with two numbers stands above
+        for row in (r2, r3):
+            self.view["withheld"].append(dict(view="newest", row=row["id"], since="2026-12-28"))
+            for cell in row["cells"].values():
+                cell.get("show", {}).pop("newest", None)
+        self.view["withheld_of"]["newest"] = 4
+        self.view["rows"].append(dict(r2, id="r4", condition="8bit"))
+        self.assertEqual([self.draw().lines(), len(self.draw().columns())], [["r1", "r2", "r3"], 4])          # left-out lines alone: their own columns
+
+    def test_a_table_of_left_out_lines_without_any_number(self):
+        self.view["machines"].append(item("phone", "Phone"))
+        self.view["rows"][1].update(machine="phone", cells={})
+        self.view["withheld"].append(dict(view="newest", row="r3", since="2026-12-28"))
+        self.view["withheld_of"]["newest"] = 3
+        page = self.draw(machine="phone")
+        row, = self.trs(page)
+        self.assertEqual([td.attrs["colspan"] for td in row.find("td")], ["1"])
+        self.assertEqual([th.attrs.get("colspan") for th in page.find("thead")[0].find("th")], ["2"])          # one head over both cells
+        # What is looked for has its numbers on the other machine, for the measure that is chosen by itself.
+        way, = self.draw(machine="phone", find="reed").find("a", "data-place")
+        self.assertTrue(way.text.startswith("Studio workstation"))
+
+    def test_the_way_to_numbers_beside_a_left_out_line(self):
+        """Where a model has numbers, these decide what the way shows: the pair only when one line has both, folded lines opened."""
+        r1, r3, r2 = self.view["rows"]
+        self.view["machines"].append(item("phone", "Phone"))
+        self.view["conditions"][1]["listed"] = False
+        self.view["compares"] = [item("all", "All"), item("two", "Two", runtimes=["mlx", "llama-cpp"])]
+        r2["machine"] = "phone"
+        self.view["rows"].append(dict(r2, id="r4", condition="8bit", cells={"mlx": dict(all=[7], show={"newest": {"decode_tps": 7}})}))
+        self.view["numbers"]["7"]["runtime"] = "mlx"
+        r3["cells"] = {}
+        for cell in r2["cells"].values():
+            cell["show"].pop("newest")
+        self.view["withheld"] = [dict(view="newest", row="r2", since="2026-12-28")]
+        way, = self.draw(machine="studio", compare="two", find="reed").find("a", "data-place")
+        self.assertTrue(way.text.endswith("(All)"))
+        self.assertIn("others=1", way.attrs["href"])
+        self.assertNotIn("compare=two", way.attrs["href"])
+        self.view["rows"].pop()
+        way, = self.draw(machine="studio", compare="two", find="reed").find("a", "data-place")          # the left-out line alone keeps the pair
+        self.assertEqual(["(All)" in way.text, "others=1" in way.attrs["href"], "compare=two" in way.attrs["href"]], [False, False, True])
+
+    def test_a_runtime_without_a_number_is_told_beside_a_left_out_line(self):
+        r1, r3, r2 = self.view["rows"]
+        r2["cells"].pop("litert-lm")
+        r3["cells"]["litert-lm"]["why"]["newest"] = "Not measured."
+        self.assertIn("LiteRT-LM (Not measured.)", self.draw().find("tfoot")[0].text)
+
+    def test_the_reason_stays_where_left_out_lines_alone_are_seen(self):
+        """Their columns are lent: the lines behind the fold still say why a runtime has no number."""
+        r1, r3, r2 = self.view["rows"]
+        self.view["conditions"][1]["listed"] = False
+        r3["condition"] = r2["condition"] = "8bit"
+        for row in (r3, r2):
+            row["cells"]["litert-lm"] = {"why": {"*": "Not measured."}}
+        self.view["withheld"] = [e for e in self.view["withheld"] if e["row"] == "r1"]
+        page = self.draw(find="qwen")
+        self.assertEqual([tr.attrs.get("data-withheld") for tr in self.trs(page)], ["r1"])
+        self.assertIn("LiteRT-LM (Not measured.)", page.find("tfoot")[0].text)
+
+    def test_a_line_without_numbers_beside_a_left_out_line(self):
+        """Its own places say why they are empty: nothing under the table, and nothing about numbers in Details."""
+        r1, r3, r2 = self.view["rows"]
+        self.view["rows"].remove(r2)
+        for id, cell in r3["cells"].items():
+            r3["cells"][id] = {"why": {"*": "Not measured."}}
+        page = self.draw(others=True, open=["r3"])
+        self.assertEqual([tr.attrs.get("data-withheld") for tr in self.trs(page)], ["r1", None])
+        self.assertTrue(page.columns())
+        self.assertNotIn("No numbers here", page.text)
+        detail, = page.find("tr", "data-details")
+        self.assertFalse(detail.find("li"))
+
+    def test_the_way_opens_the_lines_with_the_measure_that_was_chosen(self):
+        """The phone offers Decode alone. At the studio a listed line has Prompt, and Decode stands behind the fold."""
+        self.view = json.loads((HERE / "samples/40-withheld.json").read_text(encoding="utf-8"))
+        qwen, reed, lark = self.view["rows"]
+        self.view["machines"].append(item("phone", "Phone"))
+        qwen["machine"] = "phone"
+        self.view["measures"].append(item("prompt", "Prompt", unit="tokens/s", better="high", digits=1))
+        self.view["together"] = [item("speed", "Speed", measures=["decode_tps", "prompt"])]
+        for cell in (cell for row in self.view["rows"] for cell in row["cells"].values()):
+            cell.setdefault("why", {})["*"] = "Other measure unavailable."
+        for cell in reed["cells"].values():
+            ref, = cell["all"]
+            self.view["numbers"][str(ref)]["values"]["prompt"] = {"v": 300}
+            cell["show"]["newest"] = {"prompt": ref}
+        lark["model"] = "reed-1b"
+        lark["cells"]["mlx"]["show"] = {"newest": {"decode_tps": 7}}
+        del lark["cells"]["mlx"]["why"]["newest"]
+        self.view["withheld"] = [e for e in self.view["withheld"] if (e["row"], e["view"]) != ("r3", "newest")]
+        self.assertEqual(faults(self.view), [])
+        way, = self.draw(machine="phone", measure="speed", find="Reed").find("a", "data-place")
+        self.assertIn("others=1", way.attrs["href"])
+
+    def test_an_opened_line_is_as_wide_as_a_table_without_columns(self):
+        r1, r3, r2 = self.view["rows"]
+        self.view["machines"].append(item("phone", "Phone"))
+        r1.update(machine="phone", cells={})
+        self.view["rows"].append(dict(r2, id="r4", machine="phone", cells={"mlx": {"why": {"*": "Missing here."}}}))
+        page = self.draw(machine="phone", open=["r4"], others=True)
+        widths = [sum(int(c.attrs.get("colspan", 1)) for c in tr.elements) for name in ("data-line", "data-details", "data-withheld")
+                  for tr in page.find("tr", name)]
+        self.assertEqual(widths, [2, 2, 2])
+
+    def test_what_else_can_stand_in_the_file(self):
+        """An empty list of runtimes means all of them, a line's own field of this name means nothing, and a difference in a left-out line is not told."""
+        self.view["compares"] = [item("all", "All", runtimes=[]), item("two", "Two", runtimes=["llama-cpp", "litert-lm"])]
+        self.view["rows"][1].update(model="reed-1b", cells={"mlx": dict(all=[7])}, withheld=True)
+        self.view["numbers"]["7"]["runtime"] = "mlx"
+        self.view["machines"].append(item("phone", "Phone"))
+        self.view["rows"][1]["machine"] = "phone"
+        self.view["rows"][2]["model"] = "qwen3-4b"
+        self.assertNotIn("r3", self.draw(machine="phone").lines())
+        self.view["withheld"].append(dict(view="newest", row="r3", since="2026-12-28"))
+        self.view["withheld_of"]["newest"] = 3
+        self.assertTrue(self.draw(machine="studio", compare="two", find="reed").find("a", "data-place"))
+        self.view["differs"] = [dict(row="r1", runtime="mlx", view="newest", text="42.3 there"), dict(text="one more")]
+        page = self.draw()
+        self.assertNotIn("42.3", page.text)
+        self.assertEqual([li.attrs["data-differ"] for li in page.find("li", "data-differ")], ["1"])
+        self.assertIn("42.3", self.draw(view="fastest").text)
+        self.view["differs"] = {}
+        self.assertTrue(self.draw().lines())
+
+    def test_count(self):
+        for sentence in (self.line, self.one, self.many):
+            self.assertIn(sentence, WORDS.values())
+        page = self.draw(find="reed")
+        count, = page.find("p", "data-left-out")
+        self.assertEqual(count.text, self.one.format(N=2))
+        self.assertLess(page.elements.index(count), page.elements.index(next(
+            el for el in page.elements if el.attrs.get("class") == "scroll")))
+        self.assertEqual(self.draw(view="day").find("p", "data-left-out")[0].text, self.one.format(N=3))
+        self.view["withheld"].append(dict(self.missing, view="newest"))
+        self.view["withheld_of"]["newest"] = 1214
+        count, = self.draw(find="nothing").find("p", "data-left-out")
+        self.assertEqual(count.text, self.many.format(n=2, N="1,214"))
+        self.assertFalse(self.draw(view="fastest").find("p", "data-left-out"))
+
+    def test_catalogs(self):
+        for key, said in (("view", "view: unknown is not listed in views"), ("row", "row: unknown is no row of the table")):
+            with self.subTest(key=key):
+                view = deepcopy(self.view)
+                view["withheld"][0][key] = "unknown"
+                self.assertEqual(faults(view)[0], "withheld[0]." + said)
+
+    def test_which_runtimes_a_place_belongs_to(self):
+        """Those with a number in the row in any view; where no number is left of it, every choice shows the place."""
+        self.view["compares"] = [item("all", "All"), item("no", "Without", runtimes=["mlx", "llama-cpp"])]
+        self.assertNotIn("r3", self.draw(view="day", compare="no", others=True).lines())
+        self.view["rows"][1]["cells"] = {}
+        self.assertIn("r3", self.draw(view="day", compare="no", others=True).lines())
+
+    def test_a_row_whose_numbers_went(self):
+        """A number that a check found wrong leaves the file: its cell can be short, or empty, and a row can have no cell."""
+        for cells in ({"litert-lm": {"all": [], "why": {"newest": "Not shown.", "fastest": "Not shown."}}}, {"litert-lm": {"all": []}}, {}):
+            for id in ("r1", "r3"):
+                with self.subTest(cells=cells, row=id):
+                    view = deepcopy(self.view)
+                    row = next(r for r in view["rows"] if r["id"] == id)
+                    row["cells"] = cells
+                    view["withheld"] = [e for e in view["withheld"] if e["row"] != id] + [
+                        dict(view=v["id"], row=id, since="2026-12-28") for v in view["views"]]
+                    view["withheld_of"] = {v["id"]: 3 for v in view["views"]}
+                    used = {n for r in view["rows"] for c in r["cells"].values() for n in c["all"]}
+                    view["numbers"] = {k: n for k, n in view["numbers"].items() if int(k) in used}
+                    self.assertEqual(faults(view), [])
+                    for v in view["views"]:
+                        page = Parser(node(view, "return p.draw(view, {view:'%s', others:true, open:['%s']}, words);" % (v["id"], id))).root
+                        self.assertIn(id, page.lines())
+                        self.assertFalse(page.find("tr", "data-details"))
+
+    def test_duplicate(self):
+        self.view["withheld"].append(self.first)
+        self.assertEqual(faults(self.view), ["withheld[2]: row r1 is already withheld in view newest"])
+
+    def test_number(self):
+        self.view["rows"][0]["cells"]["litert-lm"]["show"]["newest"] = dict(decode_tps=3)
+        self.assertEqual(faults(self.view), ["withheld[0]: row r1 still shows a number in view newest"])
+
+    def test_date(self):
+        self.first["since"] = "2026-02-29"
+        self.assertEqual(faults(self.view), ["withheld[0].since: expected a real date in YYYY-MM-DD form"])
+
+    def test_future(self):
+        self.first["since"] = "2026-12-30"
+        self.assertEqual(faults(self.view), ["withheld[0].since: later than the page's day 2026-12-29"])
+
+    def test_missing_total(self):
+        del self.view["withheld_of"]["day"]
+        self.assertEqual(faults(self.view), ["withheld_of.day: missing row count for this view"])
+        del self.view["withheld_of"]
+        self.assertEqual(faults(self.view), [f"withheld_of.{key}: missing row count for this view"
+                                            for key in ("newest", "day")])
+
+    def test_totals(self):
+        self.view["withheld_of"]["day"] = True
+        self.assertEqual(faults(self.view), ["withheld_of.day: expected a nonnegative integer"])
+        self.view["withheld_of"] = []
+        self.assertEqual(faults(self.view), ["withheld_of: expected an object"])
+
+    def test_two_unknown_views_of_a_row_that_is_not_there(self):
+        self.view["withheld"] += [dict(view=v, row="r9", since="2026-12-28") for v in ("x", "y", "newest")]
+        said = faults(self.view)
+        self.assertEqual(sorted(said), sorted(["withheld[2].view: x is not listed in views", "withheld[3].view: y is not listed in views"] +
+                                              [f"withheld[{i}].row: r9 is no row of the table" for i in (2, 3, 4)]))          # no double, no count of them
+
+    def test_small_total(self):
+        self.view["withheld"].append(dict(self.missing, view="newest"))
+        self.view["withheld_of"]["newest"] = 1
+        self.assertEqual(faults(self.view), ["withheld_of.newest: expected 3 to 3: the rows withheld and those with a number, at most every row"])
+
+    def test_reason(self):
+        cell = self.view["rows"][0]["cells"]["mlx"]
+        del cell["why"]
+        self.assertEqual(faults(self.view), [])
+        del cell["show"]["fastest"]
+        del cell["best"]["fastest"]
+        self.assertIn("view fastest: decode_tps has neither", faults(self.view)[0])
+
+    def test_escaping(self):
+        label = 'A <b> & "B"'
+        self.view["models"][0]["label"] = self.view["conditions"][1]["label"] = label
+        page = self.draw(view="day", find=label)
+        self.assertIn("r3", page.lines())
+        head = self.trs(page)[1].find("th")[0]
+        self.assertEqual(head.text, label * 2)
+        self.assertFalse(head.find("b"))
+        self.assertEqual(head.find("span", "data-model")[0].attrs["title"], label)
+
+    def test_orders(self):
+        self.view = json.loads((HERE / "samples/09-best.json").read_text(encoding="utf-8"))
+        self.view.update(withheld=[self.first], withheld_of={"newest": 2})
+        for cell in self.view["rows"][0]["cells"].values():
+            del cell["show"]["newest"]
+            cell.get("best", {}).pop("newest", None)
+        for ordered in (True, False):
+            with self.subTest(orders=ordered):
+                self.view["orders"] = ordered
+                page = Parser(node(self.view, """
+                    if (!view.orders) delete view.orders;
+                    return p.draw(view, {colour:true, open:["r1"]}, words);
+                """)).root
+                self.assertIn(self.one.format(N=2), page.text)
+                row = self.trs(page)[0]
+                self.assertEqual(row.find("td")[0].text, self.line.format(day="Dec 28"))
+                self.assertFalse(row.find("button") + row.find("b") + row.find("sup"))
+                self.assertFalse(page.find("tr", "data-details"))
+        self.assertEqual(faults(self.view), [])
+
+    def test_a_view_without_any_row(self):
+        """All rows of the view are out: one sentence in place of the tables, and the other views stay."""
+        self.view["withheld_of"]["newest"] = 1
+        self.view["withheld_parts"] = [dict(of="totals", view="newest")]
+        page = self.draw()
+        self.assertEqual([(p.attrs["data-left-out"], p.text) for p in page.find("p", "data-left-out")],
+                         [("view", f"This view is not shown: an automatic check on {self.made} did not pass for its rows.")])
+        self.assertEqual(self.trs(page), [])
+        self.assertTrue(page.find("select"))
+        self.assertTrue(self.trs(self.draw(view="fastest")))
+
+    def test_parts_that_belong_to_no_row(self):
+        self.view["withheld_parts"] = [dict(of="list", view="newest"), dict(of="list", view="fastest"),
+                                       dict(of="totals", view="fastest")]
+        said = lambda view: [p.text for p in self.draw(view=view).find("p", "data-left-out")]
+        part = lambda of: f"An automatic check of {of} did not pass on {self.made}."
+        self.assertEqual(said("newest"), [self.one.format(N=2), part("a list on this page")])
+        # No row of this view is out, which the two that speak of the rows' sums and lists say.
+        stands = " The rows are not affected."
+        self.assertEqual(said("fastest"), [part("a list on this page") + stands, part("the totals") + stands])
+        self.assertEqual(said("day"), [self.one.format(N=3)])
+        self.assertEqual(faults(self.view), [])
+
+    def test_wrong_parts(self):
+        good = dict(of="list", view="day")
+        for parts, said in (([dict(of="rows", view="day")], "withheld_parts[0].of: expected totals or list"),
+                            ([dict(of="layout", view="day")], "withheld_parts[0].of:"),
+                            ([dict(of="page", view="day")], "withheld_parts[0].of:"),
+                            ([dict(of="list")], "withheld_parts[0].view: expected"), ([dict(of="list", view="x")], "withheld_parts[0].view: x is not listed in views"),
+                            ([good, good], "withheld_parts[1]: list is already named for view day"),
+                            ([[[]]][0], "withheld_parts[0]: expected an object")):
+            with self.subTest(parts=parts):
+                self.view["withheld_parts"] = parts
+                self.assertTrue(faults(self.view)[0].startswith(said), faults(self.view))
 
 
 class PlainTests(unittest.TestCase):
@@ -1279,6 +1699,21 @@ class PageTests(unittest.TestCase):
                 choice = select.find("option")[0]
                 self.assertEqual((choice.attrs["value"], choice.text), ("*", "All"))
 
+    def test_compare_with_a_comma_in_a_runtime(self):
+        view = extended()
+        view["compares"][1] = item("a~engine,2", "Both", runtimes=["a", "engine,2"])
+        view["runtimes"][0]["id"] = "engine,2"
+        for row in view["rows"]:
+            if "z" in row["cells"]:
+                row["cells"]["engine,2"] = row["cells"].pop("z")
+        for number in view["numbers"].values():
+            if number["runtime"] == "z":
+                number["runtime"] = "engine,2"
+        self.assertEqual(node(view, """
+            const link = p.address(view, {compare: "a~engine,2"});
+            return [link, "#compare=a,engine,2"].map(h => p.readAddress(view, h).compare);
+        """), ["a~engine,2"] * 2)
+
     def test_compare(self):
         self.view = extended()
         full = self.draw(compare="whole", others=True)
@@ -1688,10 +2123,13 @@ class PageTests(unittest.TestCase):
                 self.assertEqual(node(measure, "return state.values.map(x => p.formatValue(x, view));",
                                       values=values), expected)
             with self.subTest(digits=digits, program="table"):
+                from next import output
                 self.assertEqual([output.formatted(x, measure) for x in values], expected)
 
     def test_table_and_page_print_a_value_alike(self):
         """The table and the page each have a formatter; both follow the steps of the shipped list."""
+        from next import output
+
         lines = (HERE.parent / "lists/measures.jsonl").read_text(encoding="utf-8").splitlines()
         measures = {m["id"]: m for m in map(json.loads, filter(str.strip, lines))}
         values = {0, 9.994, 9.995, 99.94, 99.95, 999.4, 999.5, 999.95, 1234.5, -0.001, -9.995, -1234.5}

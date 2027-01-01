@@ -44,7 +44,6 @@ FAULTS = "faults.txt"
 PAGE = "page"
 DIAGNOSTICS = tuple(f"{REJECTED}/{name}" for name in (*DATA, WATCH, FAULTS))
 COMMAND = "next/make.py"
-LIMIT = 200
 REFUSED = 2  # The page builder's exit code for a view it refuses.
 CHECKS = TABLE, PLACEMENT, CONTRACT, BUILD, DRAWN = (
     "check.faults", "placement.placed", "contract.faults + check_words", "page/build.py", "page/check_drawn.py")
@@ -64,9 +63,8 @@ TODAY = {
     "check.faults": lambda *args, **kwargs: checker()(*args, **kwargs),
 }
 
-# The following calls and files are optional. The checker returns differences in this format.
-# check.faults(launches, lists, view, pairs, inputs, options, where=where) answers with a list of
-# {"text", "row", "view", "measure", "runtime"}, of which only "text" is needed.
+# Discover components independently. Publication needs all of CHECKS to finish.
+# A finding has text, and where applicable row, views, number, runtimes or of.
 # The build ignores next.oracle. The checker can compare rankings with the legacy leaderboard
 # when the build reads this checkout's complete results/raw folder.
 OPTIONAL = {
@@ -309,10 +307,10 @@ class Busy(Exception):
     """Another run holds --out. Nothing is wrong with what was asked for: the end is 1, not 2."""
 
 
-# Exit 0 means the build succeeded. Exit 4 means it succeeded with reported differences.
-# UNUSABLE: nothing is written, because the command line, the lists or what the command was
+# Exit 0 means the build succeeded, including a checked page with omissions.
+# UNUSABLE: nothing is written, because the command line, what the command was
 # given cannot be used (a mistyped argument, --records that is no folder, an --out that is
-# refused, a broken list, an option of another kind). FAILED: nothing is written, because of
+# refused, an option of another kind). FAILED: nothing is written, because of
 # a fault while working on something that was right to ask for.
 UNUSABLE, FAILED = 2, 1
 
@@ -956,8 +954,10 @@ class Stage(ExitStack):
         return result
 
 
+encode = json.JSONEncoder(sort_keys=True, allow_nan=False, separators=(",", ":")).encode
+
+
 def write(stage, path, data):
-    encode = json.JSONEncoder(sort_keys=True, allow_nan=False, separators=(",", ":")).encode
     with stage.open(path) as stream:
         if isinstance(data, list):
             stream.write("[\n")
@@ -968,11 +968,7 @@ def write(stage, path, data):
 
 
 def build_page(stage, scratch, folder, lists):
-    """Build the page. The answer is `differs` with the builder's own findings behind ours, or None.
-
-    Take the HTML and any new findings from the page builder. Its copy of view.json
-    must otherwise match the view it received.
-    """
+    """Take only the HTML from scratch. Findings travel on a separate channel."""
     dest = scratch.mkdir(folder / PAGE)
 
     def ended(status):
@@ -988,19 +984,13 @@ def build_page(stage, scratch, folder, lists):
     # The page builder checks wording against the pairs and all list layers used for this build.
     found = page([f"next/{BUILD}", "--view", str(folder / VIEW), "--out", str(dest),
                   "--pairs", str(folder / PAIRS),
-                  *(x for path in lists for x in ("--lists", str(path)))], ended)
+                  *(x for path in lists for x in ("--lists", str(path))), "--findings"], ended)
     index = dest / INDEX
     if not single_file(index.lstat()) or not index.stat().st_size:
         raise ValueError("expected a nonempty regular index.html")
-    differs = None
-    if found:
-        mine, copy = (json.loads((place / VIEW).read_bytes()) for place in (folder, dest))
-        ours, differs = mine.pop("differs", []), copy.pop("differs", [])
-        if copy != mine or differs[:len(ours)] != ours or len(differs) == len(ours):
-            raise ValueError("ended with 4, and its view.json is not ours with findings added")
     stage.track(index, located(index))
     stage.move(index, folder / INDEX)
-    return differs
+    return found
 
 
 def page(command, ended=None, *, drawn=False):
@@ -1049,32 +1039,17 @@ def page(command, ended=None, *, drawn=False):
             stream.seek(0)
             said.append(stream.read().decode("utf-8", errors="replace"))
     stderr, stdout = said
-    if drawn and status == 1 and "Traceback (most recent call last)" not in stderr:
-        # check_drawn.main writes these totals only after flushing its report.
-        # An uncaught exception also exits 1, even after partial output. Other words on
-        # standard error (its progress, a second try) take nothing away from the report.
-        lines = stdout.splitlines()
-        if (len(lines) >= 3 and re.fullmatch(r"[1-9][0-9]* faults", lines[-2])
-                and re.fullmatch(r"[0-9]+ places compared", lines[-1])):
-            findings = lines[:-2]
-            if re.match(r"[0-9]+ states drawn,", findings[0]):
-                findings = findings[1:]
-            if findings and all(line.strip() for line in findings):
-                for line in lines:
-                    report(f"{DRAWN}: {line}")
-                return int(lines[-2].split()[0])     # it writes out the first 40 and counts them all
-    if status == 4 and not drawn and stderr.strip():
-        # The builder produced a page but reported discrepancies in the displayed wording.
-        findings = [line for line in stderr.splitlines() if line.strip()]
-        for line in (*findings, *filter(str.strip, stdout.splitlines())):
-            report(f"{BUILD}: {line}")
-        return len(findings)
     if status:
         raise RuntimeError("\n".join(filter(str.strip, (stderr, stdout))) or f"exit {status}")
-    if not drawn:       # a word or a reason without a line of the list: the page stands, and somebody has to hear of it
-        for line in filter(str.strip, stdout.splitlines()):
-            report(f"{BUILD}: {line}")
-    return 0
+    lines = stdout.splitlines()
+    result = json.loads(lines[-1]) if lines else {}
+    if result.get("ran") is not True or not isinstance(result.get("findings"), list):
+        raise RuntimeError("no completed check report")
+    if not drawn:
+        for line in filter(str.strip, lines[:-1]):
+            if not module("check.plain").PRIVATE.search(line):
+                report(f"{BUILD}: {line}")
+    return differences(result["findings"])
 
 
 class Publication:
@@ -1216,7 +1191,9 @@ def arguments(argv):
     p.add_argument("--out", type=Path, required=True,
                    help="dedicated directory, replaced in full (no links or overlap with records)")
     p.add_argument("--lists", type=Path, action="append", default=[])
-    p.add_argument("--every-check", action="store_true", help="refuse an unchecked page when Node is absent")
+    p.add_argument("--every-check", action="store_true", help="retained for compatibility, the drawn check needs Node")
+    p.add_argument("--before", type=Path, help="read the previous page's dates from this view.json")
+    p.add_argument("--report", type=Path, help="write the private report here, outside --out")
     p.add_argument("--made-at", type=timestamp, metavar="TIME",
                    help="written as the time the table was made, instead of the time this run began "
                         "(with its offset: 2026-12-30T09:00:00+09:00); with the same records, lists and "
@@ -1258,6 +1235,32 @@ def checkpoint(stage, target, data):
             discard(tmp, stage.files[tmp])
 
 
+def written_files(folder, checked, orders):
+    """Rebuild the public view from the checked table and the watch's own answer."""
+    expected = json.loads(checked[VIEW])
+    for number in expected["numbers"].values():
+        number.pop("watch", None)
+    if WATCH in checked:
+        answer = json.loads(checked[WATCH])
+        expected["changes"] = answer["changes"] if orders else []
+        meta = answer.get("meta") if orders else None
+        if isinstance(meta, dict):
+            expected.update({k: meta[k] for k in ("unordered", "compared", "unsettled") if k in meta})
+    checked[VIEW] = encode(expected)
+    if "rows" in expected:
+        checked[INDEX] = checked[VIEW]
+    for name, want in checked.items():
+        try:
+            data = (folder / name).read_text(encoding="utf-8")
+            if name == INDEX:
+                data, = re.findall(r'<script type="application/json" id="view">(.*?)</script>', data, re.S)
+            if encode(json.loads(data, object_pairs_hook=unique_object)) == want:
+                continue
+        except (OSError, ValueError):
+            pass
+        yield dict(text=f"{name} differs from the checked data")
+
+
 def write_view(stage, folder, view):
     # Checkpoint the last complete view before giving a part mutable objects.
     numbers = {key: {k: v for k, v in number.items() if k != "watch"}
@@ -1265,97 +1268,83 @@ def write_view(stage, folder, view):
     checkpoint(stage, folder / VIEW, dict(view, numbers=numbers))
 
 
-def reasons(part, error):
-    message = str(error).strip() or type(error).__name__
-    return [f"{part}: {line}" for line in message.splitlines() if line.strip()]
+class BadInput(Exception):
+    """A required file or list could not be used."""
 
 
-def attributed(part, fault):
-    # differs has no source field. The audit uses None for absent coordinates,
-    # while the page requires an id whenever a coordinate is present.
-    entry = {key: value for key, value in fault.items() if value is not None}
-    entry["text"] = f"{part}: {fault['text']}"
-    return entry
-
-
-def finish(stage, folder, args, available, tables, view, pairs, earlier, checks):
-    audit = []
-    part = "for_page.add"
+def lists_for(args):
+    paths = list_paths(args.lists)
+    for path in paths:
+        if not path.is_dir():
+            raise BadInput(f"read_lists.read: {path} cannot be read (missing folder)")
     try:
-        if part in available and "contract" not in view:
-            result = call(part, view, pairs, tables)
-            if result is not None and result is not view:
-                raise ValueError("expected in-place page enrichment")
-            write_view(stage, folder, view)
-        # If available, call for_page.place after the table check and before watch and page generation.
-        # It returns a new view with warnings positioned according to the words list.
-        # Keep the checked view for the placement audit.
-        # Older versions of for_page may omit place().
-        part = "for_page.place"
-        if "for_page.add" in available and hasattr(module("for_page"), "place"):
-            seen = deepcopy(view)
-            placed = call(part, view, tables, pairs)
-            if not isinstance(placed, dict) or placed is view:
-                raise ValueError("expected a new view (the one that the check saw stays as it was)")
-            view = placed
-            part = PLACEMENT
-            checks[PLACEMENT] = "placement audit failed to complete"
-            apart = call("read_lists.read", *list_paths(args.lists))
-            audit = differences(call("check.placement.placed", seen, view, apart))
-            checks[PLACEMENT] = "ran"
-            if audit:
-                for fault in audit:
-                    for line in reasons(part, fault["text"]):
-                        report(line)
-                # Keep table findings unchanged when there are no placement errors. Label both sources
-                # when combining them, even if the placer dropped differs.
-                view["differs"] = [attributed(TABLE, fault) for fault in seen.get("differs", ())]
-                view["differs"].extend(attributed(PLACEMENT, fault) for fault in audit)
-            write_view(stage, folder, view)
-        else:
-            checks[PLACEMENT] = "for_page.place is absent"
-        part = "watch.watch"
-        if part in available:
-            found = deepcopy(view.get("differs"))
-            watch = call(part, view, tables, before=earlier)
-            if view.get("differs") != found:
-                # The view alone tells the publishing step what the checks before it found.
-                raise ValueError("changed `differs`, which only the checks may write")
-            if not isinstance(watch, dict) or not isinstance(watch.get("changes"), list):
-                raise ValueError("expected a list of changes")
-            checkpoint(stage, folder / WATCH, watch)
-            # A table that compares nothing says of no two releases which is faster. watch.json has it for next/week.py.
-            told = options(tables, quiet=True).get("orders", True)
-            view["changes"] = watch["changes"] if told else []
-            # Copy the counts by runtime of results in the newest view that lack release order information.
-            # These counts come from meta.unordered in watch.json.
-            meta = watch.get("meta") if told else None
-            if isinstance(meta, dict) and "unordered" in meta:
-                view["unordered"] = meta["unordered"]
-            # Copy the release comparison summaries by runtime, release and measure.
-            if isinstance(meta, dict) and "compared" in meta:
-                view["compared"] = meta["compared"]
-            # Copy the slowdowns that watch could not attribute to a release change.
-            if isinstance(meta, dict) and "unsettled" in meta:
-                view["unsettled"] = meta["unsettled"]
-            write_view(stage, folder, view)
-        part = BUILD
-        if part in available:
-            checks[CONTRACT] = checks[BUILD] = "page builder did not complete"
-            with Stage() as scratch:
-                differs = build_page(stage, scratch, folder,
-                                     [path.resolve() for path in list_paths(args.lists)])
-            if differs:
-                # The page says them at its top. The view beside it has to say the same.
-                audit = differs
-                view["differs"] = differs
-                write_view(stage, folder, view)
-            checks[CONTRACT] = checks[BUILD] = "ran"
-        else:
-            checks[CONTRACT] = checks[BUILD] = checks[DRAWN] = "page/build.py is absent"
-    except (Exception, SystemExit) as error:
-        return part, reasons(part, error), audit
-    return None, [], audit
+        tables = call("read_lists.read", *paths)
+    except OSError as error:
+        raise BadInput(f"read_lists.read: cannot be read: {error}") from error
+    except ValueError as error:
+        raise BadInput(f"read_lists.read: failed its test: {error}") from error
+    if hasattr(tables, "broken"):
+        for name in module("fields").DEPENDENCIES:
+            if name not in tables:
+                raise BadInput(f"read_lists.read: required list {name} cannot be read (missing)")
+    faults = getattr(tables, "faults", ())
+    if faults:
+        reason = "cannot be read" if any("permissions" in x for x in faults) else "failed its test"
+        raise BadInput(f"read_lists.read: {reason}: " + "\n".join(faults))
+    return tables
+
+
+def previous_view(args, out, before):
+    if not args.before and not (before and VIEW in before[1]):
+        return {}
+    path = args.before or out / VIEW
+    try:
+        with open_regular(path) as stream:
+            view = json.loads(stream.read())
+        if not isinstance(view, dict) or not isinstance(view.get("withheld", []), list):
+            raise ValueError("expected a view with an optional withheld list")
+        for entry in view.get("withheld", []):
+            if not isinstance(entry, dict) or not all(isinstance(entry.get(k), str)
+                                                       for k in ("view", "row", "since")):
+                raise ValueError("invalid withheld entry")
+            datetime.strptime(entry["since"], "%Y-%m-%d")
+        return view
+    except (OSError, ValueError) as error:
+        raise BadInput(f"{path} cannot be read: {error}") from error
+
+
+def write_report(path, data):
+    """A failed write leaves the previous report intact. No public staging file."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    stream = tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False)
+    tmp = Path(stream.name)
+    try:
+        with stream:
+            json.dump(data, stream, sort_keys=True, ensure_ascii=False, allow_nan=False)
+            stream.write("\n")
+        tmp.replace(path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
+def report_path(args, out):
+    path = args.report or out.with_name(out.name + ".left-out.json")
+    path = path.parent.resolve() / path.name
+    reserved = [out, *siblings(out), out.with_name(f".{out.name}.next-make.lock")]
+    if args.before and path == args.before.resolve():
+        raise Refusal("--report must be separate from --before")
+    if (path.is_symlink() or any(overlaps(path,p) for p in reserved) or
+            any(overlaps(path,f.root) for f in args.records)):
+        raise Refusal("--report must be a separate file outside --out and --records")
+    return path
+
+
+def run_check(findings, part, answer):
+    for fault in differences(answer):
+        if fault.get("private") or module("check.plain").PRIVATE.search(str(fault)):
+            fault = dict(text="Private home folder or serial number in diagnostic (withheld)")
+        findings.append(dict(fault, check=part))
 
 
 class SourceLinks(dict):
@@ -1449,17 +1438,23 @@ def without_today(given, folders):
 
 
 def build(args, out, before, began):
-    part, end = "read_lists.read", UNUSABLE
+    path = report_path(args, out)
+    journal = module("leave_out").Journal()
+    part = "read_lists.read"
     try:
-        tables = call(part, *list_paths(args.lists))
-        for message in (*getattr(tables, "faults", ()), *getattr(tables, "notes", ())):
+        tables = lists_for(args)
+        for message in getattr(tables, "notes", ()):
             report(f"{part}: {message}")
         part = "options"
         opts = options(tables)
-        check_compatibility(opts)
+        try:
+            check_compatibility(opts)
+        except ValueError as error:
+            raise BadInput(f"{part}: failed its test: {error}") from error
         available = installed_parts()
+        previous = previous_view(args, out, before)
+        earlier = earlier_watch(out, before)
         part = "read.read"
-        end = FAILED
         progress("reading records …")
         try:
             launches, records, public, folders = read_folders(args.records, tables)
@@ -1468,17 +1463,18 @@ def build(args, out, before, began):
             return UNUSABLE
         set_links(tables, public)
         # Older readers may omit the set field for a record with no launches. In that
-        # case report the row and missing field and stop with exit code 2. The build
+        # case report the row and missing field and stop. The build
         # cannot group these records in left_out without a set.
         for row in no_launch(records):
             if "set" not in row:
-                end = UNUSABLE
-                raise ValueError(f"the row of {row.get('source')!r} (record {row.get('record')!r}) "
+                raise BadInput(f"the row of {row.get('source')!r} (record {row.get('record')!r}) "
                                  "names no launch and has no field 'set'")
         launches = sorted(launches, key=lambda x: x["id"])
         part = "choose.choose"
         progress(f"choosing numbers from {len(records)} record{'s' if len(records) != 1 else ''} …")
-        view, pairs, where = call(part, launches, tables, opts, made(args, began))
+        stamp = made(args, began)
+        journal.day = stamp["at"][:10]
+        view, pairs, where = call(part, launches, tables, opts, stamp.copy())
         part = "read.went"
         inputs = list(call(part, records, where))
         # Append exclusions for records with no launches after those from choose.choose.
@@ -1487,92 +1483,139 @@ def build(args, out, before, began):
         behind = receipts(launches, folders.pop("read"), tables, opts)
         if behind:
             view["left_out"] = [*view.get("left_out", ()), *behind]
-        # Read the lists again for the independent check, including the options.
-        # This isolates the checker's lists and options from edits by choose.choose.
-        # The checker receives the original record list. For records with launches it uses the
-        # source and record. For records without launches it also uses the set and IDs.
-        # The checker uses ledger fields for duplicates and records without launches, and checks ordinary launch destinations separately.
-        part = "read_lists.read"
-        progress("checking the table …")
-        apart = call(part, *list_paths(args.lists))
-        set_links(apart, public, checking=True)
-        part = TABLE
+        # These objects are never passed to a mutable downstream step.
+        source = view, pairs, inputs
         alone = without_today(args.records, folders)
-        faults = differences(call(part, launches, apart, view, pairs, inputs, options(apart, quiet=True),
-                                  where=where, records=records, **({"today": False} if alone else {})))
-        for fault in faults:
-            report("check: " + " ".join(fault["text"].splitlines()))
-        if faults:
-            count = len(faults)
-            report(f"Check found {count} fault{'s' if count != 1 else ''}.")
-            view["differs"] = faults
+        while True:
+            findings = []
+            journal.passes.append(findings)
+            first = len(journal.passes) == 1
+            if not first:
+                view, pairs, inputs = journal.filter(*source)
+                if any("behind" in m for m in view.get("machines", ())):
+                    module("for_page")._machines(view, tables)
+            part = TABLE
+            progress("checking the table …")
+            apart = lists_for(args)
+            set_links(apart, public, checking=True)
+            checked = {PAIRS: encode(pairs), INPUTS: encode(inputs), FOLDERS: encode(folders)}
+            result = call(part, launches, apart, view, pairs, inputs, options(apart, quiet=True),
+                          where=where, records=records, omitted=journal.snapshot(),
+                          **({"today": False} if alone else {}))
+            run_check(findings, part, result)
+            if first:
+                journal.begin(view, getattr(result, "inventory", {}), previous)
+                review = result
+                # Resolve missing or conflicting rows before checking the rendered inventory.
+                if any(f.get("identity") for f in findings):
+                    reason = journal.collect(findings)
+                    if reason:
+                        break
+                    continue
+                view, pairs = deepcopy((view, pairs))
+                journal.public(view)
+            checks = dict.fromkeys(CHECKS, "not reached")
+            checks[TABLE] = "ran"
+            with Stage() as stage:
+                folder = stage.mkdir(siblings(out)[1])
+                write(stage, folder / PAIRS, pairs)
+                write(stage, folder / INPUTS, inputs)
+                write(stage, folder / FOLDERS, folders)
+                part = "for_page.add"
+                if part in available and "contract" not in view:
+                    added = call(part, view, pairs, tables)
+                    if added is not None and added is not view:
+                        raise ValueError("expected in-place page enrichment")
+                if part in available and hasattr(module("for_page"), "place"):
+                    part = "for_page.place"
+                    seen = deepcopy(view)
+                    placed = call(part, view, tables, pairs)
+                    if not isinstance(placed, dict) or placed is view:
+                        raise ValueError("expected a new view (the one that the check saw stays as it was)")
+                    view = placed
+                    if journal.references:
+                        journal.scrub(view)
+                    part = PLACEMENT
+                    run_check(findings, part, call("check.placement.placed", seen, view, lists_for(args)))
+                    checks[part] = "ran"
+                    del seen
+                else:
+                    checks[PLACEMENT] = "for_page.place is absent"
+                if not first and not journal.references:
+                    journal.scrub(view)
+                part = "watch.watch"
+                checked[VIEW] = encode(view)
+                if part in available:
+                    watch = call(part, view, tables, before=earlier)
+                    if not isinstance(watch, dict) or not isinstance(watch.get("changes"), list):
+                        raise ValueError("expected a list of changes")
+                    checked[WATCH] = encode(watch)
+                    checkpoint(stage, folder / WATCH, watch)
+                    # A table that compares nothing says of no two releases which is faster. watch.json has it for next/week.py.
+                    told = options(tables, quiet=True).get("orders", True)
+                    view["changes"] = watch["changes"] if told else []
+                    meta = watch.get("meta") if told else None
+                    for key in ("unordered", "compared", "unsettled"):
+                        if isinstance(meta, dict) and key in meta:
+                            view[key] = meta[key]
+                if "differs" in view:
+                    raise ValueError("a page component wrote private findings into the view")
+                if hasattr(review, "omissions"):
+                    run_check(findings, TABLE, review.omissions(view, journal.snapshot(), previous, stamp))
+                write_view(stage, folder, view)
+                part = BUILD
+                if part in available:
+                    with Stage() as scratch:
+                        words = build_page(stage, scratch, folder,
+                                           [p.resolve() for p in list_paths(args.lists)])
+                    run_check(findings, CONTRACT, words)
+                    checks[CONTRACT] = checks[BUILD] = "ran"
+                    part = DRAWN
+                    if not (HERE / DRAWN).is_file():
+                        raise BadInput(f"{DRAWN}: the checker is missing")
+                    if os.environ.get("NODE") or shutil.which("node"):
+                        drawn = page([f"next/{DRAWN}", "--dist", str(folder), "--jobs", "1", "--findings"], drawn=True)
+                        run_check(findings, DRAWN, drawn)
+                        checks[DRAWN] = "ran"
+                    else:
+                        if first:
+                            report(NO_NODE)
+                        checks[DRAWN] = NO_NODE
+                else:
+                    checks[CONTRACT] = checks[BUILD] = checks[DRAWN] = "page/build.py is absent"
+                missing = [k for k,v in checks.items() if v != "ran" and (k,v) != (DRAWN, NO_NODE)]
+                if "rows" in view and missing:
+                    raise BadInput("a required check did not run: " + ", ".join(missing))
+                part = "the written files"
+                run_check(findings, part, written_files(folder, checked, opts.get("orders", True)))
+                if not findings:
+                    for name in OUTPUTS:
+                        if folder / name in stage.files and module("check.plain").PRIVATE.search((folder / name).read_text(encoding="utf-8")):
+                            findings.append(dict(check=part, text=f"Private home folder or serial number in {name}"))
+                if findings:
+                    reason = journal.collect(findings)
+                    if reason:
+                        break
+                    continue
+                part = "publication"
+                files = stage.inventory(folder, OUTPUTS)
+                write_manifest(stage, folder / MANIFEST, files, checks)
+                write_report(path, journal.report())
+                publish(out, folder, before, False)
+                if INDEX in files:
+                    report(f"{len(journal.rows)} rows left out.")
+                    hidden = sum(not journal.homes[i] for i in journal.numbers)
+                    if hidden:
+                        report(f"{hidden} hidden number{'s' if hidden != 1 else ''} removed.")
+                    progress(f"page: {args.out / INDEX}")
+                return 0
+    except BadInput as error:
+        reason = f"Required input: {error}"
     except (Exception, SystemExit) as error:
-        for line in reasons(part, error):
-            report(line)
-        return end
-
-    with Stage() as stage:
-        folder = stage.mkdir(siblings(out)[1])
-        write_view(stage, folder, view)
-        write(stage, folder / PAIRS, pairs)
-        write(stage, folder / INPUTS, inputs)
-        write(stage, folder / FOLDERS, folders)
-        checks = dict.fromkeys(CHECKS, "not reached")
-        checks[TABLE] = f"ran, skipped the legacy leaderboard comparison: {alone}" if alone else "ran"
-        progress("page preparation begins …")
-        failed, errors, audit = finish(stage, folder, args, available, tables, view, pairs,
-                                       earlier_watch(out, before), checks)
-        drawn = 0
-        if not errors and BUILD in available:
-            # The HTML now lies beside the actual input. The checker owns no
-            # files, even on exit 2. Only discard the HTML that we moved here.
-            if not (os.environ.get("NODE") or shutil.which("node")):
-                report(NO_NODE)
-                if args.every_check:
-                    return UNUSABLE
-                checks[DRAWN] = NO_NODE
-            else:
-                checks[DRAWN] = "checker did not complete"
-                try:
-                    # Keep make, the checker and Node within three processes.
-                    drawn = page([f"next/{DRAWN}", "--dist", str(folder), "--jobs", "1"], drawn=True)
-                    checks[DRAWN] = f"found {drawn} line{'s' if drawn != 1 else ''}" if drawn else "ran"
-                except (Exception, SystemExit) as error:
-                    failed, errors = DRAWN, reasons(DRAWN, error)
-                    discard(folder / INDEX, stage.files[folder / INDEX])
-        if errors:
-            # A broken check must leave even the prior inventory and diagnostics
-            # untouched. With no prior output, keep the first refusal report.
-            if before and failed in (PLACEMENT, DRAWN):
-                for line in errors:
-                    report(line)
-                return FAILED
-            for line in errors[:LIMIT]:
-                report(line)
-            diagnostics = stage.mkdir(folder / REJECTED)
-            for name in (*DATA, WATCH):
-                source = folder / name
-                if source.exists():
-                    stage.move(source, diagnostics / name)
-            if len(errors) > LIMIT:
-                with stage.open(diagnostics / FAULTS) as stream:
-                    stream.write("\n".join(errors) + "\n")
-            files = {k: v for k, v in before[1].items() if k in OUTPUTS} if before else {}
-            files.update(stage.inventory(folder, DIAGNOSTICS))
-            if VIEW in files:
-                # A refusal replaces diagnostics only. Describe the surviving build.
-                checks = read_manifest(out / MANIFEST).get("checks", dict.fromkeys(CHECKS, "unknown"))
-        else:
-            files = stage.inventory(folder, OUTPUTS)
-        write_manifest(stage, folder / MANIFEST, files, checks)
-        publish(out, folder, before, bool(errors))
-        if len(errors) > LIMIT:
-            report(f"… and {len(errors) - LIMIT} more (all in {args.out / REJECTED / FAULTS})")
-        if errors:
-            return 1
-        if INDEX in files:
-            progress(f"page: {args.out / INDEX}")
-        return 4 if faults or audit or drawn else 0
+        reason = f"Program error: {part}: {str(error).strip() or type(error).__name__}"
+    write_report(path, dict(journal.report(), failure=reason))
+    report(reason)
+    return FAILED
 
 
 def main(argv=None):

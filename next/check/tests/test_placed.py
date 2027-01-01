@@ -22,6 +22,16 @@ def cell(view):
 
 
 class Placement(unittest.TestCase):
+    def test_notes_and_links_come_from_the_lists(self):
+        lists = dict(notes={"method": dict(title="How", text="Twice")},
+                     options=dict(links=dict(value=[dict(label="Run", link="https://example.org")])))
+        view = dict(table(), notes=[dict(title="How", text="Once")],
+                    links=[dict(label="Run", link="https://example.net")])
+        found = placed(view, deepcopy(view), lists)
+        self.assertEqual({f["text"].split(".")[0] for f in found}, {"notes", "links"})
+        self.assertTrue(all(set(f) == {"text"} for f in found))
+        self.assertEqual(len(placed(view, view, {})), 2)
+
     def check(self, seen, written, lists):
         original = deepcopy((seen,written,lists))
         faults = placed(seen,written,lists)
@@ -57,7 +67,7 @@ class Placement(unittest.TestCase):
             if "row" in f:
                 self.assertEqual((f["row"],f["runtime"],f["view"]),("row","a","newest"))
             else:
-                self.assertEqual(set(f),{"text"})
+                self.assertEqual(f["number"],9)
 
     def test_release_collisions_across_rows_and_machines(self):
         lists = dict(short_names=[
@@ -87,7 +97,7 @@ class Placement(unittest.TestCase):
         self.check(seen,written,lists)
         written["numbers"]["4"]["label"] = "r"
         fault, = placed(seen,written,lists)
-        self.assertEqual(set(fault),{"text"})
+        self.assertEqual((fault["row"], fault["number"], fault["runtimes"]), ("row",4,["a"]))
         self.assertIn("label",fault["text"])
 
     def test_a_short_name_of_one_program(self):

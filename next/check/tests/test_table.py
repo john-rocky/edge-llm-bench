@@ -316,7 +316,7 @@ plant("duplicate_number", lambda p: p.c[f.ALL].append(p.i), "occurs 2 times", in
 plant("unplaced_number", lambda p: p.c[f.ALL].clear(), "occurs 0 times", invariant=True)
 plant("absent_number", lambda p: p.numbers.pop(str(p.i)), "is missing for launch")
 plant("invented_number", lambda p: p.numbers.update({"912": p.n}), "a launch group", local=False, invariant=True)
-plant("missing_row", lambda p: p.view[f.ROWS].pop(), "rows in list order")
+plant("missing_row", lambda p: p.view[f.ROWS].pop(), "missing from page")
 plant("extra_row", lambda p: p.view[f.ROWS].append(p.row), "occurs twice",local=False)
 plant("row_sort", lambda p: p.view[f.ROWS].reverse(), "in list order", "across days open")
 plant("missing_cell", lambda p: p.row[f.CELLS].pop(tag(f.RUNTIME, 2)), "shows runtimes", "reasons")
@@ -392,7 +392,7 @@ plant("serial_text", lambda p: p.view[f.NOTES].append({f.TEXT: "S/N: abcdef"}), 
 
 
 # Record, row-inventory and pair-set errors can exist even without a cell location.
-GLOBAL = {"missing_row","row_sort","two_numbers","wrong_record","wrong_destination","split_sources",
+GLOBAL = {"row_sort","two_numbers","wrong_record","wrong_destination","split_sources",
           "pair_reversed","pair_extra"}
 class Faults(unittest.TestCase):
     def verify(self, title, edit, message, case, local, invariant):

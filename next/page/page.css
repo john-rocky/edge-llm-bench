@@ -193,7 +193,7 @@ thead th { background: var(--head); }
 [data-part] col:not(:last-child) { width: min(var(--space) / var(--count), max(100.2px, (var(--space) - var(--gaps) * 118px) / (var(--count) - var(--gaps)))); }
 [data-part] > thead { position: sticky; top: 0; z-index: 2; }
 [data-part] > thead > tr:first-child > th { padding: 3px 7px; line-height: 17px; }
-[data-part] > thead > tr:first-child > :first-child, [data-line] > th {
+[data-part] > thead > tr:first-child > :first-child, :is([data-line], [data-withheld]) > th {
   position: sticky;
   left: 0;
   z-index: 1;
@@ -237,10 +237,10 @@ main thead button[data-sort] {
 [aria-sort=ascending] > [data-sort="*"]::after { content: "↑" / ""; }
 main thead button[aria-pressed=true] { box-shadow: 0 2px var(--blue); }
 main thead [data-sort="*"][aria-pressed=true] { color: var(--blue); }
-[data-line]:hover > * { background: var(--head); }
-[data-line] > * { vertical-align: top; }
-[data-line] > th { padding: 1px 7px; font-weight: 400; }
-[data-line] > th > div {
+:is([data-line], [data-withheld]):hover > * { background: var(--head); }
+:is([data-line], [data-withheld]) > * { vertical-align: top; }
+:is([data-line], [data-withheld]) > th { padding: 1px 7px; font-weight: 400; }
+:is([data-line], [data-withheld]) > th > div {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -251,8 +251,16 @@ main thead [data-sort="*"][aria-pressed=true] { color: var(--blue); }
 }
 [data-model] { font-size: 14px; }
 strong[data-model] { color: var(--ink); }
-[data-line] th small { font-size: 11px; }
+:is([data-line], [data-withheld]) th small { font-size: 11px; }
 [data-line] [data-open] { margin-left: auto; line-height: 16px; }          /* behind a long name it has a line of its own, no taller than it needs */
+[data-left-out] { margin: 4px 0 6px; font-size: 13px; }
+[data-withheld] > td > div {
+  position: sticky;
+  left: var(--first);
+  max-width: calc(100cqi - var(--first) - var(--bar, 0px));
+  padding: 3px 7px;
+  font-size: 13px;
+}
 /* The digits stand under each other whatever follows them: letters and star have a place of their own, as wide as the widest of the column. */
 [data-row] > div { display: grid; grid-template-columns: minmax(0, 1fr) var(--marks, 24px); padding: 1px 0; line-height: 20px; }
 .n { padding: 0 8px 0 2px; border-radius: 4px; text-align: right; white-space: nowrap; }

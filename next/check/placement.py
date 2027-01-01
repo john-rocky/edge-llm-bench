@@ -114,6 +114,14 @@ def disambiguate(group):
 
 def expected_table(seen, lists):
     expected = deepcopy(seen)
+    notes = [{k:n[k] for k in ("title","text","link","table") if k in n}
+             for n in entries("notes", lists.get("notes", {}))]
+    links = lists.get("options", {}).get("links", {}).get("value")
+    for field, value in (("notes", notes), ("links", links)):
+        if value:
+            expected[field] = value
+        else:
+            expected.pop(field, None)
     rules = list(word_rules(entries("words", lists.get("words", {})), seen["runtimes"]))
     names = list(entries("short_names", lists.get("short_names", {})))
     numbers = expected.get("numbers", {})
@@ -165,7 +173,7 @@ def differences(want, got, path=()):
     elif isinstance(want,dict):
         for k in want:
             yield from differences(want[k],got.get(k,MISSING),path+(k,))
-        for k in got.keys() - want.keys():
+        for k in sorted(got.keys() - want.keys()):
             yield path+(k,), MISSING, got[k]
     elif isinstance(want,list):
         for i,(left,right) in enumerate(zip_longest(want,got,fillvalue=MISSING)):
@@ -184,12 +192,36 @@ def at(table, path):
 
 
 def coordinates(expected, written, path):
-    if len(path) < 4 or path[0] != "rows" or path[2] != "cells":
+    if len(path) >= 2 and path[0] == "numbers":
+        i = int(path[1])
+        for row in expected["rows"]:
+            for rt,cell in row["cells"].items():
+                if i in cell.get("all", ()):
+                    modes = [v for v,picks in cell.get("show", {}).items() if i in picks.values()]
+                    return dict(row=row["id"], number=i, views=modes, runtimes=[rt])
+        return dict(number=i)
+    if path and path[0] in ("totals","list"):
+        return dict(of=path[0], views=list(path[1:2]))
+    if len(path) < 2 or path[0] != "rows":
+        return {}
+    if len(path) < 4 or path[2] != "cells":
+        row = at(expected,path[:2])
+        if row is MISSING:
+            row = at(written,path[:2])
+        if isinstance(row, dict):
+            return dict(row=row["id"], views=list(path[3:4]) if path[2:3] == ("coverage",) else [])
+
         return {}
     row = expected["rows"][path[1]]
     view = measure = None
     if len(path) > 4:
         field = path[4]
+        if field == "history":
+            view = "newest"
+            added = at(written, path)
+            for i in added if isinstance(added, list) else [added]:
+                if type(i) is int and str(i) not in expected["numbers"]:
+                    return dict(number=i, row=row["id"], runtimes=[path[3]], location="history")
         offset = 6 if field in ("beside_in","best_in") else 5
         if field in ("beside","beside_in","show","best","best_in","why") and len(path) > offset:
             view = path[offset]
@@ -200,7 +232,8 @@ def coordinates(expected, written, path):
                     word = at(written,entry_path)
                 if isinstance(word,dict):
                     measure = word.get("measure")
-    return dict(row=row["id"], runtime=path[3], view=view, measure=measure)
+    return dict(row=row["id"], runtime=path[3], view=view, measure=measure,
+                runtimes=[path[3]], views=[view] if view else [])
 
 
 def display(value):

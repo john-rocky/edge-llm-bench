@@ -365,8 +365,7 @@ if not os.environ.get("NOWATCH"):
     with open(os.path.join(args[4], "watch.json"),"w") as f:
         json.dump(dict(changes=[dict(change, runtime="fig"), change], new=[1] if os.environ.get("MOVE") else [], again=again, pairs=pairs), f)
 if os.environ.get("DIFFER"):
-    print("2 cells differ from the check\\nthe rate of pear\\nthe rate of fig", file=sys.stderr)
-    sys.exit(4)
+    print("2 rows left out.", file=sys.stderr)
 '''
 
 WAIT = 55       # seconds: longer than a busy machine needs, shorter than a stand-in that hangs
@@ -887,15 +886,12 @@ class Cases(Garden):
         self.assertFalse(self.answer["given_up"])
         self.assertEqual(self.orders()[-1]["cause"]["old"],"v1")
 
-    def test_a_page_that_differs(self):
+    def test_a_page_with_omissions(self):
         self.go()
         old = self.page.read_bytes()
         self.rules.update(tags=["v2","v1"])
-        a = self.go(differ=True,move=True,code=1)
-        self.assertEqual(len(a["errors"]),1)
-        self.assertIn("2 cells differ from the check",a["errors"][0])
-        self.assertIn("2 more",a["errors"][0])
-        self.assertIn("do not publish",a["errors"][0])
+        a = self.go(differ=True,move=True,code=10)
+        self.assertEqual(a["errors"], [])
         self.assertNotEqual(self.page.read_bytes(),old)
         self.assertEqual((a["page"],a["moved"],len(a["measured"])),("page",True,1))
         self.assertEqual(self.go()["errors"],[])
@@ -932,7 +928,7 @@ class Cases(Garden):
     def test_help_says_what_each_argument_does(self):
         out = subprocess.run([sys.executable,"-B",HERE/"week.py","--help"],stdout=subprocess.PIPE,text=True,check=True).stdout
         for word in "model runtime task processor fact on until clock results page dry-run".split():
-            self.assertRegex(" ".join(out.split("options:")[1].split()),rf"--{word}( [^-]|$)")
+            self.assertRegex(" ".join(out.split("\n\n",1)[1].split()),rf"--{word}( [^-]|$)")
         self.assertIn("exit code:",out)
 
     def test_hung(self):
@@ -1503,10 +1499,8 @@ class Histories(unittest.TestCase):
 
 
 class Story(unittest.TestCase):
-    """One whole story with the real run.py, plan, releases.py, fetch.py, read_lists.py, places.py and make.py. Made up: the engine
-    (standin/) and the address of its releases, a web server of this computer; the copy of run.py does not wait for a quiet machine."""
+    """Run the weekly pipeline with the stand-in engine and its local release catalog."""
     def setUp(self):
-        import functools, http.server, threading
         tmp = tempfile.TemporaryDirectory(prefix="week story ")
         self.addCleanup(tmp.cleanup)
         self.home = Path(tmp.name).resolve(); self.tree = self.home/"tree"; self.tree.mkdir()
@@ -1514,14 +1508,11 @@ class Story(unittest.TestCase):
             shutil.copytree(HERE.parent/name,self.tree/name,ignore=shutil.ignore_patterns("__pycache__","*.png"))
         shutil.copytree(HERE.parent/"android/bench",self.tree/"android/bench",ignore=shutil.ignore_patterns("__pycache__"))
         self.mine = self.tree/"mine/lists"; (self.mine/"runtimes").mkdir(parents=True)
-        class Quiet(http.server.SimpleHTTPRequestHandler):
-            def log_message(self,*args): pass
-        self.web = self.home/"web/repos/example/standin"; self.web.mkdir(parents=True)
-        server = http.server.ThreadingHTTPServer(("127.0.0.1",0),functools.partial(Quiet,directory=str(self.home/"web")))
-        threading.Thread(target=server.serve_forever,daemon=True).start()
-        self.addCleanup(server.server_close); self.addCleanup(server.shutdown)
-        for name,before,after in (("releases.py","https://api.github.com/repos",f"http://127.0.0.1:{server.server_port}/repos"),
-                ("releases.py",'url.startswith("file:") and source(entry)["from"].startswith("file:")','url.startswith("file:")'),
+        # Keep the advertised GitHub release source valid in the lists. Resolve
+        # only this fixture's publisher to its local catalog in the copied tree.
+        local = (self.home/"rel/releases.json").as_uri()
+        source = 'value = entry["releases"]'
+        for name,before,after in (("releases.py",source,source+f'\n    if value == "github:example/standin": value = {local!r}'),
                 ("run.py",'WAIT, DOWNLOAD = 5, ','WAIT, DOWNLOAD = 0, ')):
             text = (self.tree/"next"/name).read_text(encoding="utf8")
             self.assertEqual(text.count(before),1,before)
@@ -1548,7 +1539,6 @@ class Story(unittest.TestCase):
                                                    stdout=subprocess.PIPE,stderr=subprocess.PIPE)
     def release(self, name, *more):
         self.python("next/standin/release.py",name,self.home/"rel",*more)
-        shutil.copy(self.home/"rel/releases.json",self.web/"releases")
     def start(self, *args, runtime="standin"):
         return subprocess.Popen([sys.executable,"-B","next/week.py","--runtime",runtime,"--task","short-chat",*args],cwd=self.tree,
                                 env=self.env,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
@@ -1662,7 +1652,7 @@ def breaks():
         ("More.test_median", "statistics.median(", "min("),
         ("More.test_horizon", "28*86400", "3000*86400"),
         ("Cases.test_first", 'ans["moved"] = bool(w["new"])', 'ans["moved"] = not w["new"]'),
-        ("Cases.test_a_page_that_differs", "ok=(0,4)", "ok=(0,)"),
+        ("Cases.test_a_page_with_omissions",  'if (a.page/"watch.json").exists():', 'if False:' ),
         ("Cases.test_withdrawn", "rank>prev", "rank<prev"),
         ("Cases.test_what_one_more_set_could_decide", "(old,new,[*cell,facts]) not in held", "True"),
         ("Cases.test_what_one_more_set_could_decide", 'or row["machine"]!=last["wanted"]["machine"]', "or False"),
@@ -1679,7 +1669,7 @@ def breaks():
         ("Cases.test_early_releases_and_releases_without_files", "if early or not r.early", "if True"),
         ("More.test_machine", 'if not dry: machine(hold,a.on)\n        for p in store', 'pass\n        for p in store'),
         ("More.test_refresh", "28*86400", "35*86400"),
-        ("Findings.test_direct", "if not dry:\n        try:   # 4", "if ans['measured']:\n        try:   # 4"),
+        ("Findings.test_direct", "if not dry:\n        try:", "if ans['measured']:\n        try:"),
         ("Cases.test_double", 'except Busy as exc: say.append(str(exc))',
                               'except Busy as exc: say.append(str(exc)); keep = True'),
         ("More.test_deadline", "else signal.SIGTERM", "else signal.SIGKILL") if os.name!="nt" else

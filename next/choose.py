@@ -96,6 +96,8 @@ class Table:
     def collect(self, launches):
         groups, failures, columns = defaultdict(list), defaultdict(list), {}
         for x in launches:
+            if label := x.get("processor"):
+                x["processor"] = "-".join(label.split())
             base = tuple(x.get(f) for f in F.BASE)
             r, ident = x.get("runtime"), x["id"]
             if base[0] in self.lists.get("machines", {}) and base[0] not in self.catalog["machine"]:
@@ -110,20 +112,17 @@ class Table:
             ck = r, base[0], key(conditions)
             col, binding = columns[ck] = columns.get(ck) or self.column(conditions, r, base[0])
             cell = (*base, binding, r)
+            for f, k in zip(F.CELL, cell):
+                if k and f != "condition":
+                    self.catalog[f].setdefault(k, dict(id=k, label=label if f == "processor" else k))
             if reason:
                 self.where[ident] = reason
                 failures[(*base, r, x.get("set"), x.get("release"), reason)].append(x)
-                for f, k in zip(F.CELL, cell):
-                    if k and f != "condition":
-                        self.catalog[f].setdefault(k, dict(id=k, label=k))
                 if r:
                     self.failures[cell[:-1]].setdefault(r, []).append(x)
                 continue
             self.columns[col.id] = col
             self.catalog["condition"].setdefault(col.id, self.instances[binding])
-            for f, k in zip(F.CELL, cell):
-                if f != "condition":
-                    self.catalog[f].setdefault(k, dict(id=k, label=k))
             for m, _ in values if "measures" not in self.lists else ():
                 better = "low" if m in (F.FIRST, F.TOTAL) else "high"
                 self.catalog["measure"].setdefault(m, dict(F.MEASURE_DEFAULTS, id=m, label=m, better=better))
