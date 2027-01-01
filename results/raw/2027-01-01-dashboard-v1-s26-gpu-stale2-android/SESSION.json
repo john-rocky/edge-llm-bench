@@ -1,0 +1,118 @@
+{
+ "campaign": "results/raw/2027-01-01-dashboard-v1-s26-gpu-stale2-android",
+ "phase": "payload",
+ "cells": "pairs/gaps/S26_GPU_STALE2.cells",
+ "device_key": "s26",
+ "device_display": "Galaxy S26",
+ "device_identifier": "SM-S942Q",
+ "platform": "android",
+ "attempt": 1,
+ "started": "2027-01-01 15:55:30",
+ "ended": "2027-01-01 17:38:48",
+ "admitted": true,
+ "reason": "anchor nominal, ratio 0.987 vs reference (b13368-snapdragon)",
+ "verdict": "COMPLETED",
+ "anchor": {
+  "regime": "cold",
+  "anchors": [
+   {
+    "cell": "llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat",
+    "primary": true,
+    "median": 109.56710640173858,
+    "n": 3,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "b13368-snapdragon",
+    "reference": {
+     "campaign": "results/raw/2027-01-01-dashboard-v1-s26-gpu-stale2-anchor-android",
+     "median": 111.00884312177844,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b13368-snapdragon"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2027-01-01-dashboard-v1-s26-gpu-stale2-anchor-android",
+     "median": 111.00884312177844,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b13368-snapdragon"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2027-01-01-dashboard-v1-s26-gpu-stale2-anchor-android",
+     "median": 111.00884312177844,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b13368-snapdragon"
+    },
+    "ratio": 0.9870124155923483
+   },
+   {
+    "cell": "litert-lm-gpu litert-community/Qwen3-0.6B short-chat",
+    "primary": false,
+    "median": null,
+    "n": 0,
+    "thermal": [],
+    "engine_version": null,
+    "reference": {
+     "campaign": "results/raw/2027-01-01-dashboard-v1-s26-gpu-stale2-anchor-android",
+     "median": 108.46,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2027-01-01-dashboard-v1-s26-gpu-stale2-anchor-android",
+     "median": 108.46,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2027-01-01-dashboard-v1-s26-gpu-stale2-anchor-android",
+     "median": 108.46,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "ratio": null
+   }
+  ]
+ },
+ "anchor_phase": "results/raw/2027-01-01-dashboard-v1-s26-gpu-stale2-anchor-android",
+ "runner_exit": 0,
+ "cells_expected": 5,
+ "cells_with_records": 5,
+ "release_by": "2027-01-01 17:45",
+ "thermal_gate": [
+  "cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2027-01-01T07-12-16.267250_run1: policy6 min 4396.8/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2027-01-01T07-14-19.503476_run2: policy6 min 4396.8/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2027-01-01T07-16-23.016473_run3: policy6 min 4262.4/4742.4 MHz (cpus 6-7)",
+  "cpu-capped litert-lm-gpu_litert-community_gemma-4-E2B-it-litert-lm_long-context-1024-gen256__ctx2048_filecc74888a3a34daff9b242d593ee644fb0f8c363134b5403efef7e4d598128e75_2027-01-01T07-21-43.465422_run1: policy6 min 4646.4/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp-gpu_unsloth_gemma-4-E2B-it-GGUF_long-context-1024-gen256__ctx2048_file7a71e0969c0ec12af888e32045fd0fd5852d9ddfcb9a499cffa94d0d3f77d8c0_2027-01-01T07-32-23.575083_run1: policy6 min 4339.2/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp-gpu_unsloth_gemma-4-E2B-it-GGUF_long-context-1024-gen256__ctx2048_file7a71e0969c0ec12af888e32045fd0fd5852d9ddfcb9a499cffa94d0d3f77d8c0_2027-01-01T07-37-47.740759_run2: policy6 min 4339.2/4742.4 MHz (cpus 6-7)",
+  "cpu-capped litert-lm-gpu_litert-community_Qwen3-4B_long-context-1024-gen256__ctx2048_file603f2522a496602ec0d73d9fe7963848e8e66616addc2f5e982ec91b4be07010_2027-01-01T07-43-25.526138_run1: policy0 min 2745.6/3628.8 MHz (cpus 0-5); policy6 min 2668.8/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp-gpu_unsloth_Qwen3-4B-GGUF_long-context-1024-gen256__ctx2048_filed57857dd5d008ab62df80c8843380f3b383d2ccfda584e267f1a60ba38880c51_2027-01-01T07-49-05.753717_run1: policy0 min 3187.2/3628.8 MHz (cpus 0-5); policy6 min 3398.4/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp-gpu_unsloth_Qwen3-4B-GGUF_long-context-1024-gen256__ctx2048_filed57857dd5d008ab62df80c8843380f3b383d2ccfda584e267f1a60ba38880c51_2027-01-01T07-54-44.586913_run2: policy0 min 2899.2/3628.8 MHz (cpus 0-5); policy6 min 2880/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp-gpu_unsloth_Qwen3-4B-GGUF_long-context-1024-gen256__ctx2048_filed57857dd5d008ab62df80c8843380f3b383d2ccfda584e267f1a60ba38880c51_2027-01-01T08-00-24.444612_run1: policy0 min 2227.2/3628.8 MHz (cpus 0-5); policy6 min 2227.2/4742.4 MHz (cpus 6-7)",
+  "cpu-capped litert-lm-gpu_litert-community_Qwen3-4B_long-context-1024-gen256__ctx2048_file603f2522a496602ec0d73d9fe7963848e8e66616addc2f5e982ec91b4be07010_2027-01-01T08-06-01.313467_run1: policy0 min 3513.6/3628.8 MHz (cpus 0-5); policy6 min 3974.4/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp-gpu_unsloth_gemma-4-E2B-it-GGUF_long-context-1024-gen256__ctx2048_file7a71e0969c0ec12af888e32045fd0fd5852d9ddfcb9a499cffa94d0d3f77d8c0_2027-01-01T08-11-26.982466_run1: policy0 min 2745.6/3628.8 MHz (cpus 0-5); policy6 min 2668.8/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp-gpu_unsloth_gemma-4-E2B-it-GGUF_long-context-1024-gen256__ctx2048_file7a71e0969c0ec12af888e32045fd0fd5852d9ddfcb9a499cffa94d0d3f77d8c0_2027-01-01T08-27-26.478925_run1: policy6 min 4339.2/4742.4 MHz (cpus 6-7)",
+  "cpu-capped litert-lm-gpu_litert-community_Qwen3-4B_long-context-1024-gen256__ctx2048_file603f2522a496602ec0d73d9fe7963848e8e66616addc2f5e982ec91b4be07010_2027-01-01T08-33-04.676702_run1: policy0 min 2745.6/3628.8 MHz (cpus 0-5); policy6 min 2668.8/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp-gpu_unsloth_Qwen3-4B-GGUF_long-context-1024-gen256__ctx2048_filed57857dd5d008ab62df80c8843380f3b383d2ccfda584e267f1a60ba38880c51_2027-01-01T08-38-45.415590_run1: policy0 min 3187.2/3628.8 MHz (cpus 0-5); policy6 min 3129.6/4742.4 MHz (cpus 6-7)"
+ ],
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}
