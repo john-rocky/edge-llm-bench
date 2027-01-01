@@ -675,6 +675,42 @@ class Record(Ahead):
         self.assertIn(f"1 lines to write for {REPO}", said.getvalue())
         self.assertEqual(self.record.read_bytes(), before)
 
+    def meanwhile(self, data, name, since):
+        """Somebody else adds a line to the record while this command asks the Hub."""
+        answer, left = self.hub_asked.side_effect, [1]
+
+        def asked(repo, revision):
+            if left:
+                left.pop()
+                self.measure(data, name=name, repo=repo, since=since)
+            return answer(repo, revision)
+        self.hub_asked.side_effect = asked
+
+    def test_a_line_of_another_file_that_comes_while_the_hub_is_asked(self):
+        repo = self.folder()
+        self.meanwhile(b"words of another model", "another.gguf", "2026-12-01")
+        code, said = self.fill()
+        self.assertEqual(code, 0, said)
+        self.assertEqual(sorted(e["file"] for e in self.entries() if e["repo"] == repo),
+                         ["another.gguf", "config.json", "model.safetensors", "tokenizer.json"])
+        self.assertEqual(self.hub_asked.call_count, 2, "the lines are chosen again")
+        self.assertEqual(list(self.record.parent.glob(".*" + self.record.name + "*")), [], "no half-written file is left")
+
+    def another_config(self, since):
+        repo = self.folder()
+        self.meanwhile(b"another config", "config.json", since)
+        code, said = self.fill()
+        self.assertEqual(code, 1)
+        self.assertIn(f"config.json is on record with another content since {since}", said)
+        self.assertEqual([(e["file"], e["sha256"]) for e in self.entries() if e["repo"] == repo], [("config.json", sha(b"another config"))])
+        self.assertEqual(ahead.record_faults(str(self.record)), [])
+
+    def test_an_older_line_of_the_same_file_that_comes_while_the_hub_is_asked(self):
+        self.another_config("2026-12-01")
+
+    def test_a_line_of_today_of_the_same_file_that_comes_while_the_hub_is_asked(self):
+        self.another_config(str(ahead.datetime.datetime.now(ahead.datetime.timezone.utc).date()))
+
     def test_a_record_with_a_fault_is_not_touched(self):
         self.record.write_text(json.dumps({"files": [{"repo": REPO, "file": "other.litertlm"}]}))
         before = self.record.read_bytes()

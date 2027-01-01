@@ -109,14 +109,21 @@ def out_path(name):
     return os.path.join(dj.LOG_DIR, name)
 
 
-def write_whole(path, text):
-    """A file is there whole or not at all."""
+def write_whole(path, text, over=None):
+    """A file is there whole or not at all. With `over`, a look right before the new file takes its place: when the old one
+    holds another text by then, it stays, and the answer is False."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix="." + os.path.basename(path))
     with os.fdopen(fd, "w", encoding="utf-8") as fh:
         fh.write(text)
     os.chmod(tmp, 0o644)
+    if over is not None:
+        with open(path, encoding="utf-8") as fh:
+            if fh.read() != over:
+                os.unlink(tmp)
+                return False
     os.replace(tmp, path)
+    return True
 
 
 def read_json(path, default):
@@ -860,10 +867,13 @@ def lines_for(need, today):
 
 def record(schedule_path, dry_run=False):
     """Append to models/measured-files.json the lines that the lists need and it lacks. A line that is there stays as it is: a file
-    or folder with another content or commit under one of its names gets no line at all, a person chooses. 1 when one is still missing."""
+    or folder with another content or commit under one of its names gets no line at all, a person chooses. When the
+    record has changed by the time these lines are to be written, they are chosen again. 1 when one is still missing."""
     with open(schedule_path, encoding="utf-8") as fh:
         schedule = json.load(fh)
     dj.register_devices(schedule)
+    with open(measured_files.RECORD, encoding="utf-8") as fh:       # before every other look at it
+        before = fh.read()
     if record_faults(measured_files.RECORD):
         return check(schedule_path)
     unknown = files_of(needs(schedule))[1]
@@ -887,12 +897,13 @@ def record(schedule_path, dry_run=False):
     if new:
         print(f"models/measured-files.json: {len(new)} lines{' to write' * dry_run} for {', '.join(sorted({repo for repo, _ in new}))}")
     if new and not dry_run:
-        with open(measured_files.RECORD, encoding="utf-8") as fh:
-            book = json.load(fh)
+        book = json.loads(before)
         book["files"] += new.values()
         about = "".join(f" {json.dumps(k)}: {json.dumps(v, ensure_ascii=False)},\n" for k, v in book.items() if k != "files")
-        write_whole(measured_files.RECORD, "{\n" + about + ' "files": [\n' + ",\n".join(
-            "  " + json.dumps(e, ensure_ascii=False) for e in book["files"]) + "\n ]\n}\n")
+        if not write_whole(measured_files.RECORD, "{\n" + about + ' "files": [\n' + ",\n".join(
+                "  " + json.dumps(e, ensure_ascii=False) for e in book["files"]) + "\n ]\n}\n", over=before):
+            print("models/measured-files.json: changed meanwhile, nothing written. Choosing the lines again")
+            return record(schedule_path)
     return check(schedule_path, quiet=True) if unknown else 0
 
 
