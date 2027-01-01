@@ -603,6 +603,17 @@ class WatchTests(unittest.TestCase):
         doc = watch(v, ls)
         self.assertFalse(main_rows(doc, "again") + main_rows(doc["meta"], "unsettled"))
 
+    def test_a_program_outside_the_list_of_those_counted_apart(self):
+        # The saved records name a program that the list does not know: its numbers stay in the table, in an entry without a program.
+        v, ls = fixture([[2, 100], [3, 90]]), lists()
+        plain = watch(v, ls)["meta"]["compared"]
+        self.assertEqual([(e["runtime"], e.get("program"), e["release"]) for e in plain], [("rt", None, "v3")])
+        ls["runtimes"]["rt"]["counted_apart"] = ["p1", "p2"]
+        self.assertEqual(watch(v, ls)["meta"]["compared"], plain)
+        for n in v["numbers"].values():
+            n["program"] = "p1"
+        self.assertEqual(watch(v, ls)["meta"]["compared"], [dict(plain[0], program="p1")])
+
     def test_a_variant_that_the_cell_does_not_show(self):
         # threads 4 is shown and stays; threads 6 falls. The loss is told with the word that sets it apart
         v = fixture([[2, 100, {"threads": 6}], [2, 100, {"threads": 6}], [3, 80, {"threads": 6}], [3, 80, {"threads": 6}],

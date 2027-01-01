@@ -580,11 +580,12 @@ def compared(places, runtimes, entries, machines=()):
     an older release, so every place is in one entry; `again` = those of `apart`, and `open_worse` = those of `open`, that are more
     than 5 percent worse than the release before. A machine that has a newer release than the others takes nobody else's places out of the count: `machines` names those on which a
     release is the newest. Programs that count their releases by themselves (`counted_apart` of the runtime) have entries of their own,
-    with `program`."""
+    with `program`. All others of the runtime, like programs of older records, share entries without it."""
     result, known = [], list(machines)
     for rt in runtimes:
-        for program in entries.get(rt, {}).get("counted_apart") or [None]:
-            mine = [x for x in places if x[0] == rt and program in (None, x[2].variant["program"])]
+        apart = entries.get(rt, {}).get("counted_apart") or []
+        for program in [*apart, None]:
+            mine = [x for x in places if x[0] == rt and (x[2].variant["program"] == program if program else x[2].variant["program"] not in apart)]
             newest = {}
             for _, machine, n, *_ in mine:
                 newest[machine] = max(n.order, newest.get(machine, n.order))
