@@ -367,6 +367,9 @@ new-table-selftest-2	30	python next/tools/test_night.py	A night updates the clon
 new-table-selftest-2	10	python next/tools/test_first_on.py	The model file list covers the tracked machines and their supported formats.
 new-table-selftest-2	2	python next/tools/test_first_swings.py	The allowed speed variation for each machine agrees with the benchmark digest.
 new-table-selftest-2	2	python next/tools/test_set_lines.py	The tool that lays the cautions for other sets of runs beside the public tables names each line that differs.
+new-table-selftest-2	2	python next/test_week_time.py	The plan for a night counts the waits between replies and the one start that fills a folder.
+new-table-selftest-2	2	python next/tests/test_program_changes.py	A release is called faster or slower only when the same program measured both.
+new-table-selftest-2	3	python next/tests/test_withheld.py	Numbers that a record cannot give stay off the page, its totals and its comparisons.
 new-table-selftest-3	20	python next/test_coreai.py	Core AI bundles are built, launched and read back with their system release.
 new-table-selftest-3	150	python next/test_iphone.py	The simulated iPhone builds, installs and measures the apps and reads the numbers back.
 new-table-selftest-3	5	python next/test_native.py	The native benchmark tasks keep their fixed prompt and reply lengths.

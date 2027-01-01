@@ -1487,6 +1487,15 @@ jobs:
       - name: The tool that lays the cautions for other sets of runs beside the public tables names each line that differs.
         if: ${{ !cancelled() }}
         run: python next/tools/test_set_lines.py
+      - name: The plan for a night counts the waits between replies and the one start that fills a folder.
+        if: ${{ !cancelled() }}
+        run: python next/test_week_time.py
+      - name: A release is called faster or slower only when the same program measured both.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_program_changes.py
+      - name: Numbers that a record cannot give stay off the page, its totals and its comparisons.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_withheld.py
       # end of the tests
   new-table-selftest-3:
     runs-on: ubuntu-latest
