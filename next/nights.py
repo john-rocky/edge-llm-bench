@@ -411,7 +411,11 @@ def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, tim
         group = [o for o in orders[name] if o["cause"].get("row") in keys and
                  (o["cause"]["old"],o["cause"]["new"])==(old,new) and status(o)=="done" and
                  (not line or evening(o).isoformat()>=line.get("since",""))]
-        if {o["cause"]["row"] for o in group}!=keys: continue
+        if missing := keys-{o["cause"]["row"] for o in group}:
+            if lost := next((o for o in group if o.get("exhausted")),None):
+                rest = ", ".join(sorted(label(rows[k].plan()) for k in missing))
+                ans["given_up"].append(dict(what=lost["why"],why=f'{week.TRIES} nights: {lost["gap"]}. Not measured: {rest}'))
+            continue
         if line:
             comparisons.append((name,group,line,cpus))
         else:

@@ -180,6 +180,23 @@ class Night(unittest.TestCase):
         doc, = self.night(5)
         self.assertIn(("mlx","0.32.7"),self.tags(doc))
 
+    def test_trial_gives_up_before_every_row_had_its_turn(self):
+        self.book["nights"]["test"] = rule(runtime="mlx",task=[CHAT,LONG])
+        tags = self.publish()
+        self.night(1)
+        tags.append("0.32.6")
+        cost = week.cost
+        with patch.object(week,"cost",lambda w,r,*args: 9999 if r["asked"]["task"]==LONG else cost(w,r,*args)):
+            with self.estimates():
+                for day in (2,3):
+                    doc, = self.night(day,"--until","13:06",error=True)
+                    self.assertEqual({CHAT},{r["asked"]["task"] for r in doc["rows"]})
+                    self.assertIn("fits no night",self.said)
+        self.night(4,error=True)
+        why, = (x["why"] for x in self.answer["given_up"])
+        self.assertIn("missing numbers",why)
+        self.assertIn(LONG,why)
+
     def test_a_slow_night_whose_page_failed(self):
         self.book["nights"]["test"] = rule(runtime="mlx")
         tags = self.publish()
