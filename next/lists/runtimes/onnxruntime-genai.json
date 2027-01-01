@@ -24,9 +24,13 @@
       },
       "processors": {"cpu": []},
       "run": ["{program}", "-i", "{file}", "--prompt_file", "{prompt_file}", "-g", "{tokens}"],
-      "settings": {"context": ["-ml", "{value}"], "threads": ["--threads", "{value}"]},
+      "settings": {"context": ["-ml", "{value}"], "threads": ["--threads", "{value}"], "rest": ["--rest", "{value}"]},
+      "defaults": [
+        {"when": {"processor": "cpu"}, "set": {"rest": 120}}
+      ],
       "replies": {
         "add": ["--passes", "{value}"],
+        "only": ["rest"],
         "each": "^ORTGENAI_PASS pass=[0-9]+ ",
         "anew": "ortgenai_run creates and destroys a generator and its KV cache for each pass."
       },

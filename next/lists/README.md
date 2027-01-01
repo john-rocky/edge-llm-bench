@@ -153,8 +153,9 @@ Put it in the runtime, platform or build entry. An example is
 
 `"replies":{"add":["--replies","{value}"],"each":"^<<< reply [0-9]+ >>>$","anew":"Each question starts a new conversation."}`
 
-All three fields are required. For more than one reply the runner adds the words in `add`,
-replacing `{value}` with the count. Print a line matching `each` before each answer on standard output.
+These three fields are required. For more than one reply the runner adds the words in `add`,
+replacing `{value}` with the count. The optional `only`, for example `["rest"]`, names settings that the program refuses
+without a second reply. A launch of one reply is planned and recorded without them. Print a line matching `each` before each answer on standard output.
 Print the same lines on standard error if it carries readings for individual replies.
 A program may also run its replies together on standard output and tell them apart only among its messages.
 Then `each` is the message that begins a reply, and `reads.reply` finds the text in that part of the messages.

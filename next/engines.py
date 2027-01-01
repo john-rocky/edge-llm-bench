@@ -463,7 +463,10 @@ def faults_of(entry, place, source=""):
             if not isinstance(spec, dict):
                 fault(path, "use an object with add, each and anew.")
             else:
-                names(spec, ["add", "each", "anew"], path + ".")
+                names(spec, ["add", "each", "anew", "only"], path + ".")
+                only = spec.get("only", [])
+                if not isinstance(only, list) or not all(string(name) and name in row.get("settings", {}) for name in only):
+                    fault(path + ".only", 'name settings of this entry, like ["rest"].')
                 words = spec.get("add")
                 if not isinstance(words, list) or not any(string(w) and "{value}" in w for w in words):
                     fault(path + ".add", 'use arguments with {value}, like ["--replies", "{value}"].')

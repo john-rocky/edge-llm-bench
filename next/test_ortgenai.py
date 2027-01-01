@@ -58,8 +58,8 @@ def android_trial(book):
     return dict(rule, when={k:v for k,v in rule["when"].items() if k != "runtime"})
 
 
-def done(out, err=b"", peak=None):
-    return places.Done(0, out, err, 0, [(len(out), 1.)], 2., False, peak)
+def done(out, err=b"", peak=None, seconds=2.):
+    return places.Done(0, out, err, 0, [(len(out), 1.)], seconds, False, peak)
 
 
 class GenAI(unittest.TestCase):
@@ -740,7 +740,7 @@ class GenAI(unittest.TestCase):
         week.order(dict(runtime=BASE, new="0.21.0", old="0.20.0", rank=[0,21,0], row=key), "trial", doc, [])
         asks = {r["asked"]["release"]:r["asked"] for r in doc["rows"]}
         self.assertEqual({"0.20.0":"ort1.32.0", "0.21.0":"ort1.33.0"}, {k:q["settings"]["build"] for k,q in asks.items()})
-        phone = SimpleNamespace(put=str, apart=lambda p, *_: p, state=lambda:{}, start=lambda *args:done(sample))
+        phone = SimpleNamespace(put=str, apart=lambda p, *_: p, state=lambda:{}, start=lambda *args:done(sample, seconds=130.))
         args = SimpleNamespace(dry_run=False, trial=False, on="phone")
         for tag, q in asks.items():
             spec = engines.on(entry, ANDROID, q["settings"]["build"])
@@ -972,7 +972,7 @@ class GenAI(unittest.TestCase):
         self.assertFalse(self.calls)
         args = SimpleNamespace(dry_run=False, trial=False, on="phone")
         sample = MATCHING.replace(b"1.32.0", b"1.33.0")
-        phone = SimpleNamespace(put=str, apart=lambda p, *_: p, state=lambda:{}, start=lambda *args:done(sample))
+        phone = SimpleNamespace(put=str, apart=lambda p, *_: p, state=lambda:{}, start=lambda *args:done(sample, seconds=130.))
         with patch.object(run, "wait_for", return_value=({}, [])):
             record, _ = run.launch(phone, doc, new, ({"file":self.model}, dict(bytes=1), None, {}), self.prompt,
                                    args, lambda *_:None, None)
@@ -1065,6 +1065,30 @@ class GenAI(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "changed|different"):
                 releases.fetch(entry, tag, ANDROID)
         self.assertEqual({}, releases.needed(entry, tag, ANDROID))
+
+    def test_android_rest(self):
+        """A phone slows down as it gets warm. Every program that gives several replies rests as long between them on the CPU."""
+        machine, asked = self.book["machines"]["Pixel 8a"], dict(platform=ANDROID, program="p", file="f", prompt_file="t", tokens=128)
+        for name, tag in (("llama.cpp", "b14000"), ("litert-lm", "v0.21.0"), (BASE, "0.20.0")):
+            entry = engines.on(self.entries[name], ANDROID)
+            self.assertEqual(120, engines.defaults(entry, machine, "cpu", None, "qwen3-0.6b", tag).get("rest"), name)
+        self.android()
+        def words(**more):
+            args = run.preview(runtime=[BASE], processor=["cpu"], model=["qwen3-0.6b"], task=["short-chat"], release=["0.20.0"], plan_only=True, **more)
+            q = run.make_plan(args, dict(machine="Pixel 8a"), ANDROID, read_lists.read())[1]["rows"][0]["asked"]
+            return q["settings"].get("rest"), engines.command(entry, "", dict(asked, replies=q.get("replies", 1)), {"rest": q["settings"].get("rest")}, "cpu")[0]
+        rest, command = words()
+        self.assertEqual((120, ["--rest", "120", "--passes", "2"]), (rest, command[-4:]))
+        rest, command = words(replies=1)        # ortgenai_run refuses a rest without a second reply
+        self.assertIsNone(rest)
+        self.assertNotIn("--rest", command)
+        self.assertIn('Usage(argv[0], "--rest and --first-prompt-file need --passes 2 or more")',
+                      (ortgenai_android.ANDROID / "ortgenai/ortgenai_run.cpp").read_text())
+        for name in (BASE, BASE+"-cuda", BASE+"-ep-webgpu"):
+            self.assertNotIn("rest", engines.defaults(engines.on(self.entries[name], "windows-x64"), {}, "cpu", None, "qwen3-0.6b", "0.20.0"))
+        record = lambda seconds: run.measure(entry, "cpu", done(MATCHING, seconds=seconds), 128, [], False, replies=2, rests=120)["broken"]
+        self.assertIn("did not rest", record(100.))
+        self.assertIsNone(record(130.))
 
     def test_android_failed_compile(self):
         entry = self.android()

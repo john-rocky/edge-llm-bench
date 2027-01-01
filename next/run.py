@@ -981,6 +981,8 @@ def make_plan(a, facts, platform, book, releases_here=None, machine=None, catalo
                 asked["replies"] = count
             else:
                 asked["conditions"]["reply"] = reply_roles(engine, count)[0]
+                for name in engine.get("replies", {}).get("only", []):
+                    settings.pop(name, None)        # the program refuses it without a second reply
             rows.append(dict(id=f"r{len(rows)+1}", asked=asked, group=groups.setdefault(key, f"g{len(groups)+1}"),
                              wants=dict(numbers=task.get("numbers") or ["decode_tps"], answer=task.get("answer", True) and "reply" in engine.get("reads", {"reply": 0})), launches=[]))
     if not rows:
