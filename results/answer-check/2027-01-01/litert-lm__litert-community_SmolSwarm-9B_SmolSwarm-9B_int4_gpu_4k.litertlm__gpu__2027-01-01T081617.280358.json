@@ -1,0 +1,60 @@
+{
+ "ref": "litert-community/SmolSwarm-9B/SmolSwarm-9B_int4_gpu_4k.litertlm",
+ "runtime": "litert-lm",
+ "sha256": "3af39a5ddb39b42ba8a1f2fdea8277bff45713485a46ccbc5e128a776e30d791",
+ "on": "Apple M4 Max",
+ "backend": "gpu",
+ "date": "2027-01-01",
+ "time": "081617.280358",
+ "token_limit": 1024,
+ "engine": "litert-lm 0.21.0",
+ "answers": [
+  {
+   "question": "What is the capital of France? Answer in one short sentence.",
+   "expects": "\\bparis\\b",
+   "text": "The capital of France is Paris.",
+   "hit_the_limit": false,
+   "right": true,
+   "tokens": 8,
+   "seconds": 0.508
+  },
+  {
+   "question": "What is 12 plus 30? Answer with the number only.",
+   "expects": "42",
+   "text": "42",
+   "hit_the_limit": false,
+   "right": true,
+   "tokens": 3,
+   "seconds": 0.403
+  },
+  {
+   "question": "What day comes after Monday? Answer with one word.",
+   "expects": "\\btuesday\\b",
+   "text": "Tuesday",
+   "hit_the_limit": false,
+   "right": true,
+   "tokens": 2,
+   "seconds": 0.39
+  },
+  {
+   "question": "What is the chemical formula of water? Answer with the formula only.",
+   "expects": "\\bh(2|₂)o\\b",
+   "text": "H₂O",
+   "hit_the_limit": false,
+   "right": true,
+   "tokens": 4,
+   "seconds": 0.418
+  }
+ ],
+ "conditions": {
+  "engineSettings": {
+   "backend": "gpu",
+   "max_num_tokens": 2048,
+   "top_k": 1,
+   "temperature": 0.0,
+   "enable_thinking": false,
+   "max_output_tokens": 1024
+  }
+ },
+ "result": "pass"
+}

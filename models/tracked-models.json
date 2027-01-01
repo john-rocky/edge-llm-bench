@@ -13961,7 +13961,16 @@
      "shards": 1,
      "bytes": 4888320496,
      "set": "w4",
-     "answers": {}
+     "answers": {
+      "gpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "on": "Apple M4 Max",
+       "date": "2027-01-01",
+       "record": "results/answer-check/2027-01-01/litert-lm__litert-community_SmolSwarm-9B_SmolSwarm-9B_int4_gpu_32k.litertlm__gpu__2027-01-01T081609.534861.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -14005,7 +14014,16 @@
      "shards": 1,
      "bytes": 4884208112,
      "set": "w4",
-     "answers": {}
+     "answers": {
+      "gpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "on": "Apple M4 Max",
+       "date": "2027-01-01",
+       "record": "results/answer-check/2027-01-01/litert-lm__litert-community_SmolSwarm-9B_SmolSwarm-9B_int4_gpu_4k.litertlm__gpu__2027-01-01T081617.280358.json"
+      }
+     }
     },
     {
      "runtime": "mlx-swift",
@@ -15430,6 +15448,14 @@
        "on": "Linux x86_64",
        "date": "2026-12-31",
        "record": "results/answer-check/2026-12-31/litert-lm__mlboydaisuke_MiniCPM5-15B-A2.5B-GPU-LiteRT_MiniCPM5-15B-A2.5B_int4_gpu_8k.litertlm__cpu__2026-12-31T062211.513601.json"
+      },
+      "gpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "on": "Apple M4 Max",
+       "date": "2027-01-01",
+       "record": "results/answer-check/2027-01-01/litert-lm__mlboydaisuke_MiniCPM5-15B-A2.5B-GPU-LiteRT_MiniCPM5-15B-A2.5B_int4_gpu_8k.litertlm__gpu__2027-01-01T081625.797916.json"
       }
      }
     },

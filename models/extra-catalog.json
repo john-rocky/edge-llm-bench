@@ -526,6 +526,18 @@
    "parameterCountB": 1.73
   },
   {
+   "id": "litert-community/SmolSwarm-9B/SmolSwarm-9B_int4_gpu_32k",
+   "displayName": "SmolSwarm-9B (w4)",
+   "quantization": "body INT4 per channel, INT8 per channel; embedding INT4 block 32; head INT4 block 32",
+   "hfRepoId": "litert-community/SmolSwarm-9B",
+   "hfFilePatterns": [
+    "SmolSwarm-9B_int4_gpu_32k.litertlm"
+   ],
+   "primaryFile": "SmolSwarm-9B_int4_gpu_32k.litertlm",
+   "onDiskSizeMB": 4888,
+   "parameterCountB": 9.41
+  },
+  {
    "id": "litert-community/Inkling-2-Mini/Inkling-2-Mini_int8",
    "displayName": "Inkling 2 Mini (w8)",
    "quantization": "body INT8 per channel; embedding INT8 per channel; head INT8 per channel",
@@ -2184,6 +2196,18 @@
    "primaryFile": "",
    "onDiskSizeMB": 19514,
    "parameterCountB": 29.78
+  },
+  {
+   "id": "mlboydaisuke/SmolSwarm-9B-MLX-w4",
+   "displayName": "SmolSwarm-9B (w4)",
+   "quantization": "body 4-bit group 32; embedding 4-bit group 32; head 4-bit group 32",
+   "hfRepoId": "mlboydaisuke/SmolSwarm-9B-MLX-w4",
+   "hfFilePatterns": [
+    "*"
+   ],
+   "primaryFile": "",
+   "onDiskSizeMB": 5598,
+   "parameterCountB": 9.41
   },
   {
    "id": "mlx-community/Qwen3.5-2B-4bit",

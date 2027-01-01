@@ -196,6 +196,19 @@ mac mlx-swift mlx-community/Qwen3.8-27B-4bit short-chat runs=4 cooldown=60 conte
 mac litert-lm litert-community/Qwen3.8-27B/wi4b32_32k short-chat runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-pure.gguf short-chat runs=4 cooldown=60 context-tokens=2048
 
+# --- SmolSwarm-9B w4 ---
+# From a Mac with 16 GB, 10.5 GB of files:
+#   litert-community/SmolSwarm-9B/SmolSwarm-9B_int4_gpu_32k.litertlm revision 19dcd1fe6c05
+#   mlboydaisuke/SmolSwarm-9B-MLX-w4 revision 1131e7a045d3
+#   Missing llama.cpp: no file with the same bits is in the model list
+mac litert-lm litert-community/SmolSwarm-9B/SmolSwarm-9B_int4_gpu_32k native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlboydaisuke/SmolSwarm-9B-MLX-w4 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlboydaisuke/SmolSwarm-9B-MLX-w4 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/SmolSwarm-9B/SmolSwarm-9B_int4_gpu_32k long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/SmolSwarm-9B/SmolSwarm-9B_int4_gpu_32k short-chat runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlboydaisuke/SmolSwarm-9B-MLX-w4 short-chat runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp HuggingFaceSwarms/SmolSwarm-9B native-benchmark-1024x256 exclude=no-file-with-the-same-bits-is-in-the-model-list context-tokens=2048
+
 # --- Muse-Glimmer-1.5-30B w4 ---
 # From a Mac with 32 GB, 52.9 GB of files:
 #   litert-community/Muse-Glimmer-1.5-30B/muse-glimmer-1.5-30b.litertlm revision 7d6fbb703473
@@ -565,7 +578,6 @@ mac litert-lm litert-community/NVIDIA-Nemotron-Nano-9B-v2/NVIDIA-Nemotron-Nano-9
 mac llama.cpp bartowski/nvidia_NVIDIA-Nemotron-Nano-9B-v2-GGUF/nvidia_NVIDIA-Nemotron-Nano-9B-v2-Q8_0 short-chat runs=4 cooldown=60 context-tokens=2048
 
 # Not in this list yet:
-#   SmolSwarm-9B: the answer check of its LiteRT-LM files has not run yet
 #   MiniTranslator-2B: not chosen for the weekly run yet; give it a place with `week`
 #   MiniCPM5-15B-A2.5B: not chosen for the weekly run yet; give it a place with `week`
 #   Hy-MT3-1.8B: not chosen for the weekly run yet; give it a place with `week`
