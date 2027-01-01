@@ -533,7 +533,7 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
                 for r in w["rows"]: latest[k,r["asked"]["runtime"]] = today
             else:
                 failed.add(k)
-                if timing and o.get("left",window.left)+60>=total and week.now()>=a.end:
+                if timing and "left" in o and o["left"]+60>=total and week.now()>=a.end:      # without "left" nothing was started
                     tonight["late"].append(o["id"])
         except week.Busy: raise
         except (ValueError,OSError,RuntimeError) as exc:

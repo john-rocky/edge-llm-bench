@@ -331,6 +331,17 @@ class Night(unittest.TestCase):
             self.assertEqual([CHAT],[w["rows"][0]["asked"]["task"] for w in plans])
             self.assertIn("too late today",self.said)
 
+    def test_a_download_as_long_as_the_window_is_no_try(self):
+        fetched, slow = fetch.fetch, [66]
+        def fetching(*args,**kw):
+            if slow: self.lab.now = (self.lab.clock()+timedelta(minutes=slow.pop())).isoformat()
+            return fetched(*args,**kw)
+        self.book["nights"]["test"] = rule(runtime="mlx",task=LONG)
+        with patch.object(week,"guess",return_value=1530):      # more than the window by its guess: the row has a turn to be timed
+            with patch.object(fetch,"fetch",fetching): self.assertFalse(self.night(1,"--until","13:06",error=True))
+            self.assertFalse(slow)
+            self.assertEqual(LONG,self.night(2,"--until","13:06")[0]["rows"][0]["asked"]["task"])
+
     def test_short_rows_before_a_try_over_the_window(self):
         published = week.published
         def slow(*args):
