@@ -170,7 +170,7 @@ def measure(entry, cpu, done, tokens, notes, trial, changed=False, question="", 
         proof = engines.ran_on(entry, cpu, log, errors)
     if proof is None and "ios-arm64" not in entry.get("programs", {}):   # The app's runtime label was checked on every pass.
         notes.append(f"processor not proven: the entry of {entry.get('id', 'the engine')} has no proof for {cpu}")
-    if proof is False and not broken:
+    if proof is False and not broken and not extra:
         broken = f"Asked for {cpu}; the program does not say that it ran there."
     elif done.ended - done.started < rests:
         broken = f"it did not rest: told to rest {rests:g} seconds in all between its replies, it ended after {done.ended - done.started:.3g} seconds"

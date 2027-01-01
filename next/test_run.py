@@ -2521,6 +2521,21 @@ class Reading(unittest.TestCase):
             self.assertEqual("The program printed extra reply markers.", record["broken"])
             self.assertFalse(any(p["counts"] for p in record["passes"]))
 
+    def test_litert_quoted_processor(self):
+        cpu, gpu = ((ENGINE.parents[1] / f"testdata/litert-{name}.txt").read_bytes().splitlines()[0] for name in ("cpu", "gpu"))
+        for line in (cpu, cpu[cpu.index(b"Replacing"):], gpu):
+            replies = [GOOD.encode() + b"\n" + line, GOOD.encode()]
+            for end in (b"", b"\n", b"\r\n", b" \n\n", b"...\n"):
+                with self.subTest(line=line, end=end):
+                    out = end.join(replies) + end
+                    record = self.litert(replies, out, proof=False)
+                    self.assertIsNone(record["processor"])
+                    self.assertEqual("Asked for cpu; the program does not say that it ran there.", record["broken"])
+                    self.assertFalse(any(p["counts"] for p in record["passes"]))
+                    real = self.litert(replies, out)
+                    self.assertIsNone(real["broken"])
+                    self.assertTrue(all(p["counts"] for p in real["passes"]))
+
     def test_processor_log_between_replies(self):
         data = ENGINE.parents[1] / "testdata"
         out = (data / "several-replies/in/out.txt").read_bytes()

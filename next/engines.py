@@ -916,9 +916,15 @@ def messages(entry, out, err, parts, question="", chat=None):
         else:
             clean = stdout[:begin] + keep + stdout[end:]
             out = out[:offset] + clean.encode("utf-8", "surrogateescape") + out[offset+len(output):]
-    # LiteRT can print the captured replies back to back. A match inside a log line is no such copy.
-    if captured and out == b"".join(reversed(captured)):
-        out = b""
+    if captured:
+        words = b"".join(reversed(captured))
+        if captured_replies(entry):
+            # LiteRT can join replies or add whitespace. Keep only separate diagnostic lines absent from the captures.
+            words = b"".join(words.split())
+            out = b"\n".join(line for line in out.splitlines() if re.fullmatch(rb"(?:VERBOSE:|[IWEF]\d{4}.*) Replacing .*\)\.", line)
+                             and b"".join(line.split()) not in words)
+        elif out == words:
+            out = b""
     return out, err
 
 
@@ -926,6 +932,11 @@ def ran_on(entry, processor, out, err):
     """True or False when the entry has a proof for this processor, else None."""
     spec = entry.get("processors", {}).get(processor)
     if isinstance(spec, dict) and "proof" in spec:
+        if captured_replies(entry) and b"] Captured model output: " in err:
+            # The preparation calls us with the original streams.
+            turns = parts(entry, out, err)
+            if turns is None: return False
+            out, err = messages(entry, out, err, turns)
         # Both Swift drivers stream arbitrary model text to stdout.
         swift = entry.get("id") in ("mlx-swift", "core-ai")
         log = err if swift else out + b"\n" + err

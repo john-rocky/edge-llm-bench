@@ -593,6 +593,15 @@ class Entries(unittest.TestCase):
             logs = engines.messages(entry, out, err, engines.parts(entry, out, err))
             self.assertIs(engines.ran_on(entry, "cpu", *logs), expected)
 
+    def test_litert_prepare_with_a_quoted_processor(self):
+        entry = self.entry("litert-lm", "android-arm64")
+        proof = log("litert-cpu")
+        err = (b"I0000 1 litert_lm_lib.cc:1] Creating conversation\n"
+               b"I0000 1 litert_lm_lib.cc:2] Captured model output: " + proof +
+               b"\nI0000 1 litert_lm_lib.cc:3] BenchmarkInfo:\n")
+        self.assertFalse(engines.ran_on(entry, "cpu", proof, err))
+        self.assertTrue(engines.ran_on(entry, "cpu", proof, err + proof))
+
     def test_replies_among_the_messages(self):
         """LiteRT-LM on a phone prints its replies one after the other without a mark. Its messages say where each begins, and hold it once more."""
         entry = self.entry("litert-lm", "android-arm64")
