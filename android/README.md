@@ -407,8 +407,8 @@ pin's stamps `unknown`), and the runner starts the engine with
 (`ortgenai_run` refuses to run without the last one). The model is a GenAI folder
 (cells `file=` + `revision=`): the runner fetches that folder into the host's HF
 cache, pushes it file by file to `/data/local/tmp/llmbench/models/<repo>_<folder
-name>/` and removes it when `run_cell.py` ends, or when the campaign ends under
-`run_campaign.py` (`BENCH_ORTGENAI_KEEP_MODEL=1` keeps it). Its recipe label comes
+name>/`, where it stays like other model files (0.5 to 2.9 GB: remove it with `adb shell rm -r`).
+A list that the nightly job starts removes it at its end (`BENCH_ORTGENAI_KEEP_MODEL=1` keeps it there too). Its recipe label comes
 from `models/ortgenai-recipes.json`; a folder without an entry is refused before
 any push. `docs/ortgenai-arm-v1.md`.
 

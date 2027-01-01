@@ -96,9 +96,9 @@ Design decisions (methodology/android.md):
     arms' launch shell and record layout are unchanged.
   - onnxruntime-genai (docs/ortgenai-arm-v1.md): --backend cpu, file= the GenAI
     folder in the HF repo at --revision (or a local folder), pushed file by file
-    to {DEV_DIR}/models/<repo>_<folder name>/ and removed when the invocation
-    ends (BENCH_ORTGENAI_KEEP_MODEL=1 keeps it; run_campaign.py keeps it for the
-    whole campaign and removes it at the end). The engine is ortgenai_run in
+    to {DEV_DIR}/models/<repo>_<folder name>/, where it stays; in the nightly job
+    run_campaign.py removes it at the end of the campaign
+    (BENCH_ORTGENAI_KEEP_MODEL=1 keeps it there too). The engine is ortgenai_run in
     ORTGENAI_DIR beside the release AAR's libraries; its ORTGENAI report
     line is parsed by parsers.parse_ortgenai and kept whole in
     conditions.engineReport; model.quantization is the folder's entry in
@@ -1377,6 +1377,13 @@ def push_ortgenai_folder(local, files, dev_dir, serial):
     for name in files:
         push_verified(os.path.realpath(os.path.join(local, name)), f"{dev_dir}/{name}", serial,
                       want_sha=files[name]["sha256"])
+
+
+def ortgenai_folder_stays():
+    """Whether the folder stays on the phone when the run ends, as other model files do: the operator or the campaign
+    keeps it, or a person started the run. The evening may have sent it ahead for the night, and only a run that the
+    nightly job's timers started (BENCH_JOB_BY) frees the phone's storage."""
+    return os.environ.get("BENCH_ORTGENAI_KEEP_MODEL") == "1" or os.environ.get("BENCH_JOB_BY") not in ("schedule", "by day")
 
 
 def remove_ortgenai_folder(dev_dir, serial):
@@ -3214,7 +3221,7 @@ def main():
         ort_search = ortgenai_search(local) if native else None
         ort_threads = ortgenai_folder_threads(local)
         push_ortgenai_folder(local, files, model_dev, args.serial)
-        if os.environ.get("BENCH_ORTGENAI_KEEP_MODEL") != "1":
+        if not ortgenai_folder_stays():
             # the folder leaves the phone when this invocation ends (run_campaign.py sets
             # BENCH_ORTGENAI_KEEP_MODEL=1 and removes it when the campaign ends)
             atexit.register(remove_ortgenai_folder, model_dev, args.serial)

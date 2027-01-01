@@ -137,6 +137,22 @@ class Commands(unittest.TestCase):
                 self.assertFalse(cell.counts_second_pass(runtime, "short-chat"))
 
 
+class Folder(unittest.TestCase):
+    def test_only_the_nightly_job_removes_it(self):
+        cells = [{"runtime": "onnxruntime-genai", "model_id": "fixture/model", "opts": {"file": "x"}}] * 2
+        for by, kept, removed in ((None, None, 0), ("", None, 0), ("person", None, 0), ("hand", None, 0),
+                                  ("schedule", None, 1), ("by day", None, 1), ("schedule", "1", 0), ("by day", "1", 0)):
+            env = {k: v for k, v in (("BENCH_JOB_BY", by), ("BENCH_ORTGENAI_KEEP_MODEL", kept)) if v is not None}
+            with self.subTest(by=by, kept=kept), patch.dict(os.environ, env, clear=True), \
+                    patch.object(campaign.atexit, "register") as registered:
+                self.assertEqual(cell.ortgenai_folder_stays(), not removed)
+                folders = campaign.keep_ortgenai_folders(cells, "NEVER-CONNECT")
+                self.assertEqual(len(folders), 1)
+                self.assertEqual([c.args for c in registered.call_args_list],
+                                 [(cell.remove_ortgenai_folder, folders[0], "NEVER-CONNECT")] * removed)
+                self.assertEqual(os.environ["BENCH_ORTGENAI_KEEP_MODEL"], "1")  # the cells of the campaign leave it alone
+
+
 class Records(unittest.TestCase):
     def run_cell(self, runtime, console, stderr="", exit_code=0, rest=120):
         tmp = tempfile.TemporaryDirectory(prefix="own-passes-")

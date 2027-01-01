@@ -93,7 +93,7 @@ from endurance_cell import ENDURANCE_TASK  # noqa: E402
 import phone_settings  # noqa: E402
 from run_cell import (arm_name, capture_stem, context_prompt, counts_second_pass, engine_command, first_pass_only,  # noqa: E402
                       launch_env, side_model_path, start_dir,
-                      ortgenai_dev_dir, remove_ortgenai_folder, llama_bench_two_launch, tool_in_own_folder, DEV_DIR, CPU_MASK,
+                      ortgenai_dev_dir, ortgenai_folder_stays, remove_ortgenai_folder, llama_bench_two_launch, tool_in_own_folder, DEV_DIR, CPU_MASK,
                       ENGINES_DIR, LLAMA_BENCH_PHASES, PASSES, TOO_WARM, beside_builds, longest_launch, second_pass_rest)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -870,13 +870,13 @@ def keep_ortgenai_folders(cells, serial):
     """onnxruntime-genai cells push a GenAI folder (0.5-2.9 GB) to the phone. run_cell.py
     removes it when its invocation ends, which in an interleaved campaign would push it
     again before every run of the cell: the campaign keeps the folders for its whole length
-    (BENCH_ORTGENAI_KEEP_MODEL=1 for its run_cell children) and removes them when it ends,
-    unless the operator set BENCH_ORTGENAI_KEEP_MODEL=1 (then they stay)."""
+    (BENCH_ORTGENAI_KEEP_MODEL=1 for its run_cell children). The nightly job's campaign removes them
+    when it ends; a campaign that a person started leaves them (ortgenai_folder_stays)."""
     dirs = sorted({ortgenai_dev_dir(c["model_id"], c["opts"]["file"]) for c in cells
                    if c["runtime"] == "onnxruntime-genai" and c["opts"].get("file")})
     if not dirs:
         return []
-    keep = os.environ.get("BENCH_ORTGENAI_KEEP_MODEL") == "1"
+    keep = ortgenai_folder_stays()
     os.environ["BENCH_ORTGENAI_KEEP_MODEL"] = "1"
     if not keep:
         for d in dirs:

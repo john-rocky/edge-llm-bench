@@ -2262,6 +2262,7 @@ def check_caps_and_ort():
     schedule([98.25, 43.5, 97.5])
     env_ort = dict(env_h, CAMPAIGN="selftest-ort", BENCH_ORTGENAI_RECIPES=recipes)
     env_ort.pop("BENCH_ORTGENAI_KEEP_MODEL", None)
+    env_ort["BENCH_JOB_BY"] = "schedule"      # the night, which removes the folder; by hand: test_own_passes_runner.py
     print("--- campaign ORT (onnxruntime-genai: folder pushed once, report, witness, text check, sockets, removal)")
     rc = run_campaign(env_ort, cells_ort)
     ok(rc == 0, f"campaign ORT exits 0 (got {rc})")
