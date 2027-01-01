@@ -191,6 +191,40 @@ class Night(unittest.TestCase):
             self.assertEqual({CHAT,LONG},{w["rows"][0]["asked"]["task"] for w in plans if len(w["rows"])==2})
             self.assertEqual(day==11,"0.32.5 is the standard" in self.said)
 
+    def test_files_beside_the_notes_of_a_night(self):
+        store, order, others = self.root/"orders", week.order, []
+        self.night(1)
+        queue, = store.glob("next-*")
+        def reserve(*args):
+            o = order(*args)
+            others.append(store/(o["made"].replace(":","")+"-"+o["id"]+".part"))
+            others[-1].write_text("keep")
+            return o
+        others.append(queue.with_suffix(".part"))
+        others[0].write_text("keep")
+        with patch.object(week,"order",reserve): self.assertTrue(self.night(30))
+        self.assertLess(1,len(others))
+        self.assertEqual(["keep"]*len(others),[p.read_text() for p in others])
+
+    def test_notes_that_somebody_else_wrote(self):
+        self.night(1)
+        theirs = self.lab.root/"theirs"
+        queue, = (self.root/"orders").glob("next-*")
+        for file,text in ((self.root/"orders/lock","keep"),(self.root/"orders/lock",None),(queue,None)):
+            with self.subTest(file=file.name,link=text is None):
+                before = file.read_bytes()
+                file.unlink()
+                theirs.write_text(text or '{"queue": []}')
+                if text: file.write_text(text)
+                else: file.symlink_to(theirs)
+                self.assertFalse(self.night(30,error=True))
+                self.assertIn("Move it away",self.said)
+                self.assertEqual(text or '{"queue": []}',file.read_text())
+                self.assertEqual(text is None,file.is_symlink())
+                file.unlink()
+                file.write_bytes(before)
+        self.assertTrue(self.night(30))
+
     def test_rules_and_two_machines(self):
         self.book["nights"] = dict(a=rule(runtime="mlx"), b=dict(rule("Mac16,9",runtime=SWIFT),days=3))
         for machine, days, count in (("Mac16,9",3,2),("Mac17,14",7,1)):

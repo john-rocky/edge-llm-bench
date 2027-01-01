@@ -4,6 +4,7 @@ from collections import Counter, defaultdict
 from contextlib import redirect_stderr
 from dataclasses import dataclass, field
 import engines, read_lists, run
+from places import replace_note, single
 
 
 def here(book, facts, host):
@@ -398,7 +399,7 @@ def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, tim
     rows = table(book,facts,host,rules,tags,say,places)
     oldest = {k:min(latest[k,n] for n,_,_ in row.cells) for k,row in rows.items()
               if all((k,n) in latest for n,_,_ in row.cells)}
-    state = week.read(saved) if saved.exists() else {}
+    state = week.read(saved) if single(saved).exists() else {}
     if isinstance(state,list): state = dict(queue=[state])
     pending,expected,late = due(rows,previous,status,dates,oldest,today,state,ans["given_up"],ans["waiting"])
     schedule(a,book,host,rows,pending,late,times,saved,start,ans,state.get("windows",{}),latest)
@@ -566,6 +567,4 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
         summary.append(f"{window.later} wait for more time."+next_up)
     elif window.left>0 and not waiting and not ans["given_up"] and not count["open"] and count["age"]+count["new"]<len(rows): summary.append("Finished early. No other row has reached 70% of its days.")
     if not a.dry_run:
-        part = saved.with_suffix(".part")
-        part.write_text(json.dumps(dict(queue=window.queue,windows=windows)),encoding="utf8")
-        part.replace(saved)
+        replace_note(saved,json.dumps(dict(queue=window.queue,windows=windows)))

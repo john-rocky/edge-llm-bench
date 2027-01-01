@@ -80,14 +80,16 @@ def schedule(day, when, args):
           f"-Action (New-ScheduledTaskAction {said(cmd[0])} {said(sp.list2cmdline(cmd[1:]))} {said(os.getcwd())})")
 class Busy(Exception): pass
 def lock(stack, file):
+    from places import single
     file.parent.mkdir(parents=True,exist_ok=True)
-    f = stack.enter_context(file.open("a+b")); f.seek(0)
+    f = stack.enter_context(single(file).open("a+b")); f.seek(0)
     try:
         if WIN: import msvcrt; msvcrt.locking(f.fileno(),msvcrt.LK_NBLCK,1)
         else: import fcntl; fcntl.flock(f,fcntl.LOCK_EX | fcntl.LOCK_NB)
     except (BlockingIOError,PermissionError):
         f.seek(1)
         raise Busy(f"{f.read().decode(errors='replace')} since {datetime.fromtimestamp(file.stat().st_mtime)}")
+    if not re.fullmatch(rb"( week \d+)?",f.read()): raise ValueError(f"{file} holds something else. Move it away and retry.")
     f.truncate(0); f.write(f" week {os.getpid()}".encode()); f.flush()
 def now(): return datetime.now().astimezone()
 def stamp(t): return datetime.fromisoformat(t.replace("Z","+00:00")).timestamp()
@@ -541,6 +543,7 @@ def work(lists,host,a,orders,errors,machine=None):
 
 def tick(a,ans,say,idle,moved,stack,night=None):
     import read_lists, engines
+    from places import replace_note
     root,dry,errors,cutoff = a.results,a.dry_run,ans["errors"],now().timestamp()-28*86400
     store = root/"orders"
     arch = "arm64" if platform.machine().lower() in ("arm64","aarch64") else "x64"
@@ -684,8 +687,7 @@ def tick(a,ans,say,idle,moved,stack,night=None):
         if not opened:
             if not dry:
                 p = store/(o["made"].replace(":","")+"-"+o["id"]+".json")
-                part = p.with_suffix(".part"); part.write_text(json.dumps({k:v for k,v in o.items() if k!="timing"}),encoding="utf8")
-                part.replace(p)
+                replace_note(p,json.dumps({k:v for k,v in o.items() if k!="timing"}))
                 if not listed: say.append(o["why"])
                 if night is not None: night["new"].append(o["why"])
                 orders[o["cause"]["runtime"]].append(o)
