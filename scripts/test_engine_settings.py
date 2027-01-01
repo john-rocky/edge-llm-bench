@@ -136,6 +136,8 @@ def problems(path, source):
                     continue
                 if called(node.func) == "generate" and kw.arg in ("prompt", "verbose"):
                     continue
+                if called(node.func) == "stream_generate" and kw.arg == "prompt_progress_callback":
+                    continue  # it is told how far the prompt is and sets nothing
                 yield f"{where} {called(node.func)} takes {ast.unparse(kw)} outside settings()"
         if isinstance(node, ast.Call) and called(node.func).startswith("with_") and "import uzu" in source:
             if called(node.func) != "with_text":

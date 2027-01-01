@@ -45,7 +45,7 @@ CAMPAIGN = "results/raw/2026-12-23-fixture-android"
 # the files whose code writes a record's flags
 RUNNERS = ["android/bench/endurance_cell.py", "android/bench/parsers.py", "android/bench/run_cell.py",
            "android/ddp/record.py", "scripts/executorch_mac.py",
-           "scripts/import_litert_cli.py", "scripts/litertlm_npu_mac.py", "scripts/mlxlm_mac.py",
+           "scripts/import_litert_cli.py", "scripts/litertlm_npu_mac.py", "scripts/mlx_forced.py", "scripts/mlxlm_mac.py",
            "scripts/run_windows_matrix.py"]
 # the files that name protocolFlags and only read it
 READERS = ["android/bench/run_campaign.py", "scripts/beside_guard.py", "scripts/build_summary.py", "scripts/dashboard_post.py",
@@ -116,6 +116,8 @@ def written(node):
     """The strings an expression can hold: constants, f-strings (each value read as 1), both sides of a condition."""
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         yield node.value
+    elif isinstance(node, ast.Subscript) and ast.unparse(node.value) == "COUNT_FLAGS":
+        yield run_flags.COUNT_FLAGS[ast.literal_eval(node.slice)]
     elif isinstance(node, ast.JoinedStr):
         yield "".join(part.value if isinstance(part, ast.Constant) else "1" for part in node.values)
     else:
@@ -260,6 +262,11 @@ class Table(unittest.TestCase):
                 ("a reading without a limit", {**read, "startTemperature": {"startC": 28.4}}, False)):
             with self.subTest(says):
                 self.assertEqual("left-to-cool" in run_flags.flags_of(record(conditions=conditions)), want)
+
+    def test_count_flags_from_the_table(self):
+        with patch.object(run_flags, "COUNT_FLAGS", ("wrong-prompt", "wrong-reply")):
+            flags = flags_written("scripts/mlx_forced.py")
+            self.assertTrue(set(run_flags.COUNT_FLAGS) <= flags.keys(), flags)
 
     def test_every_flag_of_the_runners_is_in_the_table(self):
         by_file = {path: flags_written(path) for path in RUNNERS}

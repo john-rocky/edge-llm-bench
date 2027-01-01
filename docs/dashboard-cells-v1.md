@@ -405,6 +405,10 @@ mac mlx-lm mlx-community/gemma-4-e2b-it-4bit long-context-1024-gen256 revision=<
 - Alternate the two versions within the sitting: list the pinned and the beside line of each model next to each
   other and run the file with `ROUNDS=2` (the second round runs the list backwards, so each version is measured first
   once).
+- Python MLX rows with a fixed length (`native-benchmark-1024x256`) come from `scripts/mlx_forced.py`. It reads the same
+  token ids as the Swift arm, loads once and writes one record a pass. `--check` looks at the environment and the folder
+  and loads nothing:
+  `<venv>/bin/python scripts/mlx_forced.py --bench . --model-id mlx-community/Qwen3-0.6B-4bit --revision <40-hex> --spec 1024x256 --runs 4 --output <folder>/<file>.jsonl --check`
 
 ### Two Mac programs in one session (LiteRT-LM, llama.cpp, MLX Swift, 2026-12-23)
 
