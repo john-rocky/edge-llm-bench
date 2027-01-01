@@ -205,9 +205,11 @@ class RankingAndHistory(Witness):
 
     def test_history_compares_best_in_listed_options(self):
         self.data["options"] = [dict(id="title",value="Speeds"),dict(id="legend",value="Near ties")]
-        versions = [launch(i,rel=i,settings={"threads":2}) for i in range(1,9)]
-        self.good(*versions,launch(9,rt=2,speed=80),launch(10,rt=3,speed=125),
-                  launch(11,rel=7,settings={"threads":3},day=8),launch(12,rel=6,mark=2,day=9))
+        versions = [launch(i,rel=i,settings={"threads":2}) for i in range(1,9)] + [launch(11,rel=7,settings={"threads":3},day=8)]
+        for x in versions:          # a file known by its name alone would be another one in each release
+            x["file"]["mark"] = "rev:1"
+        self.data["answers"].append(dict(mark="rev:1",ok=True,text="checked 1"))
+        self.good(*versions,launch(9,rt=2,speed=80),launch(10,rt=3,speed=125),launch(12,rel=6,mark=2,day=9))
         c = cell(self.view)
         self.assertEqual(c["history"],[number(self.view,i) for i in range(8,2,-1)])
         self.assertEqual(self.view["compares"],[dict(id="all",label="All runtimes"),

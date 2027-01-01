@@ -3770,6 +3770,9 @@ class ComparedTests(unittest.TestCase):
         self.assertEqual([b.attrs["data-change"] for b in lines[len(plain):]], [str(len(self.view["changes"]) + i) for i in range(2)])
         self.assertTrue(lines[-2].text.endswith("slower · not settled: the file changed too"), lines[-2].text)
         self.assertTrue(lines[-1].text.endswith(WORDS["notShown"] + " · not settled: a setting changed too"), lines[-1].text)
+        self.view["unsettled"][1].update(changed="unsure")
+        self.assertEqual(contract.faults(self.view), contract.faults(before))
+        self.assertTrue(self.draw(changes=True).find("button", "data-change")[-1].text.endswith(" · not settled: the records do not say whether the file is the same"))
         self.view["unsettled"][0].update(changed=None, in_turns=False)          # nothing changed but the release, and too little was measured
         self.assertTrue(self.draw(changes=True).find("button", "data-change")[-2].text.endswith("slower · not settled"))
         self.assertEqual(contract.faults(self.view), contract.faults(before))

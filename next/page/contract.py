@@ -1252,8 +1252,8 @@ class _Check:
                     self.reference(item[key], key + "s", where + (key,))
 
     def unsettled(self, root, item, where):
-        if "changed" not in item or item["changed"] not in ("file", "settings", None):
-            self.error(where + ("changed",), "expected file, settings or null")
+        if "changed" not in item or item["changed"] not in ("file", "settings", "unsure", None):
+            self.error(where + ("changed",), "expected file, settings, unsure or null")
         if "what" in item:
             self.strings(item["what"], where + ("what",))
         if item.get("way") != "slower":

@@ -96,6 +96,7 @@
   "ofThem": "of them more than 5%",
   "notSettled": "not settled",
   "fileChanged": "the file changed too",
+  "fileUnsure": "the records do not say whether the file is the same",
   "settingChanged": "a setting changed too",
   "upTo": "up to",
   "file": "File",

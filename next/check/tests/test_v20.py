@@ -285,8 +285,11 @@ class FileIdentityAndPublication(Witness):
 
     def test_source_unknown_release_and_history(self):
         self.opt.update(source="records at revision 123")
-        self.good(launch(1,day=3,rel=1),launch(2,rel=3),launch(3,rel=2,day=2),
-                  launch(4,day=4,rel=None,release=""))
+        xs = [launch(1,day=3,rel=1),launch(2,rel=3),launch(3,rel=2,day=2),launch(4,day=4,rel=None,release="")]
+        for x in xs:
+            x["file"]["mark"] = "rev:1"
+        self.data["answers"].append(dict(mark="rev:1",ok=True,text="checked 1"))
+        self.good(*xs)
         self.assertEqual(self.view["made"]["source"],self.opt["source"])
         self.assertEqual(obj(self.docs,4)["release"],"not told")
         self.assertEqual(cell(self.view)["history"],[number(self.view,i) for i in [2,3,1]])

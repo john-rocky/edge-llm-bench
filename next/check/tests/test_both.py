@@ -93,6 +93,14 @@ class BothPrograms(unittest.TestCase):
               run("c", release=2, hour=3, settings=dict(threads=2), passes=[sample(42, 3000, 128)] * 2)]
         self.assertEqual(self.past(xs), {"b", "c"})
 
+    def test_history_needs_more_than_a_name_across_releases(self):
+        checksum = "sha256:" + "a" * 64
+        for mark, past in (("name:leaf", {"b"}), ("rev:leaf", {"a", "b"}), (checksum, {"a", "b"})):
+            with self.subTest(mark=mark):
+                xs = [run("a", mark=mark), run("b", release=2, hour=2, mark=mark)]
+                self.assertEqual(self.past(xs), past)
+        self.assertEqual(self.past([run("a", mark=checksum), run("b", release=2, mark="rev:leaf")]), {"b"})
+
     def test_what_the_newest_view_shows_of_one_program_stays_in_the_fastest(self):
         self.two_programs()
         self.say(calm=["fastest"])

@@ -42,8 +42,10 @@ def newest_first(ns):
     return sorted(sorted(ns, key=tie), key=lambda n: (n["day"], clock(n)), reverse=True)
 
 def same_variant(n, other):
+    """One file, program, draft and settings. Two releases with a file known by its name alone may have read two files of that name."""
     a, b = (engines.variant_settings(x["program"], x["settings"] or {}) for x in (n, other))
     return (same_program(n, other) and n["file"]["mark"] == other["file"]["mark"]
+            and (n["release"] == other["release"] or not n["file"]["mark"].startswith("name:"))
             and key(F.draft_key(n)) == key(F.draft_key(other))
             and all(key(a[k]) == key(b[k]) for k in a.keys() & b.keys()))
 

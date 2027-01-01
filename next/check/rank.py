@@ -299,8 +299,11 @@ class Pool:
         # For each numbered release, among the entries compatible with the newest pick: the least short, then without a needless warning, then the first.
         by_release = {}
         for n in self.reps:
+            release = n.x.get("release")
+            if release != newest.x.get("release") and (n.mark or "").startswith("name:"):
+                continue
             if n.release[0] and compatible(newest, n):
-                by_release.setdefault(n.x.get("release"), []).append(n)
+                by_release.setdefault(release, []).append(n)
         for release, entries in by_release.items():
             full = [n for n in entries if not any(shorter(n,x) for x in entries)]
             clean = not_outdone(self.book, full, self.mode)

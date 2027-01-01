@@ -1731,6 +1731,7 @@ MEANING = dict(dash="—", better="better", worse="worse", slower="slower", fast
                elsewhere="more with other choices", engineClock="by the engine's own clock", launchesClock="using the median across launches", noneHere="none with these choices",
                ofThem="of them more than 5%", notSettled="not settled",
                fileChanged="the file changed too", settingChanged="a setting changed too",
+               fileUnsure="the records do not say whether the file is the same",
                upTo="up to", **{"from": "from"},
                updated="Updated", differs="Checked by a second program, which got another answer in",
                withheldOne="An automatic check left out 1 of the {N} rows that this view has for all machines, "
@@ -2206,21 +2207,9 @@ def small_line(cat, i):
     return clean(" · ".join([*c.get("what", []), *([c["why"]] if c.get("why") else [])]))
 
 
-def check_change(report, cat, words, line, i, elsewhere):
-    s, c = report.state, cat.changes[i]
+def change_parts(cat, s, c, elsewhere, value, missing):
     row, rid = cat.rows[c["row"]], c["runtime"]
     labels, measures = cat.labels, cat.clock_measures([row])
-    details = [e for e in line.inside() if "data-what" in e.attrs]
-    value = clean(" ".join(outline(line, dict.fromkeys(details, "")))) if details else line.text()
-    what = small_line(cat, i)
-    report.same(f"change {i} what", [(e.tag, e.text()) for e in details],
-                [("small", what)] if what else [], row, rid)
-    if what:
-        report.same(f"change {i} what position", line.text(), value + " " + what, row, rid)
-
-    def missing(key, want):
-        report.fault(f"change {i} {key}", value, want, row, rid)
-
     mid = c["measure"]
     if not contains(value, measures[mid]["label"]):
         missing("measure", measures[mid]["label"])
@@ -2241,6 +2230,17 @@ def check_change(report, cat, words, line, i, elsewhere):
     if variant and not re.search(re.escape(clean(labels["runtime"][rid])) +
                                  r"[\s·,:()—-]+" + re.escape(clean(variant)), value):
         missing("variant", variant)
+    parts = [labels[k][row[k]] for k in fields]
+    parts.append(labels["runtime"][rid])
+    if variant:
+        parts.append(variant)
+    if packages := c.get("facts", {}).get("packages"):
+        parts.append(" → ".join(packages))
+    parts.append(measures[mid]["label"])
+    return parts
+
+
+def change_ending(c, words, unsettled, value, missing):
     way = c.get("word") or words.get(c["way"], c["way"])
     if not contains(value.lower(), way.lower()):
         missing("way", way)
@@ -2252,14 +2252,34 @@ def check_change(report, cat, words, line, i, elsewhere):
     if not re.search(pattern, value):
         missing("percent", percent)
     tail = "" if c.get("shown", True) else r"\s*,\s*" + re.escape(words.get("notShown", "the table shows another build, file or setting"))
-    if i >= len(cat.view.get("changes", [])):
-        reason = {"file": "fileChanged", "settings": "settingChanged"}.get(c.get("changed"))
+    if unsettled:
+        reason = {"file": "fileChanged", "settings": "settingChanged", "unsure": "fileUnsure"}.get(c.get("changed"))
         suffix = words["notSettled"] + (": " + words[reason] if reason else "")
         tail += re.escape(" · " + suffix)
     elif c.get("in_turns") is False:
         tail += re.escape(" · " + MEANING["notInTurns"])
     if not re.search(pattern + r"\s+" + re.escape(clean(way)) + tail + "$", value):
         missing("word and shown", way + tail)
+    return pattern + " " + re.escape(clean(way)) + tail
+
+
+def check_change(report, cat, words, line, i, elsewhere):
+    c = cat.changes[i]
+    row, rid = cat.rows[c["row"]], c["runtime"]
+    details = [e for e in line.inside() if "data-what" in e.attrs]
+    value = clean(" ".join(outline(line, dict.fromkeys(details, "")))) if details else line.text()
+    what = small_line(cat, i)
+    report.same(f"change {i} what", [(e.tag, e.text()) for e in details],
+                [("small", what)] if what else [], row, rid)
+    if what:
+        report.same(f"change {i} what position", line.text(), value + " " + what, row, rid)
+
+    def missing(key, want):
+        report.fault(f"change {i} {key}", value, want, row, rid)
+
+    parts = change_parts(cat, report.state, c, elsewhere, value, missing)
+    ending = change_ending(c, words, i >= len(cat.view.get("changes", [])), value, missing)
+    measures, mid = cat.clock_measures([row]), c["measure"]
     numbers = [cat.view["numbers"][str(c[k])] for k in ("from", "to")]
     old, new = (c.get(k + "_value", n["values"][mid]["v"]) for k, n in zip(("from", "to"), numbers))
     if old != new:
@@ -2277,17 +2297,10 @@ def check_change(report, cat, words, line, i, elsewhere):
     clock = words[{"engine": "engineClock", "launches": "launchesClock"}[c["clock"]]] if c.get("clock") else ""
     said = re.search(r"\s*→\s*".join(steps) + r"\s*([^·]*?)\s*·", value)
     report.same(f"change {i} clock", said[1] if said else None, clock, row, rid)
-    parts = [labels[k][row[k]] for k in fields]
-    parts.append(labels["runtime"][rid])
-    if variant:
-        parts.append(variant)
-    if packages := c.get("facts", {}).get("packages"):
-        parts.append(" → ".join(packages))
-    parts.append(measures[mid]["label"])
     prefix = r"(?: · |, | )".join(re.escape(clean(x)) for x in parts)
     unit = re.escape(clean(measures[mid].get("unit", "")))
     whole = (prefix + rf"(?: \({unit}\))? " + r"\s*→\s*".join(steps) +
-             (" " + re.escape(clock) if clock else "") + r"(?: · | )" + pattern + " " + re.escape(clean(way)) + tail)
+             (" " + re.escape(clock) if clock else "") + r"(?: · | )" + ending)
     if not re.fullmatch(whole, value):
         missing("text", parts)
 

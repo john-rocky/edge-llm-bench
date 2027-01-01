@@ -508,6 +508,29 @@ class WatchTests(unittest.TestCase):
             launch["values"][SPEED] = 96      # 4 percent are no reason
         self.assertFalse(main_rows(watch(v, lists()), "again"))
 
+    def test_a_file_known_by_its_name_alone(self):
+        """Two releases with it may have read two files of one name, unless one set measured both. Nothing is settled then, and nothing is hidden."""
+        for mark in ("X", "name:a/b"):
+            one = dict(file=mark)
+            found = watch(fixture([[2, 100, one], [2, 100, one], [3, 80, one], [3, 80, one]]), lists())
+            lost = found["meta"]["unsettled"]
+            self.assertEqual(([c["way"] for c in found["changes"]], [(c["changed"], c["what"]) for c in lost]),
+                             (["slower"], []) if mark == "X" else ([], [("unsure", ["file: known by its name alone, perhaps another one now"])]))
+            entry, = watch(fixture([[2, 100, one], [3, 80, one]]), lists())["again"]
+            self.assertEqual((entry["new"], entry["olds"], entry["file_changed"]), (2, {SPEED: 1}, mark != "X"))
+            together = watch(fixture([[2, 100, dict(one, set="s", guest=True)], [3, 80, dict(one, set="s", day=1)]]), lists())
+            self.assertEqual([c["way"] for c in together["changes"]], ["slower"])
+            # The newer release again on the next day: what the set of both decided stands.
+            again = watch(fixture([[2, 100, dict(one, set="s", guest=True)], [3, 80, dict(one, set="s", day=1)], [3, 80, dict(one, set="t", day=2)]]), lists())
+            self.assertEqual(([(c["way"], c["in_turns"]) for c in again["changes"]], again["meta"]["unsettled"]), ([("slower", True)], []))
+        other = fixture([[2, 100, dict(file="name:a/b")], [3, 80, dict(file="name:a/b")]])
+        for i in "12":
+            other["numbers"][i]["watch"]["way"]["pass before"] = i
+        found = watch(other, lists())          # measured in another way too: as before, nothing is said of a loss
+        self.assertEqual((found["meta"]["unsettled"], found["again"], len(main_rows(found, "breaks"))), ([], [], 1))
+        later = watch(fixture([[3, 100, dict(file="name:a/b")], [3, 90, dict(file="name:a/b")]]), lists())
+        self.assertFalse(later["breaks"])          # one release: nothing is said of a change between releases
+
     def test_a_loss_that_is_not_settled_is_counted_and_listed(self):
         def asked(v, ls=None):
             meta = watch(v, ls or lists())["meta"]

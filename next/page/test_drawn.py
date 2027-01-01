@@ -518,7 +518,8 @@ function draw(v,input,w) {
     });
     let line='<button data-change="'+i+'">'+names.join(' · ')+' · '+[label('runtime',c.runtime),esc(c.variant||''),label('measure',c.measure),values.join(' → ')+(c.clock?' '+(c.clock==='engine'?w.engineClock:w.launchesClock):'')+' ·',
       c.percent.toFixed(c.percent<9.95?1:0)+'%',esc(c.word||c.way)].join(' ')+(c.shown===false?', the table shows another build, file or setting':'');
-    if(pending) line+=' · not settled'+({file:': the file changed too',settings:': a setting changed too'}[c.changed]||'');
+    if(pending) line+=' · not settled'+({file:': the file changed too',settings:': a setting changed too',
+                                         unsure:': '+w.fileUnsure}[c.changed]||'');
     else if(c.in_turns===false) line+=' · not measured in turns: measurements of different days';
     const small=pending?[...c.what||[],c.why].filter(Boolean):[];
     if(small.length) line+='<small data-what>'+small.map(esc).join(' · ')+'</small>';
@@ -2486,9 +2487,22 @@ class DrawnTest(unittest.TestCase):
                            ("ofTheBest", "of this one"), ("elsewhere", "more here"), ("noneHere", "none"),
                            ("ofThem", "of them less than 5%"), ("firstMeasured", "last measured"),
                            ("notSettled", "settled"), ("fileChanged", "a setting changed too"),
-                           ("settingChanged", "the file changed too")):
+                           ("settingChanged", "the file changed too"), ("fileUnsure", "the file changed too")):
             with self.subTest(key=key):
                 self.check_words_copy(key, wrong)
+
+    def test_file_unsure(self):
+        data = fixture()
+        for i in ("12", "15"):
+            data["numbers"][i]["file"].update(name="leaf", mark="name:leaf")
+        change = data["changes"].pop(0)
+        data["unsettled"] = [dict(change, changed="unsure"), dict(change, changed=None)]
+        reason = ": the records do not say whether the file is the same"
+        self.plant([
+            (reason, "", "change 1 word and shown"),
+            (reason, ": the file changed too", "change 1 word and shown"),
+            (" · not settled</button>", " · not settled" + reason + "</button>", "change 2 word and shown"),
+        ], data, changes=True)
 
     def test_unsettled(self):
         data = fixture(True)

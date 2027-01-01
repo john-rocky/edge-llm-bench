@@ -1441,7 +1441,7 @@ function changeLine({ entry, index, row, unsettled }, away, ctx) {
     `${esc(label(measure))} ${point(entry.from, entry.from_value)} → ${point(entry.to, entry.to_value)}` + (entry.clock ? " " + words[entry.clock + "Clock"] : ""),
     `${percentage(entry.percent)}% ${esc(entry.word ?? words[entry.way])}` + (entry.shown === false ? ", " + words.notShown : "")
   ];
-  if (unsettled) parts.push([words.notSettled, entry.changed && (entry.changed === "file" ? words.fileChanged : words.settingChanged)].filter(Boolean).join(": "));
+  if (unsettled) parts.push([words.notSettled, words[{ file: "fileChanged", settings: "settingChanged", unsure: "fileUnsure" }[entry.changed]]].filter(Boolean).join(": "));
   else if (entry.in_turns === false) parts.push(words.notInTurns);
   if (away) parts.unshift(esc(view.tasks.find(t => t.id === row.task).label));
   if (away || ctx.grouped) parts.unshift(partName(row, ctx));

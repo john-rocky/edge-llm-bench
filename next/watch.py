@@ -111,6 +111,14 @@ def unknown(value):
     return "unknown" in str(value).split(" and ")
 
 
+UNSURE = "file: known by its name alone, perhaps another one now"
+
+
+def unsure_file(a, b):
+    """Two releases in two sets with a file known by its name alone: it can be another file of that name."""
+    return a.file == b.file and a.file.startswith("name:") and a.release != b.release and a.session != b.session
+
+
 def told(value):
     if isinstance(value, dict):
         return ", ".join(f"{k} {told(v)}" for k, v in value.items())
@@ -162,6 +170,8 @@ class Ways:
                     changes.append(f"{f}: {left[f]} before, {right[f]} now")
         if variant:
             return changes
+        if unsure_file(a, b):
+            changes.append(UNSURE)
         if (self.m in a.own) != (self.m in b.own):
             changes.append("clock: " + " before, ".join("the engine's own" if self.m in p.own else "timed" for p in (a, b)) + " now")
         for p in (a, b):
@@ -180,7 +190,7 @@ class Ways:
         lines = {}
         for text in self.cuts(a, b):
             fact, colon, rest = text.partition(": ")
-            if fact == "file":
+            if fact == "file" and a.file != b.file:
                 rest = (f"another version of {b.name} now" if a.name == b.name else f"{a.name} before, {b.name} now") if a.name and b.name else "another one now"
             elif fact == "draft":
                 (x, old), (y, new) = ((p.draft, p.variant["draft"][0]) if p.variant["draft"] else ("none", None) for p in (a, b))
@@ -192,6 +202,10 @@ class Ways:
                 label = self.labels.get(fact, fact)
                 lines[fact] = f"{label[0].lower() + label[1:] if label[1:2].islower() else label}: {rest}" if colon else text
         return list(lines.values())
+
+    def unsure(self, a, b):
+        """Nothing but a file that is known by its name alone keeps the two apart."""
+        return unsure_file(a, b) and len(self.cuts(a, b)) == 1
 
     def note(self, a, b):
         for r in self.lines:
@@ -205,8 +219,10 @@ class Ways:
                 x, y = (str(int(v)) if isinstance(v, float) and v.is_integer() else v for v in (x, y))
                 return dict(kind=r["kind"], said=r["words"].format(old=x, new=y).replace(f"({x} and {x} tokens)", f"({x} tokens in both)"))
 
-    def clean(self, a, b):
-        return not self.cuts(a, b) and not self.note(a, b)
+    def clean(self, a, b, beside=None):
+        """beside: a number of b's release from the set of a. That set read one file for both releases."""
+        known = beside is not None and not unsure_file(a, beside)
+        return not [c for c in self.cuts(a, b) if not (known and c == UNSURE)] and not self.note(a, b)
 
 
 def points_of(numbers, ways):
@@ -433,7 +449,7 @@ class Series:
                  and not self.ways.cuts(p, n, variant=True)]
         top = max((p.order for p in lower), default=None)
         turns = [(a, b) for a, b in self.inside if a.release == (n.single, top) and b.release == n.release
-                 and in_turn(a, b, m) and self.ways.clean(a, n) and self.ways.clean(b, n)]
+                 and in_turn(a, b, m) and self.ways.clean(a, n, b) and self.ways.clean(b, n)]
         if turns:
             a, b = self.together(turns)
             self.stands = "open"
@@ -528,7 +544,7 @@ class Series:
         if (-percent if self.high else percent) <= SPREAD_FLAG:
             return
         cuts = self.ways.cuts(a, b)
-        changed = "file" if a.file != b.file else "settings" if self.ways.cuts(a, b, variant=True) else None
+        changed = "file" if a.file != b.file else "settings" if self.ways.cuts(a, b, variant=True) else "unsure" if self.ways.unsure(a, b) else None
         if cuts and not changed:      # A change in measurement method alone cannot establish a regression.
             return
         return dict(self.key, **{"from": a.id}, to=b.id, way="slower", word=self.measure.get("worse", "slower"), percent=float(abs(percent)),
@@ -547,7 +563,7 @@ class Series:
         if a and a.release == b.release:
             # Keep the original request to remeasure both releases until alternating runs resolve the comparison.
             begun = {(p.release, p.session) for p, q in self.inside if q.release == b.release and in_turn(p, q, self.m)
-                     and self.ways.clean(p, b) and self.ways.clean(q, b)}
+                     and self.ways.clean(p, b, q) and self.ways.clean(q, b)}
             asked = [p for p in lower if p.release in {r for r, _ in begun} and p.session not in {s for _, s in begun}]
             if asked:
                 lower, a = asked, asked[0] if self.ways.clean(asked[0], b) else None
@@ -556,12 +572,12 @@ class Series:
         if cuts and lower[0].variant == b.variant:      # the nearest number of a lower release: only its settings are others
             a, file_changed, why = lower[0], False, WHY["setting"].format("; ".join(cuts))
         elif file_changed:
-            a, why = next((p for p in lower if p.file != b.file), None), WHY["file"]
+            a, why = next((p for p in lower if p.file != b.file or self.ways.unsure(p, b)), None), WHY["file"]
         elif build_changed(a, b) is False or (self.ways.note(a, b) or {}).get("kind") not in (None, "programs"):
             return
         if a and isfinite(pct := self.pct(a, b)) and pct < -SPREAD_FLAG:
             turns = [(p, q) for p, q in self.inside if p.release == a.release and q.release == b.release and in_turn(p, q, self.m)
-                     and self.ways.clean(p, b) and self.ways.clean(q, b)]
+                     and self.ways.clean(p, b, q) and self.ways.clean(q, b)]
             if any(says(p, q, self.m, self.each) is not None for p, q in turns) and self.judge(*self.together(turns))["call"] != "open":
                 return      # The alternating runs resolved the comparison, so no further measurement is needed.
             nights, last = len({q.day for _, q in turns}), max(((max(q.starts[self.m]), q.day) for _, q in turns), default=None)

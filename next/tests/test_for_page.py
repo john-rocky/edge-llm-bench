@@ -698,6 +698,16 @@ class Own(unittest.TestCase):
                              ({"prefill_tps": 2, "memory_steady_mb": 1, "memory_mb": 2}, [2, 4]), ({"prefill_tps": 2, "decode_tps": 1}, [2, 4]), ({}, [])):
             self.assertEqual(for_page._history({"show": {"newest": newest}, "all": [2, 1, 3, 4]}, numbers), want, newest)
 
+    def test_the_history_keeps_to_one_file(self):
+        """A file known by its name alone can be another one in another release."""
+        def history(*marks):
+            numbers = {str(i): dict(runtime="r", program="p", release=f"v{i}", order=[i], settings={}, history_rep=True, file={"mark": mark}) for i, mark in enumerate(marks, 1)}
+            return for_page._history({"show": {"newest": {"decode_tps": len(marks)}}, "all": list(range(len(marks), 0, -1))}, numbers)
+        self.assertEqual(history("x", "x", "x"), [3, 2, 1])
+        self.assertEqual(history("x", "y", "x"), [3, 1])
+        self.assertEqual(history("rev:a", "rev:a"), [2, 1])
+        self.assertEqual(history("name:a", "name:a"), [2])
+
     def test_a_runtime_whose_numbers_were_all_set_apart(self):
         def choices(**own):
             v = dict(view(), runtimes=[{"id": "a", "label": "A"}, {"id": "b", "label": "B"}])
