@@ -1,5 +1,5 @@
 """One sitting per table row. Only a trial separates a runtime from its neighbours."""
-import io, json, sys
+import io, json, sys, tempfile
 from collections import Counter, defaultdict
 from contextlib import redirect_stderr
 from dataclasses import dataclass, field
@@ -661,10 +661,22 @@ def room(doc, a):
             except (OSError, ValueError) as why:
                 raise Unavailable(q["runtime"], build_of(doc,q), why) from why
     size = sum(run.costs(files,sizes,float("inf") if dry else run.DOWNLOAD).values())
-    if size:
+    def weight(key):
+        f = doc["lines"]["files"][key]
+        if n := fetch.weight_size(f): return n
+        path,_ = fetch._locate(f,{})
+        if path.exists(): return fetch.size_of(path,f.get("kind"))
+        if dry: return 0
+        return sizes[path] + fetch.offset_of(path,None)
+    kept = run.kept_space(doc,weight)
+    if size or kept:
         root = fetch._root().resolve()
         folder = next(p for p in (root,*root.parents) if p.is_dir())
-        fetch._room(folder/"downloads",size)
+        tmp = Path(tempfile.gettempdir())
+        if kept and tmp.stat().st_dev != folder.stat().st_dev:
+            fetch._room(tmp/"sitting",0,kept=kept)
+            kept = 0
+        if size or kept: fetch._room(folder/"downloads",size,kept=kept)
 
 
 def phone_build(spec):

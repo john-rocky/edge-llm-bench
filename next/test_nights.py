@@ -19,6 +19,69 @@ def rule(machine="kind:Mac", **when):
                 when=dict(dict(model=MODEL, processor="gpu", task=CHAT, bits=["4"]), **when))
 
 
+def inventory(root):
+    return sorted((p.relative_to(root), s.st_size, s.st_ino)
+                  for p in root.rglob("*") if p.is_symlink() or not p.is_dir() for s in [p.lstat()])
+
+
+class Space(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+        self.model = self.root / "model"
+        self.model.write_bytes(b"weights")
+        self.cache = self.root / "cache"
+        self.cache.mkdir()
+        self.args = SimpleNamespace(dry_run=False)
+        q = dict(runtime="one",file="model",file_mark=None,processor="cpu",task=CHAT,release="1",settings={})
+        lines = dict(tasks={CHAT:{}},files={"model":{"from":str(self.model)}},
+                     runtimes={"one":dict(run=["{programs}/litert_lm_replies.py"]), "two":dict(run=["plain"])})
+        self.doc = dict(keep_litert=True,platform=MAC,lines=lines,
+                        rows=[dict(asked=r) for r in (q,q,dict(q,release="2"),dict(q,runtime="two"))])
+        self.disk = SimpleNamespace(free=5_000_000_014)
+        self.downloads = {}
+        for change in (patch.dict(os.environ,BENCH_CACHE=str(self.cache),BENCH_KEEP_FREE="41",BENCH_KEEP_FILES=""),
+                       patch.object(week,"build_time"), patch.object(releases,"needed",return_value=self.downloads),
+                       patch.object(shutil,"disk_usage",return_value=self.disk)):
+            change.start()
+            self.addCleanup(change.stop)
+
+    def test_sitting_folders(self):
+        before = inventory(self.root)
+        nights.room(self.doc,self.args)
+        self.disk.free -= 1
+        with self.assertRaises(ValueError): nights.room(self.doc,self.args)
+        self.doc["keep_litert"] = False
+        nights.room(self.doc,self.args)
+        self.doc["keep_litert"] = True
+        self.downloads[self.cache/"program"] = None, 10
+        with patch.dict(os.environ,BENCH_KEEP_FREE="1"):
+            self.disk.free = 1_000_000_023
+            with self.assertRaises(ValueError): nights.room(self.doc,self.args)
+            self.disk.free += 1
+            nights.room(self.doc,self.args)
+        self.disk.free = 41_000_000_009
+        with self.assertRaises(ValueError): nights.room(self.doc,self.args)
+        self.disk.free += 1
+        nights.room(self.doc,self.args)
+        self.assertEqual(before,inventory(self.root))
+
+    def test_other_disk(self):
+        before = inventory(self.root)
+        self.downloads[self.cache/"program"] = None, 10
+        other = self.root / "other"
+        def disk(p):
+            return self.disk if p == other else SimpleNamespace(free=41_000_000_010)
+        with patch("tempfile.gettempdir",return_value=str(other)), patch("shutil.disk_usage",side_effect=disk), \
+                patch.object(Path,"stat",autospec=True,side_effect=lambda p,*a,**kw:
+                             SimpleNamespace(st_dev=-1) if p==other else os.stat(p,*a,**kw)):
+            nights.room(self.doc,self.args)
+            self.disk.free -= 1
+            with self.assertRaises(ValueError): nights.room(self.doc,self.args)
+        self.assertEqual(before,inventory(self.root))
+
+
 class Night(unittest.TestCase):
     def setUp(self):
         lab = self.lab = test_source.Weeks()

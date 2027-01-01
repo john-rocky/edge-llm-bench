@@ -1073,6 +1073,20 @@ def costs(items, sizes, most):
             raise ValueError(f"{path.name} has unknown size. Allow it with --download inf.")
     return {path: sizes[path] if type(sizes[path]) is int else 0 for path in items}
 
+def kept_space(doc, size_of):
+    """All the different folders that survive from one launch to the next."""
+    folders = {}
+    lines = doc["lines"]
+    for row in doc["rows"]:
+        q = row["asked"]
+        if not engines.launch_timing(doc, q).keep: continue
+        entry = engines.on(lines["runtimes"][q["runtime"]], doc["platform"], q["settings"].get("build"))
+        words = engines.for_task(entry, lines["tasks"][q["task"]])["run"]
+        if "{cache}" not in words: words = [*words, "--cache-dir", "{cache}"]
+        key = json.dumps([q["release"], q.get("file_mark") or q["file"], q["processor"], q["task"], words, q["settings"]], sort_keys=True)
+        if key not in folders: folders[key] = size_of(q["file"])
+    return sum(folders.values())
+
 def prepare(lines, todo, files, details, platform):
     result = {}
     for key, file in files.items():
@@ -1643,6 +1657,7 @@ def execute(a, place, installed=None):
     how, code, busy = "stopped", int(a.omitted), 0
     silent = False
     token = fetch.allowance.set(budget)
+    temporary = fetch.sitting.set(None)
     try:
         try:
             inputs = {} if a.dry_run else prepare(lines, todo, files, details, place.platform)
@@ -1652,6 +1667,7 @@ def execute(a, place, installed=None):
                 persistent = True
         ready = {}
         with TemporaryDirectory() as tmp:
+            fetch.sitting.set(Path(tmp))
             for n, (at, key, q) in enumerate(todo):
                 prefix = f"{at} of {len(todo)}  {q['runtime']}  {q['file']}  {processor_of(q)}  "
                 if key in off:
@@ -1770,6 +1786,7 @@ def execute(a, place, installed=None):
         if not getattr(error, "retry", True): retry = ""
         raise
     finally:
+        fetch.sitting.reset(temporary)
         fetch.allowance.reset(token)
         if how == "done":
             event("closed", how=how, busy_timeout=a.wait == WAIT and a.waited.get("busy_timeout", False))

@@ -332,6 +332,12 @@ class LiteRT(unittest.TestCase):
         row = dict(prompt_tokens=1024,reply_tokens=256,prefill_tps=1000,decode_tps=25,outside=dict(end_ms=11264))
         return done("".join(f"<<< reply {i} >>>\n{json.dumps(row)}\n" for i in (1,2)).encode(),CPU+b"\n"+log.encode())
 
+    def test_room_for_weights(self):
+        self.fault = ""
+        with patch.dict(os.environ,BENCH_KEEP_FREE="41"), patch("shutil.disk_usage",return_value=SimpleNamespace(free=6*10**9)):
+            record, = self.run_litert(self.package,"--file","one")
+            self.assertEqual(record["kept_files"],"read")
+
     def test_weights(self):
         for self.fault in ("","changed","built","silent","missing","empty","other"):
             with self.subTest(self.fault):
@@ -607,7 +613,7 @@ class LiteRT(unittest.TestCase):
         self.assertNotEqual(folder.name, starts[-1][0].name)
         ask("two")
         self.assertEqual(len({path for path,_ in starts}),2)
-        with patch.dict(os.environ,BENCH_KEEP_FREE="1e12"):
+        with patch.dict(os.environ,BENCH_KEEP_FREE="41"), patch("shutil.disk_usage",return_value=SimpleNamespace(free=5*10**9)):
             self.assertEqual(ask(code=1),[])
             self.assertFalse(starts)
 

@@ -186,8 +186,16 @@ class _Redirect(HTTPRedirectHandler):
         other.method = req.get_method()
         return other
 
-def _room(path, size):
+sitting = ContextVar('temporary folder of this sitting', default=None)
+
+def _room(path, size, *, kept=0):
     free, keep = shutil.disk_usage(path.parent).free, float(os.getenv('BENCH_KEEP_FREE') or 5)
+    small = min(5, keep)
+    if path.parent == sitting.get():
+        keep = small
+    elif kept and (not size or kept + small * 1e9 > keep * 1e9):
+        # On one disk we need the larger of the two totals, before and during the sitting.
+        size, keep = size + kept, small
     if free < size + keep * 1e9:
         raise ValueError(f'{path} needs {size} bytes plus {keep:g} GB, {free} bytes free. Run python3 next/fetch.py clean')
 
