@@ -358,7 +358,9 @@ measures, pairs = [dict(id="rate",label="Reply",unit="tokens/s"), dict(id="start
 for n, (name, old, new, a, b, call, measure) in enumerate(rules.get("speeds",[]), 1):       # what the page compares
     rows.append(dict(id="s%d" % n, machine="bench", processor="core", model="fruit%d" % n, task="test"))
     for i, tag, v in ((1000+2*n,old,a),(1001+2*n,new,b)):
-        numbers[str(i)] = dict(id=i, runtime=name, release=tag.lstrip("v"), values={measure:dict(v=v)})
+        sitting = max(s for s in os.listdir(args[2]) if s.startswith("s"))
+        numbers[str(i)] = dict(id=i, session=sitting, way=dict(runner="next/run.py"),
+                               runtime=name, release=tag.lstrip("v"), values={measure:dict(v=v)})
     pairs.append(dict(row="s%d" % n, runtime=name, measure=measure, old=1000+2*n, new=1001+2*n, call=call, pct=100*(b/a-1)))
 with open(os.path.join(args[4], "view.json"),"w") as f: json.dump(dict(rows=rows,numbers=numbers,measures=measures), f)
 if not os.environ.get("NOWATCH"):

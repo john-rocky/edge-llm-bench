@@ -92,21 +92,188 @@ class Night(unittest.TestCase):
 
     def test_loss_in_the_other_kind_of_run(self):
         self.book["nights"]["test"] = rule(runtime="mlx")
+    def slower_python(self,release):
+        launch = run.launch
+        def slow(place,doc,q,*args):
+            def start(*cmd):
+                result = self.lab.launch(*cmd)
+                return result._replace(out=result.out.replace(b'"decode_tps": 100',b'"decode_tps": 55'))
+            if q["runtime"]!="mlx" or q["release"]!=release: return launch(place,doc,q,*args)
+            with patch.object(place,"start",start): return launch(place,doc,q,*args)
+        return patch.object(run,"launch",slow)
+
+    def test_shared_standard_after_loss(self):
+        start = dict(runtime="mlx",machine="kind:Mac",release="0.33.0")
+        self.standards(start)
+        self.publish().append("0.33.1")
+        self.night(24)
+        with self.slower_python("0.33.1"):
+            for day in (25,26): self.night(day)
+        self.assertIn("slower on",self.said)
+        self.reload()
+        self.assertEqual([start,dict(start,program=SWIFT,release="0.33.1")],list(self.book["standards"].values()))
+        trial, = self.night(27)
+        self.assertEqual([("mlx","0.33.0"),("mlx","0.33.1")],self.tags(trial))
+
+    def test_shared_standard_two_candidates(self):
+        start = dict(runtime="mlx",machine="kind:Mac",release="0.33.0")
+        self.standards(start)
+        self.publish().append("0.33.2")
+        for day in (24,25,26): self.night(day)
+        self.reload()
+        self.assertCountEqual([start,dict(start,program="mlx-lm",release="0.33.2"),
+                               dict(start,program=SWIFT,release="0.33.1")],list(self.book["standards"].values()))
+        again, = self.night(31)
+        self.assertEqual([("mlx","0.33.2"),(SWIFT,"0.33.1")],self.tags(again))
+
+    def two_tasks(self):
+        self.book["nights"]["test"] = rule(runtime="mlx",task=[CHAT,LONG])
         self.standards(dict(runtime="mlx",machine="kind:Mac",program="mlx-lm",release="0.32.4"))
-        by_hand = ("--runtime","mlx","--model",MODEL,"--task",CHAT)
+
+    def test_long_loss_needs_long_passes(self):
+        self.two_tasks()
+        self.night(1)
+        with self.slower_python("0.32.5"), patch.object(week,"call",self.one_per_window):
+            trial, = self.night(2,"--until","13:06")
+        self.assertEqual(LONG,trial["rows"][0]["asked"]["task"])
+        self.assertIn("slower",[p["call"] for p in self.lab.watch["pairs"]])
+        for day in (3,4): self.night(day,"--runtime","mlx","--task",CHAT)
+        self.assertNotIn("is the standard",self.said)
+        self.assertIn("slower on",self.said)
+        # When only chat is a trial, its two passes still suffice for this build.
+        with patch.dict(self.book["nights"],test=rule(runtime="mlx")):
+            self.night(4,"--runtime","mlx","--task",CHAT,"--dry-run")
+            self.assertIn("is the standard",self.said)
+        for day in (5,6):
+            self.night(day)
+            self.assertEqual(day==6,"is the standard" in self.said)
+
+    def test_failed_standard_names_row(self):
+        self.two_tasks()
+        with self.broken("0.32.4",LONG):
+            for day in (1,2,3,4): self.night(day,"--runtime","mlx","--task",CHAT,LONG,error=True)
+        self.assertIn("0.32.5 is the standard",self.said)
+        self.assertIn(LONG,self.answer["notes"][0])
+        self.assertIn("left out",self.said)
+
+    def test_candidate_alone_names_row(self):
+        self.two_tasks()
+        self.book["nights"] = dict(short=rule(runtime="mlx"),long=rule(runtime="mlx",task=LONG,**{"from":"0.32.5"}))
+        for day in (1,2,3): self.night(day)
+        self.assertIn("0.32.5 is the standard",self.said)
+        self.assertIn(LONG,self.said)
+        self.assertIn("left out",self.said)
+
+    def test_selected_task_cannot_move_both(self):
+        self.two_tasks()
+        for day in (1,2):
+            self.assertTrue(self.night(day,"--runtime","mlx","--task",CHAT))
+            self.assertTrue(self.lab.watch["pairs"])
+        self.assertNotIn("is the standard",self.said)
+        self.assertEqual(1,len((self.lab.root/"standards.jsonl").read_text().splitlines()))
+
+    def test_rest_after_two_passes(self):
+        self.two_tasks()
+        self.night(1)
+        self.night(2)
+        with patch.object(week,"call",self.one_per_window):
+            first, = self.night(3,"--until","13:06")
+        remaining = self.night(4)
+        self.assertEqual(len(remaining),1)
+        last, = remaining
+        self.assertNotEqual(first["rows"][0]["asked"]["task"],last["rows"][0]["asked"]["task"])
+        self.assertIn("0.32.5 is the standard",self.said)
+
+    def test_private_move_from_a_shared_history(self):
+        self.book["machines"]["Mac16,9"]["public"] = False
+        first = dict(runtime="mlx",machine="kind:Mac",program="mlx-lm",release="0.32.3")
+        self.standards(first,dict(first,since="2026-11-20",release="0.32.4"))
+        shared, mine = self.lab.root/"standards.jsonl", self.lab.root/"mine"
+        self.book._folders += (mine,)
+        before = shared.read_bytes()
+        for day in (1,2): self.night(day,"--runtime","mlx","--model",MODEL,"--task",CHAT)
+        self.assertEqual(before,shared.read_bytes())
+        book = self.lab.read(*self.book._folders)
+        for day,release,since in (("2026-11-19","0.32.3",None),("2026-12-01","0.32.4","2026-11-20"),("2026-12-02","0.32.5","2026-12-02")):
+            row = standard.for_place(book,"mlx","Mac16,9",day,program="mlx-lm")
+            self.assertEqual(("Mac16,9",release,since),(row["machine"],row["release"],row.get("since")))
+        self.assertEqual("0.32.4",standard.for_place(book,"mlx","Mac17,14","2026-12-02",program="mlx-lm")["release"])
+
+    def test_private_move_when_the_page_fails(self):
+        self.book["machines"]["Mac16,9"]["public"] = False
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        tags = self.publish()
+        self.night(1)
+        tags.append("0.32.6")
+        self.night(2)
+        def damaged(file,*args,**kw):
+            if file.name=="make.py": raise ValueError("index.html changed")
+            return self.lab.call(file,*args,**kw)
+        with patch.object(week,"call",damaged): self.night(3,error=True)
+        self.assertEqual(["index.html changed"],self.answer["errors"])
+        self.assertIn("0.32.6 is the standard",self.said)
+        self.assertEqual("0.32.6",week.read(self.lab.root/"standards.jsonl")["release"])
+
+    def test_private_trial_after_a_cut_build(self):
+        self.book["machines"]["Mac16,9"]["public"] = False
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        tags = self.publish()
+        self.night(1)
+        tags.append("0.32.6")
+        with self.estimates(): self.night(2)
+        def cut(file,*args,**kw):
+            if file.name=="make.py": raise ValueError("the page failed")
+            return self.lab.call(file,*args,**kw)
+        with patch.object(week,"call",cut): self.assertTrue(self.night(3,error=True))
+        # Only the estimates are missing speeds. Two gaps would end the trial.
+        self.assertFalse(self.night(4,"--dry-run"))
+        self.assertIn("1 trial",self.said)
+        self.assertIn("one more run",self.said)
+        self.assertFalse((self.lab.root/"standards.jsonl").exists())
+        self.assertTrue(self.night(4))
+        self.assertEqual("0.32.6",week.read(self.lab.root/"standards.jsonl")["release"])
+        self.assertFalse(self.lab.view["numbers"])
+
+    def slowdown(self,old):
         launch = run.launch
         def slow(place,doc,q,*args):
             def start(*cmd):
                 result = self.lab.launch(*cmd)
                 return result._replace(out=result.out.replace(b'"decode_tps": 100',b'"decode_tps": 60'))
-            if q["release"]=="0.32.4": return launch(place,doc,q,*args)
+            if q["release"]==old: return launch(place,doc,q,*args)
             with patch.object(place,"start",start): return launch(place,doc,q,*args)
+        return patch.object(run,"launch",slow)
+
+    def test_private_wish_and_change(self):
+        self.book["machines"]["Mac16,9"]["public"] = False
+        args = ("--runtime","mlx","--model",MODEL,"--task",CHAT)
+        tags = self.publish()
+        self.night(1,*args)
+        tags.append("0.32.6")
+        with self.slowdown("0.32.5"):
+            self.night(2,*args)
+            self.assertTrue(self.answer["moved"])
+            self.assertIn("100 -> 60",self.said)
+            self.assertNotIn("more in watch.json",self.said)
+            self.assertFalse(self.lab.watch["again"])
+            (self.lab.root/"page/watch.json").unlink()
+            self.assertTrue(self.night(3,*args),self.said)
+            self.assertIn("once more",self.said)
+            self.assertTrue(self.answer["moved"])
+            self.assertIn("slower by",self.said)
+            self.assertFalse(self.night(4,*args))
+            self.assertFalse(self.answer["moved"])
+
+    def test_loss_in_the_other_kind_of_run(self):
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        self.standards(dict(runtime="mlx",machine="kind:Mac",program="mlx-lm",release="0.32.4"))
+        by_hand = ("--runtime","mlx","--model",MODEL,"--task",CHAT)
         for nightly_loss in (True,False):
             with self.subTest(nightly_loss=nightly_loss):
                 first,other = (by_hand,()) if nightly_loss else ((),by_hand)
                 shutil.rmtree(self.root,ignore_errors=True)
                 self.night(1,*first)
-                with patch.object(run,"launch",slow): self.night(2,*other)
+                with self.slowdown("0.32.4"): self.night(2,*other)
                 self.assertIn("slower",[p["call"] for p in self.lab.watch["pairs"]])
                 self.night(3,*first)
                 self.assertNotIn("is the standard",self.said)
@@ -159,6 +326,20 @@ class Night(unittest.TestCase):
         for day in (2,3): self.night(day)
         self.assertNotIn("is the standard",self.said)
         self.assertIn("missing comparison for cuda",self.said)
+
+    def test_a_processor_without_a_trial_of_its_own(self):
+        # One standard holds for every processor: two good runs on one of them say nothing about the other.
+        entry = self.book["runtimes"]["mlx"]
+        entry["processors"] = dict(entry["processors"],cpu=entry["processors"]["gpu"])
+        other = dict(rule(runtime="mlx"),id="two",trial=False)
+        self.book["nights"] = {"test":rule(runtime="mlx",processor="cpu"),"two":other}
+        self.standards(dict(runtime="mlx",machine="kind:Mac",program="mlx-lm",release="0.32.4"))
+        for day in (1,2,3): self.night(day)
+        self.assertNotIn("is the standard",self.said)
+        self.assertIn("missing comparison for default on gpu",self.said)
+        other["trial"] = True
+        for day in (4,5): self.night(day)
+        self.assertIn("0.32.5 is the standard",self.said)
 
     def test_a_build_that_rested_for_four_weeks(self):
         # CUDA has rows, but the comparisons never took it along: no gap between two nights lets the standard move.
@@ -408,6 +589,245 @@ class Night(unittest.TestCase):
         self.night(late[0],at=late[1])
         self.assertIn("0.32.5 is the standard",self.said)
 
+    def trial(self,tag="0.32.4"):
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        self.standards(dict(runtime="mlx",machine="kind:Mac",program="mlx-lm",release=tag))
+
+    selected = "--runtime","mlx","--model",MODEL,"--task",CHAT
+
+    def drop(self,tag="0.32.5"):
+        launch = run.launch
+        def slow(place,doc,q,*args):
+            def start(*cmd):
+                result = self.lab.launch(*cmd)
+                return result._replace(out=result.out.replace(b'"decode_tps": 100',b'"decode_tps": 90',1))
+            if q["release"]!=tag: return launch(place,doc,q,*args)
+            with patch.object(place,"start",start): return launch(place,doc,q,*args)
+        return patch.object(run,"launch",slow)
+
+    def test_loss_before_noon_between_selections(self):
+        self.trial()
+        self.night(1,*self.selected,at="01:50")
+        with self.slower_python("0.32.5"): self.night(1,at="03:00")
+        self.night(1,*self.selected,at="12:20")
+        self.assertNotIn("is the standard",self.said)
+
+    def test_loss_against_another_standard(self):
+        self.trial("0.32.5")
+        self.publish().append("0.32.6")
+        self.night(1,at="01:00")
+        self.night(1,at="01:50")
+        self.trial()
+        with self.slower_python("0.32.6"): self.night(1,*self.selected,at="03:00")
+        self.trial("0.32.5")
+        self.night(1,at="12:20")
+        self.assertNotIn("is the standard",self.said)
+        self.night(1,at="23:50")
+        self.assertIn("0.32.6 is the standard",self.said)
+
+    def test_first_reply_recovers(self):
+        self.trial()
+        self.night(1,at="01:50")
+        with self.drop():
+            self.night(1,at="03:00")
+            self.night(1,at="12:20")
+        self.night(1,at="23:50")
+        self.assertNotIn("is the standard",self.said)
+        self.night(2)
+        self.assertIn("0.32.5 is the standard",self.said)
+        self.assertIn("after the last loss",self.said)
+
+    def moved(self):
+        self.trial()
+        for at in ("01:50","03:00","12:20"): self.night(1,at=at)
+        self.assertIn("0.32.5 is the standard",self.said)
+        self.reload()
+        self.publish().append("0.32.6")
+
+    def test_first_reply_asked_again(self):
+        self.moved()
+        with self.drop("0.32.6"): self.night(2,at="12:20")
+        self.assertTrue(self.lab.watch["again"])
+        self.night(2,at="23:50")
+        self.assertNotIn("is the standard",self.said)
+        self.night(3)
+        self.assertIn("0.32.6 is the standard",self.said)
+
+    def test_first_reply_lost_on_second_run(self):
+        self.moved()
+        self.night(2,at="12:20")
+        with self.drop("0.32.6"): self.night(2,at="23:50")
+        self.assertTrue(self.lab.watch["again"])
+        self.assertTrue(self.night(3))
+        self.assertNotIn("is the standard",self.said)
+        self.night(4)
+        self.assertIn("0.32.6 is the standard",self.said)
+
+    def test_clock_set_back_on_retry(self):
+        self.trial()
+        self.night(1,at="01:00")
+        self.night(1,at="12:20")
+        with self.broken("0.32.5",CHAT): self.night(1,at="23:50",error=True)
+        self.night(1,at="03:00")
+        self.assertNotIn("is the standard",self.said)
+        self.night(2)
+        self.assertIn("0.32.5 is the standard",self.said)
+
+    def test_start_of_the_successful_retry(self):
+        self.trial()
+        self.night(1,at="01:00")
+        self.night(1,at="01:50")
+        with self.broken("0.32.5",CHAT): self.night(1,at="12:20",error=True)
+        self.night(1,at="03:00")
+        self.assertNotIn("is the standard",self.said)
+        self.assertTrue(self.night(2))
+        self.assertIn("0.32.5 is the standard",self.said)
+
+    def test_selection_across_noon(self):
+        self.trial()
+        self.night(1,*self.selected,at="11:55")
+        self.assertFalse(self.night(1,*self.selected,at="12:20"))
+        self.assertTrue(self.night(1,*self.selected,at="23:50"))
+        self.assertIn("0.32.5 is the standard",self.said)
+
+    def test_move_before_noon(self):
+        self.trial()
+        for day,at in ((1,"03:00"),(1,"12:20"),(2,"01:50")): self.night(day,at=at)
+        self.assertIn("0.32.5 is the standard",self.said)
+        self.reload()
+        self.publish().append("0.32.6")
+        self.assertTrue(self.night(2,at="03:00"))
+        self.assertFalse(self.night(2,at="04:20"))
+        self.assertTrue(self.night(2,at="12:20"))
+        self.assertNotIn("is the standard",self.said)
+        self.assertFalse(self.night(2,at="23:50"))
+        self.assertFalse(self.night(3,at="01:50"))
+        self.assertIn("0.32.6 is the standard",self.said)
+
+    def test_changed_bytes(self):
+        self.trial()
+        self.night(1,at="01:50")
+        self.night(1,at="03:00")
+        other = self.lab.root/"other"
+        other.write_bytes(b"another")
+        mark = self.lab.file["mark"] = fetch.mark_of(other)
+        self.book._marks[mark] = self.lab.file
+        with patch.object(fetch,"fetch",lambda f,**kw: dict(file=other if f["mark"]==mark else self.lab.model)):
+            trial, = self.night(1,at="12:20")
+            self.assertNotIn("is the standard",self.said)
+            self.assertEqual({mark},{r["asked"]["file_mark"] for r in trial["rows"]})
+            self.night(1,at="23:50")
+        self.assertIn("0.32.5 is the standard",self.said)
+
+    def test_replacement_gets_two_turns(self):
+        self.trial()
+        self.night(1,at="01:50")
+        self.night(1,at="03:00")
+        f = self.book["files"].pop(self.lab.file["id"])
+        self.book["files"]["other"] = dict(f,id="other")
+        self.book._locations["files","other"] = "files.jsonl:1"
+        self.night(1,at="12:20")
+        self.assertNotIn("is the standard",self.said)
+        self.publish().append("0.32.6")
+        trial, = self.night(1,at="23:50")
+        self.assertIn(("mlx","0.32.5"),self.tags(trial))
+        self.assertIn("0.32.5 is the standard",self.said)
+
+    def test_rebuild_before_scheduling(self):
+        self.trial()
+        self.night(1,at="01:50")
+        self.night(1,at="03:00")
+        def failed(file,*args,**kw):
+            if file.name=="make.py": raise ValueError("the page failed")
+            return self.lab.call(file,*args,**kw)
+        with patch.object(week,"call",failed): self.night(1,at="12:20",error=True)
+        self.assertFalse(self.night(1,at="23:50"))
+        self.assertIn("0.32.5 is the standard",self.said)
+
+    def test_watch_veto_survives_the_next_page(self):
+        for loss in (False,True):
+            with self.subTest(loss=loss):
+                self.trial()
+                shutil.rmtree(self.root,ignore_errors=True)
+                self.night(1,at="01:50")
+                self.night(1,at="03:00")
+                def veto(file,*args,**kw):
+                    result = self.lab.call(file,*args,**kw)
+                    if file.name=="make.py":
+                        view,w = self.lab.view,self.lab.watch
+                        sid = max(n["session"] for n in view["numbers"].values())
+                        p = next(p for p in w["pairs"] if p["in_turns"] and view["numbers"][str(p["new"])]["session"]==sid)
+                        if loss:
+                            w["changes"].append(dict(p,way="slower",to=p["new"],**{"from":p["old"]}))
+                        else: view["numbers"][str(p["new"])]["checked"] = False
+                        for name,data in (("watch",w),("view",view)):
+                            (self.lab.root/"page"/(name+".json")).write_text(json.dumps(data))
+                    return result
+                with patch.object(week,"call",veto): self.night(1,at="12:20")
+                self.assertNotIn("is the standard",self.said)
+                self.assertTrue(self.night(1,at="23:50"))
+                self.assertEqual(not loss,"is the standard" in self.said)
+                if loss:
+                    self.assertTrue(self.night(2))
+                    self.assertIn("is the standard",self.said)
+
+    def test_one_launch_still_needs_that_build(self):
+        self.two_builds()
+        launch = run.launch
+        def partial(place,doc,q,*args):
+            if q["settings"]["build"]!="cuda": return launch(place,doc,q,*args)
+            if not seen:
+                seen.append(q)
+                return launch(place,doc,q,*args)
+            with patch.object(place,"start",lambda *cmd: self.lab.launch(*cmd)._replace(exit=1)):
+                return launch(place,doc,q,*args)
+        for day in (1,3):
+            with self.subTest(day=day):
+                seen = []
+                shutil.rmtree(self.root,ignore_errors=True)
+                self.book["nights"] = dict(test=rule(runtime="mlx",build="vulkan"))
+                for d in range(1,day): self.night(d)
+                self.book["nights"]["other"] = dict(rule(runtime="mlx",task=LONG,build="cuda"),id="other",trial=False)
+                with patch.object(run,"launch",partial): docs = self.night(day,error=True)
+                doc, = (w for w in docs if w["rows"][0]["asked"]["task"]==LONG)
+                state, = week.plan.state(self.root/doc["sitting"])["rows"].values()
+                self.assertEqual((4,12),(state["good"],state["asked"]))
+                del self.book["nights"]["other"]
+                for d in range(day+1,4): self.night(d)
+                self.assertNotIn("is the standard",self.said)
+                self.assertIn("missing comparison for cuda",self.said)
+                self.assertIn("28 days",self.said)
+
+    def test_an_added_file_needs_two_turns(self):
+        self.trial()
+        self.night(1,at="01:50")
+        self.night(1,at="03:00")
+        f = self.lab.file
+        f["first_on"] = [dict(machine="Mac16,9")]
+        other = self.lab.root/"other"
+        other.write_bytes(b"another")
+        mark = fetch.mark_of(other)
+        self.book["files"]["other"] = self.book._marks[mark] = dict(f,id="other",mark=mark)
+        self.book._locations["files","other"] = "files.jsonl:1"
+        with patch.object(fetch,"fetch",lambda f,**kw: dict(file=other if f["id"]=="other" else self.lab.model)):
+            for at in ("12:20","23:50"):
+                trial, = self.night(1,at=at)
+                self.assertEqual({f["id"],"other"},{r["asked"]["file"] for r in trial["rows"]})
+                self.assertEqual(at=="23:50","is the standard" in self.said)
+
+    def test_only_the_row_missing_speeds_returns(self):
+        self.two_tasks()
+        self.night(1,at="01:50")
+        self.night(1,at="03:00")
+        launch = run.launch
+        def estimate(place,doc,q,*args):
+            if q["task"]!=CHAT: return launch(place,doc,q,*args)
+            with self.estimates(): return launch(place,doc,q,*args)
+        with patch.object(run,"launch",estimate): self.night(1,at="12:20")
+        trial, = self.night(1,at="23:50")
+        self.assertEqual(CHAT,trial["rows"][0]["asked"]["task"])
+        self.assertIn("0.32.5 is the standard",self.said)
+
     def test_two_runs_around_noon(self): self.six_hours((2,"02:50"),(2,"03:10"),(2,"13:20"))
     def test_two_runs_around_midnight(self): self.six_hours((2,"23:50"),(3,"00:10"),(3,"05:51"))
 
@@ -565,6 +985,26 @@ class Night(unittest.TestCase):
         self.assertIn("missing numbers",why)
         self.assertIn(LONG,why)
 
+    def test_unmatched_page_parts(self):
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        self.standards(dict(runtime="mlx",machine="kind:Mac",program="mlx-lm",release="0.32.4"))
+        self.night(1)
+        self.night(2)
+        page = self.lab.root/"page"
+        for day,name in ((3,"view.json"),(4,"watch.json")):
+            (page/".next-make.outputs").write_text("x")
+            path = page/name
+            doc = week.read(path)
+            if name=="watch.json": del doc["pairs"][0]["old"]
+            else: doc["numbers"].clear()
+            path.write_text(json.dumps(doc))
+            with self.subTest(name=name):
+                self.night(day)
+                self.assertIn("damaged",self.said)
+                self.assertTrue(any(week.read(p/name)==doc for p in page.parent.glob("page-damaged-*")))
+                self.assertTrue(week.page(page)[1]["pairs"])
+                self.reload()
+
     def test_a_cut_page_stops_no_night(self):
         self.book["nights"]["test"] = rule(runtime="mlx")
         tags = self.publish()
@@ -633,10 +1073,15 @@ class Night(unittest.TestCase):
         self.standards(dict(runtime="mlx",machine="kind:Mac",program="mlx-lm",release="0.32.4"))
         self.night(1)
         with self.broken("0.32.5",LONG):
-            for day in (2,3): self.night(day,error=True)
+            for day in (2,3):
+                plans = self.night(day,error=True)
+                self.assertEqual({CHAT,LONG},{w["rows"][0]["asked"]["task"] for w in plans if len(w["rows"])==2})
+                self.assertNotIn("is the standard",self.said)
         for day in (10,11):
             plans = self.night(day)
-            self.assertEqual({CHAT,LONG},{w["rows"][0]["asked"]["task"] for w in plans if len(w["rows"])==2})
+            # Short chat passed twice. Only its ordinary refresh is due on the tenth.
+            self.assertEqual([LONG],[w["rows"][0]["asked"]["task"] for w in plans if len(w["rows"])==2])
+            self.assertEqual([CHAT] if day==10 else [],[w["rows"][0]["asked"]["task"] for w in plans if len(w["rows"])==1])
             self.assertEqual(day==11,"0.32.5 is the standard" in self.said)
 
     def test_files_beside_the_notes_of_a_night(self):
@@ -665,13 +1110,55 @@ class Night(unittest.TestCase):
                 theirs.write_text(text or '{"queue": []}')
                 if text: file.write_text(text)
                 else: file.symlink_to(theirs)
-                self.assertFalse(self.night(30,error=True))
-                self.assertIn("Move it away",self.said)
+                if file==queue:
+                    self.assertTrue(self.night(15))
+                    self.assertIn(str(queue),self.said)
+                else:
+                    self.assertFalse(self.night(30,error=True))
+                    self.assertIn("Move it away",self.said)
                 self.assertEqual(text or '{"queue": []}',file.read_text())
                 self.assertEqual(text is None,file.is_symlink())
                 file.unlink()
                 file.write_bytes(before)
         self.assertTrue(self.night(30))
+
+    def test_cut_lock(self):
+        lock = self.root/"orders/lock"
+        lock.parent.mkdir(parents=True)
+        for text,ours in ((" wee",True),(" week ",True),(" week 23",True),(" week mine",False),("week",False)):
+            with self.subTest(text=text):
+                lock.write_text(text)
+                with week.ExitStack() as stack:
+                    if ours:
+                        week.lock(stack,lock)
+                        self.assertEqual(f" week {os.getpid()}",lock.read_text())
+                    else:
+                        with self.assertRaisesRegex(ValueError,"holds something else"): week.lock(stack,lock)
+                        self.assertEqual(text,lock.read_text())
+
+    def test_bad_queue_or_window(self):
+        self.night(1)
+        queue, = (self.root/"orders").glob("next-*")
+        for day,state in ((8,dict(queue=[["row"]])),(15,dict(windows={str(date(2026,12,15).toordinal()):dict(late=[])}))):
+            with self.subTest(state=state):
+                queue.write_text(json.dumps(state))
+                self.assertTrue(self.night(day))
+                self.assertEqual(self.said.count(str(queue)),1)
+                self.assertEqual(week.read(queue),state)
+
+    def test_bad_saved_trial(self):
+        self.book["nights"]["test"] = rule(runtime="mlx",task=[CHAT,LONG])
+        self.standards(dict(runtime="mlx",machine="kind:Mac",program="mlx-lm",release="0.32.4"))
+        self.night(1)
+        self.night(2)
+        path = next(p for p in (self.root/"orders").glob("*.json") if week.read(p)["cause"]["old"])
+        order = week.read(path)
+        del order["wanted"]["lines"]["runtimes"]
+        path.write_text(json.dumps(order))
+        self.assertTrue(self.night(3,error=True))
+        self.assertEqual(len(self.answer["errors"]),1)
+        self.assertIn(str(path),self.answer["errors"][0])
+        self.assertEqual(order,week.read(path))
 
     def test_a_cut_queue_stops_no_night(self):
         self.night(1)
@@ -1227,6 +1714,12 @@ class Night(unittest.TestCase):
         docs = self.night(5)
         self.assertEqual({("new",CHAT),("new",LONG)}, {(q["model"],q["task"]) for doc in docs for q in (r["asked"] for r in doc["rows"])})
 
+    def test_repeat_spelled_another_way(self):
+        live = [releases.describe(t) for t in ("1","2","3")]
+        with patch.object(week,"published",return_value=live):
+            chosen = nights.versions(self.book,MAC,"mlx",{None},"v1",[],date(2026,12,1),True,[],[],{},repeat="v2")
+        self.assertEqual(["1","2"],list(chosen))
+
     def test_trial_spacing(self):
         import releases
         self.book["runtimes"]["mlx"]["every"] = 7
@@ -1421,6 +1914,29 @@ class Plans(unittest.TestCase):
             return {(b,r["asked"]["release"]) for row in rows.values() for (_,b,_),(_,r) in row.cells.items()}
         self.assertEqual({("cpu","b14000"),("vulkan","b14001")},offered(None))
         self.assertEqual({("cpu","b14000")},offered(dict(release="b14000")))
+
+    def test_cut_release_cache(self):
+        host, facts = "linux-x64", dict(machine="a server")
+        _, rules = nights.here(self.book,facts,host)
+        names = ("llama.cpp","litert-lm")
+        jobs = [(name,[],None,None) for name in names]
+        now = week.now()
+        a = run.preview(start=now,end=now+timedelta(hours=4),dry_run=True)
+        ans = dict(waiting=[],given_up=[])
+        with TemporaryDirectory() as folder, patch.dict(os.environ,BENCH_CACHE=folder):
+            with patch.object(releases,"urlopen",return_value=io.BytesIO(b"[]")):
+                releases.known(self.book["runtimes"]["llama.cpp"])
+            path, = (Path(folder)/"answers").glob("*.json")
+            path.write_text("[")
+            with patch.object(releases,"urlopen",return_value=io.BytesIO(
+                    b'{"releases":{"0.21.0":[{"filename":"a.whl","url":""}]}}')):
+                releases.known(self.book["runtimes"]["litert-lm"])
+            with patch.object(releases,"urlopen",side_effect=OSError), redirect_stderr(io.StringIO()):
+                nights.follow(a,self.book,facts,host,rules,jobs,dict.fromkeys(names,[]),None,{},{},{},
+                              Path(folder)/"next",None,ans,[])
+            self.assertTrue(any(line.startswith("First:") for line in a.summary),a.summary)
+            self.assertEqual(str(ans["waiting"]).count(str(path)),1)
+            self.assertEqual("[",path.read_text())
 
     def test_an_installed_release_without_its_archive(self):
         host, facts = "linux-x64", dict(machine="PowerEdge R720")

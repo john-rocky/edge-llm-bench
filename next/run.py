@@ -48,6 +48,7 @@ def handed_over(lines):
 
 def for_others(doc):
     """The questions and their chat forms must keep every letter, even when they look like paths."""
+    doc = plan.for_machine(doc)
     paths = handed_over(doc["lines"])
     lines = {k: v if k == "models" else no_places(v, paths) for k, v in doc["lines"].items()}
     return dict(doc, lines=dict(lines, tasks={k: dict(t, text=doc["lines"]["tasks"][k]["text"]) for k, t in lines["tasks"].items()}))
@@ -1052,8 +1053,9 @@ def make_plan(a, facts, platform, book, releases_here=None, machine=None, catalo
     # Keep these defaults with the plan, outside the row identity used for retries and trials.
     options = read_lists.platform_settings(book, name, machine.get("kind") or KINDS.get(platform.split("-")[0]))
     launch = {k: options[k] for k in ("reply_wait", "keep_litert") if options.get(k)}
-    return folder, dict(form=2, sitting=folder.name, made=stamp, why="compare", machine=name, rows=rows, base=[],
-                        lines=lines, platform=platform, unit=facts.get("unit"), wait=a.wait, limit=a.limit, rest=rest(platform, a.rest, machine), days=days, **launch)
+    doc = dict(form=2, sitting=folder.name, made=stamp, why="compare", machine=name, rows=rows, base=[],
+               lines=lines, platform=platform, unit=facts.get("unit"), wait=a.wait, limit=a.limit, rest=rest(platform, a.rest, machine), days=days, **launch)
+    return folder, plan.for_machine(doc)
 
 def costs(items, sizes, most):
     for path, (url, size) in items.items():

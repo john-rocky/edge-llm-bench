@@ -10,6 +10,7 @@ import test_source, test_week, week, places
 
 TOP = night.ROOT
 REF = "refs/heads/bench/daily"
+weekly_call = week.call
 
 def git(*args,cwd=None):
     return sp.check_output(["git",*args],cwd=cwd,stderr=sp.PIPE).decode().strip()
@@ -124,6 +125,65 @@ class Nights(unittest.TestCase):
 
     def seats(self):
         return sorted(p.parent for p in Path("mine/results").glob("*/plan.json"))
+
+    def test_private_standard_and_public_sittings(self):
+        private, public = "quiet-mac", self.lab.facts["machine"]
+        mine = self.one/"mine/lists"
+        mine.mkdir(parents=True)
+        history = mine/"standards.jsonl"
+        history.write_text("".join(json.dumps(dict(runtime="mlx",machine=m,release="0.32.4"))+"\n"
+                                   for m in (private,public)))
+        (mine/"machines.jsonl").write_text(json.dumps(dict(id=private,label="Quiet desk",kind="Mac",public=False)))
+        book = self.lab.read(TOP/"next/lists",mine)
+        book.update({k:self.lab.book[k] for k in ("files","runtimes","packages")})
+        self.lab.book = book
+        self.lab.stack.enter_context(patch.dict(os.environ,BENCH_MINE=str(mine)))
+        def measure(file,*args,**kw):
+            return (weekly_call if file.name=="make.py" else self.lab.call)(file,*args,**kw)
+        self.lab.stack.enter_context(patch.object(week,"call",measure))
+        # The watch needs distinct start times to see the releases taking turns.
+        ticks = iter(range(1000))
+        self.lab.stack.enter_context(patch.object(test_source.run,"now",
+            lambda: (self.lab.clock()+timedelta(seconds=next(ticks))).isoformat()))
+        def launch(*args):
+            result = self.lab.launch(*args)
+            return result._replace(out=result.out.replace(b'"decode_tps": 100',b'"decode_tps": 73.4'))
+        def clean(text):
+            for word in (private,"Quiet desk","73.4"): self.assertNotIn(word,text)
+        before = self.public("rev-list","--all")
+        self.lab.facts["machine"] = private
+        with patch.object(places.Here,"start",side_effect=launch):
+            for day in ("12-04","12-05"):
+                self.fire(day,code=1)
+                self.assertIn("private machine",self.said)
+        self.assertEqual(before,self.public("rev-list","--all"))
+        self.assertFalse(Path("mine/sent.txt").exists())
+        self.assertEqual(2,len(self.seats()))
+        move = json.loads(history.read_bytes().splitlines()[-1])
+        self.assertEqual("0.32.5",move["release"],self.log.read_text())
+        self.assertEqual(private,move["machine"])
+        self.assertIn("is the standard on "+private,self.log.read_text())
+        self.assertIn("73.4 -> 73.4",Path("mine/results/orders/answers.txt").read_text())
+        for path in Path("mine/page").iterdir(): clean(path.read_text(encoding="utf-8"))
+        view = week.read(Path("mine/page/view.json"))
+        self.assertFalse(view["numbers"] or view["rows"] or view["left_out"])
+
+        # Both sets of sittings are ready to send. Only the public ones may go.
+        self.lab.facts["machine"] = public
+        with patch("next.choose.choose",side_effect=AssertionError("second build on a public machine")):
+            for day in ("12-04","12-05"): self.fire(day,code=1)
+        for path in Path("mine/page").iterdir(): clean(path.read_text(encoding="utf-8"))
+        self.assertIn(public,Path("mine/page/index.html").read_text(encoding="utf-8"))
+        self.assertEqual(2,len(self.names()))
+        self.assertTrue(all(public in name for name in self.names()))
+        sent = Path("mine/sent.txt").read_text().splitlines()
+        self.assertEqual([p.name for p in self.seats() if week.read(p/"plan.json")["machine"]==public],sent)
+        for commit in self.public("rev-list","--all").splitlines():
+            clean(self.public("show","-s","--format=%B",commit))
+            for path in self.public("ls-tree","-r","--name-only",commit).splitlines():
+                self.assertTrue(path=="notes" or path==".gitignore" or path.startswith(night.RAW),path)
+                clean(path)
+                clean(self.public("show",commit+":"+path))
 
     def test_bad_standard_stops_only_its_processor(self):
         cpu = dict(runtime="mlx",machine="kind:Mac",processor="cpu",release="0.32.5")
@@ -370,6 +430,25 @@ llama-server --host=127.0.0.1, loading model.local.gguf on Windows 10.0.26200.43
         self.assertEqual(1,len(self.names()))
         self.assertEqual(1,len(list(self.log.parent.iterdir())))
 
+    def test_wait_leaves_no_child(self):
+        quote = sp.list2cmdline if os.name=="nt" else shlex.join
+        for answer in ("exit(0)","exit(1)","time.sleep(10)"):
+            with self.subTest(answer=answer):
+                late = self.root/answer
+                child = f"import time, pathlib; time.sleep(.6); pathlib.Path({str(late)!r}).touch()"
+                code = f"import subprocess, sys, time; subprocess.Popen([sys.executable,'-c',{child!r}]); {answer}"
+                end = self.lab.clock()+timedelta(seconds=.4)
+                self.assertEqual(answer=="exit(0)",night.ready(quote([sys.executable,"-c",code]),end))
+                time.sleep(.8)
+                self.assertFalse(late.exists())
+
+    def test_wait_help(self):
+        with redirect_stdout(io.StringIO()) as out, self.assertRaises(SystemExit):
+            night.options(["--help"])
+        text = " ".join(out.getvalue().split())
+        for words in ("each attempted order","several rows","ten seconds","time left"):
+            self.assertIn(words,text)
+
     def test_wait_timeout(self):
         cmd = [sys.executable,"-c","import time; time.sleep(20)"]
         start = time.monotonic()
@@ -378,6 +457,22 @@ llama-server --host=127.0.0.1, loading model.local.gguf on Windows 10.0.26200.43
         self.assertLess(time.monotonic()-start,5)
         self.assertIn("Time ran out",self.fire("12-04","--until","00:01"))
         self.assertFalse(self.seats())
+
+    def test_wait_check_after_the_last_order(self):
+        # A failed check must still let the finished sitting reach the branch.
+        code = 'from pathlib import Path; p=Path("mine/start"); seen=p.exists(); p.touch(); exit(int(seen))'
+        words = (sp.list2cmdline if os.name=="nt" else shlex.join)([sys.executable,"-c",code])
+        self.assertIn("not ready", self.fire("12-04","--wait-with",words))
+        self.assertEqual(1,len(self.names()))
+        self.assertEqual("done",week.plan.state(self.seats()[0])["closed"])
+
+    def test_check_does_not_wait(self):
+        quote = sp.list2cmdline if os.name=="nt" else shlex.join
+        end = self.lab.clock()+timedelta(hours=1)
+        start = time.monotonic()
+        self.assertFalse(night.ready(quote([sys.executable,"-c","import time; time.sleep(60)"]),end))
+        self.assertLess(time.monotonic()-start,40)
+        self.assertFalse(night.ready(quote([str(self.root/"missing program")]),end))
 
     def test_device_and_system_rules(self):
         self.fire(send=False)

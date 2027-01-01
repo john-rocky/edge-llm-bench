@@ -97,6 +97,16 @@ class Reader(Folder):
             self.put("runtimes", dict(engine, every=every))
             self.assertIn("every", bench.read(self.root).faults[0])
 
+    def test_personal_package_fault(self):
+        path = self.put("packages", "{", folder=self.mine)
+        with patch.dict(os.environ, BENCH_MINE=str(self.mine)):
+            book = bench.read(self.root, self.mine)
+        self.assertFalse(book.broken)
+        self.assertIn(str(path), book.faults[0])
+        self.assertIn(book.faults[0], book.bad_packages)
+        guide = (HERE / "lists/README.md").read_text(encoding="utf-8")
+        self.assertIn("`.bad_packages`", guide)
+
     def test_packages(self):
         names = {"mlx":"1", "mlx-lm":"2"}
         line = dict(runtime="mlx", release="1", packages=names, pip="26.3.1")

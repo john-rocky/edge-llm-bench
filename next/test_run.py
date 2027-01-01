@@ -1963,6 +1963,31 @@ class Runner(unittest.TestCase):
         self.assertIn("gone is not measured: nowhere/gone is not there", said)
         self.assertEqual(1, said.count("is not there"))
 
+    def test_places_in_a_plan_and_its_retry(self):
+        here = [dict(processor="gpu"), dict(machine="*"), dict(machine="desk"), dict(machine="kind:" + run.KINDS[self.platform.split("-")[0]])]
+        away = [dict(machine="other"), dict(machine="kind:iPhone")]
+        self.files["4"].update(first_on=away, made_for=here + away)
+        _, doc = run.make_plan(run.preview(file=["4"], processor=["cpu"]), FACTS, self.platform, self.book)
+        def check(doc):
+            f = doc["lines"]["files"]["4"]
+            self.assertNotIn("first_on", f)
+            self.assertEqual(here, f["made_for"])
+        check(doc)
+        self.assertEqual(here + away, self.files["4"]["made_for"])
+        with patch.object(places.Here, "start", side_effect=KeyboardInterrupt):
+            self.single(code=130)
+        old = self.folder() / "plan.json"
+        saved = load(old)
+        saved["lines"]["files"]["4"].update(first_on=away, made_for=here + away)
+        old.write_text(json.dumps(saved), encoding="utf-8")
+        check(plan.again(saved, [old.parent]))
+        self.call("--plan", str(old), "--plan-only")
+        check(json.loads(self.out))
+        with patch.object(places.Here, "start", return_value=output()):
+            self.call("--again", str(old.parent))
+        check(load(self.folder() / "plan.json"))
+        self.assertEqual(saved, load(old))
+
     def test_a_plan_made_elsewhere(self):
         with patch.object(places.Here, "start") as start, patch.object(fetch, "fetch") as get:
             doc = json.loads(self.single("--plan-only"))

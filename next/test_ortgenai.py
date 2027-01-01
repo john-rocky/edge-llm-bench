@@ -1,7 +1,7 @@
 """Offline GenAI releases, official folder identities, desktop launches and Android console."""
 from collections import defaultdict
 from contextlib import ExitStack, redirect_stderr, redirect_stdout
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from email.utils import formatdate
 import hashlib
 import io
@@ -672,7 +672,8 @@ class GenAI(unittest.TestCase):
                                    debt=dict(g=dict(state="done", by=n["session"]))))
         report = watch.watch(view, self.book)
         line = dict(runtime=BASE, machine="box", release="0.17.0")
-        winner, why = standard.judge(self.book, line, orders, {}, view, report)
+        scores = {n["session"]:dict(start=datetime.fromisoformat(n["watch"]["launches"][0]["start"])) for n in view["numbers"].values()}
+        winner, why = standard.judge(self.book, line, orders, scores, view, report)
         self.assertEqual("0.21.0", winner, why)
         a, b = view["numbers"]["1"], view["numbers"]["2"]
         self.assertTrue(selection.same_variant(a, b))
@@ -858,7 +859,7 @@ class GenAI(unittest.TestCase):
                 self.assertEqual((n, builds), (count, found), ans)
                 self.assertEqual(pair, (None if n == 1 else cause[0], cause[1]))
                 # A standard waits for the program, not for the library of each release.
-                self.assertEqual([{("cpu", None)}] * (n > 1), [required for *_, (required, _) in compared], ans)
+                self.assertEqual([{("cpu", None)}] * (n > 1), [required for *_, (required, *_) in compared], ans)
             at, self.now = at+timedelta(days=1), self.now+86400
         # The newer one becomes the first standard of this phone. The next nights find that line and go on from it.
         (_, _, line, _), = compared

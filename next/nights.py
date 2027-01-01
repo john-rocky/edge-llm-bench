@@ -4,7 +4,7 @@ from collections import Counter, defaultdict
 from contextlib import redirect_stderr
 from dataclasses import dataclass, field
 from itertools import zip_longest
-import engines, read_lists, run
+import engines, read_lists, run, standard
 from places import replace_note, single
 
 SPLIT = 14      # nights after which a comparison that is not through gives way to a newer release
@@ -106,15 +106,17 @@ def plans(book, facts, host, rules, tags, say, catalogs=None):
             if tag is ... or engines.in_range(when, tag): yield rule, doc, r
 
 
-def table(book, facts, host, rules, tags, say, places=None, needed=None, catalogs=None):
+def table(book, facts, host, rules, tags, say, places=None, needed=None, catalogs=None, omitted=None):
     rows, trials = {}, set()
     for rule, doc, r in plans(book, facts, host, rules, tags, say, catalogs):
         q = r["asked"]
         name, tag, build = q["runtime"], q["release"], build_of(doc,q)
         own = (name,build) in tags
-        if needed is not None and rule.get("trial") and not own: needed[name,tag].add((q["processor"],build))
         releases = tags[name] if places is None else places.get((name,q["processor"],build), {})
         if own: releases = tags[name,build]
+        # A missing archive still counts. For a challenger, first check for a row of the standard below.
+        if needed is not None and rule.get("trial") and not own and (len(releases)!=2 or tag!=next(reversed(releases))):
+            needed[name,tag].add((q["processor"],build))
         # A bad standard can hide the only trial without invalidating the list.
         if rule.get("trial") and (not releases or tag in releases): trials.add(name)
         if tag not in releases: continue
@@ -139,7 +141,44 @@ def table(book, facts, host, rules, tags, say, places=None, needed=None, catalog
             why = f"{name}: no trial row, so its release stays"
             if why not in say: say.append(why)
     if missing: raise ValueError("nights.jsonl: no trial row for "+", ".join(sorted(missing)))
+    for row in rows.values():
+        for trial,items in list(row.trials.items()):
+            name,old,new = row.pair(trial)
+            if any(tag==old for _,tag in items):
+                if needed is not None:
+                    for ((_,build,_),tag),(_,r) in items.items():
+                        if tag==new: needed[name,new].add((r["asked"]["processor"],build))
+                continue
+            # A row that starts with the challenger has no standard to run beside it.
+            del row.trials[trial]
+            if omitted is not None:
+                for _,r in items.values():
+                    q = r["asked"]
+                    omitted[name,new,q["processor"]].add(label_of(q))
     return {k:v for k,v in rows.items() if v.cells}
+
+
+def selected_trials(book, name, group, host, facts, cpus, left_out):
+    """Check a selection against the trials here, without the command line filters."""
+    from week import standard_file
+    _,rules = here(book,facts,host)
+    old,new = (group[0]["cause"][k] for k in ("old","new"))
+    omitted = defaultdict(set)
+    rows = table(book,facts,host,[r for r in rules if r.get("trial")],
+                 {name:{old:None,new:None}},[],omitted=omitted)
+    for (_,_,cpu),labels in omitted.items():
+        if not cpus or cpu in cpus: left_out.update(labels)
+    def slot(w,q):
+        return key(book,w["machine"],q),standard_file(q,w["lines"]),build_of(w,q),json.dumps(q["settings"],sort_keys=True)
+    asked = {slot(o["wanted"],r["asked"]) for o in group for r in o["wanted"]["rows"]
+             if r["id"] not in o["wanted"]["base"] and r["asked"]["release"]==o["cause"]["old"]}
+    needed = {}
+    for row in rows.values():
+        for (_,tag),(w,r) in row.trials.get(name,{}).items():
+            q = r["asked"]
+            if tag==old and (not cpus or q["processor"] in cpus):
+                needed[slot(w,q)] = label_of(q)
+    return {k for k,*_ in needed},sorted({needed[s] for s in needed.keys()-asked})
 
 
 def variant(entry, host, build):
@@ -165,39 +204,38 @@ def difference(cells, tags):
             return "The launch settings or environment variables differ between releases."
 
 
-def review(book, group, dates, view, watch):
-    """Keep refusals, but replace sittings that couldn't be compared."""
-    import standard, week
+def exhausted(group,dates):
+    """Two nights without comparable numbers give the next release its turn."""
+    import week
     missed = defaultdict(set)
     for o in group:
-        c = o["cause"]
-        # Asked again after the page is made: the page of the night before can lack a sitting.
-        count,why = standard.comparison(book,c["runtime"],c["old"],c["new"],[o],{},view,watch)
-        o["gap"],o["exhausted"] = why if count is None else None,False
-        if o["gap"]:
-            days = missed[c["runtime"],c["old"],c["new"],c["row"]]
+        if o.get("gap"):
+            days = missed[o["cause"]["row"]]
             days.add(dates[o["id"]])
-            if len(days)>=week.TRIES: o["exhausted"] = True
+            if len(days)>=week.TRIES: return o
 
 
-def repeat(group, old, status, dates, key=str, starts={}):
-    """Keep the latest comparison for its second run unless it was given up."""
-    import standard
-    pair, passed, tried = None, defaultdict(set), []
+def repeat(group, old, status, dates, key, review):
+    """Keep the current challenger until the trial finishes or gives way."""
+    if not old: return
+    tried,latest,pair = [],set(),None
     for o in reversed(group):
         c = o["cause"]
-        if "row" not in c or not c["old"] or not old or key(c["old"])!=key(old): continue      # a list may spell it another way
-        if pair is None: pair = c["new"]
-        if c["new"]!=pair: continue
+        if "row" not in c or key(c["old"])!=key(old): continue
+        if not pair: pair = c["new"]
+        if key(c["new"])!=key(pair): continue
         state = status(o)
-        if o.get("exhausted") or state=="given_up" and c["row"] not in passed: return
-        if state=="done":
-            tried.append(o)
-            days = passed[c["row"]]
-            if not o.get("gap") and not o.get("lost"): days.add(standard.began(dates[o["id"]],starts.get(o["id"])))
-    if not passed or standard.enough(passed): return
-    if len({dates[o["id"]] for o in tried})<SPLIT: return pair
-    for o in tried: o["split"] = True      # a newer release goes first, and without one this trial goes on
+        if state=="given_up" and c["row"] not in latest: return
+        if state!="done": continue
+        tried.append(o)
+        latest.add(c["row"])
+    if not tried: return
+    days = len({dates[o["id"]] for o in tried})
+    if days>1:
+        review(pair,tried)
+        if exhausted(tried,dates): return
+    if days<SPLIT: return pair
+    for o in tried: o["split"] = True
 
 
 def versions(book, host, name, builds, old, orders, today, dry, say, waiting, cache, entry=None, repeat=None, together=(), catalogs=None):
@@ -239,7 +277,7 @@ def versions(book, host, name, builds, old, orders, today, dry, say, waiting, ca
             live = [r for r in here if usable(r) and all(releases.is_here(engines.on(entry,host,b),r.name,host) for b in builds)]
         if driver:
             if live and not dry:
-                aim = next((r for r in live if r.name==repeat),live[0])
+                aim = next((r for r in live if key(r.name)==key(repeat)),live[0])
                 missing = next((r for r in live if (r is aim or key(r.name)==key(old)) and r.name not in {i.name for i in installed}),None)
                 if missing:
                     try: driver.compiler(missing.name)
@@ -265,7 +303,7 @@ def versions(book, host, name, builds, old, orders, today, dry, say, waiting, ca
         if len(together)>1:
             shared = set.intersection(*({r.name for r in published({b}) if r.there} for b in together))
             live = [r for r in live if r.name in shared and rank(r)>before] or live
-        top = next((r for r in live if r.name==repeat),max(live,key=rank))
+        top = next((r for r in live if key(r.name)==key(repeat)),max(live,key=rank))
         if not source or key(old)==key(top.name): return tags
         if not before or rank(top)<=before:
             say.append(f"{name}: cannot confirm that {top.name} follows {old}")
@@ -276,7 +314,7 @@ def versions(book, host, name, builds, old, orders, today, dry, say, waiting, ca
             if len(together)>1 and c["new"]!=old and c["new"] not in available: continue
             if c["old"]: starts.setdefault(c["new"], evening(o))
         new = top.name
-        if starts and new!=repeat:
+        if starts and key(new)!=key(repeat):
             recent = max(starts,key=starts.get)
             if (today-starts[recent]).days < entry.get("every",0) and key(new)!=key(recent):
                 say.append(f"{name} {new} waits between trials")
@@ -285,6 +323,10 @@ def versions(book, host, name, builds, old, orders, today, dry, say, waiting, ca
                 new = recent
         tags[new] = day(top) if new==top.name else None
         return tags
+    except releases.BadAnswer as exc:
+        if not any(w["why"]==str(exc) for w in waiting):
+            waiting.append(dict(what=name,why=str(exc)))
+        return {}
     except Exception as exc:
         waiting.append(dict(what=name,why=str(exc) or "release check timed out"))
         if isinstance(exc, read_lists.BrokenList) or engines.android_driver(entry["programs"][host]):
@@ -295,32 +337,34 @@ def versions(book, host, name, builds, old, orders, today, dry, say, waiting, ca
 
 
 def evening(doc):
-    import standard
     from plan import plan
     return standard.night(plan._made(doc))
 
 
 def label(w):
-    q = w["rows"][0]["asked"]
+    return label_of(w["rows"][0]["asked"])
+
+
+def label_of(q):
     return f"{q['model']} {q['processor']} {q['task']} {q['conditions'].get('bits','?')} bit"
 
 
 def current(row,o):
+    from week import standard_file
     c = o["cause"]
-    saved = {(q["runtime"],build_of(o["wanted"],q),q["file"],q["release"]) for q in (r["asked"] for r in o["wanted"]["rows"])}
+    def cells(items):
+        return {(q["runtime"],build_of(w,q),standard_file(q,w["lines"]),q["release"]) for w,r in items for q in [r["asked"]]}
+    saved = cells((o["wanted"],r) for r in o["wanted"]["rows"])
     if c["old"]:
         pair = c["runtime"],c["old"],c["new"]
-        cells = row.trials.get(pair,row.trials.get(c["runtime"],{}))
-        return saved=={(*cell,t) for cell,t in cells}
-    return saved<={(*cell,r["asked"]["release"]) for cell,(_,r) in row.cells.items()}
+        return saved==cells(row.trials.get(pair,row.trials.get(c["runtime"],{})).values())
+    return saved<=cells(row.cells.values())
 
 
-def due(rows, orders, status, dates, latest, today, saved, failed, waiting, scope=id, starts={}, now=None, seen=()):
+def due(rows, orders, status, dates, latest, today, saved, failed, waiting, scope=id, scores=None, now=None, review=None, seen=()):
     """Keep the repeat of a comparison on its original files and settings."""
     import standard
     opened, trials, stopped, busy = [], defaultdict(list), {}, set()
-    now = standard.began(today,now)
-    began = lambda o: standard.began(dates[o["id"]],starts.get(o["id"]))
     for o in orders:
         c, state = o["cause"], status(o)
         k = c.get("row")
@@ -334,15 +378,18 @@ def due(rows, orders, status, dates, latest, today, saved, failed, waiting, scop
                 if (today-dates.get(o["id"],evening(o))).days < rows[k].days: stopped[job] = o
             elif c["old"]:
                 trials[job].append(o)
-    new, tests, rest, expected, complete = [], [], [], defaultdict(dict), set()
+    new, tests, rest, expected = [], [], [], defaultdict(dict)
     for k,row in rows.items():
         for name in row.trials:
             tags = row.tags[name]
             if len(tags)==2:
                 done = trials[(k,*row.pair(name))]
-                expected[scope(tags)][k,next(iter(tags))] = {began(o) for o in done if not o.get("gap") and not o.get("lost")}
-                if any(o.get("exhausted") for o in done): complete.add(scope(tags))
-    complete.update(scope for scope,passes in expected.items() if standard.enough(passes))
+                expected[scope(tags)][k,next(iter(tags))] = done
+    complete = set()
+    for s,jobs in expected.items():
+        group = [o for done in jobs.values() for o in done]
+        if review and group: review(s,group,trials={k for k,_ in jobs})
+        if exhausted(group,dates): complete.add(s)
     for k,row in rows.items():
         if k in busy: continue
         if k in stopped:
@@ -358,12 +405,12 @@ def due(rows, orders, status, dates, latest, today, saved, failed, waiting, scop
             if k not in latest and (k,row.pair(name)[0]) not in seen: continue
             if len(tags[name])<2 or scope(tags[name]) in complete: continue
             job = (k,*row.pair(name))
-            if job in busy: continue
+            done = trials[job]
+            if job in busy or any(o.get("passed") for o in done): continue
             if job in stopped:
                 failed.append(dict(what=stopped[job]["why"],why="failed, waiting for its next turn"))
                 continue
-            done = trials[job]
-            if any(now-began(o)<standard.APART for o in done): continue
+            if scores and standard.too_soon(done,scores,now): continue
             if not done and (why := difference(cells,tags[name])):
                 waiting.append(dict(what=job[1]+" "+label(row.plan()),why=why))
                 continue
@@ -453,9 +500,37 @@ def prepare(w):
     return run.for_others(w)
 
 
-def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, times, saved, start, ans, say, retire=None, starts={}):
+def saved_queue(path, say):
+    """Read the rows held for tonight, including the old single-row form."""
+    import math, week
+    try:
+        if not single(path).exists(): return {},path
+        state = week.read(path)
+        if isinstance(state,list): state = dict(queue=[state] if state else [])
+        if not isinstance(state,dict) or not state or state.keys()-{"queue","windows"}: raise ValueError
+        queue,windows = state.get("queue",[]),state.get("windows",{})
+        if not isinstance(queue,list) or not isinstance(windows,dict): raise ValueError
+        for held in queue:
+            if not isinstance(held,list) or len(held)!=2 or not isinstance(held[0],str): raise ValueError
+            name = held[1]
+            if name is not None and not isinstance(name,str):
+                if not isinstance(name,list) or len(name)!=3 or not all(isinstance(t,str) for t in name): raise ValueError
+        for day,w in windows.items():
+            int(day)
+            if type(w["seconds"]) not in (int,float) or not math.isfinite(w["seconds"]): raise ValueError
+            if not isinstance(w["late"],list) or not all(isinstance(i,str) for i in w["late"]): raise ValueError
+        return state,path
+    except (OSError,ValueError,TypeError,KeyError,OverflowError) as exc:
+        if isinstance(exc,json.JSONDecodeError) and (not exc.doc or exc.doc.startswith('{"queue": [') and exc.pos==len(exc.doc)):
+            say.append(f"{path} was cut. The rows that waited in it are due again.")
+            return {},path
+        say.append(f"{path} cannot be used. The rows that waited in it are due again.")
+        return {},None
+
+
+def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, times, saved, start, ans, say, retire=None, scores=None, view=None, watch=None):
     """Plan all the releases together, then judge each standard on its own trial rows."""
-    import releases, standard, week
+    import releases, week
     today = standard.night(a.start)
     valid = {(name,cpu) for name,_,_,cpus in jobs for cpu in cpus or [None]}
     def allowed(o):
@@ -463,18 +538,13 @@ def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, tim
         return all((q["runtime"],None) in valid or (q["runtime"],q["processor"]) in valid
                    for q in (r["asked"] for r in o["wanted"]["rows"] if r["id"] not in o["wanted"]["base"]))
     previous = sorted((o for _,group,_,_ in jobs for o in group if allowed(o)),key=lambda o:week.stamp(o["made"]))
-    trials = [o for o in previous if o["cause"]["old"] and "row" in o["cause"]]
-    try: view, watch = week.page(a.page) if trials else (None,None)
-    except (OSError,ValueError,AttributeError): view = None      # a page that is missing or cut is made anew after this night, and judged then
-    if view:
-        review(book,[o for o in trials if status(o)=="done"],dates,view,watch)
-        lost = {}
-        for name,group,_,cpus in jobs:
-            for o in group:
-                k = name,o["cause"]["new"],tuple(cpus or ())
-                if o not in trials: continue
-                if k not in lost: lost[k] = max(standard.slower(book,name,o["cause"]["new"],o["wanted"]["machine"],view,watch,cpus,starts),default=None)
-                if o["id"] in dates: o["lost"] = lost[k] is not None and standard.began(dates[o["id"]],starts.get(o["id"]))<=lost[k]
+    def review(scope,group,line=None,trials=None):
+        if not view: return
+        name,new,cpus = scope
+        line = line if line is not None else scopes[scope] or {}
+        standard.comparison(book,name,line.get("release"),new,group,scores,view,watch,
+                            past=scores,since=line.get("since",""),cpus=cpus,
+                            trials=trials or {o["cause"]["row"] for o in group})
     last, cache, places, tags, scopes = {}, {}, {}, {}, {}
     for o in previous:
         c = o["cause"]
@@ -504,7 +574,8 @@ def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, tim
                 for b in some:
                     old = line["release"] if line else max(last.get((name,p,kind(b)),((),None)) for p in processors[b])[1]
                     choices = versions(book,host,name,{b},old,orders[name],today,a.dry_run,say,ans["waiting"],cache,teller,
-                                       repeat(group,old,status,dates,lambda t: week.one(book,name,t),starts),some,catalogs)
+                                       repeat(group,old,status,dates,lambda t: week.one(book,name,t),
+                                              lambda new,tried: review((name,new,cpus),tried,line or {})),some,catalogs)
                     if "releases" not in teller:
                         tags[name,kind(b)] = choices
                         continue
@@ -521,17 +592,14 @@ def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, tim
                     for cpu in processors[b]: places[name,cpu,kind(b)] = choices
             if not tags[name] and not any(k[0]==name for k in tags if isinstance(k,tuple)): del tags[name]
     ans["given_up"].extend(gone.values())
-    rows = table(book,facts,host,rules,tags,say,places,needed,catalogs)
+    omitted = defaultdict(set)
+    rows = table(book,facts,host,rules,tags,say,places,needed,catalogs,omitted)
     oldest = {k:min(latest[k,n,b] for n,b,_ in row.cells) for k,row in rows.items()
               if all((k,n,b) in latest for n,b,_ in row.cells)}
     seen = {(k,n) for k,row in rows.items() for n in {n for n,_,_ in row.cells} if all((k,m,b) in latest for m,b,_ in row.cells if m==n)}
-    try: state = week.read(saved) if single(saved).exists() else {}
-    except json.JSONDecodeError:
-        say.append(f"{saved} was cut. The rows that waited in it are due again.")
-        state = {}
-    if isinstance(state,list): state = dict(queue=[state])
+    state,saved = saved_queue(saved,say)
     pending,expected,late = due(rows,previous,status,dates,oldest,today,state,ans["given_up"],ans["waiting"],
-                                lambda tags:together[id(tags)],starts,a.start,seen)
+                                lambda tags:together[id(tags)],scores,a.start,review,seen)
     schedule(a,book,host,rows,pending,late,times,saved,start,ans,state.get("windows",{}),latest,retire)
     comparisons = []
     for (name,new,cpus),line in scopes.items():
@@ -540,7 +608,7 @@ def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, tim
         entry = book["runtimes"][name]
         listed = {(r["asked"]["processor"],b) for row in rows.values() for (n,b,_),(_,r) in row.cells.items() if n==name}
         ways = {(p,variant(entry,host,b)) for p,b in engines.ways(engines.on(entry,host),host)}
-        required |= {way for way in ways if way[0] in {p for p,_ in required}
+        required |= {way for way in ways if (not cpus or way[0] in cpus)
                      and (when := latest.get((way[0],name,way[1]))) and (way in listed or (today-when).days<28)}
         missing = [b or "default" for _,b in required if spelled[name,b] and not any(r.name==new and r.there
                    for s in spelled[name,b] for r in cache.get((name,frozenset([s])),()))]
@@ -550,15 +618,17 @@ def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, tim
         if missing or not keys: continue
         job = lambda o: (o["cause"].get("row"),o["cause"]["old"])
         group = [o for o in orders[name] if job(o) in keys and o["cause"]["new"]==new and status(o)=="done" and
-                 current(rows[o["cause"]["row"]],o) and
-                 (not line or evening(o).isoformat()>=line.get("since",""))]
+                 current(rows[o["cause"]["row"]],o) and (not line or standard.day(week.plan._made(o))>=line.get("since",""))]
         if left := keys-{job(o) for o in group}:
-            if lost := next((o for o in group if o.get("exhausted")),None):
+            if lost := exhausted(group,dates):
                 rest = ", ".join(sorted({label(rows[k].plan()) for k,_ in left}))
                 ans["given_up"].append(dict(what=lost["why"],why=f'{week.TRIES} nights: {lost["gap"]}. Not measured: {rest}'))
             continue
+        def left_out(processors):
+            return {text for (n,t,p),labels in omitted.items() if (n,t)==(name,new) and
+                    (not processors or p in processors) for text in labels}
         if line:
-            comparisons.append((name,group,line,(required,cpus)))
+            comparisons.append((name,group,line,(required,cpus,left_out(cpus))))
         else:
             machine = group[0]["wanted"]["machine"]
             if machine not in book["machines"]: machine = "kind:"+run.KINDS[host.split("-")[0]]
@@ -568,8 +638,11 @@ def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, tim
             if entry.get("counted_apart") and (program := engines.counted_by(entry,entry["programs"][host])): line["program"] = program
             for cpu in cpus or [None]:
                 part = [o for o in group if not cpu or o["wanted"]["rows"][0]["asked"]["processor"]==cpu]
-                if part: comparisons.append((name,part,dict(line,processor=cpu) if cpu else line,
-                                             ({(p,b) for p,b in required if not cpu or p==cpu},(cpu,) if cpu else ())))
+                if part:
+                    ways = {(p,b) for p,b in required if not cpu or p==cpu}
+                    processors = (cpu,) if cpu else ()
+                    comparisons.append((name,part,dict(line,processor=cpu) if cpu else line,
+                                        (ways,processors,left_out(processors))))
     return comparisons
 
 
@@ -609,7 +682,7 @@ class Window:
 
 
 def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=None, latest=None, retire=None):
-    import standard, week
+    import week
     waiting = ans["waiting"]
     total = max(0,(a.end-a.start).total_seconds())
     today = standard.night(a.start)
@@ -726,8 +799,11 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
             # A download can take the time that a row had. Then it waits for the next night, and the rows behind it have their turn.
             if o: o["timing"] = timing
             finished = a.dry_run or start(o,reason=="open")
-            # A stopped phone still owes this order tomorrow.
-            if getattr(a,"stopped",False): break
+            # The next scan retries only what is still owed. Hold the first untried row behind those retries.
+            if getattr(a,"stopped",False):
+                if not window.queue and (job := next((j for j in pending if j[0]!="open"),None)):
+                    window.queue.append(list(job[1:3]))
+                break
             if finished:
                 measured = True
                 for r in w["rows"]: latest[part(k,w,r)] = today
@@ -750,6 +826,6 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
         next_up = " Next: "+label(rows[window.held[0]].plan()) if window.held else ""
         summary.append(f"{window.later} wait for more time."+next_up)
     elif window.left>0 and not getattr(a,"gone",False) and not waiting and not ans["given_up"] and not count["open"] and count["age"]+count["new"]<len(rows): summary.append("Finished early. No other row has reached 70% of its days.")
-    if not a.dry_run:
+    if not a.dry_run and saved is not None:
         # After a phone that went silent the next night begins with the row that was next.
         replace_note(saved,json.dumps(dict(queue=window.queue or untried[:1],windows=windows)))

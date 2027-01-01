@@ -77,9 +77,25 @@ def _read(folder):
     doc = json.loads((folder / "plan.json").read_bytes())
     return doc, *_validate(doc)
 
+def for_machine(doc):
+    """Once the rows are chosen, leave other machines' preferences in the lists."""
+    lines = doc.get("lines", {})
+    if not lines.get("files"): return doc
+    system = doc.get("platform", "").split("-")[0]
+    kind = lines.get("machine", {}).get("kind") or ("iPhone" if system == "ios" else system.capitalize())
+    here = "*", doc["machine"], "kind:" + kind
+    files = {}
+    for key, file in lines["files"].items():
+        line = files[key] = file.copy()
+        line.pop("first_on", None)
+        places = [p for p in line.pop("made_for", []) if p.get("machine", "*") in here]
+        if places: line["made_for"] = places
+    return dict(doc, lines=dict(lines, files=files))
+
 @_answer
 def make(folder, plan):
     _validate(plan)
+    plan = for_machine(plan)
     root = Path(folder)
     root.mkdir(parents=True, exist_ok=True)
     _require(not any(root.iterdir()), "sitting folder must be empty")
@@ -321,4 +337,4 @@ def again(wanted, folders, tries=2, cannot=()):
     doc["rows"] = [r for r in doc["rows"] if r["group"] in selected or r["id"] in doc["base"]]
     for i, (_, launch, _) in enumerate(_order(doc["rows"]), 1):
         launch["at"] = i
-    return dict(doc, sitting=uuid.uuid4().hex, made=datetime.now(timezone.utc).isoformat())
+    return dict(for_machine(doc), sitting=uuid.uuid4().hex, made=datetime.now(timezone.utc).isoformat())

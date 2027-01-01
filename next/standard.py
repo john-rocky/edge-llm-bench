@@ -2,7 +2,8 @@
 import json
 from collections import defaultdict
 from contextlib import nullcontext
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, timedelta, timezone
+from fractions import Fraction
 from pathlib import Path
 
 if __package__:
@@ -24,11 +25,6 @@ def night(when):
 APART = timedelta(hours=6)      # two good runs of a comparison begin at least this far apart, whatever the date
 
 
-def began(day, start=None):
-    """When a run began. A record without its sitting only gives the day."""
-    return start or datetime.combine(day if isinstance(day,date) else date.fromisoformat(day),time()).astimezone()
-
-
 def check_release(lists, row, entry=None, *, offline=False):
     """Consult the publisher only on insertion or before measuring, never on a page build."""
     name, tag = row["runtime"], row["release"]
@@ -48,7 +44,8 @@ def check_release(lists, row, entry=None, *, offline=False):
     where = f"{name} on {row['machine']}"
     if entry.get("releases"):
         if offline: return
-        import releases
+        if __package__: from . import releases
+        else: import releases
         try:
             if releases.named(entry, tag): return
         except Exception as exc:
@@ -128,7 +125,6 @@ def for_place(lists, runtime, machine, today=None, processor=None, program=None,
 
 def add(lists, row, *, previous=None, dry=False):
     """Recheck the file under the same folder lock as other list edits."""
-    from week import one
     folders = lists._folders
     if not isinstance(row, dict): raise ValueError("Give a JSON object.")
     read_lists._fields(row, dict.fromkeys(("runtime", "machine", "release", *row), str))
@@ -137,24 +133,33 @@ def add(lists, row, *, previous=None, dry=False):
     folder = folders[-1]
     if previous:
         old = read_lists.key_of("standards", previous)
-        folder = Path(lists.where("standards", old).rsplit(":", 1)[0]).parent
+        if lists.get("machines", {}).get(key[1], {}).get("public") is not False:
+            folder = Path(lists.where("standards", old).rsplit(":", 1)[0]).parent
     with nullcontext() if dry else read_lists._locked(folder):
         book = lists if dry else read_lists.read(*folders)
         name, machine, processor, program, since = key
+        lines = list(history(book))
         if previous:
-            current = for_place(book, name, machine, since, processor or None, program or None)
+            kind = old[1][5:] if old[1].startswith("kind:") else None
+            current = for_place(book, name, machine, since, processor or None, program or None, kind, lines)
             if current != previous or book.where("standards", old) != lists.where("standards", old):
                 raise ValueError(f"{name} on {machine}: the standard changed. Check again.")
-        days = {r.get("since", ""): one(book, name, r["release"]) for layer, r, error in history(book)
+        days = {r.get("since", ""): read_lists.release_of(book, name, r["release"])[0] for layer, r, error in history(book)
                 if not error and folders[layer] == folder and read_lists.key_of("standards", r)[:4] == key[:4]}
+        start = []
+        if previous and not days and machine != old[1]:
+            # The first personal line hides the shared history, including its dates.
+            start = [dict(r, machine=machine) for _, r, error in lines if not error
+                     and read_lists.key_of("standards", r)[:4] == old[:4] and r.get("since", "") <= old[4]]
+            if program == old[3]: days = {r.get("since", ""): read_lists.release_of(book, name, r["release"])[0] for r in start}
         _check(book, row, days, offline=False)
         if dry: return "standards"
         path = folder / "standards.jsonl"
         data = path.read_bytes() if path.exists() else b""
-        line = json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n"
+        line = "".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) + "\n" for r in [*start, row])
         if data and not data.endswith((b"\r", b"\n")): data += b"\n"
         read_lists._replace(path, data + line.encode())
-        return f"{path}:{len(data.splitlines()) + 1}"
+        return f"{path}:{len(data.splitlines()) + len(start) + 1}"
 
 
 def held(lists):
@@ -162,8 +167,14 @@ def held(lists):
     return next((f for folder in lists._folders if (f := Path(folder)/"standards.hold").exists()),None)
 
 
-def advance(lists, previous, release, today):
-    add(lists, dict(previous, release=release, since=today), previous=previous)
+def advance(lists, previous, release, today, program=None, machine=None):
+    row = dict(previous, machine=machine or previous["machine"], release=release, since=today)
+    entry = lists["runtimes"][previous["runtime"]]
+    if "program" not in previous and program in entry.get("counted_apart", ()):
+        # Start a history for this program in the file that supplied the shared line.
+        row["program"] = program
+        del row["since"]
+    add(lists, row, previous=previous)
 
 
 def runnable(lists,name,group,host,facts,cpus):
@@ -179,7 +190,7 @@ def runnable(lists,name,group,host,facts,cpus):
     return {(p,b) for p,b in ways if engines.COMES.intersection(engines.on(entry,host,b)["programs"][host])}
 
 
-def judge(lists,line,orders,scores,view,watch,name=None,required=(),selector=None,past=(),cpus=()):
+def judge(lists,line,orders,scores,view,watch,name=None,required=(),selector=None,past=(),cpus=(),omitted=None):
     from week import one, place
     name,host,old = name or line["runtime"],line["machine"],line["release"]
     key = lambda t: one(lists,name,t)
@@ -198,121 +209,190 @@ def judge(lists,line,orders,scores,view,watch,name=None,required=(),selector=Non
     for candidate in sorted(candidates,reverse=True):
         group = candidates[candidate]
         new = group[0]["cause"]["new"]
-        if selector: required = runnable(lists,name,group,*selector)
-        count,why = comparison(lists,name,old,new,group,scores,view,watch,required,past,line.get("since",""),cpus)
+        trials = {o["cause"]["row"] for o in group if "row" in o["cause"]}
+        left_out,missing,builds = set(),[],set(required)
+        if selector:
+            builds.update(runnable(lists,name,group,*selector))
+            if lists.get("nights"):
+                import nights
+                trials,missing = nights.selected_trials(lists,name,group,*selector,left_out)
+        count,why = comparison(lists,name,old,new,group,scores,view,watch,builds,past,line.get("since",""),cpus,trials,left_out)
+        if not why and missing: why = "missing comparison for "+", ".join(missing)
         if not why:
+            if omitted is not None: omitted.update(left_out)
             rows = "row" if count==1 else "rows"
-            return new,f"{name} {new} is the standard on {host} from today: 2 runs, {count} {rows}, none slower"
+            note = next((f". Run excluded: {o['excluded']}" for o in group if o.get("excluded")),"")
+            return new,f"{name} {new} is the standard on {host} from today: two good runs per reply row after the last loss ({count} {rows})"+note
         if not reason: reason = f"{name} {new} on {host}: {why}"
     return None,reason
 
 
-def twice(starts):
-    """Two runs, far enough apart."""
-    return bool(starts) and max(starts)-min(starts)>=APART
+def trial_row(lists,name,row,number):
+    """Match both reply columns on the page to the launch in the night list."""
+    import nights
+    return nights.key(lists,row["machine"],dict(row,runtime=name,conditions=number["conditions"]))
 
 
-def enough(rows, after=None):
-    """Every row passed twice, not always in the same runs: a short window holds only a part of the rows."""
-    return bool(rows) and all(twice([t for t in starts if not after or t>after]) for starts in rows.values())
+def too_soon(group,scores,now):
+    """Wait from the sitting that filled the order, never from a failed attempt."""
+    return any(now.astimezone(timezone.utc)-t<APART for o in group for d in o["debt"].values()
+               if d["state"]=="done" and (t:=scores.get(d["by"],{}).get("start")))
 
 
-def slower(lists,name,new,machine,view,watch,cpus=(),starts={}):
-    """When this computer measured the release slower, whoever asked for the run."""
-    from week import belongs, one
-    rows = {r["id"] for r in view["rows"] if r["machine"]==machine and (not cpus or r["processor"] in cpus)}
+def reliable(scores,sittings):
+    """Do not credit a start later than any sitting recorded after it."""
+    starts,limit = {},None
+    order = sorted((s for s in scores if s in sittings),key=lambda s:scores[s].get("recorded",0))
+    for sid in reversed(order):
+        when = scores[sid].get("start")
+        if when is not None:
+            when = when.astimezone(timezone.utc)
+            if limit is None or when<=limit: starts[sid] = limit = when
+    return starts
+
+
+SPEEDS = {"prefill_tps","decode_tps"}
+
+
+def outcome(lists,machines,row,p,a,b,changes,again):
+    """What this comparison alone says, including a refusal the page may later stop showing."""
+    m = p["measure"]
+    if p["call"]=="slower" or (p["new"],m) in changes: return "slower"
+    if m!="memory_mb" and (not p.get("in_turns") or a["day"]!=b["day"]): return "not in turns"
+    x,y = (n["values"].get(m,{}).get("v") for n in (a,b))
+    if not x or not y: return "missing numbers"
+    if m in SPEEDS:
+        machine = machines.get(row["machine"],dict(id=row["machine"]))
+        line = read_lists.width(lists.get("widths",{}),machine,row["processor"],m,row["task"])
+        x,y = Fraction(str(x)),Fraction(str(y))
+        if x-y>max(Fraction(str(line.get("least",0))),y*Fraction(str(line.get("percent",5)))/100): return "slower"
+    if p["new"] in again: return "watch asks again"
+    if any(n.get("checked") is False for n in (a,b)): return "broken"
+
+
+def check(lists,scores,view,watch):
+    """Keep refusals by sitting and comparison. Page number IDs change at each rebuild."""
+    rows = {r["id"]:r for r in view["rows"]}
+    machines = {**lists.get("machines",{}),**{r["id"]:r for r in view.get("machines",[])}}
+    changes = {(p["to"],p["measure"]) for p in watch["changes"] if p["way"]=="slower"}
+    again = {p["new"] for p in watch["again"]}
     for p in watch["pairs"]:
         a,b = (view["numbers"][str(p[k])] for k in ("old","new"))
-        if (p["call"]=="slower" and p["row"] in rows and belongs(lists,name,p["runtime"],(a,b))
-                and one(lists,name,b["release"])==one(lists,name,new)): yield began(b["day"],starts.get(b["session"]))
+        if a["session"]!=b["session"]: continue
+        why = outcome(lists,machines,rows[p["row"]],p,a,b,changes,again)
+        saved = scores.get(b["session"],{}).get("checks",{})
+        key = json.dumps([p["row"],p["runtime"],b.get("program"),b["file"]["mark"],b.get("settings",{}).get("build"),
+                          a["release"],b["release"],p["measure"]])
+        if why=="slower" or why and key not in saved: saved[key] = why
+        p["refusal"] = saved.get(key)
 
 
-def comparison(lists,name,old,new,group,scores,view,watch,required=(),past=(),since="",cpus=()):
-    """A missing count means the sitting lacks a usable comparison. Zero can be a veto."""
+def comparison(lists,name,old,new,group,scores,view,watch,required=(),past=(),since="",cpus=(),trials=(),left_out=None):
+    """Judge each sitting once for each file and build. Both replies must be good there."""
     from week import belongs, one
-    expected,passes = {},defaultdict(set)
+    expected,needed = {},defaultdict(set)
     fields = ("machine","model","task","processor")
-    start = lambda number: began(number["day"],scores.get(number["session"],{}).get("start"))
     def slot(row,mark,number,program=None):
         settings = engines.variant_settings(number.get("program", program), number.get("settings", {}))
         return (*(row[k] for k in fields),mark,settings.get("build"))
     missing = {f for o in group for f in o["cause"].get("without",[])}
     for o in group:
+        o["gap"],o["excluded"],o["passed"] = None,None,False
         missing.difference_update(o["cause"].get("only",[]))
         w = o["wanted"]
+        spec = lists.get("runtimes", {}).get(name, {}).get("programs", {}).get(w.get("platform", "android-arm64"), {})
         for r in w["rows"]:
             q = r["asked"]
             if r["id"] in w["base"] or q["release"]!=o["cause"]["old"]: continue
             debt = o["debt"][r["group"]]
             sid = debt["by"]
-            spec = lists.get("runtimes", {}).get(name, {}).get("programs", {}).get(w.get("platform", "android-arm64"), {})
             own = spec.get("builds", {}).get(q["settings"].get("build"), {})
             cell = slot(dict(q,machine=w["machine"]),q["file_mark"],q,own.get("program", spec.get("program")))
             where = " ".join(cell[1:4])+" "+q["file"]
+            state = scores.get(sid,{}).get("rows",{}).get(r["id"],{})
             if debt["state"]!="done":
-                state = scores.get(sid,{}).get("rows",{}).get(r["id"],{})
                 if state.get("state")=="whole": return 0,"broken on "+where
-                if debt["state"]=="given-up" and state and not state["good"]: continue
+                if debt["state"]=="given-up" and state and not state["good"]:
+                    if left_out is not None: left_out.add(where)
+                    continue
                 return 0,"unfinished on "+where
-            expected[sid,cell] = where
+            k = o["cause"].get("row")
+            if trials and not k: k = trial_row(lists,name,dict(q,machine=cell[0]),q)
+            key = cell,q["file"],one(lists,name,q["release"]),k
+            needed[id(o)].add(key)
+            expected[sid,cell] = o,key,where,q
     if missing: return 0,"missing file "+min(missing)
     if not expected: return 0,"no rows ran"
 
+    starts = reliable(scores,set(past)|{sid for sid,_ in expected})
     nums = view["numbers"]
     rows = {r["id"]:r for r in view["rows"]}
-    olds = {one(lists,name,old or o["cause"]["old"]) for o in group}
+    if any(p.get("one_set",True) and "refusal" not in p for p in watch["pairs"]): check(lists,scores,view,watch)
     new = one(lists,name,new)
     def release(i): return one(lists,name,nums[str(i)]["release"])
-    slower = {(p["to"],p["measure"]) for p in watch["changes"] if p["way"]=="slower" and release(p["from"]) in olds}
-    again = {p["new"] for p in watch["again"] if any(release(i) in olds for i in p["olds"].values())}
-    seen,paired,unsure,lost = set(),defaultdict(set),set(),{}
-    def build(cell): return cell[0],cell[3],cell[-1]
+    losses,bad = {},{}
+    replies,paired = defaultdict(set),defaultdict(set)
     for p in watch["pairs"]:
-        a,b = (nums[str(p[k])] for k in ("old","new"))
-        if not belongs(lists,name,p["runtime"],(a,b)): continue
-        if release(p["old"]) not in olds or release(p["new"])!=new: continue
-        row,m = rows[p["row"]],p["measure"]
+        i,j,m = p["old"],p["new"],p["measure"]
+        a,b = nums[str(i)],nums[str(j)]
+        sid = b["session"]
+        if sid!=a["session"] or release(j)!=new or not belongs(lists,name,p["runtime"],(a,b)): continue
+        row = rows[p["row"]]
         cell = slot(row,a["file"]["mark"],a)
-        if slot(row,b["file"]["mark"],b)[-1]!=cell[-1]: continue
-        entry = a["session"],cell
-        if b["session"]!=a["session"]: continue
-        # A loss counts from any run on this computer: a superseded plan, a failed one, one typed by hand.
-        # Not one of a processor with a standard of its own.
-        if entry not in expected and (a["session"] not in past or b.get("day",since)<since or cpus and cell[3] not in cpus): continue
-        where = f"{expected.get(entry,row['model'])} ({p['row']}, {m})"
-        if p["call"]=="slower" or (p["new"],m) in slower:
-            if not b.get("day"): return 0,"slower on "+where
-            lost[build(cell)] = max(lost.get(build(cell),(start(b),"")),(start(b),where))
-        if entry not in expected: continue
-        if p["new"] in again: return 0,"watch asks again on "+where
-        if any(n.get("checked") is False or not n["values"].get(m,{}).get("v") for n in (a,b)):
-            return 0,"broken on "+where
-        if m!="memory_mb" and (not p.get("in_turns") or a["day"]!=b["day"]): return None,"not in turns on "+where
-        if m not in ("prefill_tps","decode_tps"):
-            unsure.add(p["old"])
-            continue
-        seen.add(entry)
-        paired[p["old"]].add(m)
-        passes[cell,p["row"]].add(start(b))
-    # One launch can give two rows, for the first reply and the later ones.
+        if slot(row,b["file"]["mark"],b)!=cell: continue
+        entry = sid,cell
+        if entry not in expected and (sid not in past or cpus and cell[3] not in cpus): continue
+        if since and sid in starts and day(scores[sid]["start"])<since: continue
+        where = f"{expected[entry][2] if entry in expected else row['model']} ({p['row']}, {m})"
+        why = p["refusal"]
+        if why=="slower":
+            when = starts.get(sid)
+            if when is None:
+                # Even a bad clock cannot rescue passes recorded before the loss.
+                index = scores.get(sid,{}).get("recorded")
+                if index is None: return 0,"slower on "+where
+                when = max((t for s,t in starts.items() if scores[s]["recorded"]<index),
+                           default=datetime.min.replace(tzinfo=timezone.utc))
+            k = trial_row(lists,name,row,a) if trials else None
+            if k not in trials: k = None
+            losses[k] = max(losses.get(k,()),(when,where))
+        if entry not in expected or release(i)!=expected[entry][1][2]: continue
+        if why: bad[entry] = why+" on "+where
+        if m in SPEEDS: replies[entry].add(p["row"])
+        paired[i].add(m)
+        paired[j].add(m)
+
     for row in rows.values():
         for runtime,cell in row.get("cells",{}).items():
             for i in cell["all"]:
                 a = nums[str(i)]
-                # The prompt speed can come from the first visible text while the engine timed nothing. Each speed of the row has to be compared.
-                left = {"prefill_tps","decode_tps"}.intersection(a["values"])-paired.get(i,set())
-                if i in paired and not left or not belongs(lists,name,runtime,[a]) or release(i) not in olds: continue
                 entry = a["session"],slot(row,a["file"]["mark"],a)
-                if entry in expected: return None,f"{'missing numbers' if i in unsure or i in paired else 'broken'} on {expected[entry]} ({row['id']})"
-    for entry,where in expected.items():
-        if entry not in seen: return None,"missing numbers on "+where
-    compared = {build(cell) for cell,_ in passes}
+                if entry not in expected or release(i) not in (expected[entry][1][2],new) or not belongs(lists,name,runtime,[a]): continue
+                if not paired[i]&SPEEDS or SPEEDS.intersection(a["values"])-paired[i]:
+                    why = "missing numbers" if paired[i] else "broken"
+                    bad.setdefault(entry,f"{why} on {expected[entry][2]} ({row['id']})")
+    good,columns = defaultdict(set),defaultdict(set)
+    refused,reason = None,None
+    for entry,(o,key,where,q) in expected.items():
+        sid,cell = entry
+        columns[key].update(replies[entry])
+        if len(replies[entry])<1+(q.get("replies",1)>1): bad.setdefault(entry,"missing numbers on "+where)
+        k = key[-1]
+        loss = max(losses.get(k,()),losses.get(None,()))
+        if loss and (sid not in starts or starts[sid]<=loss[0]):
+            refused = "slower on "+loss[1]
+        elif entry in bad:
+            reason = o["excluded"] = bad[entry]
+            if reason.startswith(("missing numbers","not in turns")): o["gap"] = reason
+        elif sid in starts:
+            good[key].add(starts[sid])
+    passed = {key for key,ts in good.items() if max(ts)-min(ts)>=APART}
+    for o in group: o["passed"] = bool(needed[id(o)]) and needed[id(o)]<=passed
+    for k in losses.keys()-{key[-1] for key in columns}-{None}: return 0,"slower on "+losses[k][1]
+    compared = {(cell[3],cell[-1]) for cell,*_ in columns}
     for cpu,b in required:
-        if (group[0]["wanted"]["machine"],cpu,b) not in compared:
-            return 0,f"missing comparison for {b or 'default'} on {cpu}"
-    if lost:
-        last,where = max(lost.values())
-        if not lost.keys()<=compared or not enough(passes,last):
-            return 0,"slower on "+where
-    if left := sum(not twice(starts) for starts in passes.values()): return 0,f"one more run for {left} {'row' if left==1 else 'rows'}"
-    return len(passes),None
+        if (cpu,b) not in compared: return 0,f"missing comparison for {b or 'default'} on {cpu}. Include it in the trial or wait 28 days after its last run if it left the list"
+    if left := columns.keys()-passed:
+        n = sum(max(1,len(columns[k])) for k in left)
+        return 0,refused or reason or f"one more run for {n} {'row' if n==1 else 'rows'}"
+    return sum(map(len,columns.values())),None

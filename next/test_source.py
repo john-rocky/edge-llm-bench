@@ -864,6 +864,15 @@ class Weeks(Source):
         self.assertTrue(self.orders[0]["again"])
         self.assertEqual(2, self.answer["orders"]["done"])
 
+    def test_python_speed_belongs_to_order(self):
+        self.week("12-04", "mlx")
+        self.week("12-24", "mlx")
+        order = dict(cause=self.orders[0], wanted=dict(machine="Mac16,9"))
+        def speed(sittings):
+            return week.speed("mlx", order, True, self.watch, self.view, self.book, sittings)
+        self.assertIn("100 -> 100", speed(self.answer["measured"]))
+        self.assertIn("no usable comparison", speed(["another"]))
+
     def test_speeds_belong_to_order(self):
         from next import watch
         self.week("12-04")

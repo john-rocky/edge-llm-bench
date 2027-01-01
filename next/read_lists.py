@@ -14,6 +14,7 @@ from collections import namedtuple
 from contextlib import contextmanager
 from datetime import datetime
 from decimal import Context, Decimal
+from itertools import product
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
@@ -114,6 +115,13 @@ def system_builds():
             if r["platform"] in ("ios", "mac", "ipados") and r["os_build"]:
                 builds.setdefault((r["device"], r["os_version"]), set()).add(r["os_build"])
     return builds
+
+
+def width(widths, machine, processor, measure, task):
+    choices = [machine["id"]]
+    if machine.get("kind"): choices.append("kind:" + machine["kind"])
+    keys = product(choices + ["*"], (processor, "*"), (measure, "*"), (task, "*"))
+    return next((widths[k] for k in keys if k in widths), {})
 
 
 def is_here(place, machine, kind, processor, runtime=None):

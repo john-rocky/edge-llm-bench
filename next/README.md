@@ -84,7 +84,8 @@ python3 next/week.py --model qwen3-0.6b --runtime llama.cpp litert-lm --processo
 
 The first command downloads the programs and model files that it needs and measures the newest available release of each engine. On a Mac `--runtime mlx mlx-swift --processor gpu` does the same for MLX. MLX needs Python 3.11 or newer. MLX Swift needs Xcode and macOS 27, and the first run builds it.
 It measures a newer release in turns with the [standard](lists/README.md#what-the-comparison-reads) of this machine.
-The newer one becomes the standard after two good runs, begun at least 6 hours apart. Without a standard the last completed release takes its place.
+The newer release becomes the standard once every trial row has two good runs after its last slowdown, with at least 6 hours between their starts.
+A command with selectors can leave other trial rows unchecked and the standard unchanged. Without a standard the last completed release takes its place.
 Each run builds `mine/page` again from `mine/results` alone. To keep a page with other records there, add `--page mine/weekly`.
 
 The second command prints a cron line, a launchd file and a PowerShell line (Windows starts that one only while you are signed in).
@@ -118,6 +119,9 @@ A Windows laptop has to be on its charger.
 It runs `next/tools/night.py` with the Python that set the clock, and with `BENCH_CACHE`, `BENCH_MINE`, `BENCH_KEEP_FREE`, `BENCH_SWIFT_RESOLVE`, `BENCH_IOS_SIGNING`, `BENCH_IOS_APPS`, `HF_HOME` and `ANDROID_NDK_HOME` as they were then. See `mine/logs/YYYY-MM-DD.log` the next day.
 Add `--wait-with "program arguments"` before `--` to wait for other work. Give a program that exits with 0 when
 the machine is ready. If time runs out first, the measurement waits until the next night.
+After each attempted order, which can include several rows, the same program runs once more.
+It has up to ten seconds or the time left in the night, whichever is shorter, to exit with 0. Otherwise the night ends,
+finished measurements are kept and sent as usual, and the remaining rows wait until the next night.
 Add `--make-room-on-iphone` before `--` in `clock.py on` to let the app remove cached model files this launch does not need. It starts with the least recently used and stops when the missing files fit with 2 GiB free. Without this option it keeps them all.
 
 The command updates a clean clone by fast forward. It keeps measurements here unless you add **`--send` before `--`**.

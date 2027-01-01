@@ -3,6 +3,7 @@ from datetime import datetime
 import json
 import os
 from pathlib import Path
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -353,6 +354,53 @@ class TwoNights(unittest.TestCase):
     def test_last_launch_in_an_order(self):
         self.reading("failed", listed=True)
 
+    def run_night(self, day, *extra):
+        # Give night.py its own working directory with no upstream.
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        env = dict(self.env, SHIFT=str(self.noon + day * 86400 - time.time()), STANDIN_TROUBLE="count@0")
+        cmd = [sys.executable, "-c", "import sys; from tools import night; sys.exit(night.main())",
+               "--on", "EXAMPLE001", "--until", "17:00", "--page", self.page, "--results", self.results, *extra, *self.args]
+        done = subprocess.run(cmd, env=env, cwd=self.root, text=True, capture_output=True, timeout=180)
+        self.assertEqual(0, done.returncode, done.stderr + done.stdout)
+        return done.stdout
+
+    def test_next_row_after_a_failed_check(self):
+        self.rows(3, 1, listed=True)
+        check = 'from pathlib import Path; exit(Path("count").exists())'
+        self.run_night(0, "--wait-with", shlex.join([sys.executable, "-c", check]))
+        self.put("tasks", *(dict(id=k, label=k, prompt="prompts/text/short-chat.txt", tokens=32) for k in reversed(self.tasks)))
+        _, _, records, _ = self.night(1)
+        self.assertEqual(self.tasks[1:], [r["task"] for r in records])
+
+    def test_phone_needed_during_second_row(self):
+        self.rows(3, 3, listed=True)
+        # Launch four starts the second row. The phone is needed from then until tomorrow.
+        check = self.root / "ready.py"
+        check.write_text("""from pathlib import Path
+count = int(Path("count").read_text()) if Path("count").exists() else 0
+with Path("checks").open("a") as out:
+    print(count, file=out)
+raise SystemExit(count >= 4 and not Path("back").exists())
+""", encoding="utf-8")
+        command = shlex.join([sys.executable, str(check)])
+        for day, expected, calls in ((0, self.tasks[:2], "0 3 6"), (1, self.tasks[2:], "0 3 6 6 9")):
+            if day:
+                (self.root / "back").touch()
+            said = self.run_night(day, "--wait-with", command)
+            self.assertEqual(calls.split(), (self.root / "checks").read_text().split())
+            answer = json.loads((self.results / "orders/answers.txt").read_bytes().splitlines()[-1])
+            self.assertFalse(answer["errors"] + answer["given_up"], said)
+            self.assertEqual({"done": len(expected), "open": 0, "given_up": 0}, answer["orders"])
+            if not day:
+                self.assertIn("not ready", said)
+                self.assertIn("next night", said)
+            seats = [self.results / name for name in answer["measured"]]
+            self.assertEqual(expected, [json.loads((f / "plan.json").read_bytes())["rows"][0]["asked"]["task"] for f in seats])
+            self.assertTrue(all(plan.state(f)["closed"] == "done" for f in seats))
+            numbers = json.loads((self.page / "view.json").read_bytes())["numbers"]
+            self.assertEqual([3] * (2 + day), [n["runs"] for n in numbers.values()])
+            self.assertEqual(2 + day, len(list((self.results / "orders").glob("*.json"))))
+
     def test_only_night_makes_room(self):
         self.rows(1, 1)
         old = self.root / "old"
@@ -366,13 +414,7 @@ class TwoNights(unittest.TestCase):
         self.assertTrue(copy.exists())
         self.assertFalse(records)
         self.assertIn("phone.py clean", answer["waiting"][0]["why"])
-        # Give night.py its own working directory with no upstream.
-        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
-        env = dict(self.env, SHIFT=str(self.noon + 86400 - time.time()), STANDIN_TROUBLE="count@0")
-        cmd = [sys.executable, "-c", "import sys; from tools import night; sys.exit(night.main())",
-               "--on", "EXAMPLE001", "--until", "17:00", "--page", self.page, "--results", self.results, *self.args]
-        done = subprocess.run(cmd, env=env, cwd=self.root, text=True, capture_output=True, timeout=180)
-        self.assertEqual(0, done.returncode, done.stderr + done.stdout)
+        self.run_night(1)
         self.assertFalse(copy.exists())
         self.assertEqual("1", (self.root / "count").read_text())
 

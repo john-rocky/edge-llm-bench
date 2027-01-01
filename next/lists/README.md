@@ -10,6 +10,8 @@ For a key with several fields, include them all. The table in `read_lists.py` gi
 A missing list has no key in the result of `read()`. A bad field leaves out the whole entry, or only itself where the entry can stand without it, and
 puts a message in `.faults`. Invalid JSON, a value outside an object, a repeated key or a second line
 for the same mark in a shared list with different models or matching facts and companions, or a column with an unknown fact raises `BrokenList` with all the locations.
+A broken line in the personal `packages.jsonl` is an exception. `read()` records it in
+`.faults` and `.bad_packages` and continues so other programs can still run.
 A field without a meaning here is kept and named once in `.notes`. For repairs, `read(broken="keep")`
 includes these errors in `.faults` and keeps the first entry for a repeated key.
 `add_line` and `remove_line` can edit a good entry while another line is broken.
@@ -236,6 +238,7 @@ Give several names or quoted shell patterns to allow any of them. The log names 
 
 Each line of `nights.jsonl` needs an `id`, a `machine` (a name or `kind:Mac`, for example), a positive whole number of `days` and a `when` naming `model`, `processor`, `task` and `bits`.
 Use a name or list for each. The launch defaults below describe the optional `set` and other conditions.
+To add a phone to a rule, put its id in the `machine` list, for example `["phone-a","phone-b"]`.
 Without `runtime`, all runtimes that fit are measured. Overlapping rules share a sitting and take the shorter interval.
 Include a row with `"trial":true` for each runtime to compare new releases against the standard.
 Keep these few, as all of them have to pass twice, and a short window may be over before they do. A release that is slower with another model only
@@ -392,9 +395,11 @@ For example, the following line takes effect when January 4 begins on the comput
 
 Your own history takes priority. Within a file, an exact machine wins over its kind, then more specific processor
 and program choices win. The latest effective day decides within a place. A place can move only once per day.
-After two good runs for every row, begun at least 6 hours apart, `week.py` appends to the file that supplied the standard; a dry run only
-says so. The runs of two rows can differ, as a short window holds only some of them. A run is good for a row when it passes, and the watch finds
-no slowdown and nothing to try again. A slowdown in one row holds the release back for all.
+After every trial row has two good runs since its last slowdown, with at least 6 hours between their starts,
+`week.py` appends to the file that supplied the standard. For a machine with `"public":false` it keeps the history for that machine
+alone in your own lists. A dry run only reports the decision.
+Different rows can pass in different runs. Both releases must finish in turns with speeds for the first and later replies
+they give, no wrong answer, no slowdown beyond the page width and no request from the watch to measure again.
 An empty file `standards.hold` beside your `standards.jsonl` keeps all standards where they are. The comparisons go on, and after you delete the
 file the next run moves what has passed.
 Without a standard a release is also measured alone on first use and after 28 days. Start your own history before

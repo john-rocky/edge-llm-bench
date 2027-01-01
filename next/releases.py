@@ -71,6 +71,11 @@ def still_wanted():
     late = getattr(current_thread(), "late", None)
     if late and late.is_set(): raise OSError("The answers came too late")
 
+class BadAnswer(ValueError):
+    """A saved release list that cannot stand in for the publisher."""
+    def __init__(self, path):
+        super().__init__(f"{path} is not a usable release list.")
+
 class Unreachable(ValueError):
     """No reply from the package index."""
 
@@ -128,9 +133,24 @@ def request(url, target=None, part=None, fresh=False, text=False, head=False):
                 why = full
                 break
     # The last answer stands in for a week: what is here can then be measured without the network.
-    if not fresh and target is None and unlinked(kept).is_file() and time() - kept.stat().st_mtime < 7 * 86400:
-        answer = json.loads(kept.read_text(encoding="utf-8"))
-        old_answers[url] = f"{why}. Its answer of {strftime('%Y-%m-%d %H:%M', localtime(kept.stat().st_mtime))} is used"
+    if not fresh and target is None:
+        try:
+            modified = unlinked(kept).stat().st_mtime
+        except FileNotFoundError:
+            raise failure(why) from None
+        except (OSError, ValueError) as exc:
+            raise BadAnswer(kept) from exc
+        if time() - modified >= 7 * 86400: raise failure(why)
+        try:
+            if not kept.is_file(): raise ValueError
+            data = json.loads(kept.read_text(encoding="utf-8"))
+            if isinstance(data, dict): answer = Page(data)
+            elif isinstance(data, list): answer = Releases(data)
+            else: raise ValueError
+        except (OSError, ValueError) as exc:
+            raise BadAnswer(kept) from exc
+        answer.path = kept
+        old_answers[url] = f"{why}. Its answer of {strftime('%Y-%m-%d %H:%M', localtime(modified))} is used"
         print(old_answers[url], file=sys.stderr)
         return answer
     raise failure(why)
@@ -228,6 +248,12 @@ def catalog(entry, name=None):
     url, names, found = template.format(address), re.compile(spec.get("names", ".*")), {}
     android = kind == "github" and android_driver(entry.get("programs", {}).get("android-arm64", {}))
     def take(rows, **options):
+        try:
+            return collect(rows, options)
+        except (AttributeError, KeyError, TypeError, ValueError) as exc:
+            if hasattr(rows, "path"): raise BadAnswer(rows.path) from exc
+            raise
+    def collect(rows, options):
         if android: options["published"] = True
         for tag, day, early, files in parse(rows, **options):
             if match := names.fullmatch(tag):

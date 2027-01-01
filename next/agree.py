@@ -3,11 +3,10 @@ import argparse, csv, gzip, json, re, sys, zlib
 from collections import Counter, defaultdict
 from contextlib import contextmanager
 from decimal import Decimal as D, getcontext, localcontext
-from itertools import product
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from next.read_lists import layers, read, release_of, release_text  # noqa: E402: this file also runs by itself, from any folder
+from next.read_lists import layers, read, release_of, release_text, width  # noqa: E402: this file also runs by itself, from any folder
 from next.output import formatted
 
 KINDS = "machine processor model task runtime measure".split()
@@ -68,12 +67,6 @@ def overlay(folders, name, keys):
                     raise ValueError("negative width")
                 else: result[key] = item
     return result
-
-def width(widths, machine, processor, measure, task):
-    choices = [machine["id"]]
-    if machine.get("kind"): choices.append("kind:" + machine["kind"])
-    keys = product(choices + ["*"], (processor, "*"), (measure, "*"), (task, "*"))
-    return next((widths[k] for k in keys if k in widths), {})
 
 def decimal(x):
     if not re.fullmatch(r"[+-]?(?:(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?", str(x)):

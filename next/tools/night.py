@@ -48,24 +48,29 @@ def advance(tip,branch):
         git("-c","merge.autoStash=false","merge","--ff-only","--no-overwrite-ignore",tip)
     return "Using "+tip[:10]
 
-def wait(command,end):
+def wait(command,end,*,once=False):
     left = end.timestamp()-datetime.now().timestamp()
     if left<=0: return False
     if command is None: return True
     windows = os.name=="nt"
     if not command.strip(): raise ValueError("Give a command with --wait-with")
+    if windows: from week import windows_job
     with sp.Popen(command if windows else shlex.split(command),stdin=sp.DEVNULL,stdout=sp.DEVNULL,
                   stderr=sp.DEVNULL,start_new_session=not windows) as p:
-        try: code = p.wait(left)
-        except sp.TimeoutExpired:
-            if windows:
-                try: sp.run(["taskkill","/PID",str(p.pid),"/T","/F"],capture_output=True)
-                finally: p.kill()
+        if windows: close = windows_job(p)
+        try: code = p.wait(min(left,10) if once else left)
+        except sp.TimeoutExpired: return False
+        finally:
+            if windows: close()
             else:
                 with suppress(ProcessLookupError): os.killpg(p.pid,9)
-            return False
         if code: raise ValueError(f"Wait command exited {code}. Check --wait-with")
     return datetime.now().timestamp()<end.timestamp()
+
+def ready(command,end):
+    # Between orders the command has at most ten seconds.
+    try: return wait(command,end,once=True)
+    except (OSError,ValueError,sp.TimeoutExpired): return False
 
 PROBE = """import sys
 from contextlib import ExitStack
@@ -229,7 +234,9 @@ def options(argv,clock=False):
     parser = argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
     parser.add_argument("--until",required=True)
     parser.add_argument("--at",required=clock,help="scheduled start for a night across midnight")
-    parser.add_argument("--wait-with",metavar="COMMAND")
+    parser.add_argument("--wait-with",metavar="COMMAND",
+                        help="Wait for exit 0 before the first order. Check once after each attempted order (possibly several rows) "
+                             "for up to ten seconds or the time left, whichever is shorter.")
     parser.add_argument("--set",action="append",default=[],metavar="NAME=VALUE",help="an environment variable of this night")
     parser.add_argument("--send",action="store_true",help="publish finished sittings")
     parser.add_argument("--send-task",action="extend",nargs="+",default=[],metavar="PATTERN",
@@ -276,6 +283,7 @@ def main(argv=None):
         try:
             if wait(a.wait_with,end):
                 step("Wait","Ready" if a.wait_with else "None requested")
+                if a.wait_with: night["check"] = lambda: ready(a.wait_with,end)
                 import week
                 output = io.StringIO()
                 with redirect_stdout(output),redirect_stderr(output):

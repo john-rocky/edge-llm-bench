@@ -2,10 +2,12 @@
 import copy, json
 import os
 import shutil
+import subprocess
+import sys
 import unittest
 from argparse import Namespace
 from collections import defaultdict
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -30,6 +32,17 @@ class History(unittest.TestCase):
 
     def write(self,name,*lines):
         (self.root/(name+".jsonl")).write_text("".join(json.dumps(r)+"\n" for r in lines))
+
+    def test_add_from_package(self):
+        self.write("standards", self.start)
+        check = """
+from next import read_lists, standard
+from pathlib import Path
+import sys
+book = read_lists.read(Path(sys.argv[1]))
+standard.add(book, dict(runtime="rt",machine="kind:Mac",release="v2",since="2027-01-03"), dry=True)
+"""
+        subprocess.run([sys.executable, "-c", check, self.root], cwd=HERE.parent, check=True)
 
     def test_effective_line(self):
         """These are the selections made by the original reader on the same files."""
@@ -158,7 +171,8 @@ class Verdict(unittest.TestCase):
             self.book["standards"][read_lists.key_of("standards",row)] = row
 
     def night(self,day,speed=100,new=2,host="box",turns=True):
-        sid = "set"+str(len(self.orders))
+        sid = "set"+str(len(self.rows)//2)
+        self.scores[sid] = dict(start=datetime(2026,11,day,14,tzinfo=timezone.utc),recorded=day)
         self.rows.extend([[1,100,dict(day=day,set=sid,guest=True)],[new,speed,dict(day=day,set=sid)]])
         ask = dict(file="fruit",file_mark="X",processor="gpu",model="main",task="task",settings={})
         wanted = dict(machine=host,base=[],rows=[dict(id=str(n),group="g",asked=dict(ask,release=f"v{n}")) for n in (1,new)])
@@ -190,6 +204,45 @@ class Verdict(unittest.TestCase):
             with self.subTest(build=build), patch.object(test_watch,"fixture",fixture):
                 self.assertEqual(winner,self.decide()[0])
 
+    def test_sitting_times(self):
+        self.night(5)
+        self.night(6)
+        start = datetime(2026,11,6,11,55,tzinfo=timezone.utc)
+        six = timedelta(hours=6)
+        for gap,winner in ((timedelta(minutes=25),None),(six-timedelta(microseconds=1),None),
+                           (six,"v2"),(-six,None)):
+            with self.subTest(gap=gap):
+                self.scores = dict(set0=dict(start=start),set1=dict(start=start+gap))
+                self.assertEqual(winner,self.decide()[0])
+        for scores in ({},dict(set1=dict(start=start+six)),dict(set0=dict(start=start))):
+            self.scores = scores
+            self.assertIsNone(self.decide()[0])
+
+    def test_elapsed_time_across_clock_changes(self):
+        from zoneinfo import ZoneInfo
+        self.night(5)
+        self.night(6)
+        for month,day,hour in ((3,8,7),(11,1,5)):
+            midnight = datetime(2026,month,day,tzinfo=ZoneInfo("America/Los_Angeles"))
+            for minute,winner in ((-1,None),(1,"v2")):
+                later = midnight+timedelta(hours=hour,minutes=minute)
+                self.scores = dict(set0=dict(start=midnight),set1=dict(start=later))
+                self.assertEqual(winner,self.decide()[0])
+                self.assertEqual(winner is None,standard.too_soon(self.orders[:1],self.scores,later))
+
+    def test_width_of_this_place(self):
+        self.night(5,90)
+        self.night(6)
+        original = watch.watch
+        def open_call(*args):
+            report = original(*args)
+            for p in report["pairs"]: p["call"] = "open"
+            return dict(report,changes=[],again=[])
+        with patch.object(watch,"watch",open_call):
+            for percent,winner in ((10,None),(12,"v2")):
+                self.book["widths"] = {("box","gpu",test_watch.SPEED,"task"):dict(percent=percent)}
+                self.assertEqual(winner,self.decide()[0])
+
     def test_two_nights_in_turns(self):
         self.night(5)
         self.assertIn("one more run",self.decide()[1])
@@ -206,6 +259,7 @@ class Verdict(unittest.TestCase):
         lost = self.orders.pop()["debt"]["g"]["by"]
         for day in (4,6):
             order = self.night(day)
+            self.scores["later"+str(day)] = self.scores.pop(order["debt"]["g"]["by"])
             order["debt"]["g"]["by"] = by = "later"+str(day)
             for r in self.rows[-2:]: r[2]["set"] = by
         processor = self.orders[0]["wanted"]["rows"][0]["asked"]["processor"]
@@ -327,7 +381,7 @@ class Verdict(unittest.TestCase):
             o["wanted"]["rows"].append(dict(row,id="other",group="h",asked=dict(row["asked"],model="pear")))
             sid = o["debt"]["g"]["by"]
             o["debt"]["h"] = dict(by=sid,state="given-up")
-            self.scores[sid] = dict(rows=dict(other=dict(state="short",good=0)))
+            self.scores[sid]["rows"] = dict(other=dict(state="short",good=0))
         self.assertEqual("v2",self.decide()[0])
         self.scores[sid]["rows"]["other"].update(state="whole",good=3)
         self.assertIn("broken on pear",self.decide()[1])
@@ -379,10 +433,10 @@ def read(*args, **kw):
         return real
     return book
 """)
-        # Give the sample speed its actual sitting and file, as make.py does.
+        # Give the sample speed its file, as make.py does.
         make = test_week.MAKE.replace('changes=[dict(change, runtime="fig"), change]', 'changes=[]')
         make = make.replace('runtime=name, release=tag.lstrip("v"), values=',
-                            'session="s000", file=dict(mark="sha256:fruit"), runtime=name, release=tag, values=')
+                            'file=dict(mark="sha256:fruit"), runtime=name, release=tag, values=')
         (code/"make.py").write_text(make.replace('model="fruit%d" % n','model="fruit"'))
         self.rules.update(groups=2,tags=["v2","v1"],turns=3,
                           wishes=[["pear","v1","v2","0","bench","first",1,None]])
