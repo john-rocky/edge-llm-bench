@@ -251,6 +251,19 @@ def reliable(scores,sittings):
 SPEEDS = {"prefill_tps","decode_tps"}
 
 
+def margin(lists,machines,row,m,speed):
+    """The difference that the page still calls the same speed."""
+    machine = machines.get(row["machine"],dict(id=row["machine"]))
+    line = read_lists.width(lists.get("widths",{}),machine,row["processor"],m,row["task"])
+    return max(Fraction(str(line.get("least",0))),speed*Fraction(str(line.get("percent",5)))/100)
+
+
+def agree(first,second):
+    """Did the newer release stand alike against the older one in both runs? Each speed holds its share of the older one and the page's margin."""
+    both = first.keys()&second.keys()
+    return bool(both) and all(abs(first[k][0]-second[k][0])<=max(first[k][1],second[k][1]) for k in both)
+
+
 def outcome(lists,machines,row,p,a,b,changes,again):
     """What this comparison alone says, including a refusal the page may later stop showing."""
     m = p["measure"]
@@ -259,10 +272,8 @@ def outcome(lists,machines,row,p,a,b,changes,again):
     x,y = (n["values"].get(m,{}).get("v") for n in (a,b))
     if not x or not y: return "missing numbers"
     if m in SPEEDS:
-        machine = machines.get(row["machine"],dict(id=row["machine"]))
-        line = read_lists.width(lists.get("widths",{}),machine,row["processor"],m,row["task"])
         x,y = Fraction(str(x)),Fraction(str(y))
-        if x-y>max(Fraction(str(line.get("least",0))),y*Fraction(str(line.get("percent",5)))/100): return "slower"
+        if x-y>margin(lists,machines,row,m,y): return "slower"
     if p["new"] in again: return "watch asks again"
     if any(n.get("checked") is False for n in (a,b)): return "broken"
 
@@ -285,23 +296,25 @@ def check(lists,scores,view,watch):
 
 
 def wrong_answer(group,scores):
-    """Only a new miss in a completed comparison calls for a person."""
+    """A new miss beside whole replies of the older release calls for a person, also when another build or file failed that night."""
+    import nights
     for o in group:
         w,c = o["wanted"],o["cause"]
-        missed = defaultdict(set)
-        for r in w["rows"]:
-            if r["id"] in w["base"]: continue
-            debt = o["debt"][r["group"]]
-            if debt["state"]!="done": continue
-            if not scores.get(debt["by"],{}).get("rows",{}).get(r["id"],{}).get("missed"): continue
-            import nights
-            q = r["asked"]
-            cell = r["group"],q["file"],q["model"],q["processor"],q["task"],nights.build_of(w,q)
-            missed[cell].add(q["release"])
-        for (_,file,model,cpu,task,build),tags in missed.items():
-            if c["new"] in tags and c["old"] not in tags:
-                where = " ".join(filter(None,(model,cpu,task,file,build)))
-                return f"wrong answer on {where}. Only {c['new']} missed the question. Check the replies before changing the standard"
+        ran = {d["by"] for d in o["debt"].values() if d["state"]=="done"}
+        ran |= {s for s,v in scores.items() if v.get("week") and v["week"]==o.get("id")}
+        for rows in (scores.get(s,{}).get("rows",{}) for s in sorted(ran)):
+            cells = defaultdict(lambda:defaultdict(list))
+            for r in w["rows"]:
+                if r["id"] in w["base"]: continue
+                q = r["asked"]
+                cell = r["group"],q["file"],q["model"],q["processor"],q["task"],nights.build_of(w,q)
+                cells[cell][q["release"]].append(rows.get(r["id"],{}))
+            for (_,file,model,cpu,task,build),tags in cells.items():
+                old,new = tags.get(c["old"],[]),tags.get(c["new"],[])
+                if any(r.get("state")!="whole" for r in old+new): continue
+                if old and any(r.get("missed") for r in new) and not any(r.get("missed") for r in old):
+                    where = " ".join(filter(None,(model,cpu,task,file,build)))
+                    return f"wrong answer on {where}. Only {c['new']} missed the question. Check the replies before changing the standard"
 
 
 def comparison(lists,name,old,new,group,scores,view,watch,required=(),past=(),since="",cpus=(),trials=()):
@@ -348,7 +361,8 @@ def comparison(lists,name,old,new,group,scores,view,watch,required=(),past=(),si
     if any(p.get("one_set",True) and "refusal" not in p for p in watch["pairs"]): check(lists,scores,view,watch)
     new = one(lists,name,new)
     def release(i): return one(lists,name,nums[str(i)]["release"])
-    losses,bad = {},{}
+    losses,bad,speeds = {},{},defaultdict(dict)
+    machines = {**lists.get("machines",{}),**{r["id"]:r for r in view.get("machines",[])}}
     replies,paired = defaultdict(set),defaultdict(set)
     for p in watch["pairs"]:
         i,j,m = p["old"],p["new"],p["measure"]
@@ -376,7 +390,10 @@ def comparison(lists,name,old,new,group,scores,view,watch,required=(),past=(),si
             losses[k] = max(losses.get(k,()),(when,where))
         if entry not in expected or release(i)!=expected[entry][1][2]: continue
         if why: bad[entry] = why+" on "+where
-        if m in SPEEDS: replies[entry].add(p["row"])
+        if m in SPEEDS:
+            replies[entry].add(p["row"])
+            x,y = (Fraction(str(n["values"].get(m,{}).get("v") or 0)) for n in (a,b))
+            if x: speeds[entry][p["row"],m] = y/x,margin(lists,machines,row,m,x)/x
         paired[i].add(m)
         paired[j].add(m)
 
@@ -389,7 +406,7 @@ def comparison(lists,name,old,new,group,scores,view,watch,required=(),past=(),si
                 if not paired[i]&SPEEDS or SPEEDS.intersection(a["values"])-paired[i]:
                     why = "missing numbers" if paired[i] else "broken"
                     bad.setdefault(entry,f"{why} on {expected[entry][2]} ({row['id']})")
-    good,refused = defaultdict(set),None
+    good,refused = defaultdict(dict),None
     for entry,(o,key,where,q) in expected.items():
         sid,cell = entry
         columns[key].update(replies[entry])
@@ -402,11 +419,17 @@ def comparison(lists,name,old,new,group,scores,view,watch,required=(),past=(),si
             reason = o["excluded"] = bad[entry]
             if reason.startswith(("missing numbers","not in turns")): o["gap"] = reason
         elif sid in starts:
-            good[key].add(starts[sid])
+            good[key][starts[sid]] = speeds[entry]
         # Keep each gap for the retry limit, but describe the latest result of each row.
         if entry in bad or sid in starts:
             latest[key] = max(latest.get(key,()),(scores.get(sid,{}).get("recorded",0),bad.get(entry,"")))
-    passed = {key for key,ts in good.items() if max(ts)-min(ts)>=APART}
+    passed = set()
+    for key,runs in good.items():
+        newest = max(runs)
+        before = [t for t in runs if newest-t>=APART]
+        if not before: continue
+        if agree(runs[max(before)],runs[newest]): passed.add(key)
+        else: latest[key] = latest[key][0],f"two runs that do not agree on {' '.join(key[0][1:4])} {key[1]}"
     for o in group: o["passed"] = bool(needed[id(o)]) and needed[id(o)]<=passed
     for k in losses.keys()-{key[-1] for key in columns}-{None}: return 0,"slower on "+losses[k][1]
     compared = {(cell[3],cell[-1]) for cell,*_ in columns}

@@ -402,9 +402,10 @@ For example, the following line takes effect when January 4 begins on the comput
 
 Your own history takes priority. Within a file, an exact machine wins over its kind, then more specific processor
 and program choices win. The latest effective day decides within a place. A place can move only once per day.
-After every trial row has two good runs since its last slowdown, with at least 6 hours between their starts,
-`week.py` appends to the file that supplied the standard. For a machine with `"public":false` it keeps the history for that machine
+After every trial row has two good runs since its last slowdown, with at least 6 hours between their starts and the same speed against the older release
+within the page width, `week.py` appends to the file that supplied the standard. For a machine with `"public":false` it keeps the history for that machine
 alone in your own lists. A dry run only reports the decision.
+If the newest run does not agree with the one before it, another run decides.
 Both runs must use the current file revision, prompt, reply count and launch settings. Editing a note leaves a run valid.
 If either release fails to run, the row still needs two good comparisons. A selection tries it again.
 Different rows can pass in different runs. Both releases must finish in turns with speeds for the first and later replies

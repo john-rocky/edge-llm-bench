@@ -260,6 +260,7 @@ def main(argv=None):
     log.parent.mkdir(parents=True,exist_ok=True)
     night = dict(new=[],ready=[],finished=set(),end=end.astimezone(),make_room_on_iphone=a.make_room_on_iphone)
     notes,errors,sent,measured = [],[],[],[]
+    answer = {}
     def hold(text):
         if text not in errors: errors.append(text)
     def step(label,*words):
@@ -308,7 +309,8 @@ def main(argv=None):
             else: notes.append("Time ran out. Try again tomorrow")
         except (OSError,ValueError,sp.TimeoutExpired) as exc: hold(str(exc)+". Retry tomorrow")
         def list_of(xs): return ", ".join(xs) or "none"
-        summary = " ".join(f"New {list_of(night['new'])}. Measured {list_of(measured)}. Sent {list_of(sent)}. Waiting {list_of(errors+notes)}.".split())
+        notices = "".join(note.rstrip(".")+". " for note in answer.get("notes",[]))
+        summary = " ".join(f"{notices}New {list_of(night['new'])}. Measured {list_of(measured)}. Sent {list_of(sent)}. Waiting {list_of(errors+notes)}.".split())
         step("Send",*errors,*notes)
         print(summary[:1200],file=out)
         print(summary)

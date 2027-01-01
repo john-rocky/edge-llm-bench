@@ -60,13 +60,18 @@ def repeats(reply):
     return len(words) > n and text.find(passage) < len(text) - len(passage)
 
 
+def off_topic(reply, says):
+    """Does a reply lack every word that one to its question holds? It can also repeat itself."""
+    letters = collections.Counter(filter(None, map(writing, reply)))
+    # Of a reply in other letters than these words they say nothing. The b of a \b is no letter of theirs.
+    return bool(says and letters and not re.search(says, reply, re.IGNORECASE)
+                and letters.most_common(1)[0][0] in set(map(writing, re.sub(r"\\.", "", says))))
+
+
 def remark(reply, says=None):
     """A word of the list `asides`, or None.
     says = the "says" of a task: an expression that a reply to its question holds somewhere, in capitals or not."""
     if repeats(reply):
         return AGAIN
-    letters = collections.Counter(filter(None, map(writing, reply)))
-    if says and letters and not re.search(says, reply, re.IGNORECASE):
-        # Of a reply in other letters than these words they say nothing. The b of a \b is no letter of theirs.
-        if letters.most_common(1)[0][0] in set(map(writing, re.sub(r"\\.", "", says))):
-            return OTHER
+    if off_topic(reply, says):
+        return OTHER

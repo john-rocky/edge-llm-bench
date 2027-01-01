@@ -712,7 +712,7 @@ def tick(a,ans,say,idle,moved,stack,night=None):
                 oid,sid = doc.get("week"),doc["sitting"]
                 if listed and not ours(doc): continue
                 past[doc["machine"]].add(sid)
-                scores[sid] = dict(start=plan._made(doc),recorded=(f/"plan.json").stat().st_mtime_ns)
+                scores[sid] = dict(start=plan._made(doc),recorded=(f/"plan.json").stat().st_mtime_ns,week=oid)
                 if "nights" not in lists and oid not in seats: continue
                 if timed_out and oid==timed_out:
                     # Only the parent knows whether it stopped the runner for time.

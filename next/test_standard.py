@@ -230,6 +230,18 @@ class Verdict(unittest.TestCase):
                 self.assertEqual(winner,self.decide()[0])
                 self.assertEqual(winner is None,standard.too_soon(self.orders[:1],self.scores,later))
 
+    def test_two_runs_that_agree(self):
+        """At 130 and then at 110 against 100 the release waits for a third run. Each run is set beside the last one 6 hours before it."""
+        self.night(5,130)
+        self.night(6,110)
+        winner,why = self.decide()
+        self.assertIsNone(winner)
+        self.assertIn("two runs that do not agree on",why)
+        self.night(7,112)
+        self.assertEqual("v2",self.decide()[0])
+        self.night(8,140)
+        self.assertIsNone(self.decide()[0])
+
     def test_width_of_this_place(self):
         self.night(5,90)
         self.night(6)

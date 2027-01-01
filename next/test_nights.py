@@ -638,6 +638,33 @@ class Night(unittest.TestCase):
                 shared = any({t for t,_ in self.tags(w)}=={"mlx",SWIFT} for w in plans)
                 self.assertEqual(day in (11,18,26),shared)
 
+    def test_only_the_new_release_runs(self):
+        self.trial()
+        with self.broken("0.32.4",CHAT):
+            for day in (1,2):
+                plans = self.night(day,error=True)
+                trial, = [w for w in plans if len(w["rows"])==2]
+                self.assertEqual([("mlx","0.32.4"),("mlx","0.32.5")],self.tags(trial))
+                note, = self.answer["notes"]
+                for word in ("0.32.4","0.32.5",CHAT,"standards.jsonl"): self.assertIn(word,note)
+            for day in (3,7): self.assertFalse(self.night(day,error=True))
+        self.assertEqual("0.32.4",week.read(self.lab.root/"standards.jsonl")["release"])
+
+    def test_a_release_after_the_standard_stopped(self):
+        self.trial("0.32.5")
+        tags = self.publish()
+        with self.broken("0.32.5",CHAT):
+            for day in (1,2): self.night(day,error=True)
+            self.assertFalse(self.night(3,error=True))
+            tags.append("0.32.6")
+            for day in (4,5):
+                pair, = self.night(day,error=True)
+                self.assertEqual([("mlx","0.32.5"),("mlx","0.32.6")],self.tags(pair))
+            self.assertFalse(self.night(6,error=True))
+            tags.append("0.32.7")
+            pair, = self.night(7,error=True)
+            self.assertEqual([("mlx","0.32.5"),("mlx","0.32.7")],self.tags(pair))
+
     def test_daily_releases(self):
         self.book["nights"]["test"] = rule(runtime="mlx")
         tags = self.publish()
@@ -850,14 +877,16 @@ class Night(unittest.TestCase):
         self.night(3,*self.selected)
         self.assertIn("is the standard",self.said)
 
-    def off_topic(self,reply=2,both=False):
+    def off_topic(self,reply=2,both=False,times=1):
         launch = run.launch
         def answer(place,doc,q,*args):
             def start(*cmd):
                 result = self.lab.launch(*cmd)
                 lines = result.out.splitlines(keepends=True)
-                lines[lines.index(f"<<< reply {reply} >>>\n".encode())+2] = b"The capital of France is Rome.\n"
-                return result._replace(out=b"".join(lines))
+                lines[lines.index(f"<<< reply {reply} >>>\n".encode())+2] = b" ".join([b"The large old capital of France on the Seine is Rome."]*times)+b"\n"
+                out = b"".join(lines)
+                *pieces,(size,at) = result.pieces
+                return result._replace(out=out,pieces=[*pieces,(size+max(0,len(out)-len(result.out)),at)])
             if not both and q["release"]!="0.32.5": return launch(place,doc,q,*args)
             with patch.object(place,"start",start): return launch(place,doc,q,*args)
         return patch.object(run,"launch",answer)
@@ -875,6 +904,28 @@ class Night(unittest.TestCase):
         self.publish().append("0.32.6")
         trial, = self.night(5)
         self.assertIn(("mlx","0.32.6"),self.tags(trial))
+
+    def test_a_wrong_answer_that_repeats_itself_waits_for_review(self):
+        self.trial()
+        self.night(1)
+        for day in (2,3,4):
+            with self.off_topic(times=12): self.night(day)
+            self.assertIn("wrong answer",self.said)
+            self.assertNotIn("is the standard",self.said)
+
+    def test_a_wrong_answer_beside_a_build_that_failed(self):
+        # The other build fails that night, and the next night would be good. The miss still waits for a person.
+        self.two_builds()
+        self.night(1)
+        launch = run.launch
+        def half(place,doc,q,*args):
+            if q["release"]!="0.32.5" or q["settings"]["build"]!="cuda": return launch(place,doc,q,*args)
+            with patch.object(place,"start",lambda *cmd: self.lab.launch(*cmd)._replace(exit=1)): return launch(place,doc,q,*args)
+        with patch.object(run,"launch",half), self.off_topic(): self.night(2,error=True)
+        for day in (3,4,5):
+            self.night(day)
+            self.assertIn("wrong answer",self.said)
+            self.assertNotIn("is the standard",self.said)
 
     def test_selected_wrong_answer_waits_for_review(self):
         self.trial()
@@ -971,6 +1022,30 @@ class Night(unittest.TestCase):
 
     def test_an_added_file_needs_two_turns(self):
         self.added_file()
+
+    def test_trial_also_takes_the_file_shown_in_fastest(self):
+        self.trial()
+        self.night(1)
+        first = self.lab.file
+        first.pop("first_on",None)
+        other = self.lab.root/"other"
+        other.write_bytes(b"another")
+        mark = fetch.mark_of(other)
+        self.book["files"]["listed"] = self.book._marks[mark] = dict(first,id="listed",mark=mark,first_on=[dict(machine="Mac16,9")])
+        self.book._locations["files","listed"] = "files.jsonl:2"
+        def plan():
+            row, = nights.table(self.book,self.lab.facts,MAC,[rule(runtime="mlx")],
+                                {"mlx":{"0.32.4":None,"0.32.5":None}},[],view=self.lab.view).values()
+            self.assertEqual(["listed"],list(row.plan()["lines"]["files"]))
+            return set(row.plan("mlx")["lines"]["files"])
+        self.assertEqual({"listed",first["id"]},plan())
+        with patch.dict(first,made_for=[dict(processor="cpu")]): self.assertEqual({"listed"},plan())
+        for n in self.lab.view["numbers"].values(): n["program"] = SWIFT
+        self.assertEqual({"listed"},plan())
+        with patch.object(fetch,"fetch",lambda f,**kw: dict(file=other if f["id"]=="listed" else self.lab.model)):
+            trial, = self.night(2)
+        self.assertCountEqual([(f,t) for f in (first["id"],"listed") for t in ("0.32.4","0.32.5")],
+                              [(r["asked"]["file"],r["asked"]["release"]) for r in trial["rows"]])
 
     def test_selected_model_gains_a_file(self):
         self.added_file(*self.selected)

@@ -233,7 +233,7 @@ def _passes(records, row, limit, ids, entry, says):
             if slots[position] and wants["answer"] and says:
                 if __package__ == "next.plan": from .. import replies
                 else: import replies
-                missed |= replies.remark(said,says)==replies.OTHER
+                missed |= replies.off_topic(said,says)
     return sum(slots.values()), reasons, missed
 
 def _score(folder, answers=False):
