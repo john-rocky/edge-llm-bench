@@ -1,0 +1,21 @@
+{
+ "_doc": "One file for two tasks",
+ "litert-lm": [
+  {
+   "id": "org/alias/pair-id",
+   "hfRepoId": "org/pair",
+   "primaryFile": "pair.litertlm",
+   "hfFilePatterns": [
+    "pair.litertlm"
+   ]
+  },
+  {
+   "id": "pair-id",
+   "hfRepoId": "org/pair",
+   "primaryFile": "pair.litertlm",
+   "hfFilePatterns": [
+    "pair.litertlm"
+   ]
+  }
+ ]
+}

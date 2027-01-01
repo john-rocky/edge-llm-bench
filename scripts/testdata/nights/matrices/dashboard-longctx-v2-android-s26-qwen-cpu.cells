@@ -1,0 +1,13 @@
+android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
+android litert-lm litert-community/Qwen3-0.6B long-context-2048-gen256 backend=cpu file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2304
+android llama.cpp unsloth/Qwen3-0.6B-GGUF long-context-2048-gen256 file=Qwen3-0.6B-Q4_K_M.gguf context-tokens=2304
+android litert-lm litert-community/Qwen3-0.6B long-context-2048-gen256 backend=cpu file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=4096
+android llama.cpp unsloth/Qwen3-0.6B-GGUF long-context-2048-gen256 file=Qwen3-0.6B-Q4_K_M.gguf context-tokens=4096
+android litert-lm litert-community/Qwen3-0.6B long-context-2048-gen256 backend=cpu file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=8192
+android llama.cpp unsloth/Qwen3-0.6B-GGUF long-context-2048-gen256 file=Qwen3-0.6B-Q4_K_M.gguf context-tokens=8192
+android litert-lm litert-community/Qwen3-1.7B long-context-2048-gen256 backend=cpu file=Qwen3_1.7B.litertlm context-tokens=2304
+android llama.cpp unsloth/Qwen3-1.7B-GGUF long-context-2048-gen256 file=Qwen3-1.7B-Q4_K_M.gguf context-tokens=2304
+android litert-lm litert-community/Qwen3-1.7B long-context-2048-gen256 backend=cpu file=Qwen3_1.7B.litertlm context-tokens=4096
+android llama.cpp unsloth/Qwen3-1.7B-GGUF long-context-2048-gen256 file=Qwen3-1.7B-Q4_K_M.gguf context-tokens=4096
+android litert-lm litert-community/Qwen3-1.7B long-context-2048-gen256 backend=cpu file=Qwen3_1.7B.litertlm context-tokens=8192
+android llama.cpp unsloth/Qwen3-1.7B-GGUF long-context-2048-gen256 file=Qwen3-1.7B-Q4_K_M.gguf context-tokens=8192

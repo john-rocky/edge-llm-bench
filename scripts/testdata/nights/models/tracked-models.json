@@ -1,0 +1,58 @@
+{
+ "devices": {
+  "s26": {
+   "platform": "android",
+   "max_file_bytes": 4535463776
+  },
+  "pixel8a": {
+   "platform": "android",
+   "max_file_bytes": 2150790720
+  },
+  "pixel11pro": {
+   "platform": "android",
+   "max_file_bytes": 2754166784
+  }
+ },
+ "models": [
+  {
+   "name": "LFM2.5-1.2B-Instruct",
+   "files": [
+    {
+     "repo": "files-owner/edge-llm-bench-files",
+     "file": "LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct-Q4_0-head-emb-Q8_0.gguf",
+     "bytes": 728261376
+    }
+   ]
+  },
+  {
+   "name": "Qwen3-1.7B",
+   "files": [
+    {
+     "repo": "files-owner/edge-llm-bench-files",
+     "file": "Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf",
+     "bytes": 1149231488
+    }
+   ]
+  },
+  {
+   "name": "MiniCPM5-2B",
+   "files": [
+    {
+     "repo": "files-owner/edge-llm-bench-files",
+     "file": "MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf",
+     "bytes": 1555111360
+    }
+   ]
+  },
+  {
+   "name": "Qwen3-4B",
+   "files": [
+    {
+     "repo": "files-owner/edge-llm-bench-files",
+     "file": "Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf",
+     "bytes": 2269269408
+    }
+   ]
+  }
+ ]
+}

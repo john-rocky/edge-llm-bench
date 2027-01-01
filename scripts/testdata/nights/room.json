@@ -1,0 +1,6 @@
+{
+  "_doc": "Free GB in the ample-space WeekBench cases. by_day has PhoneWeek's weekday (Monday 0), seconds and reserve flag from week_time_case.",
+  "s26": {"free_gb": 86.2, "by_day": [[6, 25200, false]]},
+  "pixel8a": {"free_gb": 42},
+  "pixel11pro": {"free_gb": 230}
+}

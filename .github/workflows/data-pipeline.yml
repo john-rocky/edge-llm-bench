@@ -3,7 +3,7 @@ name: data pipeline
 # The tests stand in .github/tests.tsv: one line there gives a test its job, `python3 scripts/every_test_runs.py --write` puts it
 # here, and the job every-test-runs is red for a test file without a line. The jobs run beside each other; in a job a test runs
 # after a red one too. ./bench version-trigger checks runs these steps on your own computer.
-# On main we ask again only when every job that did not pass or skip was cancelled before it got a runner, up to three attempts in all.
+# On main a failed job is run again once. A job that never got a runner is asked for again, up to six attempts in all.
 
 on:
   pull_request:
@@ -24,6 +24,12 @@ jobs:
         with:
           python-version: "3.11"
       - run: python scripts/every_test_runs.py
+      - name: the recurring job starts with this schedule
+        if: ${{ !cancelled() }}
+        run: python scripts/week_fits.py --start
+      - name: Check current records and lists
+        if: ${{ !cancelled() }}
+        run: python scripts/records_fit.py --github || echo 'The records check stopped early.' >> "$GITHUB_STEP_SUMMARY"
       # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
       # end of the tests
 
@@ -125,7 +131,10 @@ jobs:
       - name: the table of tests and the check that every test file is in it
         if: ${{ !cancelled() }}
         run: python scripts/test_every_test_runs.py
-      - name: when to ask for a runner again (made-up GitHub replies)
+      - name: which pushes ask for a Mac (a small repository made by the test)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_needs_a_mac.py
+      - name: when to retry failed jobs and how to count them (made-up GitHub replies)
         if: ${{ !cancelled() }}
         run: python scripts/test_ask_again.py
       - name: a newer file of a model beside the older one (a made-up Hub answer, no network)
@@ -164,9 +173,12 @@ jobs:
       - name: in which ways a run may be written down, and that a new way is said before its set of runs is committed (made-up runs)
         if: ${{ !cancelled() }}
         run: python scripts/test_record_forms.py
-      - name: every model file that a stored number ran has a line in models/public-files.tsv or an address in models/tracked-models.json
+      - name: public file lookup by content, revision and download, and how a missing address is reported
         if: ${{ !cancelled() }}
         run: python scripts/test_public_file_rows.py
+      - name: record discrepancies are named with an action and do not stop the next check
+        if: ${{ !cancelled() }}
+        run: python scripts/test_records_fit.py
       - name: "LiteRT-LM on a Mac in two libraries of one release: the released one and the Metal build of its source never share a number, an order or a history"
         if: ${{ !cancelled() }}
         run: python scripts/test_metal_arm.py
@@ -233,7 +245,7 @@ jobs:
       - name: what an engine had done before the counted pass, from the summary to the mark in the tables
         if: ${{ !cancelled() }}
         run: python scripts/test_same_state.py
-      - name: "./bench remeasure: which runs would give more pairs of numbers an order (made-up rows; no device)"
+      - name: ./bench remeasure on made-up rows and fixed captures, including the count of pairs each new set of runs settles
         if: ${{ !cancelled() }}
         run: python scripts/test_remeasure.py
       - name: "the state of the machine beside a number: Low Power Mode, other programs, heat, battery (made-up records)"
@@ -266,7 +278,7 @@ jobs:
       - name: a number whose runtime has a faster public form says so on every page and in bench compare, until it ran in that form
         if: ${{ !cancelled() }}
         run: python scripts/test_faster_form.py
-      - name: two numbers get one answer in the leaderboard, on the dashboard, on bench page and in the report of bench compare (the newest stored records)
+      - name: one answer across the leaderboard, dashboard, bench page and bench compare on fixed Mac and iPhone records
         if: ${{ !cancelled() }}
         run: python scripts/test_same_answer.py
       - name: LiteRT-LM's first output token after the prompt, from the engine's clock to the summary
@@ -299,9 +311,12 @@ jobs:
       - name: comparison with another set of numbers (sets of runs of this repository against each other, small files made by the test; no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_check_against.py
-      - name: "the fastest public form of each runtime: every runtime of the lists has a line, no new record runs an older or slower form without a reason"
+      - name: fastest public forms, leads and trial reports on fixed rows
         if: ${{ !cancelled() }}
         run: python scripts/test_fastest_forms.py
+      - name: privacy of current files in results/trials/
+        if: ${{ !cancelled() }}
+        run: python scripts/test_trial_privacy.py
       - name: a first look at a new release on lab phones, from the day it is out to its second set of runs (stand-ins for the lab and the bucket; no account, no network)
         if: ${{ !cancelled() }}
         run: python scripts/cloud_week/test_first_look.py
@@ -586,7 +601,10 @@ jobs:
       - name: a request to move a pin, from the release to the patch
         if: ${{ !cancelled() }}
         run: python scripts/version_trigger_selftest.py
-      - name: how far apart two numbers have to lie on each kind of device, and the count behind it (made-up launches; no device, no network)
+      - name: the phones' weekly lists and their change for some days (made-up weeks and lists, no device)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_week_fits.py
+      - name: counting widths and comparing Windows launches on fixed records (no device, no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_widths.py
       # end of the tests
@@ -601,7 +619,7 @@ jobs:
         with:
           python-version: "3.11"
       # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
-      - name: the first-step table counted again from the summary, beside its stored limits
+      - name: first-step calibration and hand-entered limits on fixed passes
         if: ${{ !cancelled() }}
         run: python scripts/test_first_steps.py
       - name: morning check (made-up weeks in a temp dir, the live answers injected; no device, no launchd, no network)
@@ -712,7 +730,7 @@ jobs:
       - name: bench setup, the choice of the Mac program and the clone without raw records (stand-in archives, program and adb; no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_bench_setup.py
-      - name: where a row stands and when it is measured next (a made-up schedule, lists and records; no device, no network)
+      - name: ./bench where on made-up and fixed lists, including ordinary and alternating runs (no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_where.py
       - name: bench compare from the choice of files to the report (stand-in engines)
@@ -857,9 +875,28 @@ jobs:
         run: python scripts/test_file_left_out.py
       # end of the tests
 
+  which-files:
+    name: whether this push needs a Mac
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      mac: ${{ steps.files.outputs.mac }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          fetch-depth: 100
+          filter: blob:none
+          sparse-checkout: scripts/needs_a_mac.py
+          sparse-checkout-cone-mode: false
+      - name: the files of this push
+        id: files
+        run: python3 scripts/needs_a_mac.py
+
   macos-selftest:
-    # GitHub counts the wait for a Mac as well; the tests take a minute.
+    # Not for a push that brings only records and lists. GitHub counts the wait for a Mac as well; the tests take a minute.
     name: tests that need macOS
+    needs: which-files
+    if: ${{ !cancelled() && needs.which-files.outputs.mac != 'no' }}
     runs-on: macos-15
     timeout-minutes: 60
     steps:

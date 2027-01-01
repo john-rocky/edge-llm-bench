@@ -1,0 +1,12 @@
+{
+  "llama.cpp": {
+    "b13368": {
+      "artifact": "llama-b13368-bin-ubuntu-x64.tar.gz"
+    }
+  },
+  "litert-lm": {
+    "v0.21.0": {
+      "artifact": "litert_lm_api-0.21.0-py3-none-manylinux_2_27_x86_64.whl"
+    }
+  }
+}

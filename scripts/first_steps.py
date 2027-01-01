@@ -11,7 +11,7 @@ import collections
 import contextlib
 import csv
 import datetime
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 import os
 import re
 import statistics
@@ -356,6 +356,40 @@ SUMMARY_ONLY = {(PHONE, "GPU", "first", NATIVE): (
     "125 38 212 119 35 204 2 10", "The summary has first passes from the two stress sessions and the lab phone.")}
 
 
+def damaged_number():
+    """Check timed and hand-entered numbers before the recount loses the source lines."""
+    with open(TABLE, newline="", encoding="utf-8") as fh:
+        data = csv.reader(fh, delimiter="\t", strict=True)
+        header = None
+        try:
+            for fields in data:
+                if not fields or fields[0].startswith("#"):
+                    continue
+                if header is None:
+                    header = fields
+                    continue
+                line = dict(zip(header, fields))
+                where = f"methodology/first-steps.tsv line {data.line_num}"
+                if len(fields) != len(header):
+                    return f"{where}: wrong number of columns"
+                for key in (*SIZES, "models", "measured on"):
+                    value = line[key]
+                    if key == "measured on":
+                        if bound_only(line):
+                            continue
+                        value = value.partition(" ")[0]
+                    if key in ("models", "measured on"):
+                        if not value.isdecimal():
+                            return f"{where}: invalid {key} {value!r}"
+                    elif value or key == "whole":
+                        if not Decimal(value).is_finite():
+                            raise InvalidOperation
+        except InvalidOperation:
+            return f"{where}: invalid {key} {value!r}"
+        except csv.Error as error:
+            return f"methodology/first-steps.tsv line {data.line_num}: {error}"
+
+
 def figures(line):
     if line is None:
         return ("",) * (len(SIZES) + 2)
@@ -420,6 +454,9 @@ def main(argv=None):
     mode.add_argument("--write", action="store_true", help="write methodology/first-steps.tsv")
     mode.add_argument("--runs", action="store_true", help="show the summary rows and logs behind each line")
     args = ap.parse_args(argv)
+    if args.check and (problem := damaged_number()):
+        print(problem, file=sys.stderr)
+        return 1
     raw = RAW if os.path.isdir(RAW) else None
     if not raw:
         print("No results/raw folder. First GPU passes are counted from the summary only.", file=sys.stderr)

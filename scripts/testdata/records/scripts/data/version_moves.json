@@ -1,0 +1,19 @@
+{
+  "places": [
+    {
+      "device": "Mac16,9",
+      "processor": "GPU",
+      "runtime": "ExecuTorch",
+      "prompt": "long",
+      "metric": "decode",
+      "pairs": 15,
+      "sizes": [
+        2.7,
+        2.4,
+        2.0,
+        1.4,
+        1.0
+      ]
+    }
+  ]
+}

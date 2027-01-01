@@ -1,0 +1,22 @@
+{
+ "files": [
+  {
+   "phone": "pixel8a",
+   "engine": "litert-lm",
+   "place": "cpu",
+   "file": "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it.litertlm",
+   "bytes": 2481831936,
+   "sha256": "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415",
+   "allowed": "2026-12-24"
+  },
+  {
+   "phone": "pixel8a",
+   "engine": "llama.cpp",
+   "place": "cpu",
+   "file": "unsloth/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_K_M.gguf",
+   "bytes": 3106738272,
+   "sha256": "740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8",
+   "allowed": "2026-12-24"
+  }
+ ]
+}

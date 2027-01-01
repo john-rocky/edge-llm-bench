@@ -1,0 +1,27 @@
+{
+ "litert-lm": [
+  {"id": "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32", "hfRepoId": "litert-community/Qwen3.5-0.8B", "hfFilePatterns": ["Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm"], "primaryFile": "Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm", "onDiskSizeMB": 791},
+  {"id": "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv2048", "hfRepoId": "litert-community/LFM3-1.7B-LiteRT", "hfFilePatterns": ["LFM3-1.7B_int8_ekv2048.litertlm"], "primaryFile": "LFM3-1.7B_int8_ekv2048.litertlm", "onDiskSizeMB": 1802},
+  {"id": "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048", "hfRepoId": "litert-community/LFM3-1.7B-LiteRT", "hfFilePatterns": ["LFM3-1.7B_int4_gpu_ekv2048.litertlm"], "primaryFile": "LFM3-1.7B_int4_gpu_ekv2048.litertlm", "onDiskSizeMB": 989}
+ ],
+ "llama.cpp": [
+  {"id": "ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0", "hfRepoId": "ggml-org/Qwen3-0.6B-GGUF", "hfFilePatterns": ["Qwen3-0.6B-Q4_0.gguf"], "primaryFile": "Qwen3-0.6B-Q4_0.gguf", "onDiskSizeMB": 429},
+  {"id": "Qwen/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q8_0", "hfRepoId": "Qwen/Qwen3-0.6B-GGUF", "hfFilePatterns": ["Qwen3-0.6B-Q8_0.gguf"], "primaryFile": "Qwen3-0.6B-Q8_0.gguf", "onDiskSizeMB": 639},
+  {"id": "ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0", "hfRepoId": "ggml-org/Qwen3.5-0.8B-GGUF", "hfFilePatterns": ["Qwen3.5-0.8B-Q8_0.gguf"], "primaryFile": "Qwen3.5-0.8B-Q8_0.gguf", "onDiskSizeMB": 834},
+  {"id": "LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0", "hfRepoId": "LiquidAI/LFM3-1.7B-GGUF", "hfFilePatterns": ["LFM3-1.7B-Q8_0.gguf"], "primaryFile": "LFM3-1.7B-Q8_0.gguf", "onDiskSizeMB": 1846},
+  {"id": "Qwen/Qwen3-1.7B-GGUF/Qwen3-1.7B-Q8_0", "hfRepoId": "Qwen/Qwen3-1.7B-GGUF", "hfFilePatterns": ["Qwen3-1.7B-Q8_0.gguf"], "primaryFile": "Qwen3-1.7B-Q8_0.gguf", "onDiskSizeMB": 1834},
+  {"id": "unsloth/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-UD-Q4_K_XL", "hfRepoId": "unsloth/gemma-4-E2B-it-qat-GGUF", "hfFilePatterns": ["gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf"], "primaryFile": "gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf", "onDiskSizeMB": 2620},
+  {"id": "unsloth/gemma-4-E4B-it-qat-GGUF/gemma-4-E4B-it-qat-UD-Q4_K_XL", "hfRepoId": "unsloth/gemma-4-E4B-it-qat-GGUF", "hfFilePatterns": ["gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf"], "primaryFile": "gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf", "onDiskSizeMB": 4216},
+  {"id": "files-owner/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf", "hfRepoId": "files-owner/edge-llm-bench-files", "hfFilePatterns": ["Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf"], "primaryFile": "Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf", "onDiskSizeMB": 1149},
+  {"id": "files-owner/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf", "hfRepoId": "files-owner/edge-llm-bench-files", "hfFilePatterns": ["Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf"], "primaryFile": "Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf", "onDiskSizeMB": 2269}
+ ],
+ "mlx-swift": [
+  {"id": "Qwen/Qwen3-0.6B-MLX-4bit", "hfRepoId": "Qwen/Qwen3-0.6B-MLX-4bit", "hfFilePatterns": ["*"], "primaryFile": "", "onDiskSizeMB": 317},
+  {"id": "Qwen/Qwen3-0.6B-MLX-8bit", "hfRepoId": "Qwen/Qwen3-0.6B-MLX-8bit", "hfFilePatterns": ["*"], "primaryFile": "", "onDiskSizeMB": 615},
+  {"id": "mlx-community/Qwen3.5-0.8B-8bit", "hfRepoId": "mlx-community/Qwen3.5-0.8B-8bit", "hfFilePatterns": ["*"], "primaryFile": "", "onDiskSizeMB": 1001},
+  {"id": "LiquidAI/LFM3-1.7B-MLX-8bit", "hfRepoId": "LiquidAI/LFM3-1.7B-MLX-8bit", "hfFilePatterns": ["*"], "primaryFile": "", "onDiskSizeMB": 1837},
+  {"id": "Qwen/Qwen3-1.7B-MLX-4bit", "hfRepoId": "Qwen/Qwen3-1.7B-MLX-4bit", "hfFilePatterns": ["*"], "primaryFile": "", "onDiskSizeMB": 914},
+  {"id": "Qwen/Qwen3-1.7B-MLX-8bit", "hfRepoId": "Qwen/Qwen3-1.7B-MLX-8bit", "hfFilePatterns": ["*"], "primaryFile": "", "onDiskSizeMB": 1775},
+  {"id": "Qwen/Qwen3-4B-MLX-4bit", "hfRepoId": "Qwen/Qwen3-4B-MLX-4bit", "hfFilePatterns": ["*"], "primaryFile": "", "onDiskSizeMB": 2137}
+ ]
+}

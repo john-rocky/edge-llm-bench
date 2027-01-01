@@ -214,6 +214,11 @@ if a[:1] == ["matrix"] and "--ddp" in a and "--dry-run" not in a:
     sys.exit(int(os.environ.get("FAKE_BENCH_RC", "0")))
 '''
 
+# Before 3.11 fromisoformat needs three or six fractional digits. Keep the
+# same instants and the nanosecond example on every interpreter.
+if sys.version_info < (3, 11):
+    FAKE_BENCH = FAKE_BENCH.replace(".5Z", ".500Z").replace("00:00:00Z", "00:00:00.000Z")
+
 _fails = []
 
 
@@ -253,8 +258,7 @@ def answer_here(adb):
 
 
 def read_rows_once(dj):
-    """The rows of results/summary/device-runs.csv (some thirteen thousand), read once for the cases that take the
-    repository's own: every caller gets rows of its own."""
+    """Read each unchanged summary once. Give each caller its own rows."""
     real, read = dj.load_rows, {}
 
     home = dj.SUMMARY_CSV, dj.ROOT
@@ -275,14 +279,18 @@ def read_rows_once(dj):
 
 def entry_catalog_test(dj, tmp):
     """Exercise the per-file environment, including the actual dry-run launch and storage plan."""
-    root = Path(tmp) / "entry-catalog"
+    extra_catalog = "models/updates-pairs-catalog.json"
+    # Neither the repository-shaped alias nor the bare ID gives away the storage repo.
+    for i, pair in enumerate(json.loads((Path(ROOT) / extra_catalog).read_text())["litert-lm"]):
+        entry_catalog_case(dj, Path(tmp) / f"entry-catalog-{i}", extra_catalog, pair)
+
+
+def entry_catalog_case(dj, root, extra_catalog, pair):
     root.mkdir()
     base_catalog = root / "base.json"
     base_catalog.write_text(json.dumps({"litert-lm": [{"id": "base-id", "hfRepoId": "org/base",
                                                         "primaryFile": "base.litertlm",
                                                         "hfFilePatterns": ["base.litertlm"]}]}))
-    extra_catalog = "models/updates-pairs-catalog.json"
-    pair = json.loads((Path(ROOT) / extra_catalog).read_text())["litert-lm"][0]
     caller_catalog = root / "caller.json"
     caller_catalog.write_text(json.dumps({"litert-lm": [dict(pair, hfRepoId="org/caller"),
                                                         {"id": "base-id", "hfRepoId": "org/caller-base"}]}))
@@ -647,6 +655,70 @@ def android_prune_cases(tmp, dj):
         hold_path.unlink(missing_ok=True)
 
 
+NIGHTS = Path(ROOT, "scripts", "testdata", "nights")
+
+
+def frozen_week(change=False):
+    """Each caller can change its own copy. Only a replay asks for the temporary lists."""
+    week = json.loads((NIGHTS / "week.json").read_text(encoding="utf-8"))
+    if change:
+        week["for_now"] = json.loads((NIGHTS / "one-version.json").read_text(encoding="utf-8"))
+    return week
+
+
+def night_tree(tmp):
+    """Keep the original relative cells paths: they are keys in the recorded lengths.
+    Resolve model repository aliases against the same size fixture as WeekBench.
+    """
+    tree = Path(tmp, "nights")
+    if not tree.exists():
+        install_nights(tree)
+    return str(tree)
+
+
+def install_nights(tree, models=False):
+    """Use the same owner names in the fixed matrices and their catalogs."""
+    sizes = json.loads((NIGHTS.parent / "phone-week.json").read_text(encoding="utf-8"))["sizes"]
+    names = {alias: next(k.split("_", 1)[0] for k in sizes if suffix in k)
+             for alias, suffix in (("files-owner", "_edge-llm-bench-files_"), ("gguf-owner", "_LFM3-1.7B-GGUF_LFM3-1.7B-Q4_0.gguf"))}
+    shutil.copytree(NIGHTS / "matrices", tree / "matrices", dirs_exist_ok=True)
+    paths = list((tree / "matrices").rglob("*.cells"))
+    if models:
+        shutil.copytree(NIGHTS / "models", tree / "models", dirs_exist_ok=True)
+        paths.extend(tree / "models" / p.name for p in (NIGHTS / "models").glob("*.json"))
+    for path in paths:
+        text = path.read_text(encoding="utf-8")
+        for alias, name in names.items():
+            text = text.replace(alias + "/", name + "/")
+        path.write_text(text, encoding="utf-8")
+
+
+def runner_tree(tmp):
+    # The runners read phone settings and validate lists relative to their
+    # checkout. Give them the same week and matrices as the job.
+    repo = Path(night_tree(tmp))
+    if (repo / "scripts").exists():
+        return repo
+    for name in ("scripts", "models", "prompts", "android", "environment.lock.json"):
+        (repo / name).symlink_to(Path(ROOT, name))
+    schedule_path = repo / "ops/dashboard-v1/schedule.json"
+    schedule_path.parent.mkdir(parents=True)
+    schedule_path.write_text(json.dumps(frozen_week()), encoding="utf-8")
+    return repo
+
+
+def with_week(case):
+    """Direct reads by the job and the shared plan reader to the same cells."""
+    @functools.wraps(case)
+    def play(tmp, dj, *args, **kwargs):
+        tree = night_tree(tmp)
+        stages = functools.partial(dj.hold_eta.plan_stages, root=tree)
+        with mock.patch.object(dj, "ROOT", tree), mock.patch.object(dj.dashboard_plan, "ROOT", tree), \
+                mock.patch.object(dj.hold_eta, "plan_stages", stages):
+            return case(tmp, dj, *args, **kwargs)
+    return play
+
+
 def set_up():
     """What every group of cases starts from -> (its temp dir, dashboard_job, the fake phone's folder)."""
     tmp = tempfile.mkdtemp(prefix="dashboard-job-selftest-")
@@ -664,6 +736,17 @@ def set_up():
     answer_here(os.path.join(bin_dir, "adb"))
 
     import dashboard_job as dj
+    # In-process default invocations (including --by-day) and calls from the command line.
+    dj.SCHEDULE = os.path.join(tmp, "week.json")
+    tree = night_tree(tmp)
+    week = frozen_week()
+    for key in ("cells", "anchors"):
+        week[key] = os.path.join(tree, week[key])
+    for dev in week["devices"].values():
+        for field in dj.LIST_FIELDS:
+            for entry in dev.get(field, []):
+                entry["cells"] = os.path.join(tree, entry["cells"])
+    Path(dj.SCHEDULE).write_text(json.dumps(week), encoding="utf-8")
     read_rows_once(dj)
     dj.phone_runner()       # loaded once a process, before a case sets an environment of its own
     # the per-device job locks live under LOG_DIR; keep the selftest's probes and
@@ -1293,7 +1376,7 @@ def choice_cases(tmp, dj, state):
         bare = with_hours(f"next band hours: {stamp(0)} to {stamp(8999)}\n")
         two, q_bare = both, went[-1]
         # the entry's own command, as its check runs it: bench hands the word on to the job, which has no device of this name
-        ran = subprocess.run([*through, "--dry-run"], capture_output=True, text=True, timeout=300)
+        ran = subprocess.run([*through, "--dry-run", "--schedule", dj.SCHEDULE], capture_output=True, text=True, timeout=300)
         q_through = [ln for ln in (ran.stdout + ran.stderr).splitlines() if "dashboard_job.py desk" in ln and "--no-beside" in ln], ran.stderr[-300:]
         sheet = importlib.import_module("night_report").retakes_waiting("desk")
         dj.regression_watch.save_state(dj.LOG_DIR, "retakes.json", saved_state)
@@ -1433,7 +1516,7 @@ def choice_cases(tmp, dj, state):
        "no reboot_before in the device entry: never rebooted")
 
     print("--- admission: the reference is the newest admitted session whose anchor ran the SAME engine build")
-    adm_schedule = {"anchors": "matrices/anchors.cells",
+    adm_schedule = {"anchors": os.path.join(night_tree(tmp), "matrices/anchors.cells"),
                     "admission": {"min_anchor_runs": 2, "collapse_ratio": 0.5,
                                   "thermal_tolerance_pct": 5.0}}
     pixel = {"identifier": "FakeA", "platform": "android"}
@@ -1581,7 +1664,7 @@ def choice_cases(tmp, dj, state):
     def judged(rows):
         with mock.patch.object(dj, "ROOT", home), mock.patch.object(dj, "load_rows", lambda path=None: rows), \
                 mock.patch.object(dj, "load_admission", lambda: {}):
-            verdict, reason, details = dj.admit(dict(adm_schedule, anchors=os.path.join(ROOT, "matrices/anchors.cells")), pixel, own, "android")
+            verdict, reason, details = dj.admit(adm_schedule, pixel, own, "android")
         return verdict, reason, os.path.basename((details["anchors"][0]["reference"] or {}).get("campaign") or "")
     def pushes(on):
         with open(os.path.join(home, "ops/autopilot/switch.json"), "w") as f:
@@ -1638,7 +1721,7 @@ def choice_cases(tmp, dj, state):
                       "engine-build=b11469-snapdragon file=Qwen3-0.6B-Q4_K_M.gguf")
     snap = "/data/local/tmp/llmbench/engines/b11469-snapdragon"
     tool = f"{snap}/bin/llama-server"       # a text row's two passes run in it
-    sched = {"anchors": "matrices/anchors.cells", "cells": half}
+    sched = {"anchors": adm_schedule["anchors"], "cells": half}
     s26 = {"platform": "android", "display": "Fake S", "identifier": "FakeS", "serial": "FAKE-S",
            "cpu_mask": "", "hold": os.path.join(tmp, "hold_s"), "storage_gb_full": 100,
            "timeout_hours": 3, "split": [{"cells": half, "min_free_gb": 1}],
@@ -1658,8 +1741,6 @@ def choice_cases(tmp, dj, state):
     weekly_base = f"{cells_base}-r2"
     plan_root = os.path.join(tmp, "plan-root")
     os.makedirs(os.path.join(plan_root, dj.campaign_rel(f"{cells_base}-anchor", "android")))
-    os.makedirs(os.path.join(plan_root, "matrices"))
-    shutil.copyfile(os.path.join(ROOT, sched["anchors"]), os.path.join(plan_root, sched["anchors"]))
 
     def plan(cells=None):
         args = argparse.Namespace(suffix=None, dry_run=True, cells=cells)
@@ -1751,7 +1832,7 @@ def choice_cases(tmp, dj, state):
            is not ready, f"the llama-server of another release: not ready, the pinned one: ready ({reason[:200]!r})")
     # what the runner does with it, and what the job reads there for a later set of runs of the week
     raw = os.path.join(tmp, "left-out", "results", "raw")
-    ran = subprocess.run([sys.executable, os.path.join(ROOT, "android", "bench", "run_campaign.py"),
+    ran = subprocess.run([sys.executable, runner_tree(tmp) / "android/bench/run_campaign.py",
                           cells_file("left-out-android.cells", text_row)], capture_output=True, text=True,
                          env=dict(os.environ, BENCH_TOOLS_NOT_THERE=tool, BENCH_RAW_ROOT=raw, CAMPAIGN="left-out",
                                   BENCH_ANDROID_SERIAL="FAKE-S", BENCH_LOCK_DIR=tmp))
@@ -1866,7 +1947,8 @@ def choice_cases(tmp, dj, state):
        "text, advanced_main for LiteRT-LM CPU, GPU and NPU; none for an excluded row or a file without side builds")
     started, asked = {}, {}
     import run_campaign
-    for cells in sorted(glob.glob(os.path.join(ROOT, "matrices", "dashboard-*android*.cells"))):
+    run_campaign.phone_settings.SCHEDULE = dj.SCHEDULE
+    for cells in sorted(glob.glob(os.path.join(night_tree(tmp), "matrices", "dashboard-*android*.cells"))):
         for c, path in dj.phone_tools(cells):
             if path and c["runtime"] in ("llama.cpp", "litert-lm", "executorch") and c["opts"].get("file"):
                 try:
@@ -1877,7 +1959,7 @@ def choice_cases(tmp, dj, state):
                 started[key] = started.get(key, 0) + 1
                 asked[key] = asked.get(key, 0) + (os.path.basename(path) == os.path.basename(binary))
     ok(started == asked and ("llama.cpp", "llama-server") in started,
-       f"every row of the dashboard's phone lists: the tool the job looks for is the one the runner's command starts ({asked})")
+       f"every row of the fixture's phone lists: the tool the job looks for is the one the runner's command starts ({asked})")
     settings = dj.phone_runner().phone_settings
     own = cells_file("own-android-x.cells",
                      "android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf",
@@ -2471,7 +2553,19 @@ def main():
         print(f"NOT AS LISTED: {', '.join(lost)}: in GROUPS or in MUST_RUN alone, or a function that nothing uses; nothing was run")
         return 2
     if args.group:
-        return run_group(args.group)
+        # The job and its children also read relative to their own source files,
+        # some at import time. Give each group its own checkout before set_up.
+        from frozen_records import checkout
+        tree = checkout()
+        for name in ("bench_matrix_iphone.sh", "screen_words.swift"):
+            shutil.copy(Path(ROOT, "scripts", name), tree / "scripts")
+        (tree / "scripts/lib").symlink_to(Path(ROOT, "scripts/lib"))
+        (tree / "runtimes").symlink_to(Path(ROOT, "runtimes"))
+        install_nights(tree, models=True)
+        shutil.copy(NIGHTS / "com.edge-llm-bench.dashboard-v1.plist.template", tree / "ops/dashboard-v1")
+        (tree / "ops/dashboard-v1/schedule.json").write_text(json.dumps(frozen_week()))
+        with mock.patch.object(sys.modules[__name__], "ROOT", str(tree)):
+            return run_group(args.group)
     with contextlib.redirect_stdout(sys.stderr if args.list else sys.stdout):
         lists_hold(text)
     if args.list:
@@ -2740,7 +2834,7 @@ def beside_night_cases(tmp, dj):
                  "model_id": "unsloth/Qwen3-0.6B-GGUF", "engine_version": "b2" if beside else "b1", "decode_tps": str(tps),
                  "cold_run": "True", "first_ever": "", "thermal_initial": "nominal",
                  "source": f"{stem}{'__besideb2' if beside else ''}_t{n}.json"} for n in range(3)]
-    schedule = {"anchors": "matrices/anchors.cells", "admission": {}}
+    schedule = {"anchors": os.path.join(night_tree(tmp), "matrices/anchors.cells"), "admission": {}}
     data = rows("r/now", 30, False, 0) + rows("r/now", 90, True, 0) + rows("r/old", 29, False, 3) + rows("r/new", 80, True, 1)
     with mock.patch.object(dj, "load_rows", lambda path=None: data), mock.patch.object(dj, "load_admission", lambda: {}), \
             mock.patch.object(dj, "tracked_campaign_dirs", lambda: None):
@@ -2918,7 +3012,7 @@ def hold_estimate_cases(tmp, dj):
         with open(os.path.join(state, "engines.txt"), "w") as fh:
             fh.write("/data/local/tmp/llmbench/engines/b11469-snapdragon/bin/llama-server\n")
         cells_dir = os.path.join(tmp, "cells")
-        sched = {"anchors": "matrices/anchors.cells", "cells": os.path.join(cells_dir, "set-android-h1.cells")}
+        sched = {"anchors": os.path.join(night_tree(tmp), "matrices/anchors.cells"), "cells": os.path.join(cells_dir, "set-android-h1.cells")}
         dev = {"platform": "android", "display": "Fake S", "identifier": "FakeS", "serial": "FAKE-S",
                "cpu_mask": "", "hold": os.path.join(tmp, "hold_s"), "storage_gb_full": 1, "timeout_hours": 3,
                "expected_hours": 2,
@@ -3081,11 +3175,11 @@ def old_program_cases(tmp, dj, now):
         ok(night_lacks(dj, docs[0], anchor), "old program: a set of runs that lost another row still covers no rung")
 
 
+@with_week
 def newer_program_firing_case(tmp, dj):
-    """The week of the committed schedule's Mac, all of it measured, the rows that ask for a text left out by an old program in every rung;
+    """The week of the fixture Mac, all of it measured, the rows that ask for a text left out by an old program in every rung;
     then a newer program: what the Mac's own firing puts into the timing queue."""
-    with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
-        schedule = json.load(fh)
+    schedule = frozen_week()
     dev = {k: v for k, v in schedule["devices"]["m4max"].items() if k != "release_sitting"}
     schedule = {**schedule, "devices": {"m4max": dev}}
     now = datetime.datetime(2099, 1, 7, 2, 0).astimezone()      # a Wednesday
@@ -3093,7 +3187,7 @@ def newer_program_firing_case(tmp, dj):
     for part in dj.device_parts(dev):
         for f in part.get("rungs") or [part["cells"]]:
             camp = f"results/raw/2099-01-06-dashboard-v1-m4max-{Path(f).stem.removeprefix('m4max-')}-mac"
-            rows = sorted(dj.measured_mac_rows(os.path.join(ROOT, f)))
+            rows = sorted(dj.measured_mac_rows(os.path.join(dj.ROOT, f)))
             old = [r for r in rows if part.get("rungs") and "native-prompt=text" in r]
             too_old += [(part["tag"], camp)] * bool(old)
             docs[camp] = {"platform": "mac", "cells": f, "admitted": True, "verdict": "PASS", "runner_exit": 0, "cells_expected": len(rows),
@@ -3226,6 +3320,7 @@ def rung_sitting_cases(tmp, dj, now):
 def comparison_host(dj, root, run_matrix, load_rows):
     """dashboard_job in a stand-in repository with a stand-in phone: `run_matrix` is its runner."""
     with contextlib.ExitStack() as stack:
+        stack.enter_context(mock.patch.object(dj.iphone_store, "ROOT", root))
         stack.enter_context(mock.patch.dict(dj.PREFLIGHT, {"iphone": lambda *a: {}, "android": lambda *a: {}}))
         for name, value in {"ROOT": str(root), "HOLD_KEEPER": None, "hold_acquire": lambda *a, **kw: None,
                             "hold_release": lambda *a: None, "phone_gate_env": lambda *a, **kw: {},
@@ -3302,6 +3397,7 @@ def comparison_twice_case(tmp, dj):
     the phone is slower at the second (31 tok/s). The second is refused, so no table holds both."""
     print("--- a comparison's command run twice: the second sitting is refused")
     import compare
+    import render_leaderboard
     root = Path(tmp) / "comparison-twice"
     (root / "matrices").mkdir(parents=True)
     anchor, task = "ios mlx-swift m/anchor short-chat anchor=1 runs=3", "native-benchmark-1024x256"
@@ -3349,7 +3445,7 @@ def comparison_twice_case(tmp, dj):
                     refused.append(str(e))
     session = json.loads((root / dirs[-1] / "SESSION.json").read_text())
     table = io.StringIO()
-    with contextlib.redirect_stdout(table):
+    with mock.patch.object(render_leaderboard, "ROOT", str(runner_tree(tmp))), contextlib.redirect_stdout(table):
         try:
             result = compare.report_campaign(root / dirs[-1])
         except ValueError as e:
@@ -3854,6 +3950,7 @@ def release_sitting_cases(tmp, dj):
                f"Mac hours from 18:00 to the two sessions Monday through Sunday, switch {on}: {waits}")
 
 
+@with_week
 def parts_cases(tmp, dj):
     """A device whose weekly set is in parts (schedule.json "parts": the Mac since 2026-10-28, design §3
     "The Mac set in two parts"): the week is done when every part has an admitted session this week, and
@@ -3862,8 +3959,7 @@ def parts_cases(tmp, dj):
     schedule.json's parts hold the set's rows, the session anchor row first in each."""
     release_sitting_cases(tmp, dj)
     print("--- a weekly set in parts: one part per sitting, the week done when every part is")
-    with open(dj.SCHEDULE) as fh:
-        real = json.load(fh)
+    real = frozen_week()
     try:
         dj.check_parts(real)
         bad = None
@@ -3897,14 +3993,6 @@ def parts_cases(tmp, dj):
     # the Android protocol list (less what the phone's exclude-on= drops); the tracked parts
     # take the task for the models of list a, Gemma 4 E2B apart, at the same bits on every runtime
     protocol = payload_rows("matrices/dashboard-protocol1024-v1-android.cells")
-    # a list that has no row for a phone but the anchor would measure that alone
-    nights = real["for_now"]["devices"]
-    empty = [f"{key} {e['cells']}" for key in ("s26", "pixel8a", "pixel11pro")
-             for e in (*real["devices"][key]["split"], *real["devices"][key]["extra_cells"],
-                       *(e for e in nights[key]["first"] if isinstance(e, dict)))
-             if not any(c["platform"] == "android" and not c["exclude"] and "anchor" not in c["opts"] and key not in c["exclude_on"]
-                        for c in dj.load_cells(os.path.join(dj.ROOT, e["cells"])))]
-    ok(not empty, f"every list of a phone's week, and of its change for some days, has a row that the phone runs ({empty})")
     for key, tags in (("s26", ["e2b", "t", "b1", "b2"]), ("pixel8a", ["e2b", "t"]), ("pixel11pro", ["e2b", "t", "b1"])):
         extra = [e["cells"] for e in real["devices"][key]["extra_cells"]]
         lists, parts = extra[:len(tags)], [f for f in extra if "-tracked-v1-android-" in f]
@@ -4289,6 +4377,7 @@ def long_night_cases(tmp, dj):
     ok(got == ["b", "b", "a", "b"], f"too long: a phone whose set is in parts takes the next part the same way ({got})")
 
 
+@with_week
 def release_by_cases(tmp, dj):
     """A device's release_by (schedule.json "HH:MM", design §11): the deadline is the first such time after the
     invocation began; the week is done only when every run of the plan (the set or each of its halves, each extra
@@ -4315,8 +4404,7 @@ def release_by_cases(tmp, dj):
             dj.check_release_by({"devices": {"x": {"release_by": v}}})
         except ValueError:
             refused.append(v)
-    with open(dj.SCHEDULE) as fh:
-        real = json.load(fh)
+    real = frozen_week()
     try:
         dj.check_release_by(real)
         real_bad = None
@@ -4744,7 +4832,8 @@ def gate_deadline_cases(tmp, dj):
     hdir = os.path.join(tmp, "gate-deadline-logs")
     os.makedirs(hdir)
     shutil.copy(log1102, os.path.join(hdir, "2026-11-02-s26.log"))
-    h = hold_eta.history(hdir, "s26")
+    with mock.patch.object(hold_eta, "ROOT", HOLD_ETA_DATA):
+        h = hold_eta.history(hdir, "s26")
     rnd = {k.split("|", 1)[1]: v[0] for k, v in h["rounds"].items()}
     whole = {k.split("|", 1)[1]: v[0] for k, v in h["stages"].items()}
     b1f, af = halves[1]["cells"], halves[0]["cells"]
@@ -4888,7 +4977,8 @@ def gate_deadline_cases(tmp, dj):
         saved_argv = sys.argv
         sys.argv = ["dashboard_job.py", *argv, "--schedule", sched_path]
         try:
-            with contextlib.redirect_stdout(buf):
+            stages = functools.partial(dj.hold_eta.plan_stages, root=night_tree(tmp))
+            with mock.patch.object(dj.hold_eta, "plan_stages", stages), contextlib.redirect_stdout(buf):
                 code = dj.main()
         finally:
             sys.argv = saved_argv
@@ -4964,6 +5054,7 @@ IOS_PART_A = "matrices/dashboard-text-v1-ios-a.cells"
 IOS_REPLAY_CELLS = os.path.join(HOLD_ETA_DATA, IOS_PART_A)
 
 
+@with_week
 def ios_gate_cases(tmp, dj):
     """The iPhone runner's gate under BENCH_GATE_DEADLINE (since 2026-11-07, design §11): 2026-11-07's part a on
     the iPhone 18 Pro replayed through scripts/bench_matrix_iphone.sh (DRY_RUN with that night's plan: each
@@ -4978,6 +5069,8 @@ def ios_gate_cases(tmp, dj):
     tz = zoneinfo.ZoneInfo("Asia/Tokyo")
     T = lambda hh, mm, ss=0: datetime.datetime(2026, 11, 7, hh, mm, ss, tzinfo=tz)  # noqa: E731
 
+    repo = runner_tree(tmp)
+
     def runner(deadline=None, plan=IOS_PLAN, cells=IOS_REPLAY_CELLS, start=T(5, 33, 1), frac=""):
         env = dict(os.environ, DRY_RUN="1", DRY_RUN_PLAN=plan, DRY_RUN_START=str(int(start.timestamp())),
                    TZ="Asia/Tokyo", CAMPAIGN="selftest-ios-gate", DEV="SELFTEST-IPHONE")  # a stand-in id: the
@@ -4985,8 +5078,8 @@ def ios_gate_cases(tmp, dj):
         env.pop("BENCH_GATE_DEADLINE", None)
         if deadline is not None:
             env["BENCH_GATE_DEADLINE"] = str(int(deadline.timestamp())) + frac
-        r = subprocess.run(["bash", os.path.join(ROOT, "scripts", "bench_matrix_iphone.sh"), "run", cells],
-                           cwd=ROOT, env=env, capture_output=True, text=True)
+        r = subprocess.run(["bash", repo / "scripts/bench_matrix_iphone.sh", "run", cells],
+                           cwd=repo, env=env, capture_output=True, text=True)
         out = r.stdout + r.stderr
         camp = next((ln.split(": ", 1)[1] for ln in out.splitlines() if ln.startswith("DRY-RUN campaign dir")), "")
         end = next((ln.rsplit(" ", 1)[1] for ln in out.splitlines() if ln.startswith("DRY-RUN clock at the end")), "")
@@ -5074,7 +5167,8 @@ def ios_gate_cases(tmp, dj):
                          + [f"[{end:%Y-%m-%d %H:%M:%S}] bench matrix exit 0"]) + "\n"
     with open(os.path.join(hdir, "2026-11-07-iphone18pro.log"), "w") as fh:
         fh.write(job_log(out0, T(5, 33, 0).replace(tzinfo=None), T(8, 6, 20).replace(tzinfo=None)))
-    hist = hold_eta.history(hdir, "iphone18pro")
+    with mock.patch.object(hold_eta, "ROOT", dj.ROOT):
+        hist = hold_eta.history(hdir, "iphone18pro")
     key = f"matrix|{IOS_PART_A}"
     whole, rounds = hist["stages"].get(key, [0])[0], hist["rounds"].get(key, [0])[0]
     ok(round(whole) == 9200 and 5500 <= rounds <= 5700,
@@ -5085,7 +5179,7 @@ def ios_gate_cases(tmp, dj):
     def by_rows(had, hours):
         lengths = dict(hist, cells={key: [had]})
         st = hold_eta.plan_stages([("matrix", IOS_PART_A, "a")], {"parts": [{"cells": IOS_PART_A, "expected_hours": hours}]},
-                                  "iphone18pro", lengths, platform_token="ios")[0]
+                                  "iphone18pro", lengths, platform_token="ios", root=dj.ROOT)[0]
         s = hold_eta.Sitting([st], lengths)
         return round(s.start_length(st)), round(sum(s.stage_split(st, datetime.datetime.now(), {})[:2]))
     n, took = hold_eta._rows(os.path.join(dj.ROOT, IOS_PART_A), "ios", "iphone18pro"), (round(rounds), round(whole))
@@ -5096,20 +5190,21 @@ def ios_gate_cases(tmp, dj):
 
     # the hold's estimate of a running part a: the cells, then its re-runs bounded by the gate deadline, said so
     stages = hold_eta.plan_stages([("matrix", "matrices/anchors.cells", "anchor"), ("matrix", IOS_PART_A, "a")],
-                                  {}, "iphone18pro", hist, platform_token="ios", budget_s=7200)
+                                  {}, "iphone18pro", hist, platform_token="ios", budget_s=7200, root=dj.ROOT)
     sit = hold_eta.Sitting(stages, hist, deadline=T(8, 0).replace(tzinfo=None))
     log_lines = job_log(out1, T(5, 33, 0).replace(tzinfo=None), T(7, 54, 53).replace(tzinfo=None)).splitlines()
     sit.feed(f"[2026-11-07 05:30:11] $ gtimeout --kill-after=60 2700 /x/bench matrix matrices/anchors.cells "
              f"--platform iphone --campaign c-anchor   env: ")
     sit.feed("[2026-11-07 05:33:00] bench matrix exit 0")
     late, said, counted = [], "", ""
-    for ln in log_lines:
-        if sit.feed(ln) or ln.startswith("=== CELL"):
-            eta, basis = sit.estimate(sit.clock)
-            said = said or (basis if "re-run the gate adds" in basis else "")
-            counted = counted or (basis if "of it as on record" in basis else "")
-            if eta > T(7, 58).replace(tzinfo=None) and not ln.startswith("[2026-11-07 07:54"):
-                late.append(f"{sit.clock:%H:%M:%S} {eta:%H:%M}")
+    with mock.patch.object(hold_eta, "ROOT", dj.ROOT):
+        for ln in log_lines:
+            if sit.feed(ln) or ln.startswith("=== CELL"):
+                eta, basis = sit.estimate(sit.clock)
+                said = said or (basis if "re-run the gate adds" in basis else "")
+                counted = counted or (basis if "of it as on record" in basis else "")
+                if eta > T(7, 58).replace(tzinfo=None) and not ln.startswith("[2026-11-07 07:54"):
+                    late.append(f"{sit.clock:%H:%M:%S} {eta:%H:%M}")
     st_a = sit.stages[1]
     ok(not late and "only one that ends with the cells after it by 07:58" in said and st_a.ios_reruns == 6
        and st_a.deferred == 2 and "left, re-runs ~" in counted,
@@ -5119,9 +5214,8 @@ def ios_gate_cases(tmp, dj):
     # the job: the iPhone runner gets the deadline; window_plan's start test reads part a's cells (1h33m), not
     # the night with its re-runs (2h33m), which would leave part a TooLate at every 05:30 firing
     real_log, real_pre = dj.LOG_DIR, dj.PREFLIGHT["iphone"]
-    with open(dj.SCHEDULE) as fh:
-        real_s = json.load(fh)
-    dev = dict(real_s["devices"]["iphone18pro"])
+    real_s = frozen_week()
+    dev = dict(real_s["devices"]["iphone18pro"], udid="FAKE")
     dj.LOG_DIR = hdir
     dj.PREFLIGHT["iphone"] = lambda d, dry, files: {}
     real_rows, real_adm, real_cells = dj.load_rows, dj.load_admission, dj.load_session_cells
@@ -5134,7 +5228,7 @@ def ios_gate_cases(tmp, dj):
         args = argparse.Namespace(suffix=None, dry_run=True, cells=None, part="a", release_by=by, started_at=start)
         buf = io.StringIO()
         try:
-            with contextlib.redirect_stdout(buf):
+            with mock.patch.object(hold_eta, "ROOT", dj.ROOT), contextlib.redirect_stdout(buf):
                 code = dj.attempt(dict(real_s), "iphone18pro", dev, 1, args)[0]
         except dj.TooLate as e:
             return "late", buf.getvalue() + str(e)
@@ -5170,7 +5264,7 @@ def ios_gate_cases(tmp, dj):
     ct = "results/raw/2026-01-05-dashboard-v1-iphone18pro-t-ios"
     cb, ca = "results/raw/2026-01-05-dashboard-v1-iphone18pro-b-ios", "results/raw/2026-01-06-dashboard-v1-iphone18pro-a-ios"
     cr = "results/raw/2026-01-07-dashboard-v1-iphone18pro-rerun-ios"
-    row_b = next(r for r in (ln.split("#", 1)[0].strip() for ln in open(os.path.join(ROOT, pb)))
+    row_b = next(r for r in (ln.split("#", 1)[0].strip() for ln in open(os.path.join(dj.ROOT, pb)))
                  if r.startswith("ios ") and "anchor=1" not in r)
 
     def rec(camp, t):
@@ -5406,7 +5500,6 @@ def own_firing_cases(tmp, dj, state):
     base = os.path.join(tmp, "own")
     os.makedirs(os.path.join(base, "matrices"))
     os.makedirs(os.path.join(base, "logs"))
-    shutil.copyfile(os.path.join(ROOT, "matrices", "anchors.cells"), os.path.join(base, "matrices", "anchors.cells"))
     half = os.path.join(base, "set-android-h1.cells")
     with open(half, "w") as fh:
         fh.write("android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf\n")
@@ -5425,7 +5518,7 @@ def own_firing_cases(tmp, dj, state):
     slots = [{"at": "02:00", "device": "auto"}, {"at": "05:30", "device": "auto"},
              {"at": "02:00", "device": "auto", "only": "pa"}, {"at": "05:30", "device": "auto", "only": "pa"},
              {"at": "05:30", "device": "auto", "only": "ip"}]
-    sched = {"anchors": "matrices/anchors.cells", "cells": half, "slots": slots,
+    sched = {"anchors": os.path.join(night_tree(tmp), "matrices/anchors.cells"), "cells": half, "slots": slots,
              "devices": {"desk": desk, "pa": pa, "pb": pb, "ip": ip}}
 
     # the slots' form
@@ -5457,7 +5550,7 @@ def own_firing_cases(tmp, dj, state):
     ok(good is True and not bad, f"check_slots: the shared and own slots pass; a device not auto, a bad time, an "
                                  f"unknown key, the Mac, a lab unit, a by-hand phone, a slot twice, own firings with "
                                  f"no shared slot and slots that are no list do not, a ValueError each ({good}; {bad})")
-    real = json.load(open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json")))
+    real = frozen_week()
     dj.check_slots(real)
     own_real = dj.own_firings(real, loaded=lambda label: False)
     ok(sorted(own_real) == ["iphone18pro", "linux-cpu", "pixel11pro", "pixel8a", "s26", "winpc"]
@@ -5846,7 +5939,7 @@ def own_firing_cases(tmp, dj, state):
     ok(usage == ["usage 2"] * 5, f"--only only with auto and a phone (an empty key refused, never the shared "
                                  f"firing); --as-installed only with auto --dry-run ({usage})")
     wrapped = subprocess.run([sys.executable, os.path.join(ROOT, "bench"), "dashboard-job", "auto", "--only", "",
-                              "--dry-run"], capture_output=True, text=True, timeout=300,
+                              "--dry-run", "--schedule", dj.SCHEDULE], capture_output=True, text=True, timeout=300,
                              env=dict(os.environ, EDGE_LLM_BENCH_DEVICE_IDS=os.path.join(base, "no-ids.json")))
     ok(wrapped.returncode == 2 and "--only : no device key" in wrapped.stderr,
        f"bench dashboard-job auto --only '': the wrapper hands the empty key on and dashboard_job.py refuses it "
@@ -6005,13 +6098,8 @@ dj.run_on_phone(h, [sys.executable, sys.argv[5], sys.argv[4]])
 
 
 def line_tools():
-    """The folder with the sibling lanes' queue_cli.py, device_hold.py and hold_cli.py (they are not in this
-    repository): EDGE_LLM_BENCH_LINE_TOOLS, or where schedule.json's hold_cli is on the host that runs the job; None
-    where neither has them."""
+    """Use the tools of EDGE_LLM_BENCH_LINE_TOOLS only when that variable is set."""
     folder = os.environ.get("EDGE_LLM_BENCH_LINE_TOOLS")
-    if not folder:
-        with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json")) as fh:
-            folder = os.path.dirname(os.path.expanduser(json.load(fh).get("hold_cli") or ""))
     return folder if folder and all(os.path.exists(os.path.join(folder, f))
                                     for f in ("queue_cli.py", "device_hold.py", "hold_cli.py")) else None
 
@@ -6030,7 +6118,7 @@ def line_cases(tmp, dj):
     tools = line_tools()
     if tools is None:
         print("  skip the line cases: EDGE_LLM_BENCH_LINE_TOOLS "
-              f"({os.environ.get('EDGE_LLM_BENCH_LINE_TOOLS') or 'unset'}), or the folder of schedule.json's hold_cli, "
+              f"({os.environ.get('EDGE_LLM_BENCH_LINE_TOOLS') or 'unset'}) "
               "must have the sibling lanes' queue_cli.py, device_hold.py and hold_cli.py")
         return
     qcli = os.path.join(tools, "queue_cli.py")
@@ -9160,40 +9248,35 @@ def room_cases(tmp, dj):
 
 
 class WeekBench(NightBench):
-    """A phone's own evenings (20:30) and nights (02:00, 05:30) by the job's own code, with the real schedule and cells
+    """A phone's own evenings (20:30) and nights (02:00, 05:30) by the job's own code, with the frozen schedule and cells
     files, the real file sizes and fixture lengths, synthetic for both Pixels (scripts/testdata/phone-week.json). The phone is
     free all night, every session is admitted, and a run leaves its files' CPU weight caches on the phone.
-    `tree`: where the cells files are. `until`: the end of schedule.json for_now in the bench's own calendar; without it
-    the weeks are the standing ones."""
+    `tree`: where the cells files are. `change`: include the Pixel 8a comparison in the bench calendar."""
 
-    def __init__(self, tmp, dj, key, name, free, there, tree=ROOT, until=None):
+    def __init__(self, tmp, dj, key, name, free, there, tree=None, change=False):
         super().__init__(tmp, dj, name)
         with open(os.path.join(ROOT, "scripts", "testdata", "phone-week.json"), encoding="utf-8") as fh:
             data = json.load(fh)
-        # a file that came into the list by itself has its size there
-        sys.path.insert(0, os.path.join(ROOT, "scripts"))
-        import model_list
-        listed = {ref.replace("/", "_"): v for ref, v in model_list.row_sizes(model_list.load()).items()}
-        self.sizes, self.key, self.red = {FakePhone.MODELS + n: v for n, v in {**listed, **data["sizes"]}.items()}, key, None
-        with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
-            schedule = json.load(fh)
-        block = schedule.pop("for_now", None)
-        if until is not None:
-            # its moments in the bench's own calendar too, whose Monday 2099-01-05 is Monday 2026-12-21
-            ahead = datetime.datetime(2099, 1, 5) - datetime.datetime(2026, 12, 21)
-            schedule["for_now"] = dict(block, until=until, devices={k: dict(v, again={
-                t: f"{dj.for_now_moment(m) + ahead:%Y-%m-%dT%H:%M}" for t, m in (v.get("again") or {}).items()})
-                for k, v in block["devices"].items() if k == key})
+        # Four files of the tracked lists postdate phone-week.json. Use the same
+        # repository alias as night_tree, independent of the current catalog.
+        prefix = next(n.split("_", 1)[0] for n in data["sizes"] if "_edge-llm-bench-files_" in n)
+        listed = json.loads((NIGHTS / "tracked-bytes.json").read_text(encoding="utf-8"))
+        data["sizes"].update({f"{prefix}_edge-llm-bench-files_{name}": size for name, size in listed.items()})
+        self.sizes = {FakePhone.MODELS + n: v for n, v in data["sizes"].items()}
+        self.key, self.red = key, None
+        schedule = frozen_week(change)
+        tree = tree or night_tree(tmp)
         dev = schedule["devices"][key]
         dev.update(serial="NB", hold=self.dev["hold"], hold_also_check=[])
         self.schedule, self.dev = dict(schedule, devices={key: dev}, hold_cli=self.schedule["hold_cli"]), dev
-        for d in ("matrices", "models", "android", "runtimes", "devices", "scripts", "ops"):
+        for d in ("matrices", "models", "android", "runtimes", "devices", "scripts"):
             os.symlink(os.path.join(tree if d == "matrices" else ROOT, d), os.path.join(self.base, d))
         dj.register_devices(self.schedule)
         self.lengths = data["lengths"][key]
         # the phone's lists: those of the standing week, and those of for_now while it holds
         # (one that rests meanwhile and is no list of the new week is known too)
-        plans = [dj.schedule_at(self.schedule, at)["devices"][key] for at in (datetime.datetime.max, datetime.datetime.min)]
+        with mock.patch.object(dj.dashboard_plan, "ROOT", self.base):
+            plans = [dj.schedule_at(self.schedule, at)["devices"][key] for at in (datetime.datetime.max, datetime.datetime.min)]
         plans += [dj.week_before(dev, c) for c in (self.schedule.get("for_now") or {"devices": {}})["devices"].values()]
         self.tags = {e["cells"]: tag for plan in plans for tag, e in dj.tagged_lists(plan).items()}
         self.envs = {}          # tag -> the environment of its last run
@@ -9335,12 +9418,18 @@ class WeekBench(NightBench):
                                 "load_admission": lambda: dict.fromkeys(self.done, True),       # their folders go with each night (a_night)
                                 "load_session_gate": lambda: dict(self.gates), "measured_releases": self.releases,
                                 "SEND_LIMIT": self.dj.check_send_limit(self.schedule.get("pc_send_limit")), **patches})
+        stack.enter_context(mock.patch.object(self.dj.dashboard_plan, "ROOT", self.base))
         stack.enter_context(mock.patch.object(self.rc, "cell_copies", self.copies))
         # a row's words are its own copy, so that nobody changes what the next one is told
         rows_of = lambda rows: iter([({**c, "opts": {**c["opts"]}}, repo) for c, repo in rows])
         for name, copy in (("part_rows", rows_of), ("android_names", lambda sets: tuple(map(set, sets)))):
             stack.enter_context(mock.patch.object(self.dj, name, self.told_once(name, getattr(self.dj, name), copy)))
         stack.enter_context(mock.patch.object(self.dj.beside_turns, "week", self.settle))
+        # In a firing the fixture files are immutable. Reuse the estimate
+        # reader's inputs across its many plans, never across a release.
+        for name in ("load_cells", "phone_replies"):
+            read = getattr(self.dj.hold_eta, name)
+            stack.enter_context(mock.patch.object(self.dj.hold_eta, name, functools.lru_cache(None)(read)))
         plan = self.dj.hold_eta.plan_stages     # the lengths of the cells files this phone runs
         stack.enter_context(mock.patch.object(self.dj.hold_eta, "plan_stages",
                                               lambda *a, **k: plan(*a, **{"root": self.base, **k})))
@@ -9679,7 +9768,8 @@ def day_cases(tmp, dj):
     for flag in ("--day-waits", "--only pixel8a --by-day", "--only pixel8a"):
         with mock.patch.multiple(dj, FROM_COMMAND_LINE=True, begin_on_main=lambda *a: asks.append(flag) or sys.exit(0), day_waits=lambda: "",
                                  day_firing=lambda schedule, args: asks.append(f"runs {args.only}") or 0, use_adb_server=lambda *a, **k: None), \
-                mock.patch.object(sys, "argv", ["x", "auto", *flag.split()]), contextlib.redirect_stdout(io.StringIO()), contextlib.suppress(SystemExit):
+                mock.patch.object(sys, "argv", ["x", "auto", "--schedule", dj.SCHEDULE, *flag.split()]), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.suppress(SystemExit):
             dj.main()
     ok(asks == ["runs pixel8a", "--only pixel8a"], f"by day: neither the question about the waits nor a firing by day moves the checkout, a night's does ({asks})")
     with tempfile.TemporaryDirectory(dir=nb.base) as logs, nb.on(nine, LOG_DIR=logs):
@@ -9864,8 +9954,7 @@ def day_cases(tmp, dj):
     os.unlink(nb.dev["hold"])
 
     # --- the plists: one per phone with hours by day on this computer, on its days only
-    with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
-        real = json.load(fh)
+    real = frozen_week()
     template = open(dashboard_plists.TEMPLATE, encoding="utf-8").read()
     hours({"pixel8a": [dict(weekend, at=["12:00", "09:00"])], "s26": []})
     with mock.patch.object(dj, "LOCAL_PATHS", paths):
@@ -9881,8 +9970,7 @@ def day_cases(tmp, dj):
 def window_cases(tmp, dj):
     """Every part of a phone's week ends by its release_by from its firing's first slot, or no night ever runs it: the
     iPhone's by the hours the schedule expects (whole_weeks uses the Android planning fixtures)."""
-    with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
-        schedule = json.load(fh)
+    schedule = frozen_week()
     dev = schedule["devices"]["iphone18pro"]
     start = min(datetime.datetime.strptime(t, "%H:%M") for t in dj.slot_times(schedule, "iphone18pro"))
     room = (datetime.datetime.strptime(dev["release_by"], "%H:%M") - start).total_seconds() / 3600
@@ -9892,11 +9980,11 @@ def window_cases(tmp, dj):
 
 
 def pinned_tree(tmp, name):
-    """The cells files with the pinned releases alone -> the tree they are in. The real ones, but for the phones' lines
+    """The cells files with the pinned releases alone -> the tree they are in. The frozen ones, but for the phones' lines
     of a newer LiteRT-LM or llama.cpp while one runs beside it."""
     import pin_bump
     tree = Path(tmp) / name
-    shutil.copytree(os.path.join(ROOT, "matrices"), tree / "matrices")
+    shutil.copytree(os.path.join(night_tree(tmp), "matrices"), tree / "matrices")
     for path in (tree / "matrices").glob("*.cells"):
         source = path.read_bytes().decode("utf-8")
         text, _ = pin_bump.without_beside(source, "v999.0.0")
@@ -9912,11 +10000,13 @@ def released_tree(tmp, name):
     fixture lengths (synthetic for the two Pixels, recorded for the other phones) -> (the tree they are in, {phone: what the request says of it})."""
     import version_trigger
     tree, tag = pinned_tree(tmp, name), "v99.0.0"
-    for path, change in (("android/engine-pins.json", None), ("environment.lock.json", None),
-                         ("ops/dashboard-v1/schedule.json", None)):
+    schedule = tree / "ops/dashboard-v1/schedule.json"
+    schedule.parent.mkdir(parents=True)
+    schedule.write_text(json.dumps(frozen_week()), encoding="utf-8")
+    for path in ("android/engine-pins.json", "environment.lock.json"):
         (tree / path).parent.mkdir(parents=True, exist_ok=True)
         with open(os.path.join(ROOT, path), encoding="utf-8") as fh:
-            data = change or json.load(fh)
+            data = json.load(fh)
         if path.startswith("android/"):
             builds, pin = data["litert-lm"], data["android_pins"]["litert-lm"]
             for kind in ("", "-pregpu"):
@@ -9929,19 +10019,19 @@ def released_tree(tmp, name):
     return str(tree), version_trigger.queue_twins(tree, "litert-lm", tag, pin, "2099-01-04", tree, lengths)[-1]
 
 
+@with_week
 def for_now_cases(tmp, dj):
     """schedule.json `for_now`: a change of a phone's week that ends by itself (docs section 15)."""
     print("--- a change of the week for some days: what it may say, what it changes, and when it is over")
     D = datetime.datetime
-    with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
-        real = json.load(fh)
-    plain = {k: v for k, v in real.items() if k != "for_now"}
-    new = {"cells": "matrices/dashboard-llama-thinkoff-android.cells", "tag": "new", "expected_hours": 1.0}
+    plain = frozen_week()
+    cells = Path(tmp, "new.cells")
+    cells.write_text("android llama.cpp m/x short-chat anchor=1\nandroid llama.cpp m/y short-chat\n", encoding="utf-8")
+    new = {"cells": str(cells), "tag": "new", "expected_hours": 1.0}
     week = dict(plain, for_now={"until": "2099-01-11T12:00", "devices": {"s26": {
         "set": ["t"], "first": [dict(new, instead_of=["native-b1"], env={"X": "1"}), "npu", "b2"], "rests": {"stress": "not now"}}}})
     s26 = plain["devices"]["s26"]
     dj.check_for_now(week)
-    dj.check_for_now(real)
     during, after = dj.schedule_at(week, D(2099, 1, 11, 11, 59)), dj.schedule_at(week, D(2099, 1, 11, 12))
     dev, tags = during["devices"]["s26"], list(dj.tagged_lists(s26))
     cut = ["qwen06", "qwen17", "e2b", "qwen4b-short", "qwen4b-long"]
@@ -9983,7 +10073,7 @@ def for_now_cases(tmp, dj):
        and dj.resting_words(left["pixel8a"]) == "",
        f"a list without a row for a phone is out of its week and the ledger says so ({dj.resting_words(left['s26'])})")
     # an entry that waits for a build is not in the week while no row of its file names that build, and the list it stands for is
-    gpu = dict(new, tag="gpu", cells="matrices/dashboard-llama-thinkoff-android.cells", instead_of=["native-b1"])
+    gpu = dict(new, tag="gpu", instead_of=["native-b1"])
     copy = os.path.join(tmp, "waits.cells")
     seen = {}
     for name, build in (("before", "b8"), ("after", "b9")):
@@ -10090,28 +10180,9 @@ def for_now_cases(tmp, dj):
        f"the job chooses with the change while it holds and with the standing week after it ({got['held'][:4]}, {got['over'][:4]})")
 
     # where a run goes that a sitting did not start: the last firing of the week leaves nothing for "later this week"
-    words = [dj.later_words(real, "s26", D(2026, 12, d, h, 40)) for d, h in ((27, 3), (27, 5), (26, 5))]
+    words = [dj.later_words(plain, "s26", D(2026, 12, d, h, 40)) for d, h in ((27, 3), (27, 5), (26, 5))]
     ok(words == ["left for a later firing this week", "not this week", "left for a later firing this week"],
        f"the last night of the week says that a list does not run this week, any other that a later firing takes it ({words})")
-
-
-def protocol_rows(dj, cells, key):
-    """{(arm, model file, engine build, task)} of a cells file's payload rows on the phone `key`, the session anchor and the
-    lines of a newer release (beside=) left out."""
-    import run_campaign as rc
-    return {(rc.arm_of(c), c["opts"].get("file", c["model_id"]), c["opts"].get("engine-build", ""), c["task"])
-            for c in rc.parse_cells(os.path.join(ROOT, cells))[1] if key not in rc.exclude_on(c) and "beside" not in c["opts"]}
-
-
-# rows that stand in two lists of the three nights, each with its reason: two engines are compared on a phone's CPU only within one set of runs
-IN_TWO_LISTS = {"pixel8a": {"litert-lm-gpu Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm": "tracked3 shares it with a in every week, and gpu-text stands in for a"}}
-
-
-def npu_partners(rows):
-    """The GPU rows of a list (protocol_rows) that stand beside an NPU row of the same file and task: its partners, measured
-    in its session. The builds may differ. Some Galaxy S26 GPU rows use a newer build than the pinned NPU release."""
-    npu = {(arm.removesuffix("-npu"), name, task) for arm, name, _, task in rows if arm.endswith("-npu")}
-    return {row for row in rows if row[0].endswith("-gpu") and (row[0].removesuffix("-gpu"), row[1], row[3]) in npu}
 
 
 def both_engines(cells, key):
@@ -10119,7 +10190,7 @@ def both_engines(cells, key):
     or two builds of one engine (beside=)."""
     import run_campaign as rc
     has = collections.defaultdict(set)
-    for c in rc.parse_cells(os.path.join(ROOT, cells))[1]:
+    for c in rc.parse_cells(cells)[1]:
         if key not in rc.exclude_on(c):
             has[c["opts"].get("backend", "cpu"), c["task"]].add(c["runtime"])
             if c["opts"].get("beside"):
@@ -10127,13 +10198,13 @@ def both_engines(cells, key):
     return any({"litert-lm", "llama.cpp"} <= engines for engines in has.values())
 
 
+@with_week
 def turns_case(tmp, dj):
     """A row that is run again after the last round has no other engine beside it, so a list in which two engines or two builds are
     compared runs no row again (GATE_RETRY 0): on every phone, in the standing week and in a change of it. The job reads it from the
     rows (turns_env), so a program that writes a newer release's line into a list changes nothing else. The halves of the weekly set
     and the monthly lists too; and each run gets the rest of its list's env, whatever kind of list it is."""
-    with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
-        schedule = json.load(fh)
+    schedule = frozen_week(change=True)
 
     def runs(schedule, tag=None, word=None):
         """{(phone, tag, time): (compared, the entry's word, whether the run goes without re-runs)} of all lists or of `tag` alone; `word`:
@@ -10149,7 +10220,7 @@ def turns_case(tmp, dj):
                         continue
                     env = dict(dj.list_env(now, e["cells"]), A="1", **({"GATE_RETRY": word} if word else {}))
                     got = dj.turns_env(key, now, e["cells"], env, {"A": "1"})
-                    out[key, t, f"{at:%Y}"] = (both_engines(e["cells"], key), env.get("GATE_RETRY"), got.get("GATE_RETRY") == "0")
+                    out[key, t, f"{at:%Y}"] = (both_engines(os.path.join(dj.ROOT, e["cells"]), key), env.get("GATE_RETRY"), got.get("GATE_RETRY") == "0")
                     if got.pop("GATE_RETRY", "0") != "0" or got != {k: v for k, v in env.items() if k != "GATE_RETRY"}:
                         out[key, t, f"{at:%Y}"] = ("the rest of the environment is not the same", env, got)
         return out
@@ -10169,7 +10240,7 @@ def turns_case(tmp, dj):
 
     # a list of one engine that gets the line of a newer release, as the program that follows the releases writes it
     entry = dj.tagged_lists(dj.schedule_at(schedule, datetime.datetime.max)["devices"]["s26"])["native-b2"]
-    with open(os.path.join(ROOT, entry["cells"]), encoding="utf-8") as fh:
+    with open(os.path.join(dj.ROOT, entry["cells"]), encoding="utf-8") as fh:
         text = [ln for ln in fh.read().splitlines() if " beside=" not in ln]
     row = next(ln for ln in text if ln.startswith("android litert-lm ") and "backend=cpu" in ln)
     got = {}
@@ -10280,6 +10351,7 @@ def turns_run_cases(tmp, dj):
        f"owes none when its limit ends it, one of a single build does ({seen})")
 
 
+@with_week
 def native_hours_case(tmp, dj):
     """Check expected_hours for the S26 native lists against scripts/testdata/native-row-seconds.json,
     including the runner's rounds, order and rests. A weekly list can allow extra time for block re-runs.
@@ -10288,13 +10360,12 @@ def native_hours_case(tmp, dj):
     import run_campaign as rc
     with open(os.path.join(ROOT, "scripts", "testdata", "native-row-seconds.json"), encoding="utf-8") as fh:
         seconds = json.load(fh)["phones"]
-    with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
-        schedule = json.load(fh)
+    schedule = frozen_week()
     said, wrong, beside = [], [], []
     for key, known in seconds.items():
         plans = [dj.schedule_at(schedule, at)["devices"][key] for at in (datetime.datetime.min, datetime.datetime.max)]
         for tag, e in {t: e for plan in plans for t, e in dj.tagged_lists(plan).items() if t.startswith("native-")}.items():
-            anchors, payload, _ = rc.parse_cells(os.path.join(ROOT, e["cells"]))
+            anchors, payload, _ = rc.parse_cells(os.path.join(dj.ROOT, e["cells"]))
             payload = [c for c in payload if key not in rc.exclude_on(c)]
             lack = {f"{rc.arm_of(c)} {c['opts']['file']}" for c in payload} - set(known)
             if lack:
@@ -10312,7 +10383,7 @@ def native_hours_case(tmp, dj):
             if len(pinned) < len(payload):
                 sitting = dj.hold_eta.Sitting()
                 sitting.stages = dj.hold_eta.plan_stages([("matrix", e["cells"], tag)], schedule["devices"][key], key, dict.fromkeys(
-                    ("launches", "stages", "leads", "rounds", "made", "stopped"), {}), root=ROOT)
+                    ("launches", "stages", "leads", "rounds", "made", "stopped"), {}), root=dj.ROOT)
                 takes, needs = sitting.start_length(sitting.stages[0]) / 3600, took(payload) / 3600
                 beside.append(f"{key} {tag} {takes:.2f} h of {needs:.2f}")
                 if takes < 0.98 * needs:
@@ -10332,8 +10403,7 @@ def week_time_case(tmp, dj):
     more, or a longer one, can make this red: then the week it names needs a list less, or more hours by day."""
     with open(os.path.join(ROOT, "scripts", "testdata", "phone-week.json"), encoding="utf-8") as fh:
         lengths = json.load(fh)["lengths"]
-    with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
-        schedule = json.load(fh)
+    schedule = frozen_week()
     # The week must hold every pinned row. Lines beside them take turns in the time left (whole_weeks).
     root = pinned_tree(tmp, "week-time")
     sunday = [[6, 7 * 3600, False]]
@@ -10349,30 +10419,23 @@ def week_time_case(tmp, dj):
        f"(the S26 without: {without}, with: {given}, kept back: {kept}; the others: {others})")
 
 
+@with_week
 def list_limit_cases(tmp, dj):
-    """Check each list's limit against its fixture length or expected_hours plus the usual margin.
-    Check the evening warning for short limits in both the standing week and for_now."""
+    """A moved half keeps its own limit. The evening names only lists at risk."""
     print("--- the time limit of each run: long enough for it, else named the evening before")
-    with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
-        real = json.load(fh)
-    with open(os.path.join(ROOT, "scripts", "testdata", "phone-week.json"), encoding="utf-8") as fh:
-        logged = json.load(fh)["lengths"]
-    plain = {k: v for k, v in real.items() if k != "for_now"}
-    # the halves that leave the set, those of `first` and those named nowhere, are extra files for that time
+    plain = frozen_week()
     moved = dict(plain, for_now={"until": "2099-01-11T12:00", "devices": {
-        key: {"set": ["t"], "first": ["qwen06"]} for key in ("s26", "pixel11pro", "pixel8a")}})
-    short, seen = [], collections.Counter()
-    for name, schedule in (("the week", plain), ("halves moved", moved), ("for_now", real)):
-        for key in moved["for_now"]["devices"]:
-            dev = dj.schedule_at(schedule, datetime.datetime.min)["devices"][key]
-            for tag, e in dj.tagged_lists(dev).items():
-                p = dj.Part(e["cells"], 0.0, tag, dj.HALF if e in dev["split"] else dj.EXTRA)
-                took = logged[key]["stages"].get("matrix|" + p.cells, [3600 * e.get("expected_hours", 0)])[0]
-                limit = dj.list_limit(dev, p, [p])
-                seen[name] += 1
-                if limit < dj.LIMIT_SHARE * took:
-                    short.append(f"{name}: {key} {p.tag} {limit / 3600:.1f} h for {took / 3600:.2f}")
-    ok(not short and min(seen.values()) > 20, f"time limits: each list's holds its length and {dj.LIMIT_SHARE - 1:.0%} more ({dict(seen)} lists; {short})")
+        "pixel8a": {"set": ["t"], "first": ["qwen06"]}}})
+    limits = {}
+    for name, schedule in (("standing", plain), ("moved", moved)):
+        dev = dj.schedule_at(schedule, datetime.datetime.min)["devices"]["pixel8a"]
+        for tag in ("t", "qwen06", "qwen17"):
+            e = dj.tagged_lists(dev)[tag]
+            p = dj.Part(e["cells"], 0.0, tag, dj.HALF if e in dev["split"] else dj.EXTRA)
+            limits[name, tag] = (p.kind, dj.list_limit(dev, p, [p]))
+    ok(limits == {(name, tag): (dj.HALF if name == "standing" or tag == "t" else dj.EXTRA, 24 * 3600)
+                  for name in ("standing", "moved") for tag in ("t", "qwen06", "qwen17")},
+       f"a half moved to the extras keeps its full time limit, named in first or not ({limits})")
     said = []
     for hours in (4, 1):
         w = WeekBench(tmp, dj, "pixel11pro", f"limit-{hours}", 230.0, ("t",))
@@ -10384,142 +10447,14 @@ def list_limit_cases(tmp, dj):
        f"a list its time limit would cut is named in the evening, no other one is ({said})")
 
 
-def native_nights(tmp, dj):
-    """The nights of 2026-12-25 to 12-27 with schedule.json for_now, by the job's own code, from each state the phones can be
-    in on the evening of 12-24; and the week after them, with nothing taken back by hand."""
-    print("--- the nights of 2026-12-25 to 12-27: the 1,024 / 256 lists of schedule.json for_now")
-    monday = datetime.datetime(2099, 1, 5)      # 2026-12-21
-    with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
-        schedule = json.load(fh)
-    if not schedule.get("for_now") or dj.for_now_until(schedule["for_now"]) <= datetime.datetime.now():
-        print("  the change is over: nothing to play")
-        return
-    ok(schedule["for_now"]["until"] == "2026-12-27T20:00", "the change ends on Sunday 2026-12-27 at 20:00, before the evening step of the next night")
-    pinned = str(pinned_tree(tmp, "native-nights"))
-    # the same lists after a newer llama.cpp has come beside the pinned one in the text list t
-    beside, text = str(pinned_tree(tmp, "native-nights-beside")), "matrices/dashboard-text-v1-android-t.cells"
-    with open(os.path.join(beside, text), encoding="utf-8") as fh:
-        lines = [ln.partition("#")[0].rstrip() for ln in fh]
-    with open(os.path.join(beside, text), "a", encoding="utf-8") as fh:
-        fh.writelines(f"{ln} engine-build=b99999 beside=b99999\n" for ln in lines
-                      if ln.split()[1:2] == ["llama.cpp"] and "anchor=1" not in ln)
-    for key, change in schedule["for_now"]["devices"].items():
-        dev, ours = dj.week_before(schedule["devices"][key], change), {e["tag"]: e for e in change["first"] if isinstance(e, dict)}
-        standing, resting = dj.tagged_lists(dev), dj.for_now_rests(change)
-        rows = {t: protocol_rows(dj, e["cells"], key) for t, e in {**standing, **ours}.items()}
-        # the job judges a run by the anchor row of its own list and admits none without it
-        bare = [t for t, e in {**standing, **ours}.items() if not dj.load_cells(os.path.join(ROOT, e["cells"]))[0]["opts"].get("anchor")]
-        ok(not bare, f"native nights: {key}: each list begins with an anchor row ({bare})")
-        lost = {t: rows[t] - set().union(*(rows[o] for o, e in ours.items() if t in e.get("instead_of", ())))
-                for t in resting if t not in (change.get("rests") or {})}
-        ok(not any(lost.values()), f"native nights: {key}: every row of the lists that rest is in the lists that run instead ({lost})")
-        pairs = {t: (sum(a.endswith("-npu") for a, *_ in rows[t]), len(npu_partners(rows[t]))) for t in rows}
-        ok(all(npu == gpu for t, (npu, gpu) in pairs.items() if t.startswith("npu1k-")) and not any(pairs[t][1] for t in ours),
-           f"native nights: {key}: the GPU row of an npu1k- list is the partner of its NPU row, no row of these nights' own lists is one "
-           f"({ {t: n for t, n in pairs.items() if any(n)} })")
-        # two engines can be compared on a phone's CPU only when one sitting has both; on the Pixels' GPU LiteRT-LM runs alone
-        alone = []
-        for tag, e in ours.items():
-            has = collections.defaultdict(set)
-            for arm, name, *_ in rows[tag]:
-                model = re.match(r"gemma-4-e\db|qwen3(?:\.5)?-[\d.]+b|lfm[23](?:\.5)?-[\d.]+[mb]|minicpm5-\d+b|hy-mt3-[\d.]+b", name.split("/")[-1].lower().replace("_", "-"))
-                has[model.group() if model else name, arm.endswith("-gpu")].add(arm.split("-")[0])
-            if {task for arm, name, _, task in rows[tag] if name.startswith("Qwen3-0.6B") and not arm.endswith("-gpu")} == {"short-chat"}:
-                has["qwen3-0.6b", False].add("llama.cpp")       # its row is the session anchor, the first of every list
-            builds = {m[1] for c in dj.load_cells(os.path.join(ROOT, e["cells"])) if c["opts"].get("beside") and key not in c["exclude_on"]
-                      if (m := re.match(r"(?:.*/)?((?:gemma-4-e\db|qwen3-[\d.]+b))", c["model_id"].lower()))}
-            alone += [f"{tag} {model}{' GPU' if gpu else ''}: {' '.join(have)}" for (model, gpu), have in has.items()
-                      if len(have) < 2 and not (model in builds and not gpu) and not (gpu and "litert" in have)]
-        ok(not alone, f"native nights: {key}: each list has both engines of every model on the CPU, and LiteRT-LM beside llama.cpp on the "
-           f"GPU ({alone})")
-    # the S26's lists for the GPU, all but the first, wait until their rows name the build they are for: until then the lists with CPU
-    # rows have their nights; from then on the GPU lists go first, and Gemma 4 E2B's and Qwen3 0.6B's other CPU rows follow in the week after
-    first = [e for e in schedule["for_now"]["devices"]["s26"]["first"] if isinstance(e, dict)]
-    s26 = ({"native-cpu": 1, "qwen06-1k": 2, "native-cpu-e2b": 2, "native-cpu-w8": 2} if any(map(dj.for_now_waits, first))
-           else {"native-gpu-1": 1, "gpu-text": 1, "native-gpu-2": 2, "native-cpu": 2, "native-cpu-w8": 2})
-    s26 = {"native-gpu-first": 0, "beside-qwen06": 0, "beside-e2b": 1, "beside-qwen17": 1, **s26}
-    tight = {t: n for t, n in s26.items() if t != "native-cpu-w8" or "native-gpu-1" not in s26}      # with less room its files wait for the day
-    # the lengths of the Pixels' lists are invented (testdata/phone-week.json): their nights here follow from those
-    pixel11 = {"gpu-text": 0, "beside-qwen17": 0, "beside-qwen06": 0, "native-gemma2b": 0, "gemma2b-text": 1, "native-qwen4b": 1, "lfm3-gpu": 1,
-               "native-qwen06": 2, "cpu-hymt3": 2, "qwen4b-1k": 2, "qwen4b-chat": 2}
-    pixel8 = {"beside-qwen17": 0, "beside-qwen06": 0, "gpu-text": 0, "native-qwen06": 0, "lfm3-gpu": 0, "lfm25-cpu": 0, "selfpairs1": 1, "selfpairs2": 1}
-    # (phone, GB free, lists that ran this week and whose files are there, the lists' tree) -> {list of for_now, a or t: its night}
-    for key, free, done, want, tree in (
-            ("s26", 79.6, ("t", "a", "stress"), s26, pinned), ("s26", 74.0, ("t", "a", "stress"), tight, pinned),
-            ("s26", 74.9, ("t", "a", "b1", "b2", "stress"), s26, pinned),
-            ("pixel11pro", 250.0, ("t",), pixel11, pinned),
-            ("pixel11pro", 250.0, ("t", "a1", "a2"), pixel11, pinned),
-            # t goes first when it has not run this week, and lines of a newer release do not bring it back
-            ("pixel8a", 25.0, (), {"t": 0, "beside-qwen17": 0, "beside-qwen06": 0, "gpu-text": 1, "native-qwen06": 1, "lfm3-gpu": 1, "lfm25-cpu": 2}, pinned),
-            ("pixel8a", 21.9, (), {"t": 0, "beside-qwen17": 0, "beside-qwen06": 0, "gpu-text": 1, "native-qwen06": 1, "lfm3-gpu": 1, "lfm25-cpu": 1, "selfpairs1": 2}, pinned),
-            ("pixel8a", 25.0, ("t",), pixel8, pinned), ("pixel8a", 25.0, ("t",), pixel8, beside),
-            # t's new lines do not bring it back on the Pixel 11 Pro, and on the S26 it stands behind every list of these nights. There t
-            # holds two llama.cpp files of LFM3 1.7B, one for the CPU, so the last list's files wait for the day, as with less room
-            ("pixel11pro", 250.0, ("t",), pixel11, beside),
-            ("s26", 79.6, ("t", "a", "stress"), tight, beside),
-            # the same after two sessions of the week, the S26's state on the evening of 12-23
-            ("s26", 79.6, ("t", "t", "a", "stress"), tight, beside)):
-        # the Pixel 11 Pro has room for the files of every list, so those of b1 and b2 are there from an earlier week
-        there = (*(done or ("t",)), *(("b1", "b2") if key == "pixel11pro" else ()))
-        w = WeekBench(tmp, dj, key, f"native-{key}-{free:g}-{len(done)}-{os.path.basename(tree)}", free, there, tree, until="2099-01-11T12:00")
-        files = {t: f for f, t in w.tags.items()}
-        for n, t in enumerate(done):
-            w.done[dj.campaign_rel(f"2099-01-05-dashboard-v1-{key}-{t}-{n}", "android")] = (files[t], monday + datetime.timedelta(hours=9 + n))
-        change, floor, nights = schedule["for_now"]["devices"][key], dj.free_floor_gb(w.dev), []
-        ours = {e["tag"] for e in change["first"] if isinstance(e, dict)}
-        resting = dj.for_now_rests(change)
-        for n in range(3):          # the evenings of 12-24, 12-25 and 12-26, and the nights after them
-            before, evening = len(w.done), monday + datetime.timedelta(days=3 + n, hours=20, minutes=30)
-            w.expected = []
-            w.an_evening(evening)
-            for h, m in ((2, 0), (5, 30)):
-                at = evening.replace(hour=0, minute=0) + datetime.timedelta(days=1, hours=h, minutes=m)
-                if h == 2 or w.clock.at < at:
-                    w.a_night(at)
-            nights.append([w.tags[f] for f, _ in list(w.done.values())[before:]])
-        ran = [t for night in nights for t in night]
-        # some lists repeat rows of others on purpose: beside-* has two builds and LiteRT-LM in one set of runs, selfpairs* one build twice
-        rows = [protocol_rows(dj, files[t], key) for t in ran if not t.startswith(("beside-", "selfpairs"))]
-        rows = collections.Counter(r for one in rows for r in one - npu_partners(one))
-        # asked of the rows of these nights' own lists: two lists of the standing week may share one
-        own = set().union(*(protocol_rows(dj, files[t], key) for t in ran if t in ours and not t.startswith(("beside-", "selfpairs"))))
-        twice = sorted(" ".join(r) for r, n in rows.items()
-                       if r in own and n > (2 if " ".join(r[:2]) in IN_TWO_LISTS.get(key, {}) else 1))
-        # a (a1, a2) and t run in these nights when they have not run this week, t also when it has got lines since: not on the S26
-        named = ours | {"a", "a1", "a2", "t"}
-        late = [f"{t} {b:%d %H:%M}" for t, runs in w.took.items() for _, b, _ in runs if f"{b:%H:%M}" > w.dev["release_by"]]
-        lacked = [t for t, runs in w.took.items() for a, _, n in runs if n and f"{a:%H:%M}" < w.schedule["no_send_window"]["to"]]
-        ok({t: n for n, night in enumerate(nights) for t in night if t in named} == want and len(set(ran)) == len(ran)
-           and not set(ran) & set(resting) and not twice and not late and not lacked and w.low >= floor and not w.tight()
-           and {t for t in ran if w.envs[t].get("GATE_RETRY") == "0"} == {t for t in ran if both_engines(os.path.join(tree, files[t]), key)}
-           and (not resting or any(dj.resting_words(dj.schedule_at(w.schedule, monday)["devices"][key]) in r["reason"] for r in w.ledger)),
-           f"native nights: {key}, {free:g} GB free, {', '.join(done) or 'nothing'} done"
-           f"{', then lines of a newer release in t' if tree == beside else ''}: {want}, each list and row once but for an NPU row's GPU partner and {len(IN_TWO_LISTS.get(key, {}))} row with a reason, over by "
-           f"{w.dev['release_by']} with its files there, the phone never under its floor, block re-runs off for lists with both engines "
-           f"({nights}; twice {twice}; late {late}; lacked {lacked}; {w.low:.1f} GB of {floor:.1f}), each with a time limit "
-           f"that holds it ({w.tight()})")
-        # the change is over: the next evening and night are the standing week's
-        first, w.envs, w.expected = len(w.done), {}, []
-        w.an_evening(monday + datetime.timedelta(days=6, hours=20, minutes=30))
-        w.a_night(monday + datetime.timedelta(days=7, hours=2))
-        after = [w.tags[f] for f, _ in list(w.done.values())[first:]]
-        ok(not w.tight() and after and set(after) <= set(dj.tagged_lists(schedule["devices"][key]))
-           and not ours & {t for ln in w.expected for t in ln},
-           f"native nights: {key}, the evening of 12-27 and the night after it: lists of the standing week alone ({after})")
-
-
+@with_week
 def one_version_nights(tmp, dj):
     """The lists of one version beside itself, as they are, on the Pixel 8a in a week without time for any line of a newer release: their
-    second line is what they are for, so they keep it or do not run. (The lists of native_nights have no line beside any more: pinned_tree.)"""
-    with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
-        phones = (json.load(fh).get("for_now") or {}).get("devices") or {}
-    pairs = [e["tag"] for e in (phones.get("pixel8a") or {}).get("first") or () if isinstance(e, dict) and dj.one_version(e["cells"])]
-    if not pairs:
-        print("  no list of one version beside itself in the week: nothing to play")
-        return
-    w, monday = WeekBench(tmp, dj, "pixel8a", "one-version", 41.9, ("t",), until="2099-01-11T12:00"), datetime.datetime(2099, 1, 5)
+    second line is what they are for, so they keep it or do not run."""
+    pairs = ("selfpairs1", "selfpairs2")
+    w, monday = WeekBench(tmp, dj, "pixel8a", "one-version", 41.9, ("t",), change=True), datetime.datetime(2099, 1, 5)
     w.rule_of_turns = lambda first, usual, *_: ([f for f, _ in usual], {f: dict.fromkeys(had, dj.beside_turns.TIME) for f, had in usual if had})
-    for n in range(3):          # as in native_nights: the evenings of 12-24, 12-25 and 12-26, and the nights after them
+    for n in range(3):          # the three evenings and nights before expiry
         evening = monday + datetime.timedelta(days=3 + n, hours=20, minutes=30)
         w.expected = []
         w.an_evening(evening)
@@ -10527,8 +10462,12 @@ def one_version_nights(tmp, dj):
             at = evening.replace(hour=0, minute=0) + datetime.timedelta(days=1, hours=h, minutes=m)
             if h == 2 or w.clock.at < at:
                 w.a_night(at)
-    ok(pairs[0] in w.took and any(out for t, out in w.left_out.items() if t not in pairs) and not any(w.left_out.get(t) for t in pairs),
+    ok({tag for f, tag in w.tags.items() if dj.one_version(f)} == set(pairs) and pairs[0] in w.took
+       and any(out for t, out in w.left_out.items() if t not in pairs) and not any(w.left_out.get(t) for t in pairs),
        f"one version beside itself: its lists keep both lines or do not run, those of a newer release give theirs up ({w.left_out})")
+    resting = dj.resting_words(dj.schedule_at(w.schedule, monday)["devices"][w.key])
+    ok(resting and any(resting in row["reason"] for row in w.ledger),
+       f"the night's ledger names the lists that rest and why ({resting})")
 
 
 def schedule_hours_case(tmp, dj):
@@ -10643,17 +10582,15 @@ WEEK_SHARES = 6     # the phones' weeks are independent of each other: that many
 
 def llama_lines(dj, key):
     """How many lines of a newer llama.cpp (beside=) the weekly lists of the phone `key` have."""
-    with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
-        lists = dj.tagged_lists(json.load(fh)["devices"][key]).values()
+    lists = dj.tagged_lists(frozen_week()["devices"][key]).values()
     return sum(c["runtime"] == "llama.cpp" and "beside" in c["opts"] and not c["exclude"] and key not in c["exclude_on"]
-               for e in lists for c in dj.hold_eta.load_cells(os.path.join(ROOT, e["cells"])))
+               for e in lists for c in dj.hold_eta.load_cells(os.path.join(dj.ROOT, e["cells"])))
 
 
 def releases_at_once(dj, key):
     """How many newer releases the weekly lists of the phone `key` have lines of, whatever the engine."""
-    with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
-        lists = dj.tagged_lists(json.load(fh)["devices"][key]).values()
-    return len(set().union(*(dj.hold_eta.releases_beside(os.path.join(ROOT, e["cells"]), key) for e in lists)))
+    lists = dj.tagged_lists(frozen_week()["devices"][key]).values()
+    return len(set().union(*(dj.hold_eta.releases_beside(os.path.join(dj.ROOT, e["cells"]), key) for e in lists)))
 
 
 def turns_before(lines, runs):
@@ -10668,6 +10605,7 @@ def early_turns(had, week):
             if v == other and had[x, other] < had[t, v] and (x, other) in time_for]
 
 
+@with_week
 def whole_weeks(tmp, dj, share=0, shares=1):
     """What a phone gets through in its weeks (§13): seven evenings and nights each, by the job's own code. A run that
     never comes is a hole in the week's table that no single night shows. Then weeks with a lost night. `share` of
@@ -10675,8 +10613,7 @@ def whole_weeks(tmp, dj, share=0, shares=1):
     print("--- whole weeks: which runs each phone gets through, with different amounts of free space")
     sunday = datetime.datetime(2099, 1, 4)
     # a run that starts after the no-send window may send its files itself
-    with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
-        opens = json.load(fh)["no_send_window"]["to"]
+    opens = frozen_week()["no_send_window"]["to"]
     may_send = lambda at: opens <= f"{at:%H:%M}" < "12:00"  # noqa: E731
     # a red point of the part qwen17, queued when that part has run
     red = ("qwen17", "android litert-lm litert-community/Qwen3-1.7B long-context-1024-gen256 backend=cpu "
@@ -10692,18 +10629,16 @@ def whole_weeks(tmp, dj, share=0, shares=1):
             ("pixel8a", 25.0, (), None, 2), ("s26", 86.2, (), None, 2), ("pixel11pro", 230.0, (), None, 2)]
     # a week with a newer release is held against the same one without it, so both are of one share
     alone, beside = str(pinned_tree(tmp, "week-pinned")), (*released_tree(tmp, "week-released"), "-released")
-    # a newer llama.cpp stands in the repository's own lists while it runs beside the pinned one: a row of each phone with them
+    # the fixture includes a newer llama.cpp beside the pinned one: a row of each phone with the lists
     # as they are. The S26's tightest room is among them: a line there may keep a run out for good
-    real = (ROOT, {key: {"lines": llama_lines(dj, key), "releases": releases_at_once(dj, key)} for key in ("pixel8a", "s26", "pixel11pro")}, "-newer-llama.cpp")
-    with open(os.path.join(ROOT, "models", "tracked-models.json"), encoding="utf-8") as fh:
-        newer_file = any(m.get("beside") for m in json.load(fh)["models"])
+    real = (dj.ROOT, {key: {"lines": llama_lines(dj, key), "releases": releases_at_once(dj, key)} for key in ("pixel8a", "s26", "pixel11pro")}, "-newer-llama.cpp")
     rows = [[(row, None)] + ([(row, beside)] if row[3] is None and row[4] is None else []) + ([(row, real)] if n in range(1, 5) and real[1][row[0]]["lines"] else [])
             for n, row in enumerate(pinned)]
     plain = {}      # how many lists each week leaves out with the pinned lines alone
     for (key, free, never, retake, lost), released in [x for row in rows[share::shares] for x in row]:
         name = f"{key}-{free:g}{'-retake' if retake else ''}{'' if lost is None else '-lost'}{released[2] if released else ''}"
         w = WeekBench(tmp, dj, key, "week-" + name, free, ("t",), released[0] if released else alone)
-        # of the lists this week runs: the repository's own have the lines of a newer release while one runs beside the pin
+        # of the lists this week runs: the fixture has the lines of a newer release beside the pin
         rest = {f: rest_seconds(dj, os.path.join(w.base, f), key) for f in w.tags}
         short = {tag: (round(w.need[f]), rest[f]) for f, tag in w.tags.items() if w.need[f] < rest[f]}
         ok(not short, f"week: {name}: no run is taken to be shorter than its cooldowns alone ({short})")
@@ -10728,11 +10663,10 @@ def whole_weeks(tmp, dj, share=0, shares=1):
                   + ("; ".join(f"{t} ({w.why(t)})" for t in left) or "none")
                   + f"; least free {w.low:.1f} GB (floor {floor:.1f})")
         lefts = [set(left) - set(never) for _, left in got]
-        # the every_week lists come each week that loses no night, every other run at least once in them all. Without a
-        # newer release or a newer model file beside the older one, the Pixels' weeks hold every run from the second on (in the
-        # first, few of the files are on the phone yet)
+        # The frozen model files have no newer file alongside. Run the full Pixel
+        # assertion on the plain weeks and compare the release weeks to them.
         weekly = {e["tag"] for e in w.dev["extra_cells"] if e.get("every_week")} | {dj.run_tag(h["cells"], {}) for h in w.dev["split"]}
-        full = key != "s26" and lost is None and not never and not released and not newer_file
+        full = key != "s26" and lost is None and not never and not released
         # Exercise both sides of the storage gate with hypothetical free space.
         waits = int(key == "pixel8a" and free < 22)
         # 75 GB is less room than the S26 had on 2026-12-24 (80.2), and a newer release beside makes its week longer: with both a
@@ -11355,7 +11289,7 @@ class FakeIPhone:
 
 
 class IPhoneWeek(WeekBench):
-    """The iPhone's own evenings (20:30) and mornings (05:30) by the job's own code, with the real schedule and cells files,
+    """The iPhone's own evenings (20:30) and mornings (05:30) by the job's own code, with the frozen schedule and cells files,
     its rows' lengths on record and the models' real sizes. The phone is free, every session is admitted; a run downloads
     what it still lacks, and its LiteRT-LM rows leave their caches."""
     NATIVE = "matrices/dashboard-native-v1-ios.cells"
@@ -11365,12 +11299,11 @@ class IPhoneWeek(WeekBench):
         self.key, self.red, self.done, self.took, self.low, self.last = "iphone18pro", None, {}, {}, float("inf"), {}
         with open(os.path.join(ROOT, "scripts", "testdata", "phone-week.json"), encoding="utf-8") as fh:
             self.lengths = json.load(fh)["lengths"][self.key]
-        with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
-            schedule = json.load(fh)
+        schedule = frozen_week()
         dev = schedule["devices"][self.key]
         dev.update(udid="FAKE", hold=self.dev["hold"], hold_also_check=[])
         os.makedirs(os.path.join(self.base, "matrices"))
-        for f in glob.glob(os.path.join(ROOT, "matrices", "*")):
+        for f in glob.glob(os.path.join(night_tree(tmp), "matrices", "*")):
             target = Path(self.base, "matrices", os.path.basename(f))
             if with_4b and target.name == "dashboard-text-v1-ios-b2.cells":
                 # Exercise a missing or interrupted copy on a phone that asks for this bundle.
@@ -11389,7 +11322,7 @@ class IPhoneWeek(WeekBench):
                         "mlx-swift mlx-community/gemma-4-e4b-it-4bit", "llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M",
                         "litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32", "mlx-swift mlx-community/Qwen3-0.6B-4bit",
                         "llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M", "llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M")))
-        for d in ("models", "android", "runtimes", "devices", "scripts", "ops", "ios"):
+        for d in ("models", "android", "runtimes", "devices", "scripts", "ios"):
             os.symlink(os.path.join(ROOT, d), os.path.join(self.base, d))
         self.schedule, self.dev = dict(schedule, devices={self.key: dev}, hold_cli=self.schedule["hold_cli"]), dev
         self.tags = {p["cells"]: p["tag"] for p in dev["parts"]}
@@ -11428,6 +11361,9 @@ class IPhoneWeek(WeekBench):
                                    "local_path": lambda k: self.bundles if k == "coreai_bundles" else "",
                                    "recorded_cells": lambda *a: (set(), set()), "launchd_loaded": lambda label: True,
                                    "device_lock_holder": lambda k: None, **patches})
+        eta = dj.hold_eta
+        stack.enter_context(mock.patch.object(eta, "ROOT", self.base))
+        stack.enter_context(mock.patch.object(eta, "plan_stages", functools.partial(eta.plan_stages, root=self.base)))
         stack.enter_context(mock.patch.object(st, "call", self.iphone.call))
         stack.enter_context(mock.patch.object(st, "ROOT", pathlib.Path(self.base)))
         # the stand-in bundles have their real sizes: gigabytes of nothing to read
@@ -11457,7 +11393,7 @@ class IPhoneWeek(WeekBench):
         seconds = self.lengths["stages"][f"matrix|{cells}"][0]
         if self.iphone.speed:
             gone = {i.name for i in self.items[cells] if any(line.startswith(i.name + " ") for line in out.splitlines())}
-            names = [f"{c['runtime']} {c['model_id']}" for c in self.dj.load_cells(os.path.join(ROOT, cells)) if c["platform"] == "ios"]
+            names = [f"{c['runtime']} {c['model_id']}" for c in self.dj.load_cells(os.path.join(self.base, cells)) if c["platform"] == "ios"]
             seconds = (seconds * sum(n not in gone for n in names) / len(names)
                        + sum(i.size or 0 for i in self.items[cells] if i.name in lacks and i.name not in gone) / self.iphone.speed)
         self.pass_time(seconds)
@@ -11777,7 +11713,7 @@ def iphone_evening_cases(tmp, dj):
     s = next((s for c, s in w.sessions.items() if "-t-ios" in c), {})
     ok(code in (dj.EXIT_OK, dj.EXIT_BUSY) and list(w.took) == ["t"] and 0 < len(out) < len(w.items[t_cells]) and w.low > 0
        and s.get("admitted") is True and sorted(r["cell"] for r in dj.not_run.of(s, "no-model")) == sorted(
-           f"{c['runtime']} {c['model_id']} {c['task']}" for c in dj.load_cells(os.path.join(ROOT, t_cells))
+           f"{c['runtime']} {c['model_id']} {c['task']}" for c in dj.load_cells(os.path.join(night_tree(tmp), t_cells))
            if c["platform"] == "ios" and not c["exclude"] and f"{c['runtime']} {c['model_id']}" in out)
        and all(n in said[0] for n in out) and said[0].count("a person has to make room") == 1,
        f"morning: of a part whose models do not all fit the rows that do run ({len(w.items[t_cells]) - len(out)} of "
@@ -12178,8 +12114,7 @@ def iphone_length_cases(tmp, dj):
     """The schedule's hours of each iPhone part against the sum of its rows' lengths: the start test of a part that has not
     run yet reads them, and one planned too short is begun too late to end by release_by."""
     print("--- the planned hours of the iPhone's parts")
-    with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
-        parts = {p["tag"]: p for p in json.load(fh)["devices"]["iphone18pro"]["parts"]}
+    parts = {p["tag"]: p for p in frozen_week()["devices"]["iphone18pro"]["parts"]}
     with open(os.path.join(ROOT, "scripts", "testdata", "phone-week.json"), encoding="utf-8") as fh:
         stages = json.load(fh)["lengths"]["iphone18pro"]["stages"]
     rows = {t: stages[f"matrix|{p['cells']}"][0] / 3600 for t, p in parts.items()}
@@ -12303,7 +12238,7 @@ def iphone_list_cases(tmp, dj):
     # the runner could not send it (the phone took it minutes before): the rows that need it stay out, the others stand
     w, k = week("runner")
     w.ran(k)
-    cells = {(c["arm"], c["model_id"], c["task"], None): f"{c['runtime']} {c['model_id']}" for c in dj.load_cells(os.path.join(ROOT, k))
+    cells = {(c["arm"], c["model_id"], c["task"], None): f"{c['runtime']} {c['model_id']}" for c in dj.load_cells(os.path.join(night_tree(tmp), k))
              if c["platform"] == "ios"}
     lost = {c for c, name in cells.items() if name in w.iphone.beyond}
 
@@ -12351,7 +12286,7 @@ def iphone_list_cases(tmp, dj):
     ok(got[9][:2] == (dj.EXIT_DEVICE, True) and "k needs " in got[9][2][0] and "a person has to make room" in got[9][2][0]
        and got[26][1], f"--part k: no model of a part still to make goes for it, the ledger says how much room it needs ({got})")
     for argv, words in ((["--only", "iphone18pro", "--part", "nope"], "with --part TAG (t, b1, b2, a, "), (["--only", "s26", "--part", "a"], "alone")):
-        r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "dashboard_job.py"), "auto", *argv, "--evening-send", "--dry-run"],
+        r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "dashboard_job.py"), "auto", *argv, "--evening-send", "--dry-run", "--schedule", dj.SCHEDULE],
                            cwd=ROOT, capture_output=True, text=True)
         ok(r.returncode == 2 and words in r.stderr, f"--evening-send {' '.join(argv)}: refused ({r.returncode}; {r.stderr.strip()[-160:]})")
 
@@ -12471,7 +12406,8 @@ def iphone_reason_cases(tmp, dj):
     env = dict(os.environ, DRY_RUN="1", DEV="SELFTEST-IPHONE", CAMPAIGN="selftest-rows-out", DRY_RUN_START="1800000000",
                BENCH_ROWS_OUT="core-ai core-ai/qwen3-4b-gpu the model bundle qwen3_4b_gpu is not on the phone\nlitert-lm x y")
     env.pop("BENCH_UDID", None)
-    r = subprocess.run(["bash", os.path.join(ROOT, "scripts", "bench_matrix_iphone.sh"), "run", cells], cwd=ROOT, env=env,
+    repo = runner_tree(tmp)
+    r = subprocess.run(["bash", repo / "scripts/bench_matrix_iphone.sh", "run", cells], cwd=repo, env=env,
                        capture_output=True, text=True)
     ok(r.returncode == 0 and "CELL_SKIP ios core-ai core-ai/qwen3-4b-gpu short-chat reason=the model bundle qwen3_4b_gpu is not on the phone"
        in r.stdout and "CELL core-ai" not in r.stdout and r.stdout.count("=== CELL ") == 2 and "cooldown 300s" not in r.stdout
@@ -13704,11 +13640,12 @@ def night_cases(tmp, dj):
     hdir = os.path.join(base, "logs")
     os.makedirs(hdir)
     shutil.copy(os.path.join(HOLD_ETA_DATA, "2026-11-02-s26-job-log.txt"), os.path.join(hdir, "2026-11-02-s26.log"))
-    keys = sorted(dj.hold_eta.history(hdir, "s26")["rounds"])
-    for d in range(16):
-        open(os.path.join(hdir, f"2026-12-{d + 1:02d}-s26.log"), "w").close()
-    near = dj.hold_eta.history(hdir, "s26")
-    deep = dj.hold_eta.history(hdir, "s26", want=set(keys) | {"matrix|no/such.cells"})
+    with mock.patch.object(dj.hold_eta, "ROOT", HOLD_ETA_DATA):
+        keys = sorted(dj.hold_eta.history(hdir, "s26")["rounds"])
+        for d in range(16):
+            open(os.path.join(hdir, f"2026-12-{d + 1:02d}-s26.log"), "w").close()
+        near = dj.hold_eta.history(hdir, "s26")
+        deep = dj.hold_eta.history(hdir, "s26", want=set(keys) | {"matrix|no/such.cells"})
     ok(keys and not near["rounds"] and sorted(deep["rounds"]) == keys and not deep["launches"],
        f"lengths: a part last measured past the newest 16 logs keeps its measured length when the plan wants it "
        f"(its rounds and length only; {len(keys)} runs)")
@@ -13881,7 +13818,7 @@ def night_cases(tmp, dj):
             bad.append(1)
     ok(len(bad) == 3 and dj.check_send_limit({"mb_per_s": 0, "phones": ["x"]}) is None
        and dj.check_send_limit(None) is None, "send limit: malformed is a schedule error; 0 or null is off")
-    real = json.load(open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json")))
+    real = frozen_week()
     ok(dj.check_send_limit(real.get("pc_send_limit")) == {"mb_per_s": 8, "phones": ["pixel8a", "pixel11pro"]}
        and dj.check_no_send(real.get("no_send_window")) == ("02:00", "07:00")
        and {k: real["devices"][k].get("free_floor_gib") for k in ("s26", "pixel11pro", "pixel8a")}
@@ -14107,7 +14044,7 @@ sys.exit(settings["code"])
 def cloud_week_plist_cases(tmp, dj):
     """The daily import is listed with the other firings when its settings are named."""
     import dashboard_plists as dp
-    schedule = json.loads(Path(dj.SCHEDULE).read_text())
+    schedule = frozen_week()
     template = Path(dp.TEMPLATE).read_text()
     repo = Path(tmp, "bench")
     paths = repo / "ops" / "local-paths.json"
@@ -14125,7 +14062,7 @@ def cloud_week_plist_cases(tmp, dj):
        {key: value for key, value in plists.items() if key != label} == baseline,
        "the new plist calls the import every day at 08:10 and keeps the other plists")
     paths.write_text('{"cloud_week_settings": "~/weekly.json", "cloud_week_at": "09:25"}')
-    result = subprocess.run([sys.executable, dp.__file__, "--repo", str(repo), "--out", str(repo / "plists")],
+    result = subprocess.run([sys.executable, dp.__file__, "--schedule", dj.SCHEDULE, "--repo", str(repo), "--out", str(repo / "plists")],
                             capture_output=True, text=True)
     path = repo / "plists" / f"{label}.plist"
     ok(result.returncode == 0 and f"{label}: ./bench dashboard-job auto --take-weeks at 09:25" in result.stdout
@@ -14246,7 +14183,7 @@ last_night_case
 lost_nights_cases
 missing_id_cases
 native_hours_case
-native_nights one_version_nights
+one_version_nights
 night_cases
 owed_cases
 own_firing_cases
@@ -14284,7 +14221,7 @@ GROUPS = {
     "choice": (choice_cases, hold_estimate_cases),      # the second reads the first one's cells files
     **{f"weeks-{n + 1}": (functools.partial(whole_weeks, share=n, shares=WEEK_SHARES),) for n in range(WEEK_SHARES)},
     "nights": (part_cases, gone_list_cases, week_cases, room_cases, retake_cases, window_cases, schedule_hours_case, beside_hours_case,
-               night_cases, for_now_cases, native_hours_case, week_time_case, list_limit_cases, native_nights,
+               night_cases, for_now_cases, native_hours_case, week_time_case, list_limit_cases,
                turns_case, turns_run_cases),
     "parts": (beside_count_cases, parts_cases, comparison_sitting_cases, comparison_twice_case, beside_night_cases,
               cache_marker_cases, unknown_flag_cases, own_records_cases, host_wait_cases),

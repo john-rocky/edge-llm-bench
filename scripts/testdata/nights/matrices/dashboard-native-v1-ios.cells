@@ -1,0 +1,31 @@
+ios mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
+ios litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
+ios mlx-swift mlx-community/gemma-4-e2b-it-4bit native-benchmark-1024x256 runs=4 cooldown=300
+ios mlx-swift mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit native-benchmark-1024x256 runs=4 cooldown=300
+ios llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048 exclude=another-public-file-of-this-model-runs-here
+ios llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-UD-Q4_K_XL native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
+ios litert-lm litert-community/gemma-4-E4B-it-litert-lm native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
+ios mlx-swift mlx-community/gemma-4-e4b-it-4bit native-benchmark-1024x256 runs=4 cooldown=300
+ios llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048 exclude=another-public-file-of-this-model-runs-here
+ios llama.cpp unsloth/gemma-4-E4B-it-qat-GGUF/gemma-4-E4B-it-qat-UD-Q4_K_XL native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
+ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
+ios mlx-swift mlx-community/Qwen3-0.6B-4bit native-benchmark-1024x256 runs=4 cooldown=300 exclude=another-public-file-of-this-model-runs-here
+ios mlx-swift Qwen/Qwen3-0.6B-MLX-4bit native-benchmark-1024x256 runs=4 cooldown=300
+ios llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048 exclude=another-public-file-of-this-model-runs-here
+ios llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
+ios litert-lm litert-community/Qwen3.5-0.8B/mixed48_h1024 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
+ios mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit native-benchmark-1024x256 runs=4 cooldown=300
+ios llama.cpp gguf-owner/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
+ios litert-lm litert-community/Qwen3-1.7B native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
+ios mlx-swift mlx-community/Qwen3-1.7B-4bit native-benchmark-1024x256 runs=4 cooldown=300 exclude=another-public-file-of-this-model-runs-here
+ios mlx-swift Qwen/Qwen3-1.7B-MLX-4bit native-benchmark-1024x256 runs=4 cooldown=300
+ios llama.cpp unsloth/Qwen3-1.7B-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048 exclude=another-public-file-of-this-model-runs-here
+ios llama.cpp files-owner/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
+ios litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
+ios mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit native-benchmark-1024x256 runs=4 cooldown=300
+ios llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
+ios litert-lm litert-community/Qwen3-4B native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
+ios mlx-swift mlx-community/Qwen3-4B-4bit native-benchmark-1024x256 runs=4 cooldown=300 exclude=another-public-file-of-this-model-runs-here
+ios mlx-swift Qwen/Qwen3-4B-MLX-4bit native-benchmark-1024x256 runs=4 cooldown=300
+ios llama.cpp unsloth/Qwen3-4B-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048 exclude=another-public-file-of-this-model-runs-here
+ios llama.cpp files-owner/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048

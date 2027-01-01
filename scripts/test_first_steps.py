@@ -9,6 +9,10 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+if __name__ == "__main__":
+    from frozen_records import checkout
+    checkout()
+
 import first_steps
 import new_records
 import prompt_clock
@@ -27,7 +31,24 @@ def find(lines, processor, before, task):
     return next((line for line in lines if not first_steps.bound_only(line) and (line["processor"], line["pass"], line["task"]) == (processor, before, task)), None)
 
 
+class FixedDay(datetime.datetime):
+    @classmethod
+    def now(cls, tz=None):
+        return cls(2028, 1, 2, 23, 59, 59, tzinfo=tz)
+
+
 class FirstSteps(unittest.TestCase):
+    def test_the_general_gpu_limit_includes_later_laptop_passes(self):
+        later = run(platform="windows", device=first_steps.LAPTOP, cold_run="False", first_step_ms="10.873")
+        limit = {"device": "", "processor": "GPU", "pass": "later", "task": ""}
+        self.assertTrue(first_steps.source_matches(limit, later))
+
+    def test_a_session_that_does_not_count_keeps_its_reason(self):
+        from build_summary import why_rejected
+        self.assertIsNone(why_rejected({"admitted": True, "reason": "x"}))
+        for said, want in (({"reason": "the anchor  fell"}, "the anchor fell"), ({"reason": None, "verdict": "HELD"}, "HELD"), ({}, "no reason given")):
+            self.assertEqual(why_rejected(dict(said, admitted=False)), want)
+
     def test_first_and_later_passes_read_their_own_step(self):
         rows = [run(), run(cold_run="False", first_step_ms="25", first_step_in_reply_ms="20")]
         lines = first_steps.table(rows)
@@ -121,7 +142,11 @@ class FirstSteps(unittest.TestCase):
 
     def test_check_reports_changes_over_a_tenth_and_lets_the_counts_grow(self):
         line = prompt_clock.first_steps()[0]
-        _, expected, _ = first_steps.DIFFERENCES[first_steps.kind(line)]
+        expected = "238 188 283 235 179 279 16 102"
+        known = ("210 188 246 205 179 245 5 33", expected, "The 16 models include those measured on remote devices.")
+        replaced = patch.object(first_steps, "DIFFERENCES", {first_steps.kind(line): known})
+        replaced.start()
+        self.addCleanup(replaced.stop)
         *sizes, models, runs = expected.split()
         recounted = dict(line, **dict(zip(first_steps.SIZES, sizes)), models=models, **{"measured on": f"{runs} timed runs"})
         with contextlib.redirect_stdout(io.StringIO()) as out:
@@ -137,9 +162,10 @@ class FirstSteps(unittest.TestCase):
         self.assertIn("whole_lowest: 188 -> 170\n", out.getvalue())
         self.assertIn("whole_lowest: 188 -> 169 (expected 188)", out.getvalue())
 
+    @patch.object(datetime, "datetime", FixedDay)
     def test_a_value_that_new_runs_move_is_named_some_days_before_it_fails(self):
         def day(ago):
-            return f"{datetime.date.today() - datetime.timedelta(ago)}T00:00:00Z"
+            return f"{datetime.datetime.now(datetime.timezone.utc).date() - datetime.timedelta(ago)}T00:00:00Z"
 
         first = run(timestamp=day(20))
         line, = first_steps.Calibration([first], [prompt_clock.first_steps()[0]]).table()
@@ -173,6 +199,7 @@ class FirstSteps(unittest.TestCase):
             with self.subTest(stamp=stamp), patch.object(first_steps, "DIFFERENCES", {}), patch.object(datetime, "datetime", Python39):
                 self.assertEqual(count.moved_since(line, today), day)
 
+    @patch.object(datetime, "datetime", FixedDay)
     def test_lost_measurement_and_falling_count(self):
         today = datetime.datetime.now(datetime.timezone.utc).date()
         for whole, missing in (("200", True), ("300", True), ("300", False)):
@@ -192,6 +219,7 @@ class FirstSteps(unittest.TestCase):
                     self.assertIn("since 2026-12-09", out.getvalue())
                     self.assertIn("write the reason", out.getvalue())
 
+    @patch.object(datetime, "datetime", FixedDay)
     def test_days_of_changed_measurements(self):
         today = datetime.datetime.now(datetime.timezone.utc).date()
         then = today - datetime.timedelta(days=new_records.DAYS)
@@ -203,6 +231,7 @@ class FirstSteps(unittest.TestCase):
                 with self.subTest(rows=rows):
                     self.assertEqual(first_steps.Calibration(rows, [line]).moved_since(line), str(then))
 
+    @patch.object(datetime, "datetime", FixedDay)
     def test_check_names_bad_dates_and_overdue_lines(self):
         today = datetime.datetime.now(datetime.timezone.utc).date()
         old = f"{today - datetime.timedelta(days=10)}T00:00:00Z"
@@ -221,14 +250,36 @@ class FirstSteps(unittest.TestCase):
                 else:
                     self.assertIn("bad-0.json", out.getvalue())
 
+    def test_check_reports_damaged_numbers_in_the_table(self):
+        lines = Path(first_steps.TABLE).read_text().splitlines()
+        for number, bad in ((2, "oops"), (11, "NaN")):
+            damaged = lines.copy()
+            fields = damaged[number - 1].split("\t")
+            fields[5] = bad
+            damaged[number - 1] = "\t".join(fields)
+            with self.subTest(number=number), TemporaryDirectory() as folder:
+                path = Path(folder, "first-steps.tsv")
+                path.write_text("# comment\n" + "\n".join(damaged))
+                with patch.object(first_steps, "TABLE", path), contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(out):
+                    self.assertEqual(first_steps.main(["--check"]), 1)
+                self.assertIn(f"first-steps.tsv line {number + 1}", out.getvalue())
+                self.assertIn("whole", out.getvalue())
+
     def test_the_table_names_the_limits(self):
-        rows = first_steps.summary()
+        rows = first_steps.summary(Path(first_steps.ROOT, "first-pass.csv"))
         lines = first_steps.table(rows)
         stored = [line for line in prompt_clock.first_steps() if first_steps.bound_only(line)]
         self.assertEqual(len(stored), 5)
         self.assertEqual([line for line in lines if first_steps.bound_only(line)], stored)
         native = find(lines, "GPU", "first", "native-benchmark-1024x256")
-        self.assertIn("timed runs", native["measured on"])
+        self.assertEqual((native["whole"], native["in_reply"]), ("235", "228"))
+        # Check the measured line alongside all the hand-entered bounds, with
+        # and without the raw folder. The public recount runs in records_fit.
+        with patch.object(first_steps, "summary", return_value=rows), patch.object(first_steps, "DIFFERENCES", {}), \
+                patch.object(prompt_clock, "first_steps", return_value=[dict(native, whole="236"), *stored]):
+            self.check_limits(stored)
+
+    def check_limits(self, stored):
         with contextlib.redirect_stdout(io.StringIO()) as out:
             self.assertEqual(first_steps.main(["--check"]), 0)
         for line in stored:

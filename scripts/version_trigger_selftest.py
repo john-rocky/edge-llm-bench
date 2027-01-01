@@ -1757,6 +1757,36 @@ def local_check_endings(temp):
     assert "red without the change too: sleep 30" in text, text
 
 
+def summaries_and_mac_guard(temp):
+    guard = """    needs: which-files
+    if: ${{ !cancelled() && needs.which-files.outputs.mac != 'no' }}
+"""
+    workflow = """jobs:
+  macos-selftest:
+""" + guard + """    runs-on: macos-15
+    steps:
+      - run: echo first >> "$GITHUB_STEP_SUMMARY"
+      - run: test -n "$GITHUB_STEP_SUMMARY" && test ! -s "$GITHUB_STEP_SUMMARY"
+"""
+    path = put(temp, "mac.yml", workflow)
+    tree = version_trigger.Tree("", path, temp, root=temp)
+    with mock.patch.dict(os.environ, GITHUB_STEP_SUMMARY=str(temp / "outer")):
+        tree.place("macos-selftest")
+    for number in range(2):
+        status, output = tree.run(number, version_trigger.STEP_LIMITS)
+        assert status == "PASS", (status, output)
+    assert not (temp / "outer").exists()
+    for changed in (workflow.replace("macos-selftest", "cells-valid"), workflow.replace("macos-15", "ubuntu-latest"),
+                    workflow.replace("    needs: which-files\n", ""), workflow.replace(guard, guard.splitlines()[0] + "\n")):
+        path.write_text(changed)
+        try:
+            list(version_trigger.workflow_steps(path))
+        except ValueError as error:
+            assert "does not apply" in str(error), error
+        else:
+            raise AssertionError(changed)
+
+
 def main():
     cases = 0
 
@@ -1771,6 +1801,9 @@ def main():
         os.environ.pop("PYTHONDONTWRITEBYTECODE", None)
         os.environ["PYTHONPYCACHEPREFIX"] = compiled
         temp = Path(tmp).resolve()
+        with tempfile.TemporaryDirectory() as place:
+            summaries_and_mac_guard(Path(place))
+        case("each step has its own summary and only the Mac job can use the push guard")
         root, base = fixture(temp)
         index = put(temp, "index.json", index_data())
         blocked_data = index_data()

@@ -1,0 +1,2 @@
+ios litert-lm litert-community/Qwen3.5-0.8B/mixed48_h1024 short-chat context-tokens=2048
+ios litert-lm litert-community/Qwen3.5-0.8B/mixed48_h1024 long-context-1024-gen256 context-tokens=2048

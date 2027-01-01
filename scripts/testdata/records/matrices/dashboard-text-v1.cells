@@ -1,0 +1,27 @@
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat context-tokens=2048
+mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat context-tokens=2048
+mac llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M short-chat context-tokens=2048
+mac mlx-lm mlx-community/Qwen3-0.6B-4bit short-chat
+mac mlx-swift mlx-community/Qwen3-1.7B-4bit short-chat context-tokens=2048
+mac litert-lm litert-community/Qwen3-1.7B short-chat context-tokens=2048
+mac mlx-lm mlx-community/Qwen3-1.7B-4bit short-chat
+mac mlx-swift mlx-community/Qwen3-4B-4bit short-chat context-tokens=2048
+mac litert-lm litert-community/Qwen3-4B short-chat context-tokens=2048
+mac mlx-lm mlx-community/Qwen3-4B-4bit short-chat
+ios mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat context-tokens=672
+ios mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat context-tokens=2048
+ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat context-tokens=2048
+ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat backend=cpu context-tokens=2048
+ios llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M short-chat context-tokens=2048
+ios mlx-swift mlx-community/Qwen3-1.7B-4bit short-chat context-tokens=2048
+ios litert-lm litert-community/Qwen3-1.7B short-chat context-tokens=2048
+ios llama.cpp unsloth/Qwen3-1.7B-GGUF/Q4_K_M short-chat context-tokens=2048
+ios litert-lm litert-community/gemma-4-E4B-it-litert-lm short-chat context-tokens=2048
+ios mlx-swift mlx-community/gemma-4-e4b-it-4bit short-chat context-tokens=2048
+ios llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M short-chat context-tokens=2048
+ios onnxruntime-genai onnx-community/Qwen3-0.6B-ONNX short-chat backend=cpu context-tokens=2048
+ios onnxruntime-genai onnx-community/Qwen3-1.7B-ONNX short-chat backend=cpu context-tokens=2048
+android litert-lm litert-community/Qwen3-0.6B short-chat backend=cpu file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm
+mac mlx-swift mlx-community/Qwen3-4B-4bit long-context-1024-gen256 context-tokens=2048
+mac litert-lm litert-community/Qwen3-4B long-context-1024-gen256 context-tokens=2048
+mac mlx-lm mlx-community/Qwen3-4B-4bit long-context-1024-gen256

@@ -56,9 +56,9 @@ class Lists(unittest.TestCase):
 
     def test_the_schedule_names_every_list_once_and_outside_the_week(self):
         monthly = [e["cells"] for d in SCHEDULE["devices"].values() for e in d.get("monthly") or []]
-        extra = [f"matrices/dashboard-longctx-v2-android-s26-{name}.cells" for name in ("gemmae2b-gpu", "gemmae4b-gpu", "qwen-cpu", "gemmae2b-cpu")]
-        self.assertEqual(sorted(monthly), sorted([*self.lists, *extra]))
-        self.assertTrue(all((ROOT / f).is_file() for f in extra))
+        self.assertEqual([f for f in monthly if monthly.count(f) > 1], [])
+        self.assertEqual(set(self.lists) - set(monthly), set())      # a list may also be written by hand: then the program does not make it
+        self.assertEqual([f for f in monthly if not (ROOT / f).is_file()], [])
         weekly = {e["cells"] for d in SCHEDULE["devices"].values() for f in ("parts", "split", "extra_cells") for e in d.get(f) or []}
         self.assertEqual(set(monthly) & weekly, set())
 

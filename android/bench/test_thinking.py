@@ -6,10 +6,36 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "android" / "bench")]
 import parsers  # noqa: E402
+import run_campaign  # noqa: E402
 import run_cell  # noqa: E402
 import run_windows_matrix as windows  # noqa: E402
 
 DEV = "/data/local/tmp/llmbench/models/"
+
+
+def minicpm5_rows(task):
+    """The tracked CPU pair as text rows. Only the GGUF filename identifies its family."""
+    sample = ROOT / "scripts/testdata/nights/matrices/dashboard-tracked-v1-android-6.cells"
+    for row in run_campaign.parse_cells(sample)[1]:
+        opts = row["opts"]
+        if (row["task"] == "native-benchmark-1024x256" and "MiniCPM5" in opts["file"]
+                and opts.get("backend") != "gpu" and "beside" not in opts):
+            text = {k: v for k, v in opts.items() if k not in ("regime", "context-tokens")}
+            if task != "short-chat":
+                text["context-tokens"] = "2048"
+            yield dict(row, task=task, opts=text)
+
+
+def expected_thinking(row):
+    """Weekly text launches. A shared repository can identify the family only in file=."""
+    name = (row["model_id"] + "_" + row["opts"]["file"]).lower()
+    if "gemma-4" in name:
+        return False if row["runtime"] == "llama.cpp" else None
+    if any(family in name for family in ("qwen3.5-0.8b", "qwen3.5-2b", "qwen3.5-4b-3d-coder")):
+        return False
+    if any(family in name for family in ("minicpm5", "ornith-1.5", "qwen3.5")):
+        return True
+    return None  # Qwen3 and LFM3 keep the template default
 
 
 class Words(unittest.TestCase):

@@ -157,6 +157,10 @@ def after_the_evening(temp, case):
     now, folder = datetime.datetime.now(), w.top / "logs/dashboard-job"
     schedule = json.loads((w.other / "ops/dashboard-v1/schedule.json").read_text(encoding="utf-8"))
     schedule["evening_send"] = {"from": f"{now - datetime.timedelta(minutes=2):%H:%M}", "until": f"{now + datetime.timedelta(hours=3):%H:%M}"}
+    for slot in schedule["slots"]:      # one that begins about now would be over before the evening step counts the firings to come
+        at = datetime.datetime.combine(now, datetime.datetime.strptime(slot["at"][-5:], "%H:%M").time())
+        if abs((at - now + datetime.timedelta(hours=12)) % datetime.timedelta(days=1) - datetime.timedelta(hours=12)) < datetime.timedelta(minutes=15):
+            slot["at"] = slot["at"][:-5] + f"{at + datetime.timedelta(minutes=30):%H:%M}"
     put(w.other / "ops/dashboard-v1/schedule.json", json.dumps(schedule, indent=1) + "\n")
     tip = w.land("An evening window")
     night = ("auto", "--only", "s26", "--once", "--no-retake")

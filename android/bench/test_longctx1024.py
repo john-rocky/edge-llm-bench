@@ -4,7 +4,7 @@ of the dashboard job, and for the Android runner's gate on their two-iteration l
 
 Nothing touches adb: launches, sleeps and thermal reads are mocked; the gate is the real
 scripts/cell_gate.py. The weekly set covers the original 1024-only files with the
-current Android GPU build and the 2026-12-19 additions in parts t and u.
+current Android GPU build and the scheduled additions on each device.
 """
 import contextlib
 import hashlib
@@ -27,17 +27,16 @@ os.environ["BENCH_TWO_PASS"] = "0"
 import parsers
 import run_campaign as campaign
 import run_cell as cell
+from test_thinking import expected_thinking, minicpm5_rows
 
 ROOT = Path(cell.ROOT)
 TASK = "long-context-1024-gen256"
 CTX = 2048
 BUDGET = 256
-WEEKLY = ROOT / "matrices/dashboard-text-v1.cells"
-HALVES = {h: ROOT / f"matrices/dashboard-text-v1-android-{h}.cells" for h in ("t", "qwen06", "qwen17", "e2b", "qwen4b-short", "qwen4b-long", "b2")}
-# rows of two other lists stand in the phones' parts too (schedule.json in_parts)
-GUESTS = [ROOT / f"matrices/{f}.cells" for f in ("dashboard-executorch-v1-android", "dashboard-ortgenai-v1-android-ort")]
-ONLY_1024 = [ROOT / "matrices/dashboard-longctx1024-v1.cells"] + [
-    ROOT / f"matrices/dashboard-longctx1024-v1-android-{h}.cells" for h in ("a", "b1", "b2")]
+NIGHTS = ROOT / "scripts/testdata/nights"
+SCHEDULE = json.loads((ROOT / "ops/dashboard-v1/schedule.json").read_text())
+WEEKLY = ROOT / SCHEDULE["cells"]
+ONLY_1024 = sorted((ROOT / "matrices").glob("dashboard-longctx1024-v1*.cells"))
 GATE = ROOT / "scripts/cell_gate.py"
 # the build the weekly GPU rows name (android/engine-pins.json), so that a pin move changes no line here
 GPU_BUILD = cell.load_pins()["android_pins"]["litert-lm"] + "-pregpu"
@@ -68,6 +67,23 @@ def pinned_rows(path):
     (docs/dashboard-cells-v1.md), not a row of the set the twin and inventory checks define; the pinned row
     it copies is checked there, and the mirror checks still see every row."""
     return [r for r in rows(path) if not r[5].get("beside")]
+
+
+def text_parts(devices):
+    for key, device in devices.items():
+        platform = device["platform"]
+        if platform not in ("android", "iphone", "mac"):
+            continue
+        parts = device.get("split") or device.get("parts") or []
+        paths = [ROOT / e["cells"] for e in parts if not e.get("own_set")]
+        if paths:
+            guests = {r[0] for path in device.get("in_parts", []) for r in rows(ROOT / path) if "anchor" not in r[5]}
+            yield key, "ios" if platform == "iphone" else platform, paths, guests
+
+
+def runs_on(row, key):
+    opts = row[5]
+    return "exclude" not in opts and ("exclude-on" not in opts or key not in VALIDATE.parse_exclude_on(opts["exclude-on"]))
 
 
 def android_cell(line):
@@ -161,16 +177,8 @@ class CellsContract(unittest.TestCase):
                 self.assertNotIn("context-tokens", twin)
             else:
                 self.assertEqual(twin.get("context-tokens"), str(CTX))
-        self.assertEqual({t[0] for t in twins}, paired)
-        # The original 69 pairs, three arms per added model, including excluded MLX pairs, and the second GPU file of LFM3-1.7B
-        # that the Mac runs beside the older one. Then LiteRT-LM and llama.cpp on the Mac's CPU: three rows of Qwen3 1.7B, two of 4B.
-        # Then MLX's Python package and llama.cpp's Q4_0 file on the Mac's GPU, for three sizes of Qwen3.
-        # Then llama.cpp's Q4_0 file on the Galaxy S26, for four models, and there LiteRT-LM's newer GPU file of LFM3 1.7B.
-        # Then the files that llama.cpp runs on the iPhone in place of the older ones, for five models.
-        # Then the files that LiteRT-LM and llama.cpp run on the Mac's GPU in place of the older ones, for three sizes of Gemma 4.
-        # Then the files that ExecuTorch ran on the Mac's GPU before its present ones, for three sizes of Qwen3: excluded, for their last numbers.
-        # Three more pairs keep the last numbers of the mlx-community Qwen3 files on the iPhone.
-        self.assertEqual(len(twins), 69 + 3 * (2 + 2 + 4) + 1 + 3 + 2 + 2 * 3 + 4 + 1 + 5 + 2 * 3 + 3 + 3)
+        self.assertTrue(twins)
+        self.assertEqual({t[0] for t in twins}, paired)        # so a new model needs both rows, and no number here
 
     def test_weekly_rows_are_the_1024_set(self):
         def alone(row):       # as a row that runs in no turns
@@ -182,46 +190,96 @@ class CellsContract(unittest.TestCase):
             return row.replace("cooldown=300", "cooldown=60") if row.startswith("mac ") else row
         defined = {now(r[0])
                    for path in ONLY_1024 for r in rows(path) if r[4] == TASK}
-        for part, count in (("android-t", 8), ("ios-t", 6), ("mac-t", 7), ("mac-u", 8)):
-            platform, part = part.split("-")[0], ROOT / f"matrices/dashboard-text-v1-{part}.cells"
-            added = [alone(r[0]) for r in pinned_rows(part) if r[1] == platform and r[4] == TASK]
-            self.assertEqual(len(added), count)
-            defined.update(added)
-        self.assertEqual(weekly, defined)
+        self.assertTrue(defined)
+        self.assertLessEqual(defined, weekly)
+        self.check_parts(WEEKLY, SCHEDULE["devices"])
+
+    def check_parts(self, weekly, devices):
+        for key, platform, paths, guests in text_parts(devices):
+            def inventory(files):
+                return {r[0] for path in files for r in pinned_rows(path)
+                        if r[1] == platform and r[4] == TASK and r[0] not in guests and runs_on(r, key)}
+            self.assertEqual(inventory([weekly]), inventory(paths), key)
 
     def test_android_halves_mirror_the_parent(self):
-        parent = [r[0] for r in rows(WEEKLY) if r[1] == "android"]
-        union = []
-        guests = {r[0] for path in GUESTS for r in rows(path) if "anchor" not in r[5]}
-        for half, path in HALVES.items():
-            lines = [r[0] for r in rows(path) if r[0] not in guests]
-            self.assertTrue(set(lines) <= set(parent), half)
-            anchors = [r for r in rows(path) if r[5].get("anchor") == "1"]
-            self.assertEqual(len(anchors), 1, half)
-            union += [line for line in lines if "anchor=1" not in line]
-        self.assertEqual(sorted(union), sorted(line for line in parent if "anchor=1" not in line))
-        # a model's 1024 rows run in the part that pushes its short-chat files; Qwen3 4B has a part for each task
-        together = {**{h: [f] for h, f in HALVES.items() if not h.startswith("qwen4b-")},
-                    "qwen4b": [f for h, f in HALVES.items() if h.startswith("qwen4b-")]}
-        for half, paths in together.items():
-            half_rows = [r for path in paths for r in rows(path) if r[0] not in guests]
-            models = {r[3] for r in half_rows if r[4] == "short-chat" and "anchor" not in r[5]}
-            if half == "qwen06":
-                models.add("unsloth/Qwen3-0.6B-GGUF")   # the anchor model's own 1024 row
-            self.assertEqual({r[3] for r in half_rows if r[4] == TASK}, models, half)
+        self.check_halves(WEEKLY, SCHEDULE["devices"])
+
+    def check_halves(self, weekly, devices):
+        for key, platform, paths, guests in text_parts(devices):
+            if platform != "android":
+                continue
+            parent = [r[0] for r in rows(weekly) if r[1] == platform and runs_on(r, key)]
+            together = []
+            for path in paths:
+                half = [r for r in rows(path) if r[0] not in guests and runs_on(r, key)]
+                self.assertEqual(sum(r[5].get("anchor") == "1" for r in half), 1, (key, path))
+                self.assertTrue(all(r[0] in parent for r in half), (key, path))
+                together.extend(half)
+            union = [r[0] for r in together if "anchor" not in r[5]]
+            self.assertCountEqual(union, [line for line in parent if "anchor=1" not in line], key)
+
+            # A phone can run the two tasks in different parts. Its anchor may have no long row.
+            def files(task, anchor=False):
+                return {(rt, mid, opts.get("backend"), opts.get("file")) for _, _, rt, mid, name, opts in together
+                        if name == task and ("anchor" in opts) == anchor}
+            long = files(TASK)
+            self.assertEqual(long, files("short-chat") | (long & files("short-chat", anchor=True)), key)
+
+    def test_device_specific_additions(self):
+        # The tracked Q8 pairs as text parts, one of them on a single Android phone.
+        with tempfile.TemporaryDirectory() as tmp:
+            def part(platform, source, indexes, off=""):
+                sample = rows(NIGHTS / "matrices" / source)
+                lines = [sample[0][0]]
+                for task in ("short-chat", TASK):
+                    for i in indexes:
+                        row = sample[i][0].replace(" runs=4", "").replace(TASK, task)
+                        if platform == "android" and task == "short-chat":
+                            row = row.replace(" context-tokens=2048", "")
+                        lines.append(row + off)
+                path = Path(tmp, platform + "-q8.cells")
+                path.write_text("\n".join(lines))
+                return {"cells": path}
+            pixel = part("android", "dashboard-tracked-v1-android-1.cells", (1, 3), " exclude-on=s26,pixel11pro:pixel8a-only")
+            phone = part("ios", "dashboard-tracked-v1-ios.cells", (7, 8))
+            other = Path(tmp, "other.cells")
+            other.write_text(rows(pixel["cells"])[0][0])
+            week = Path(tmp, "week.cells")
+            week.write_text(pixel["cells"].read_text() + "\n" + phone["cells"].read_text())
+            devices = {"pixel8a": dict(platform="android", split=[pixel]), "s26": dict(platform="android", split=[{"cells": other}]),
+                       "iphone18pro": dict(platform="iphone", parts=[phone])}
+            self.check_parts(week, devices)
+            self.check_halves(week, devices)
+            devices["pixel8a"]["split"] = [{"cells": other}]
+            with self.assertRaises(AssertionError):
+                self.check_halves(week, devices)
+            anchor, *payload = pixel["cells"].read_text().splitlines()
+            split = []
+            for name, lines in (("q8a", payload[:2]), ("q8b", payload[2:])):
+                path = Path(tmp, "android-" + name + ".cells")
+                path.write_text("\n".join([anchor, *lines]))
+                split.append({"cells": path})
+            devices["pixel8a"]["split"] = split
+            self.check_halves(week, devices)
+            # Changing just the long file in both the part and the parent preserves the mirror but loses the pair.
+            for path in (week, split[1]["cells"]):
+                path.write_text(path.read_text().replace(payload[-1], payload[-1].replace("file=", "file=other-")))
+            with self.assertRaises(AssertionError):
+                self.check_halves(week, devices)
 
 
 # ------------------------------------------------------------------ the Android launch
 
 class AndroidLaunchContract(unittest.TestCase):
     def android_1024(self):
-        return [android_cell(r[0]) for r in rows(WEEKLY) if r[1] == "android" and r[4] == TASK]
+        weekly = [android_cell(r[0]) for r in rows(WEEKLY) if r[1] == "android" and r[4] == TASK]
+        weekly.extend(minicpm5_rows(TASK))
+        return weekly
 
     def test_litert_rows_run_the_two_iteration_path_with_the_256_budget(self):
         cells = [c for c in self.android_1024() if c["runtime"] == "litert-lm"]
         # a row beside a pinned one (beside=<tag>) launches as it does, on its own build
-        # 15 pinned rows: LFM3 1.7B has two files for the GPU, one for the Galaxy S26 and one for the other phones
-        self.assertEqual(len([c for c in cells if not c["opts"].get("beside")]), 15)
+        self.assertEqual({c["opts"]["backend"] for c in cells if not c["opts"].get("beside")}, {"cpu", "gpu"})
         for c in cells:
             o = c["opts"]
             tag = o.get("beside")
@@ -243,9 +301,9 @@ class AndroidLaunchContract(unittest.TestCase):
                          f"--max_num_tokens={CTX}", f"--max_output_tokens={BUDGET}", "--num_iterations=2",
                          "--benchmark_prefill_tokens=0", "--benchmark_decode_tokens=0", "--use_session=false"):
                 self.assertIn(flag, command)
-            # Qwen3.5 runs with thinking off (2026-12-19); the other files' command is unchanged
-            if "qwen3.5" in c["model_id"].lower():
-                self.assertTrue(command.endswith(" --enable_thinking=false --speculative_decoding=off"))
+            thinking = expected_thinking(c)
+            if thinking is not None and cell.litert_thinking_flag_ok(o.get("engine-build")):
+                self.assertTrue(command.endswith(f" --enable_thinking={json.dumps(thinking)} --speculative_decoding=off"), command)
             else:
                 self.assertNotIn("--enable_thinking", command)
             stem = cell.capture_stem("litert-lm", o["backend"], c["model_id"], TASK, o["file"], CTX)
@@ -257,16 +315,13 @@ class AndroidLaunchContract(unittest.TestCase):
 
     def test_llama_rows_allocate_2048_and_write_one_record(self):
         cells = [c for c in self.android_1024() if c["runtime"] == "llama.cpp"]
-        # 11 pinned rows: one a model, and for four models one with the file that the Galaxy S26 runs in its place;
-        # each may have its beside=<tag> twin (the same launch on a newer release)
-        self.assertEqual(len([c for c in cells if not c["opts"].get("beside")]), 11)
+        # a pinned row may have its beside=<tag> twin (the same launch on a newer release)
+        self.assertTrue([c for c in cells if not c["opts"].get("beside")])
         for c in cells:
             model = f"{cell.DEV_DIR}/models/{c['model_id'].replace('/', '_')}_{c['opts']['file']}"
             prompt = f"{cell.DEV_DIR}/prompts/{TASK}.txt"
-            # Gemma 4 (2026-10-19) and Qwen3.5 (2026-12-19) run with thinking off, every other family
-            # the template's default
-            off = any(f in c["model_id"].lower() for f in ("gemma-4", "qwen3.5"))
-            think = " --chat-template-kwargs '{\"enable_thinking\":false}'" if off else ""
+            thinking = expected_thinking(c)
+            think = "" if thinking is None else """ --chat-template-kwargs '{"enable_thinking":%s}'""" % json.dumps(thinking)
             # LFM3's GGUF file names a repeat penalty, which llama.cpp takes
             sampler = "greedy, repeat penalty 1.1 from the model file" if "LFM3" in model else "greedy"
             self.assertEqual(cell.engine_command("llama.cpp", None, model, TASK, prompt, BUDGET, None, CTX),
@@ -323,8 +378,13 @@ class AndroidLaunchContract(unittest.TestCase):
             self.assertNotIn("--max_num_tokens", planned)
 
     def test_dry_run_plan_lists_the_1024_cells_without_a_device(self):
+        # Exercise the anchor's beside row in the fixed week even if today's plan has moved on.
+        week = json.loads((NIGHTS / "week.json").read_text())
+        half = next(NIGHTS / e["cells"] for d in week["devices"].values() for e in d.get("split", [])
+                    if any(r[4] == "short-chat" and r[3] == "unsloth/Qwen3-0.6B-GGUF" and "beside" in r[5]
+                           for r in rows(NIGHTS / e["cells"])))
         with patch.dict(os.environ, {"ROUNDS": "1"}), \
-             patch.object(sys, "argv", ["run_campaign.py", str(HALVES["qwen06"]), "--dry-run"]), \
+             patch.object(sys, "argv", ["run_campaign.py", str(half), "--dry-run"]), \
              patch.object(campaign.subprocess, "run", side_effect=AssertionError("subprocess forbidden")), \
              patch.object(campaign.subprocess, "call", side_effect=AssertionError("subprocess forbidden")), \
              patch.object(campaign, "thermal_status", side_effect=AssertionError("device forbidden")), \

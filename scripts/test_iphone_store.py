@@ -183,13 +183,11 @@ class ModelList(unittest.TestCase):
     def test_every_weekly_row_is_in_the_build_or_in_the_list(self):
         swift = (st.ROOT / "ios/BenchmarkApp/Sources/Models/ModelCatalog.swift").read_text(encoding="utf-8")
         schedule = json.loads((st.ROOT / "ops/dashboard-v1/schedule.json").read_text(encoding="utf-8"))
-        names, only = st.catalog_names(self.PATH), set()
+        names = st.catalog_names(self.PATH)
         for part in schedule["devices"]["iphone18pro"]["parts"]:
             for i in st.items_of(part["cells"]):
                 if not i.bundle and f'id: "{i.model}"' not in swift:
-                    self.assertIn(i.name, names)
-                    only.add(part["tag"])
-        self.assertEqual(only, {"a", "b1", "b2", "k", "native", "t"})       # the parts that wait when the app does not take the list
+                    self.assertIn(i.name, names, part["tag"])
 
     def test_which_file(self):
         with mock.patch.dict(os.environ):

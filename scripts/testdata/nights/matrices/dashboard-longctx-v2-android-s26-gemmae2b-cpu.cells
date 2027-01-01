@@ -1,0 +1,7 @@
+android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
+android litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-2048-gen256 backend=cpu cooldown=300 file=gemma-4-E2B-it.litertlm context-tokens=2304
+android llama.cpp unsloth/gemma-4-E2B-it-GGUF long-context-2048-gen256 cooldown=300 file=gemma-4-E2B-it-Q4_K_M.gguf context-tokens=2304
+android litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-2048-gen256 backend=cpu cooldown=300 file=gemma-4-E2B-it.litertlm context-tokens=4096
+android llama.cpp unsloth/gemma-4-E2B-it-GGUF long-context-2048-gen256 cooldown=300 file=gemma-4-E2B-it-Q4_K_M.gguf context-tokens=4096
+android litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-2048-gen256 backend=cpu cooldown=300 file=gemma-4-E2B-it.litertlm context-tokens=8192
+android llama.cpp unsloth/gemma-4-E2B-it-GGUF long-context-2048-gen256 cooldown=300 file=gemma-4-E2B-it-Q4_K_M.gguf context-tokens=8192

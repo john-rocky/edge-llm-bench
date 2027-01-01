@@ -1,0 +1,53 @@
+{
+  "windows_pins": {
+    "litert-lm": "v0.21.0",
+    "llama.cpp": "b13368",
+    "litert-lm-package": "v0.21.0"
+  },
+  "litert-lm": {
+    "v0.21.0": {
+      "litert_lm_advanced_main_windows_sha256": "0fa14d02f2187c614b34e533364cdcdbbc4a9ada2e3260efad5a9288814d6a68",
+      "built_with": "windows/build_litert_lm.ps1"
+    }
+  },
+  "litert-lm-package": {
+    "v0.21.0": {
+      "sha256": "61cb47b03af6fb0627dd3e426aa3d98577ef35c33ed2a82d4d212014d3c73dde",
+      "library_sha256": "303336effbb8e427dd385a1b0ff1f41700138e87213d7274964d7dde569a1877"
+    }
+  },
+  "llama.cpp": {
+    "b11721-win-cpu-x64": {
+      "tag": "b11721",
+      "flavor": "cpu"
+    },
+    "b11721-win-vulkan-x64": {
+      "tag": "b11721",
+      "flavor": "vulkan"
+    },
+    "b13368-win-cpu-x64": {
+      "tag": "b13368",
+      "flavor": "cpu",
+      "artifact": "llama-b13368-bin-win-cpu-x64.zip",
+      "llama_server_files": {
+        "llama-server.exe": "489ac235aecb3e3778bc2d42dec27d9eb06079cffbd9471a3d20dc97dd68fae2"
+      }
+    },
+    "b13368-win-vulkan-x64": {
+      "tag": "b13368",
+      "flavor": "vulkan",
+      "artifact": "llama-b13368-bin-win-vulkan-x64.zip",
+      "llama_server_files": {
+        "llama-server.exe": "489ac235aecb3e3778bc2d42dec27d9eb06079cffbd9471a3d20dc97dd68fae2"
+      }
+    },
+    "b13368-win-cuda-13.5-x64": {
+      "tag": "b13368",
+      "flavor": "cuda",
+      "artifact": "llama-b13368-bin-win-cuda-13.5-x64.zip",
+      "llama_server_files": {
+        "llama-server.exe": "489ac235aecb3e3778bc2d42dec27d9eb06079cffbd9471a3d20dc97dd68fae2"
+      }
+    }
+  }
+}

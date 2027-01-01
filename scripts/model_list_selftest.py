@@ -1011,7 +1011,6 @@ def rung_cases_on(d: dict) -> None:
                 ml.write(copy.deepcopy(d), known)
                 eq(writer.call_count, 0, "a repeated write replaces no unchanged files")
             eq(snapshot(), before, "a repeated write is byte-identical")
-            beside_cases(d, known, root, snapshot)
 
             # The original repository may have no rungs member yet.
             no_rungs = source.replace('"rungs" : ' + old_list + ', ', '', 1)
@@ -1176,17 +1175,46 @@ def place_cases() -> None:
     eq((taken("android"), d["models"][5]["week"]), ("axbcdne", {"order": 2, "only": ["android"]}), "the place itself is as early: the word goes")
 
 
-def beside_cases(d: dict, known: dict, root: Path, snapshot) -> None:
+def generated_list_cases() -> None:
+    """Two generated parts with distinct pinned lines, independent of how the current week is cut."""
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        folder = root / "matrices"
+        folder.mkdir()
+        schedule, sizes, bits = root / "schedule.json", root / "phone-week.json", root / "bits.json"
+        schedule.write_text('{"devices":{"m4max":{"parts":[{"tag":"k","rungs":[]}]}}}')
+        sizes.write_text('{"sizes":{}}')
+        bits.write_text('{}')
+        cuts = {folder / f"dashboard-tracked-v1-android-{n}.cells":
+                f"{ml.RUNG_MARK}\nandroid llama.cpp org/{name} short-chat file={name}.gguf\n"
+                for n, name in enumerate(("One", "Two"), 1)}
+        outputs = {**cuts, folder / "dashboard-tracked-v1-android.cells": "".join(cuts.values())}
+        with patch.multiple(ml, ROOT=root, LIST=root / "models.json", SCHEDULE=schedule, PHONE_WEEK=sizes,
+                            generated=lambda *a: outputs, android_cuts=lambda d: cuts, validate=lambda d: []), \
+                patch.object(mf, "BITS_FILE", bits):
+            beside_lines(root, *cuts)
+            # A label check should not require any weekly download tables.
+            plain = dict(id="sample", name="Sample-2B", base="org/Sample-2B", retired=True)
+            vision = dict(id="sample-vl", name="Sample-VL-2B", base="org/Sample-VL-2B", retired=True)
+            for models in ([vision], [plain, vision]):
+                eq(ml.check({"models": models}),
+                   ["sample-vl: `shown` is None, not 'Sample-VL-2B (text only)': run scripts/model_list.py write"],
+                   f"check names the model in position {len(models)} when its text-only label is missing")
+
+
+def beside_lines(root: Path, part: Path, other: Path) -> None:
     """scripts/version_trigger.py puts lines into generated lists too: a newer release beside the pinned line before it."""
-    parts = sorted(p for p in (root / "matrices").glob(ml.CUT_GLOB) if ml.marked_rung(p))
+    d = {"models": []}
 
-    def said() -> list[str]:     # the lists alone: the schedule of this folder is a made-up one
-        with patch.multiple(ml, validate=lambda _: [], cuts_unscheduled=lambda _: [], coverage=lambda _: []):
-            return [e for e in ml.check(d) if "not what the list generates" in e and "tracked-v1-android-" in e]
+    def snapshot():
+        return {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
 
-    rows = lambda p: [x for x in p.read_text().splitlines() if " llama.cpp " in x and " anchor=" not in x]  # noqa: E731
-    part, other = [p for p in parts if rows(p)][:2]
-    before, pinned = snapshot(), rows(part)[0]
+    def said():
+        return ml.check(d)
+
+    ml.write(d)
+    before = snapshot()
+    pinned, different = (ml.row_lines(p.read_text())[0] for p in (part, other))
     twin = f"{pinned} engine-build=b99999 beside=b99999"
     note = "# beside twins (2026-01-02): each line with beside=b99999 runs the b99999 release in the same set of runs."
     eq(said(), [], "the lists as written pass the check")
@@ -1198,7 +1226,7 @@ def beside_cases(d: dict, known: dict, root: Path, snapshot) -> None:
 
     def written() -> str:
         with patch("sys.stderr", io.StringIO()) as err:
-            ml.write(copy.deepcopy(d), known)
+            ml.write(d)
         return err.getvalue()
 
     def clean() -> None:
@@ -1214,7 +1242,7 @@ def beside_cases(d: dict, known: dict, root: Path, snapshot) -> None:
     laid = snapshot()
     eq((said(), written(), snapshot() == laid), ([], "", True), "two newer releases beside one line stay in their order")
     clean()
-    lay(other, rows(other)[0], rows(other)[0], twin)
+    lay(other, different, different, twin)
     eq([other.name in e for e in said()], [True], "check: a line after another one than its own is a fault")
     eq((twin in written(), snapshot() == before), (True, True), "write: it goes, and is named")
     clean()
@@ -1329,8 +1357,6 @@ def week_cases(d: dict) -> None:
        [True] * 10 + [False] * 5, "a name that promises pictures, pages or sound, and one that does not")
     promised = [m for m in d["models"] if ml.text_only(m)]
     eq([m["shown"] for m in promised], [m["name"] + " (text only)" for m in promised], "such a model is shown as asked text only")
-    bare_name = {**d, "models": [{k: v for k, v in m.items() if k != "shown"} for m in d["models"]]}
-    eq(sum("`shown`" in e for e in ml.check(bare_name)), len(promised), "check refuses the list without the words")
     for where in ml.WEEK:
         got = ml.week(where, d)
         eq({x["model"]: x["name"] for x in [*got["jobs"], *got["not_yet"]] if x["model"] in {m["id"] for m in promised}},
@@ -1822,6 +1848,7 @@ def main() -> int:
     cut_cases(d)
     native_cases(d)
     rung_cases(d)
+    generated_list_cases()
     with tempfile.TemporaryDirectory() as tmp:
         try:
             gpu_form_cases(d)

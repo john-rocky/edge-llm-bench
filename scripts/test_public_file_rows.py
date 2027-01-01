@@ -7,16 +7,18 @@ import csv
 import datetime
 import io
 from pathlib import Path
-import re
 import sys
 import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+if __name__ == "__main__":
+    from frozen_records import checkout
+    ROOT = checkout()
+
 import measured_files  # noqa: E402
 import model_bits  # noqa: E402
-import new_records  # noqa: E402
 import public_files  # noqa: E402
 
 SUMMARY = ROOT / "results/summary/device-runs.csv"
@@ -30,6 +32,22 @@ def check(summary):
 
 
 class Rows(unittest.TestCase):
+    def test_a_file_in_a_folder_counts_from_its_first_day(self):
+        entry = dict(file="weights/m.bin", since="2026-12-21", revision="r", grade="1")
+        with patch.object(public_files, "load", return_value=({}, {"org/x": [entry]}, {})):
+            self.assertIsNone(public_files.find("org/x", "m.bin", "", "2026-12-20"))
+            self.assertEqual(public_files.find("org/x", "m.bin", "", "2026-12-21"), entry)
+
+    def test_a_model_name_inside_a_repository_leads_to_the_repository(self):
+        self.assertEqual(public_files.repository("org/model/file"), "org/model")
+
+    def test_apple_foundation_variants_have_no_download(self):
+        with tempfile.TemporaryDirectory() as folder:
+            summary = Path(folder, "runs.csv")
+            summary.write_text("runtime,model_id,model_file,timestamp,decode_tps\n"
+                               "apple-foundation-test,org/x,m,2026-01-01,3\n")
+            self.assertEqual(public_files.ran(summary), {})
+
     def test_the_lists_identify_the_content_even_under_another_name(self):
         listed = set()
         for path in (ROOT / "matrices").glob("*.files.json"):
@@ -106,6 +124,7 @@ class Rows(unittest.TestCase):
         here = {name: {"sha256": sha} for name, sha in {**shas, "merges.txt": "e" * 64, "README.md": "f" * 64}.items()}
         fetched = model_bits.content_key(shas)
         with tempfile.TemporaryDirectory() as folder, patch.object(measured_files, "names_at", lambda *at: here if at == (repo, revision) else {}):
+            self.assertEqual(public_files.as_fetched(repo, revision), fetched)
             (Path(folder) / "models").mkdir()
             file = {"runtime": "mlx-swift", "repo": repo, "file": "", "revision": revision, "sha256": whole}
             for changed, known in (({}, {whole, fetched}), ({"revision": "3" * 40}, {whole})):      # no file of that other revision is on record
@@ -122,6 +141,7 @@ class Rows(unittest.TestCase):
         self.addCleanup(public_files.followed.cache_clear)
         with patch.object(public_files, "as_fetched", return_value=None):
             known = public_files.followed(ROOT)
+        self.assertIn(fetched, known)
         self.assertEqual(known[fetched], known[whole])
         self.assertEqual(known[fetched], (repo, "-", revision))
         self.assertNotIn("0" * 64, known)
@@ -159,14 +179,8 @@ class Rows(unittest.TestCase):
                 self.assertEqual(check("closed", sha, job, model), public_files.NOT_PUBLISHED)
                 self.assertEqual(check("closed-ios", "", ios), public_files.NOT_PUBLISHED)
 
-    def test_every_stored_number_has_a_line_or_an_address_for_its_file(self):
-        code, said = check(SUMMARY)
-        gaps = [(day, line) for line, day in re.findall(r"^(no line: .* \(first run (\S+)\))$", said, re.M)]
-        self.assertEqual(code, int(bool(gaps)), said)
-        self.assertEqual(new_records.overdue(gaps), [], f"\n{said}python3 scripts/public_files.py --refresh asks the Hugging Face Hub and writes the lines. "
-                                                        "Commit models/public-files.tsv together with the records.")
-
     def test_a_gap_of_a_new_record_is_a_warning_first(self):
+        import new_records
         gaps, day = [("2026-12-21", "an old gap"), ("2026-12-22", "a new\ngap"), ("2026-12-26", "one of a clock ahead")], datetime.date(2026, 12, 25)
         for env, begins in (({"GITHUB_ACTIONS": "true"}, "::warning title=A new record needs a person::a new gap"), ({"GITHUB_ACTIONS": ""}, "needs a person until 2026-12-25: a new")):
             with patch.dict("os.environ", env), contextlib.redirect_stdout(io.StringIO()) as said:
@@ -178,7 +192,7 @@ class Rows(unittest.TestCase):
     def test_a_file_without_a_line_is_named(self):
         with open(SUMMARY, encoding="utf-8", newline="") as fh:
             rows = csv.DictReader(fh)
-            row = next(x for x in rows if x["decode_tps"] and x["model_sha256"] and not x["runtime"].startswith("apple-foundation"))
+            row = next(x for x in rows if x["runtime"] == "litert-lm" and x["model_sha256"])
         with tempfile.TemporaryDirectory() as folder:
             made_up = Path(folder) / "device-runs.csv"
             with open(made_up, "w", encoding="utf-8", newline="") as fh:
@@ -203,7 +217,7 @@ class Rows(unittest.TestCase):
             public_files.write(public_files.TABLE, lines)
             told = lambda name, sha, day="2026-04-01": public_files.replaced("org/x", name, sha and sha * 64, day)  # noqa: E731
             for name, sha, want in (("one.bin", "a", True), ("one.bin", "b", False), ("back.bin", "c", False), ("back.bin", "d", True), ("day.bin", "e", False),
-                                    ("old.bin", "0", True), ("new.bin", "0", False), ("one.bin", "", False), ("one.bin", "9", False)):
+                                    ("old.bin", "0", True), ("new.bin", "0", False), ("alias.bin", "0", False), ("one.bin", "", False), ("one.bin", "9", False)):
                 self.assertEqual(told(name, sha), public_files.REPLACED if want else "", (name, sha))
             self.assertEqual(told("one.bin", "", "2026-01-15"), public_files.REPLACED)      # no sum in the record: the content of its day
         on_hub = [("one.bin", "b" * 64, "2026-02-01", "r"), ("back.bin", "d" * 64, "2026-04-01", "s"), ("day.bin", "7" * 64, "2026-04-02", "t"),

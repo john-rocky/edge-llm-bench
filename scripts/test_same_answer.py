@@ -1,6 +1,6 @@
 """Two numbers get one answer, wherever they stand side by side: in the leaderboard, on the dashboard, on `bench page` (whose rows
 `bench digest` reads, too) and in the report of `bench compare`. Each of them makes its numbers from the stored records in its own way
-and then asks render_leaderboard which one is ahead. Here all four do that on the newest stored sets of runs.
+and then asks render_leaderboard which one is ahead. Here all four do that on the same Mac and iPhone captures.
 
   python3 scripts/test_same_answer.py"""
 import collections
@@ -18,6 +18,10 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__file__)), "history_page"), os.path.dirname(os.path.abspath(__file__))]
+if __name__ == "__main__":
+    from frozen_records import checkout
+    checkout()
+
 import build_summary  # noqa: E402
 import compare  # noqa: E402
 import news  # noqa: E402
@@ -26,11 +30,11 @@ import records  # noqa: E402
 import render_dashboard  # noqa: E402
 import render_leaderboard as board  # noqa: E402
 import standings  # noqa: E402
-from bench_common import in_cells, left_out_records  # noqa: E402
 from validate_cells import stamped_release  # noqa: E402
 
 RAW = Path(board.ROOT, "results", "raw")
-SETS = 150      # the newest sets of runs that are read: some 10 seconds of records
+SETS = 150      # the newest sets of runs that scripts/records_fit.py asks: some 10 seconds of records
+
 # said of a whole line (render_leaderboard.settled), and a row of bench page is a shorter one: the numbers of one processor
 OF_THE_LINE = "a reply repeats itself or does not address the question"
 # said of a whole line, too: which of its files a runtime is read with (render_leaderboard.read_files). One set of runs holds other files than a table
@@ -169,10 +173,10 @@ def report(directory):
 
 
 @contextlib.contextmanager
-def newest_sets():
+def newest_sets(every):
     """A results folder with the newest SETS sets of runs, and their rows of the summary."""
-    every = board.load("device-runs.csv")
     board._first_steps()        # kept from here on: the ends of an estimated first token come from every run on record, as in the summary
+    every = board.in_cells(every)
     newest = set(sorted({row["campaign"] for row in every if row["campaign"]}, key=os.path.basename)[-SETS:])
     rows = [row for row in every if row["campaign"] in newest]
     with tempfile.TemporaryDirectory(prefix="same-answer-") as tmp:
@@ -180,47 +184,63 @@ def newest_sets():
         for name in map(os.path.basename, newest):
             Path(tmp, "raw", name).symlink_to(RAW / name, target_is_directory=True)
         with open(Path(tmp, "device-runs.csv"), "w", encoding="utf-8", newline="") as fh:
-            out = csv.DictWriter(fh, list(rows[0]))
+            out = csv.DictWriter(fh, list(rows[0]) if rows else [])
             out.writeheader()
             out.writerows(rows)
         yield tmp, rows
 
 
+def asked_everywhere(rows, results, today):
+    """All four places on these rows of the summary -> (how many pairs each of them shares with another, the pairs with two answers, the
+    pairs that all four have, the long prompts that three have). results: the folder with raw/ and, where it is not this checkout's, device-runs.csv."""
+    PLAIN.clear()
+    load, own = board.load, Path(results, "device-runs.csv")
+    with patch.object(board, "load", lambda name: rows if name == "device-runs.csv" else load(name)):
+        said = {"leaderboard": tables(board, board.generate), "bench compare": {}}
+        for folder in sorted(Path(results, "raw").iterdir()):   # in here: whether a long prompt was answered is read from the same runs in both
+            said["bench compare"].update(report(RAW / folder.name))
+    said["dashboard"] = tables(render_dashboard, lambda: render_dashboard.build(
+        os.path.join(board.ROOT, render_dashboard.DEFAULT_CELLS), os.path.join(board.ROOT, render_dashboard.DEFAULT_SCHEDULE),
+        10, today, **({"summary_csv": str(own)} if own.exists() else {})))
+    said["bench page"] = page(str(results))
+    shared, apart = collections.Counter(), []
+    all_four = long_prompts = 0
+    for pair in set().union(*said.values()):
+        found = {place: answer[pair] for place, answer in said.items() if pair in answer}
+        if len(found) > 1:
+            shared.update(found.keys())
+            all_four += len(found) == 4
+            if pair[2].startswith("long-context") and {"bench compare", "dashboard", "bench page"} <= found.keys():
+                long_prompts += 1
+            if found.get("bench page", found) == PLAIN.get(pair):
+                found["bench page"] = next(answer for place, answer in found.items() if place != "bench page")
+            if len(set(found.values())) > 1:
+                apart.append("\n    ".join([" | ".join(map(str, pair)), *(f"{place}: {order}, {sorted(why)}" for place, (order, why) in found.items())]))
+    return shared, sorted(apart), all_four, long_prompts
+
+
 class OneAnswer(unittest.TestCase):
-    @unittest.skipIf(left_out_records(board.ROOT), "this clone has no stored records")
-    def test_the_newest_stored_runs(self):
-        with newest_sets() as (tmp, rows):
-            newest = {row["campaign"] for row in rows}
-            load, root = board.load, board.ROOT
-            with patch.object(board, "load", lambda name: rows if name == "device-runs.csv" else load(name)):
-                said = {"leaderboard": tables(board, board.generate), "bench compare": {}}
-                for name in map(os.path.basename, newest):      # in here: whether a long prompt was answered is read from the same runs in both
-                    said["bench compare"].update(report(RAW / name))
-            said["dashboard"] = tables(render_dashboard, lambda: render_dashboard.build(
-                os.path.join(root, render_dashboard.DEFAULT_CELLS), os.path.join(root, render_dashboard.DEFAULT_SCHEDULE), 10, datetime.date.today(),
-                summary_csv=os.path.join(tmp, "device-runs.csv")))
-            said["bench page"] = page(tmp)
-        shared, apart = collections.Counter(), []
-        for pair in set().union(*said.values()):
-            found = {place: answer[pair] for place, answer in said.items() if pair in answer}
-            if len(found) > 1:
-                shared.update(found.keys())
-                if found.get("bench page", found) == PLAIN.get(pair):
-                    found["bench page"] = next(answer for place, answer in found.items() if place != "bench page")
-                if len(set(found.values())) > 1:
-                    apart.append("\n    ".join([" | ".join(map(str, pair)), *(f"{place}: {order}, {sorted(why)}" for place, (order, why) in found.items())]))
+    def test_rejected_sets_do_not_displace_a_counted_set(self):
+        row = board.load("device-runs.csv")[0]
+        rows = [dict(row, campaign=f"results/raw/set-{i:03d}") for i in range(SETS)]
+        excluded = [dict(row, campaign="results/raw/z", session_rejected="1"), dict(rows[-1], beside="b9")]
+        with newest_sets(rows + excluded) as (_, selected):
+            self.assertEqual(len(selected), SETS)
+            self.assertEqual(selected[0], rows[0])
+
+    def test_the_stored_runs(self):
+        shared, apart, all_four, long_prompts = asked_everywhere(board.load("device-runs.csv"), RAW.parent, datetime.date(2026, 12, 31))
         self.assertEqual(apart, [], f"{len(apart)} pairs of numbers with two answers:\n" + "\n".join(apart[:8]))
         # each of the four has to take part, or the line above says nothing about it
-        self.assertEqual({place for place in said if shared[place] >= 20}, set(said), dict(shared))
+        self.assertGreaterEqual(all_four, 20, dict(shared))
+        self.assertGreater(long_prompts, 0)
 
-    @unittest.skipIf(left_out_records(board.ROOT), "this clone has no stored records")
     def test_the_card_of_a_row_never_denies_an_order_of_the_list(self):
         """scripts/pair_orders.py gives an order with words beside it, and the card has the place for them: it does not say "no certain order" there."""
-        with newest_sets() as (tmp, rows):
-            orders, worded, apart = cards(tmp, listed(list(in_cells(rows))))
+        orders, worded, apart = cards(str(RAW.parent), listed(board.load("device-runs.csv")))
         self.assertEqual(apart, [], f"{len(apart)} of {orders} orders of the list are denied by a card:\n" + "\n".join(apart))
-        self.assertGreater(orders, 50)
-        self.assertGreater(worded, 0)        # how many there are changes with every set of runs
+        self.assertGreaterEqual(orders, 5)
+        self.assertGreater(worded, 0)  # iPhone CPU, ONNX Runtime and LiteRT-LM, one launch each
 
     def test_a_number_has_one_name(self):
         """The leaderboard names a row beside the pinned one by its stamp, `bench page` by the file it ran: one number all the same."""

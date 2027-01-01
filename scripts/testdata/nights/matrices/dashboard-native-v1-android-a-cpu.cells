@@ -1,0 +1,10 @@
+# beside twins (2026-12-25): each line with beside=b13683 runs the b13683 release in the same set of runs as the pinned line before it (docs/dashboard-cells-v1.md, "A newer release beside the pinned row"); the pinned line stays on b13368.
+android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
+android litert-lm litert-community/Qwen3-0.6B native-benchmark-1024x256 backend=cpu regime=warm file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048
+android llama.cpp unsloth/Qwen3-0.6B-GGUF native-benchmark-1024x256 file=Qwen3-0.6B-Q4_K_M.gguf exclude-on=s26:a-faster-public-file-runs-on-this-phone
+android llama.cpp unsloth/Qwen3-0.6B-GGUF native-benchmark-1024x256 file=Qwen3-0.6B-Q4_K_M.gguf engine-build=b13683 beside=b13683 exclude-on=pixel11pro,s26:new-release-not-measured-on-this-phone
+android llama.cpp ggml-org/Qwen3-0.6B-GGUF native-benchmark-1024x256 file=Qwen3-0.6B-Q4_0.gguf exclude-on=pixel11pro,pixel8a:another-file-of-this-model-runs-on-this-phone
+android litert-lm litert-community/Qwen3-1.7B native-benchmark-1024x256 backend=cpu regime=warm file=Qwen3_1.7B.litertlm context-tokens=2048
+android llama.cpp unsloth/Qwen3-1.7B-GGUF native-benchmark-1024x256 file=Qwen3-1.7B-Q4_K_M.gguf exclude-on=s26:a-faster-public-file-runs-on-this-phone
+android llama.cpp unsloth/Qwen3-1.7B-GGUF native-benchmark-1024x256 file=Qwen3-1.7B-Q4_K_M.gguf engine-build=b13683 beside=b13683 exclude-on=pixel11pro,s26:new-release-not-measured-on-this-phone
+android llama.cpp files-owner/edge-llm-bench-files native-benchmark-1024x256 file=Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf exclude-on=pixel11pro,pixel8a:another-file-of-this-model-runs-on-this-phone

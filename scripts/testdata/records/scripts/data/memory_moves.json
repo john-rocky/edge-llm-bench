@@ -1,0 +1,15 @@
+{
+  "groups": [
+    {
+      "platform": "android",
+      "device": "SM-S942Q",
+      "runtime": "litert-lm-cpu",
+      "model_id": "litert-community/Qwen3-0.6B",
+      "state": "",
+      "way": "middle",
+      "say": "yes",
+      "line": 5
+    }
+  ],
+  "lines": []
+}

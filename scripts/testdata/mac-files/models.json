@@ -1,0 +1,295 @@
+{
+ "week": {
+  "max_file_bytes": {
+   "android": 4535463776,
+   "ios": 3376000000,
+   "mac": 40000000000
+  }
+ },
+ "devices": {},
+ "devices_without_rows": {},
+ "models": [
+  {
+   "id": "lfm3-1.7b",
+   "name": "LFM3-1.7B",
+   "base": "LiquidAI/LFM3-1.7B",
+   "released": "2026-10-23",
+   "params_b": 1.73,
+   "why": [
+    "aa-desktop",
+    "aa-phone",
+    "core"
+   ],
+   "thinking": null,
+   "added": "2026-12-19",
+   "licence": {
+    "tag": "other",
+    "file": "LiquidAI/LFM3-1.7B/LICENSE",
+    "sha256": "4d28ca14dedc0b3d0fcc2b3339f0e79931faa33874f3d24f522183a8fc70068c",
+    "read": "2026-12-19",
+    "note": "LFM Open License v1.0: use, derivatives and redistribution with the licence text kept; commercial use only below 10 million US dollars of annual revenue",
+    "declared": null,
+    "texts": {
+     "LICENSE": "4d28ca14dedc0b3d0fcc2b3339f0e79931faa33874f3d24f522183a8fc70068c"
+    }
+   },
+   "files": [
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/LFM3-1.7B-LiteRT",
+     "file": "LFM3-1.7B_int4_gpu_ekv2048.litertlm",
+     "revision": "338c7bc410631ca76b3e4d9f07fc005316c037e9",
+     "sha256": "b78c1171786072fe6a820df196392b7823822ab6206bb8df4113051642ecf7a0",
+     "shards": 1,
+     "bytes": 989282304,
+     "set": "w4"
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/LFM3-1.7B-LiteRT",
+     "file": "LFM3-1.7B_int8_ekv2048.litertlm",
+     "revision": "338c7bc410631ca76b3e4d9f07fc005316c037e9",
+     "sha256": "1e8f4f1436196d410a0fc2bc267c76cd4ca0cec1911e7b2ae16808a4899ff14c",
+     "shards": 1,
+     "bytes": 1801601024,
+     "set": "w8"
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "LiquidAI/LFM3-1.7B-GGUF",
+     "file": "LFM3-1.7B-QAD-Q4_0.gguf",
+     "revision": "cd0c74c575b5c416f3011b5b4c298077f26ca8c2",
+     "sha256": "43a7d09a0e9cba91b63eb7052488b9564569bddfd65754d2e426465e572a7452",
+     "shards": 1,
+     "bytes": 1049615680,
+     "set": null,
+     "by_hand": "the search skips it, because its name has a word more than the model's (QAD)"
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "LiquidAI/LFM3-1.7B-GGUF",
+     "file": "LFM3-1.7B-Q8_0.gguf",
+     "revision": "cd0c74c575b5c416f3011b5b4c298077f26ca8c2",
+     "sha256": "8f6b24182258205e9e01e21f1f24a1f208c1e8115578825d202ce39976af20b6",
+     "shards": 1,
+     "bytes": 1846238496,
+     "set": "w8"
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "ggml-org/LFM3-1.7B-GGUF",
+     "file": "LFM3-1.7B-Q8_0.gguf",
+     "revision": "cd9c33738657dc76400006d225cf198afef8bfc9",
+     "sha256": "da1ee5047947a3986bd7078e3962e4dc80d1c9eeda57cfed11567ddfdc2a4fdd",
+     "shards": 1,
+     "bytes": 1846238464,
+     "set": "w8"
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "LiquidAI/LFM3-1.7B-MLX-4bit",
+     "file": "",
+     "revision": "356383899812cb71b07f5a0620e0835d316aa3f4",
+     "sha256": "03559ad6746aed5ed62bd5e4fc92a6b9bcae40ad6e0bc595fe92644d2dbecf02",
+     "shards": 1,
+     "bytes": 973083386,
+     "set": "w4",
+     "model_type": "lfm3"
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "LiquidAI/LFM3-1.7B-MLX-8bit",
+     "file": "",
+     "revision": "a796259df26f811fd81532417a069dff105a47bd",
+     "sha256": "eaf8d22e42800e0f1def3faa47ccfa0a5b6671e72be5ad17a94076768064a700",
+     "shards": 1,
+     "bytes": 1837290805,
+     "set": "w8",
+     "model_type": "lfm3"
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "LiquidAI/LFM3-1.7B-GGUF",
+     "file": "LFM3-1.7B-Q4_K_M.gguf",
+     "revision": "b3f2ae5d73cd3c91bf40e8ba752c648aa05dffdf",
+     "sha256": "3793e1e6e2266919d6e015287221b41100175a98eddaba92e111aed3b05c93c4",
+     "shards": 1,
+     "bytes": 1099627808,
+     "set": null,
+     "mac_front": true
+    }
+   ],
+   "skip": {},
+   "weekly_round": true
+  },
+  {
+   "id": "qwen3-0.6b",
+   "name": "Qwen3-0.6B",
+   "base": "Qwen/Qwen3-0.6B",
+   "released": "2025-04-27",
+   "params_b": 0.75,
+   "why": [
+    "weekly-v1"
+   ],
+   "thinking": null,
+   "added": "2026-12-19",
+   "licence": {
+    "tag": "apache-2.0",
+    "file": "Qwen/Qwen3-0.6B/LICENSE",
+    "sha256": "832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e",
+    "read": "2026-12-19",
+    "note": "the standard apache-2.0 text",
+    "declared": null,
+    "texts": {
+     "LICENSE": "832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e"
+    }
+   },
+   "files": [
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/Qwen3-0.6B",
+     "file": "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
+     "revision": "8d42ab5f1db14cad987fac57aeb17d070f9e180d",
+     "sha256": "bf1aba9ce8d963124407353c6aa4cbf72eba78db21ae133de983eac672ce83e0",
+     "shards": 1,
+     "bytes": 343490560,
+     "set": "w4"
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "ggml-org/Qwen3-0.6B-GGUF",
+     "file": "Qwen3-0.6B-Q4_0.gguf",
+     "revision": "afe8ad3577aa22500b3cd1c880f153b3b0e1cae8",
+     "sha256": "da2572f16c06133561ce56accaa822216f2391ef4d37fba427801cd6736417d4",
+     "shards": 1,
+     "bytes": 428970080,
+     "set": "w4"
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "Qwen/Qwen3-0.6B-MLX-4bit",
+     "file": "",
+     "revision": "173234aa840d113125e9f2271100ddbaf16c9620",
+     "sha256": "e32b8ff02c20b061a1b3194a1026ccb801117cead7958d8c6173276755a236ca",
+     "shards": 1,
+     "bytes": 316825742,
+     "set": "w4",
+     "model_type": "qwen3",
+     "fetched_sha256": "66204a47a41d91246f46a232d27c1dab9f506af59643300e496b6140d9b38fb1"
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlx-community/Qwen3-0.6B-4bit",
+     "file": "",
+     "revision": "73e3e38d981303bc594367cd910ea6eb48349da8",
+     "sha256": "ddd2c786225f414a1cc2ae9342d9e4eaf785604b08b0fde9f083cf8a2f3b7c00",
+     "shards": 1,
+     "bytes": 335450584,
+     "set": "w4",
+     "model_type": "qwen3",
+     "fetched_sha256": "3042a98aa4f0d5d67a9f8c07b1090d3a085d27c1cd71e6fdcb3cff40c54a2f66"
+    }
+   ],
+   "skip": {},
+   "weekly_round": true
+  },
+  {
+   "id": "minicpm5-1b",
+   "name": "MiniCPM5-1B",
+   "base": "openbmb/MiniCPM5-1B",
+   "released": "2026-05-21",
+   "params_b": 1.08,
+   "why": [
+    "aa-phone"
+   ],
+   "thinking": null,
+   "added": "2026-12-18",
+   "licence": {
+    "tag": "apache-2.0",
+    "file": null,
+    "sha256": null,
+    "read": "2026-12-20",
+    "declared": "2026-12-18",
+    "note": "no licence file; the README at revision ac83f813 says \"This repository and MiniCPM model weights are released under the Apache-2.0 License.\" and links the Apache 2.0 text (read 2026-12-20)",
+    "texts": {}
+   },
+   "files": [
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/MiniCPM5-1B",
+     "file": "MiniCPM5-1B_dynamic_wi8_afp32.litertlm",
+     "revision": "4f39a7a6864dd0cc1ed9361b4ae51e7acd46d86c",
+     "sha256": "13ec3c4372dd41720ecf62ba07557514d7d0fff92f5fb058295742b4b9c3786b",
+     "shards": 1,
+     "bytes": 1105464896,
+     "set": "w8"
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/MiniCPM5-1B",
+     "file": "minicpm_wi4b32_wi8_afp32.litertlm",
+     "revision": "4f39a7a6864dd0cc1ed9361b4ae51e7acd46d86c",
+     "sha256": "ee1b70697ef583c46d26df5772055946d4ca2a9a80b059149bb51f4ab9646863",
+     "shards": 1,
+     "bytes": 792619648,
+     "set": "w4h8"
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "openbmb/MiniCPM5-1B-GGUF",
+     "file": "MiniCPM5-1B-Q8_0.gguf",
+     "revision": "5385560dd3e232bcc3577fd9442c332cad2facbd",
+     "sha256": "0dc7638539067268774c275a14a6ec9c7e01f7eeb2cff606c8590361fa527e4c",
+     "shards": 1,
+     "bytes": 1153529216,
+     "set": "w8"
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "publisher/edge-llm-bench-files",
+     "file": "MiniCPM5-1B/MiniCPM5-1B-Q4_0-head-emb-Q8_0.gguf",
+     "revision": "ce8c9ba8f94d12826a99c4dbeba325c9c3861294",
+     "sha256": "d7b69642a443c602393ff1b62d7b9df453d5e3a211df0d7364685acee5a1539b",
+     "shards": 1,
+     "bytes": 813791872,
+     "set": "w4h8"
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "openbmb/MiniCPM5-1B-MLX",
+     "file": "",
+     "revision": "c973e24a2c77861038301f4e27d1b34a5931fc91",
+     "sha256": "f341d005df22d3ffb2a5e67f401108826225663face5092c7bfb412fc3bfce6f",
+     "shards": 1,
+     "bytes": 608026621,
+     "set": "w4",
+     "model_type": "llama"
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlx-community/MiniCPM5-1B-8bit",
+     "file": "",
+     "revision": "3d164befdfbe496a9e280704c42bcb34ebde9443",
+     "sha256": "a0705a4147322f9a24eda095caa614bab081aebf1e9a973c66cd70ffea729a04",
+     "shards": 1,
+     "bytes": 1148305460,
+     "set": "w8",
+     "model_type": "llama"
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "publisher/MiniCPM5-1B-MLX-w4h8",
+     "file": "",
+     "revision": "13d7343006a62651eac24cbc65fa2cc26fae9ff4",
+     "sha256": "a3554faa56f61daa2f22163b78d680600d444a826ebc26857c6c609743eb29ef",
+     "shards": 1,
+     "bytes": 876101704,
+     "set": "w4h8",
+     "model_type": "llama"
+    }
+   ],
+   "skip": {},
+   "weekly_round": false
+  }
+ ]
+}

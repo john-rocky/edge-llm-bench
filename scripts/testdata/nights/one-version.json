@@ -1,0 +1,36 @@
+{
+  "until": "2099-01-11T12:00",
+  "devices": {
+    "pixel8a": {
+      "week": {
+        "split": [
+          {"cells": "matrices/dashboard-text-v1-android-t.cells", "env": {"GATE_RETRY": "0"}, "min_free_gb": 6.6, "expected_hours": 2.0},
+          {"cells": "matrices/dashboard-text-v1-android-a1.cells", "env": {"GATE_RETRY": "0"}, "expected_hours": 1.25},
+          {"cells": "matrices/dashboard-text-v1-android-a2.cells", "env": {"GATE_RETRY": "0"}, "expected_hours": 1.5}
+        ],
+        "extra_cells": [
+          {"cells": "matrices/dashboard-executorch-v1-android.cells", "tag": "executorch", "min_free_gb": 6.5, "expected_hours": 0.75, "timeout_hours": 3}
+        ]
+      },
+      "set": [
+        "t"
+      ],
+      "first": [
+        {"cells": "matrices/nights-1225-beside-qwen17.cells", "tag": "beside-qwen17", "expected_hours": 0.75, "timeout_hours": 4, "env": {"GATE_RETRY": "0"}, "instead_of": ["a2"]},
+        {"cells": "matrices/nights-1225-beside-qwen06.cells", "tag": "beside-qwen06", "expected_hours": 0.5, "timeout_hours": 3, "env": {"GATE_RETRY": "0"}, "instead_of": ["a1"]},
+        {"cells": "matrices/nights-1225-pixel-gpu-text.cells", "tag": "gpu-text", "expected_hours": 0.5, "timeout_hours": 3, "instead_of": ["a1", "a2"]},
+        {"cells": "matrices/nights-1225-pixel-qwen06.cells", "tag": "native-qwen06", "expected_hours": 1.25, "timeout_hours": 3, "env": {"GATE_RETRY": "0"}},
+        {"cells": "matrices/nights-1226-pixel-lfm3.cells", "tag": "lfm3-gpu", "expected_hours": 0.5, "timeout_hours": 3},
+        "native-e2b",
+        {"cells": "matrices/nights-1226-pixel8a-lfm25-1.2b.cells", "tag": "lfm25-cpu", "expected_hours": 0.5, "timeout_hours": 3, "env": {"GATE_RETRY": "0"}},
+        "executorch",
+        "native-t",
+        {"cells": "matrices/dashboard-selfpairs-v1-android-1.cells", "tag": "selfpairs1", "expected_hours": 1.0, "timeout_hours": 3, "env": {"GATE_RETRY": "0"}},
+        {"cells": "matrices/dashboard-selfpairs-v1-android-2.cells", "tag": "selfpairs2", "expected_hours": 1.0, "timeout_hours": 3, "env": {"GATE_RETRY": "0"}}
+      ],
+      "rests": {
+        "native-a-cpu": "its first turn comes in the standing week"
+      }
+    }
+  }
+}

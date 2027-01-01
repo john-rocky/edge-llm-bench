@@ -1,0 +1,65 @@
+{
+  "devices": {
+    "iPhone17,1 (DDP iphone16pro-18-3)": {
+      "gbps": 60.0,
+      "basis": "estimate"
+    },
+    "Mac16,9": {
+      "cpu_cores": 16,
+      "gbps": 546,
+      "basis": "vendor"
+    },
+    "Mac17,14": {
+      "cpu_cores": 18,
+      "gbps": 614,
+      "basis": "vendor"
+    },
+    "iPhone18,1": {
+      "gbps": 76.8,
+      "basis": "estimate"
+    },
+    "SM-S942Q": {
+      "gbps": 84.8,
+      "basis": "derived-from-vendor-spec"
+    },
+    "SM-S942U1 (DDP m1q-36)": {
+      "gbps": 84.8,
+      "basis": "derived-from-vendor-spec"
+    },
+    "iPhone19,2": {
+      "gbps": null,
+      "basis": "unknown"
+    },
+    "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)": {
+      "gbps": 89.6,
+      "basis": "derived-from-vendor-spec",
+      "arms": [
+        "litert-lm-cpu",
+        "litert-lm-cpu-ynnpack",
+        "litert-lm-gpu-igpu",
+        "litert-lm-npu",
+        "llama.cpp"
+      ],
+      "own_memory": {
+        "of": "RTX 5080 Laptop GPU",
+        "gbps": 896,
+        "basis": "vendor",
+        "arms": [
+          "litert-lm-gpu",
+          "llama.cpp-gpu",
+          "llama.cpp-cuda"
+        ],
+        "source": "NVIDIA, 'GeForce RTX 50 Series Laptops' (nvidia.com/en-us/geforce/laptops/50-series), GeForce RTX 5080 Laptop GPU: 'Memory Bandwidth 896 GB/s'.",
+        "checked": "2026-12-22"
+      },
+      "read_test": {
+        "gbps": 80.4,
+        "mean_gbps": 79.8,
+        "threads": 12,
+        "windows": 15,
+        "date": "2026-12-23",
+        "how": "on the CPU: 12 threads take 1 MiB pieces of a 1 GiB array in turn and add up its 64-bit words; 0.5 s to warm up, then 15 windows of 0.1 s; 1, 2, 4, 6, 8, 10 and 16 threads read less"
+      }
+    }
+  }
+}

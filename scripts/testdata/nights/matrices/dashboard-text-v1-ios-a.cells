@@ -1,0 +1,40 @@
+ios mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
+ios mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat runs=4 context-tokens=2048 exclude=another-public-file-of-this-model-runs-here
+ios mlx-swift Qwen/Qwen3-0.6B-MLX-4bit short-chat runs=4 context-tokens=2048
+ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat context-tokens=2048
+ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat backend=cpu context-tokens=2048
+ios llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M short-chat context-tokens=2048 exclude=another-public-file-of-this-model-runs-here
+ios llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 short-chat context-tokens=2048
+ios core-ai core-ai/qwen3-0.6b-4bit-gpu short-chat
+ios mlx-swift mlx-community/Qwen3-0.6B-4bit long-context-1024-gen256 exclude=another-public-file-of-this-model-runs-here
+ios mlx-swift Qwen/Qwen3-0.6B-MLX-4bit long-context-1024-gen256
+ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 long-context-1024-gen256 context-tokens=2048
+ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 long-context-1024-gen256 backend=cpu context-tokens=2048
+ios llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048 exclude=another-public-file-of-this-model-runs-here
+ios llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 long-context-1024-gen256 context-tokens=2048
+ios mlx-swift mlx-community/Qwen3-1.7B-4bit short-chat context-tokens=2048 exclude=another-public-file-of-this-model-runs-here
+ios mlx-swift Qwen/Qwen3-1.7B-MLX-4bit short-chat context-tokens=2048
+ios litert-lm litert-community/Qwen3-1.7B short-chat context-tokens=2048
+ios llama.cpp unsloth/Qwen3-1.7B-GGUF/Q4_K_M short-chat context-tokens=2048 exclude=another-public-file-of-this-model-runs-here
+ios llama.cpp files-owner/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf short-chat context-tokens=2048
+ios core-ai core-ai/qwen3-1.7b-gpu short-chat
+ios mlx-swift mlx-community/Qwen3-1.7B-4bit long-context-1024-gen256 exclude=another-public-file-of-this-model-runs-here
+ios mlx-swift Qwen/Qwen3-1.7B-MLX-4bit long-context-1024-gen256
+ios litert-lm litert-community/Qwen3-1.7B long-context-1024-gen256 context-tokens=2048
+ios llama.cpp unsloth/Qwen3-1.7B-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048 exclude=another-public-file-of-this-model-runs-here
+ios llama.cpp files-owner/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf long-context-1024-gen256 context-tokens=2048
+ios litert-lm litert-community/gemma-4-E4B-it-litert-lm short-chat cooldown=300 context-tokens=2048
+ios mlx-swift mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit short-chat cooldown=300 exclude=app-killed-at-model-load-sigkill
+ios mlx-swift mlx-community/gemma-4-e4b-it-4bit short-chat cooldown=300 context-tokens=2048
+ios llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M short-chat cooldown=300 context-tokens=2048 exclude=another-public-file-of-this-model-runs-here
+ios llama.cpp unsloth/gemma-4-E4B-it-qat-GGUF/gemma-4-E4B-it-qat-UD-Q4_K_XL short-chat cooldown=300 context-tokens=2048
+ios core-ai core-ai/gemma4-e4b-gpu short-chat cooldown=300 exclude=ple-bundle-needs-engine-patch
+ios litert-lm litert-community/gemma-4-E4B-it-litert-lm long-context-1024-gen256 cooldown=300 context-tokens=2048
+ios mlx-swift mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit long-context-1024-gen256 cooldown=300 exclude=app-killed-at-model-load-sigkill
+ios mlx-swift mlx-community/gemma-4-e4b-it-4bit long-context-1024-gen256 cooldown=300
+ios llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M long-context-1024-gen256 cooldown=300 context-tokens=2048 exclude=another-public-file-of-this-model-runs-here
+ios llama.cpp unsloth/gemma-4-E4B-it-qat-GGUF/gemma-4-E4B-it-qat-UD-Q4_K_XL long-context-1024-gen256 cooldown=300 context-tokens=2048
+ios onnxruntime-genai onnx-community/Qwen3-0.6B-ONNX short-chat backend=cpu file=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 revision=da1453100cf3ff33ef56d17983fc7a8648706db6 context-tokens=2048
+ios onnxruntime-genai onnx-community/Qwen3-0.6B-ONNX long-context-1024-gen256 backend=cpu file=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 revision=da1453100cf3ff33ef56d17983fc7a8648706db6 context-tokens=2048
+ios onnxruntime-genai onnx-community/Qwen3-1.7B-ONNX short-chat backend=cpu file=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 revision=cc6a06a21d614e9b8e92a6adfab1074d4e7d2438 context-tokens=2048
+ios onnxruntime-genai onnx-community/Qwen3-1.7B-ONNX long-context-1024-gen256 backend=cpu file=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 revision=cc6a06a21d614e9b8e92a6adfab1074d4e7d2438 context-tokens=2048

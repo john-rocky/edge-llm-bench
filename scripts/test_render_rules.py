@@ -44,6 +44,10 @@ from unittest.mock import MagicMock, patch
 import warnings
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+if __name__ == "__main__":
+    from frozen_records import checkout
+    checkout()
+
 import bench_common  # noqa: E402
 import build_summary  # noqa: E402
 import litertlm_npu_mac  # noqa: E402
@@ -219,35 +223,15 @@ class FileMadeForTheGpu(unittest.TestCase):
             self.assertEqual((a["cold_told"], a["cold_stopped"], a["cold_median"]), ("", "", 30.0))
             self.assertEqual(render_leaderboard.held_back("android", "long-context-1024-gen256", ("litert-lm-cpu", a), "decode_tps"), [])
 
-    def test_every_stored_file_is_known(self):
-        """A file with "gpu" in its name behind a CPU run is in one of the two lists: whoever adds one reads the model's page first."""
-        lists = render_leaderboard.FOR_THE_GPU + render_leaderboard.FOR_BOTH
-        with open(os.path.join(build_summary.ROOT, "results", "summary", "device-runs.csv"), newline="", encoding="utf-8") as fh:
-            stored = {os.path.basename(r["model_file"]) for r in csv.DictReader(fh) if r["runtime"].startswith("litert-lm-cpu")}
-        self.assertEqual({f for f in stored if "gpu" in f.lower() and not bench_common.file_is(f, lists)}, set())
-
     def test_cpu_file_labels_without_a_stored_run(self):
         for name, expected in (
+                ("litert-community_LFM3-Omni-2B_LFM3-Omni-2B_int8_gpu.litertlm", self.SAID),
                 ("MiniCPM-OCR-1.0-VL_int8_gpu_composite_v0200.litertlm", self.SAID),
                 ("Qwen3.5-2B_int8_fp16_gpu_composite_v0200.litertlm", self.SAID),
                 ("Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm", self.SAID),
                 ("Hy-MT3-1.8B_int8_gpu_composite_v0200.litertlm", "")):
             with self.subTest(name=name):
                 self.assertEqual(render_leaderboard.file_words(self.rows(name)), expected)
-
-    def test_no_list_runs_such_a_file_on_a_cpu(self):
-        """Only explicit same-file comparisons measure a GPU file on the CPU."""
-        from ynnpack_onoff import LIST
-        found = set()
-        for path in pathlib.Path(build_summary.ROOT, "matrices").glob("*.cells"):
-            for line in path.read_text(encoding="utf-8").splitlines():
-                words = line.split()
-                if words[1:2] == ["litert-lm"] and "backend=cpu" in words:
-                    file = next((w[5:] for w in words if w.startswith("file=")), words[2].split("/")[-1] + ".litertlm")
-                    if any(name.endswith(os.path.basename(file)) for name in render_leaderboard.FOR_THE_GPU):
-                        found.add(path.name)
-        self.assertEqual({name for name in found if not LIST.fullmatch(name)},
-                         {"catalog-x13-gpu-vs-cpu-s26.cells", "catalog-x13-gpu-vs-cpu-pixel8a.cells"})
 
 
 class ModelsWithoutARow(unittest.TestCase):
@@ -362,14 +346,6 @@ class LeaderboardColumns(unittest.TestCase):
                 text = render_leaderboard.generate()
                 self.assertEqual("The tables below show no measurements from its Python package (mlx-lm)." in text, said, arms)
                 self.assertEqual("two forms of one runtime" in text, len({arm.split(" ")[0] for arm in arms} & {"mlx-swift", "mlx-lm"}) == 2, arms)
-
-    def test_the_guides_say_what_has_no_row_only_while_that_is_so(self):
-        """The tables lose the sentence on MLX's Python package by themselves (mlx_words). These three pages are written by hand."""
-        rows = any(r["runtime"].split(" ")[0] == "mlx-lm" for r in render_leaderboard.load("device-runs.csv"))
-        for name in ("README.md", "docs/compare.md", "docs/weekly-on-your-mac.md"):
-            with open(os.path.join(render_leaderboard.ROOT, name), encoding="utf-8") as fh:
-                said = "(mlx-lm) is in this repository yet" in " ".join(fh.read().split())
-            self.assertFalse(said and rows, f"{name}: there are rows of mlx-lm now, so take out the sentence that says there are none")
 
     def test_the_charts_print_the_same_number(self):
         with patch.dict(sys.modules, {"matplotlib": MagicMock(), "matplotlib.pyplot": MagicMock()}), patch("os.makedirs"):
@@ -1711,7 +1687,7 @@ class CoverageTable(unittest.TestCase):
 
     def test_the_pages_it_names_are_there(self):
         import coverage_table
-        top = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        top = build_summary.ROOT
         for _, _, about in coverage_table.OTHER_TASKS:
             self.assertTrue(os.path.isfile(os.path.join(top, about)), about)
 
@@ -3058,6 +3034,15 @@ class WindowsSshWait(unittest.TestCase):
 class BandwidthRegistry(unittest.TestCase):
     PC = "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)"
 
+    def test_reading_a_registry_preserves_its_contents(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp, "bandwidth.json")
+            registry = {"devices": {"sample": {"gbps": 42}}}
+            path.write_text(json.dumps(registry))
+            self.assertEqual(bench_common._load_json(path), registry)
+            path.write_text("{")
+            self.assertEqual(bench_common._load_json(path), {})
+
     def test_each_arm_of_a_pc_with_two_memories_is_counted_from_its_own(self):
         for arm in ("litert-lm-cpu", "litert-lm-gpu-igpu", "litert-lm-npu", "llama.cpp"):
             self.assertEqual(bench_common.bandwidth_ceiling(self.PC, arm)[:2], (89.6, "derived-from-vendor-spec"), arm)
@@ -3202,14 +3187,6 @@ class ArtifactRegistry(unittest.TestCase):
                     if (e["arm"], e["model_id"]) not in named and not e.get("since") and e.get("files"))
         self.assertIsNotNone(bench_common.artifact_entry(*args), args)
         self.assertEqual(bench_common.artifact_entry(*args, sha256="0" * 64), bench_common.artifact_entry(*args))
-
-    def test_one_content_has_one_size_wherever_it_is_registered(self):
-        sizes = {}
-        for e in bench_common._load_json(bench_common.ARTIFACT_BYTES_JSON)["artifacts"]:
-            if e.get("sha256"):
-                sizes.setdefault(e["sha256"], set()).add((e["bytes"], e.get("streamed_bytes")))
-        self.assertGreaterEqual(len(sizes), 10)
-        self.assertEqual({sha: s for sha, s in sizes.items() if len(s) > 1}, {})
 
     def test_a_cell_hands_on_the_one_content_its_counted_runs_name(self):
         runs = lambda *named: arm_row([dict(row(30.0, minute=i), task="short-chat", model_sha256=s, model_bytes=b)  # noqa: E731

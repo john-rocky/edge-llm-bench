@@ -167,7 +167,7 @@ class Checkout(unittest.TestCase):
             return facts(findings)
         log = self.logs / "heartbeat.log"
         had = log.read_text() if log.exists() else ""
-        with patch.object(night_report, "build", build), patch.object(night_report, "Probes", lambda *_: None):
+        with patch.object(night_report, "build", build), patch.object(night_report, "Probes", lambda *_, asks_nobody=night_report.Probes({}): asks_nobody):
             code = night_report.main([])
         end = time.monotonic() + 60
         while (log.read_text() if log.exists() else "") == had and time.monotonic() < end:
@@ -744,7 +744,7 @@ class InNobodysWay(Checkout):
         self.assertLessEqual(heartbeat.LIMIT_S, 3.5 * 3600)
 
     def test_the_check_ends_as_before_when_the_sender_is_missing_and_a_look_sends_nothing(self):
-        with patch.object(night_report, "Probes", lambda *_: None), patch.object(night_report, "build", lambda *_: facts()):
+        with patch.object(night_report, "Probes", lambda *_, asks_nobody=night_report.Probes({}): asks_nobody), patch.object(night_report, "build", lambda *_: facts()):
             with patch.object(night_report, "ROOT", self.tmp.name + "/nowhere"):
                 self.assertEqual(night_report.main([]), 0)
             with patch.object(night_report, "send_heartbeat") as sent:

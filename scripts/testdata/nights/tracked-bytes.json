@@ -1,0 +1,6 @@
+{
+  "LFM2.5-1.2B-Instruct_LFM2.5-1.2B-Instruct-Q4_0-head-emb-Q8_0.gguf": 728261376,
+  "MiniCPM5-2B_MiniCPM5-2B-Q4_0-emb-Q8_0.gguf": 1555111360,
+  "Qwen3-1.7B_Qwen3-1.7B-Q4_0-pure.gguf": 1149231488,
+  "Qwen3-4B_Qwen3-4B-Q4_0-pure.gguf": 2269269408
+}

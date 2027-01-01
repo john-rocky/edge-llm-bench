@@ -18,6 +18,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import types
 from unittest import mock
@@ -1067,6 +1068,115 @@ def page_off_cases(nr):
     ok(morning(3)[:2] == ("", []), "a checkout that never had a page: nothing to say")
     w.given = {"page_at": at(-9).timestamp()}
     ok(morning(3)[:2] == ("", []), "... nor one with a copy of the page that somebody else builds")
+
+
+def record_findings_cases(nr):
+    """What GitHub found in the records and lists stands in the sheet. A morning on which GitHub gives no answer says so: it is never "nothing found"."""
+    def says(*answers):
+        probes, asked = nr.Probes(), []
+        def run(cmd, **_):
+            asked.append(cmd)
+            reply = answers[len(asked) - 1]
+            if reply is None:
+                probes.refused = "gh: no network"
+                return None
+            return json.dumps(reply)
+        probes.run = run
+        return probes.record_findings(), asked
+
+    run = dict(id=8, run_attempt=2, status="in_progress", created_at="2026-03-01T22:00:00Z",
+               html_url="https://github.com/org/repo/actions/runs/8")
+    runs = dict(workflow_runs=[run, dict(run, id=7, html_url=run["html_url"][:-1] + "7")])
+    step = dict(name="Check current records and lists", status="completed", conclusion="success")
+    def jobs(**changes):
+        return [dict(total_count=101, jobs=[dict(id=i, steps=[]) for i in range(100)]),
+                dict(total_count=101, jobs=[dict(id=101, name="renamed", steps=[dict(step, **changes)])])]
+    def note(message, level="notice"):
+        return dict(title="Records and lists", annotation_level=level, message=message)
+    zero = note("0 findings, 0 more on the run page")
+    warning = note("2 × Missing width for x", "warning")
+    done = note("2 findings, 0 more on the run page")
+    got, asked = says(runs, jobs(), [[dict(title="other")] * 100, [warning, done]])
+    text = " ".join(got)
+    ok("Missing width for x" in text and "2 ×" in text and run["html_url"] in text and "attempt 2" in text and run["created_at"] in text,
+       f"the step finished while the rest of the run was busy ({got})")
+    ok("status=completed" not in asked[0][2] and "branch=main" in asked[0][2] and "/runs/8/" in asked[1][2]
+       and "/101/" in asked[2][2] and all("--paginate" in cmd for cmd in asked[1:]), "every job and annotation page")
+    attempts = [dict(total_count=2, jobs=[dict(id=i, run_attempt=i, steps=[step]) for i in (1, 2)])]
+    got, asked = says(runs, attempts, [[zero]])
+    ok("/2/annotations" in asked[2][2] and "attempt 2" in " ".join(got), "read the latest successful attempt")
+    attempts[0]["jobs"][-1]["steps"] = [dict(step, status="in_progress", conclusion=None)]
+    got, asked = says(runs, attempts, [[zero]])
+    ok("filter=all" in asked[1][2] and "/1/annotations" in asked[2][2] and "attempt 1" in " ".join(got),
+       "an unfinished retry does not erase the earlier records step")
+    for changes in (dict(conclusion="skipped"), dict(conclusion="cancelled"), dict(status="in_progress"), dict(name="renamed")):
+        got, asked = says(runs, jobs(**changes), jobs(), [[zero]])
+        ok("runs/7" in " ".join(got) and "0 findings" in " ".join(got), f"newest successful step, after {changes}")
+    for notes in ([], [warning], [warning, warning, note("4 findings, 0 more on the run page")], [dict(zero, title="Records and lists v2")], [zero, warning], [zero, zero], [done],
+                  [note("1 findings, 1 more on the run page")]):
+        got, _ = says(runs, jobs(), [notes])
+        ok("not looked at" in " ".join(got) and run["html_url"] in " ".join(got), "missing or inconsistent count")
+    many = [note(f"1 × text {i}", "warning") for i in range(9)]
+    got, _ = says(runs, jobs(), [many + [note("11 findings, 2 more on the run page")]])
+    ok("2 more" in " ".join(got) and run["html_url"] in " ".join(got) and "not looked at" not in " ".join(got), "link to all eleven")
+    away = "not looked at: gh: no network"
+    for replies in ((None,), (runs, None), (runs, jobs(), None)):
+        ok(away in " ".join(says(*replies)[0]), "say which error prevented the check")
+    ok("not looked at" in " ".join(says(runs, jobs(name="changed"), jobs(name="changed"))[0]), "no successful step")
+    w = Week(nr, files=2)
+    w.night(0, "r1")
+    f = w.facts(at(0))
+    ok("Records and lists to look at" not in nr.render(f, [], {}, at(0)), "no finding: no part of its own")
+    ok(away in nr.render(dict(f, records=[away]), [], {}, at(0)).split("Records and lists to look at")[1], "the sheet has it")
+
+
+def retry_cases(nr):
+    lines = ["Failures on main.", "scripts/test_widths.py — 3 runs, 3 passed on second try — failed in at least three runs in seven days: mend it"]
+    with mock.patch.object(nr, "beside", return_value=lambda: (lines, 0, "")) as start:
+        answer = nr.ask_retries(nr.Probes())
+        cmd, limit = start.call_args.args
+        ok(cmd[1].endswith("scripts/ask_again.py") and cmd[2:] == ["--week"] and 0 < limit == nr.RETRIES_S <= nr.BUDGET_S - 120, "ask for the week with a time limit")
+        ok(answer() == lines, "keep one line per test")
+        ok(nr.ask_retries(nr.Probes({"retries": lines}))() == lines and start.call_count == 1, "saved answers need no network")
+    for reply, why in ((["gh failed"], "gh failed"), ([], "GitHub gave no answer")):
+        with mock.patch.object(nr, "beside", return_value=lambda: (reply, 1, "")):
+            ok(nr.ask_retries(nr.Probes())() == ["not looked at: " + why], "say why the week could not be read")
+    with mock.patch.object(nr, "beside", return_value=lambda: (lines, -9, "no answer in 20 s")):
+        ok(nr.ask_retries(nr.Probes())() == ["not looked at: no answer in 20 s"], "do not show a partial count")
+    with mock.patch.object(nr.subprocess, "Popen") as start, mock.patch.object(nr.os, "killpg", side_effect=ProcessLookupError):
+        start.return_value.wait.side_effect = subprocess.TimeoutExpired("gh", 1)
+        ok("not looked at" in nr.ask_retries(nr.Probes())()[0], "the child exited just as it was killed")
+    with mock.patch.object(nr, "beside", return_value=mock.Mock(side_effect=RuntimeError("reading"))):
+        ok("not looked at" in nr.ask_retries(nr.Probes())()[0], "a failed collection does not stop publication")
+    both = threading.Barrier(2, timeout=1)
+    def slow():
+        both.wait()
+        time.sleep(.5)
+        return lines, 0, ""
+    def quick(probes):
+        both.wait()
+        return ["finished"]
+    with mock.patch.object(nr, "beside", return_value=slow), mock.patch.object(nr.Probes, "record_findings", quick), \
+            mock.patch.object(nr, "RETRIES_S", .15):
+        start = time.monotonic()
+        got = nr.ask_github(nr.Probes())()
+        ok(got["records"] == ["finished"] and "not looked at" in got["retries"][0] and time.monotonic() - start < .4,
+           "start together, one deadline, keep the prompt answer")
+    with mock.patch.object(nr.Probes, "record_findings", side_effect=RuntimeError("broken")), \
+            mock.patch.object(nr, "beside", return_value=lambda: (lines, 0, "")):
+        got = nr.ask_github(nr.Probes())()
+        ok("not looked at" in got["records"][0] and got["retries"] == lines, "a broken records lookup leaves the week intact")
+    w = Week(nr, files=2)
+    w.night(0, "r1")
+    def waiting():
+        nr.signal.raise_signal(nr.signal.SIGALRM)  # SLOW_S expires after the sheet is built
+        return dict(retries=lines)
+    with mock.patch.object(nr, "ask_github", return_value=waiting):
+        rc, text = w.main_run(at(0), "--print-only")
+    ok(rc == 0 and "waiting for GitHub" in text and "this check itself was slow" not in text,
+       "name a long wait for GitHub separately from a slow build")
+    sheet = nr.render(dict(w.facts(at(0)), retries=lines), [], {}, at(0))
+    ok(lines[1] in sheet.split("<details>")[0] and "last seven days" in sheet, "the count is visible on the morning sheet")
 
 
 def public_files_cases(nr):
@@ -4841,7 +4951,7 @@ def main():
         import night_report as nr
         assert nr.ROOT == tmp == nr.job.ROOT, (nr.ROOT, nr.job.ROOT)
         nr.load_sessions = (lambda real: lambda *a, **k: {n: Record(d) for n, d in real(*a, **k).items()})(nr.load_sessions)
-        cases = (week_cases, computer_release_cases, machine_repeat_cases, machine_cases, forecast_now_cases, for_now_case, beside_cases, held_repeat_cases, firing_cases, gone_list_cases, cause_cases, main_cases, page_off_cases, public_files_cases, asked_programs_cases, switch_cases, for_ever_cases, own_turn_cases, too_long_cases, shared_firing_cases, held_row_cases, later_post_cases, versions_block_cases, upstream_cases, follow_cases, newer_cases, one_event_cases, standing_cases, no_room_cases, unread_cases, silent_cases, pair_cases, closing_cases, own_lists_cases, one_cause_cases, left_out_cases, new_lists_cases, missing_setup_cases, release_cases, release_watch_cases, untold_cases, program_cases, phone_cases, call_cases, call_deadline_cases, sheet_cases, job_cases, second_firing_cases, cut_night_cases, clone_cases, guard_cases, renewal_cases, unanswered_cases, under_way_cases, other_runs_cases, one_state_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, stands_once_cases, passed_cases, cut_list_cases, together_cases, left_row_cases, failed_run_cases, young_cut_cases, record_name_cases)
+        cases = (week_cases, computer_release_cases, machine_repeat_cases, machine_cases, forecast_now_cases, for_now_case, beside_cases, held_repeat_cases, firing_cases, gone_list_cases, cause_cases, main_cases, page_off_cases, public_files_cases, record_findings_cases, retry_cases, asked_programs_cases, switch_cases, for_ever_cases, own_turn_cases, too_long_cases, shared_firing_cases, held_row_cases, later_post_cases, versions_block_cases, upstream_cases, follow_cases, newer_cases, one_event_cases, standing_cases, no_room_cases, unread_cases, silent_cases, pair_cases, closing_cases, own_lists_cases, one_cause_cases, left_out_cases, new_lists_cases, missing_setup_cases, release_cases, release_watch_cases, untold_cases, program_cases, phone_cases, call_cases, call_deadline_cases, sheet_cases, job_cases, second_firing_cases, cut_night_cases, clone_cases, guard_cases, renewal_cases, unanswered_cases, under_way_cases, other_runs_cases, one_state_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, stands_once_cases, passed_cases, cut_list_cases, together_cases, left_row_cases, failed_run_cases, young_cut_cases, record_name_cases)
         for case in [c for c in (*cases, cloud_import_cases, iphone_app_cases, weekly_mail_cases, weekly_mail_state_cases, unread_weekly_mail_cases) if c.__name__ in sys.argv[1:] or not sys.argv[1:]]:
             print(f"-- {case.__name__}")
             case(nr)

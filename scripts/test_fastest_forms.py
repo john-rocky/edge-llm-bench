@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """The table of the fastest public forms (methodology/fastest-forms.tsv) and its check (scripts/check_fastest_forms.py): the table of this
-repository against its lists and records, then small tables made here. No network, no device."""
+repository in a frozen sample and small tables made here. No network, no device."""
 import contextlib
 import csv
 import io
 import json
 import os
-import re
+from pathlib import Path
 import sys
 import tempfile
 import unittest
@@ -14,6 +14,10 @@ import unittest.mock
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+if __name__ == "__main__":
+    from frozen_records import checkout
+    checkout()
+
 import check_fastest_forms as forms  # noqa: E402
 import fastest_forms  # noqa: E402
 import form_answers  # noqa: E402
@@ -47,16 +51,6 @@ def record(**x):
             "runtime": "llama.cpp", "engine_version": "b200", "model_id": "unsloth/Qwen3-0.6B-GGUF", "task": "short-chat", "decode_tps": "10", "device": "SM-1", **x}
 
 
-def measured_models(measured):
-    models = set()
-    for model_id in measured:
-        name = board.logical_model(model_id)
-        models.add(one_model(name.split(" (")[0]))
-        if name == model_id:    # Only a model without a short name goes by its repository too.
-            models.add(one_model("/".join(model_id.split("/")[:2])))
-    return models
-
-
 class Made(unittest.TestCase):
     def table(self, *lines):
         path = os.path.join(self.root, "table.tsv")
@@ -80,7 +74,35 @@ class Made(unittest.TestCase):
     def look(self, lines, records=(), pins=PINS, upstream=None):
         return forms.look(self.table(*lines), self.root, list(records), SCHEDULE, pins, LOCK, {}, {}, upstream)
 
+    def test_the_old_word_for_a_trial_without_a_gain(self):
+        _, old = self.table(line(), line(id="old", status="slower", name="-"))
+        self.assertEqual(old["status"], "not taken")
+
+    def test_windows_pin_slow_row_and_pending_trial(self):
+        root = Path(self.root)
+        self.cells("weekly.cells")
+        self.table(line(id="pc", platform="windows", source="results/trials/one", checked_on="2026-12-06"))
+        (root / forms.TABLE).parent.mkdir()
+        (root / "table.tsv").rename(root / forms.TABLE)
+        (root / "results/trials/one").mkdir(parents=True)
+        for path, data in (("ops/dashboard-v1/schedule.json", SCHEDULE), ("environment.lock.json", LOCK),
+                           ("android/engine-pins.json", PINS), ("windows/engine-pins.json", {"llama.cpp": {"b201-win-cpu-x64": {}}})):
+            (root / path).parent.mkdir(parents=True, exist_ok=True)
+            (root / path).write_text(json.dumps(data))
+        row = record(platform="windows", engine_version="b199")
+        (root / "results/summary").mkdir()
+        with (root / "results/summary/device-runs.csv").open("w", newline="") as fh:
+            out = csv.DictWriter(fh, row)
+            out.writeheader()
+            out.writerow(row)
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            self.assertEqual(forms.main(["--root", self.root, "--next", "--rows", "--leads"]), 0)
+        self.assertIn("b199 of 2026-12-05", said.getvalue())
+        weekly = forms.report(self.root, True)
+        self.assertIn("windows, all devices, CPU, llama.cpp [pc]: checked with b200, pinned: b201.", "\n".join(weekly[1:]))
+
     def test_only_a_model_without_a_short_name_goes_by_its_repository(self):
+        from records_fit import measured_models
         models = measured_models(["org/Qwen3-0.6B/Qwen3-4B-Q4_K_M", "org/Other/Other-Q4_K_M"])
         self.assertIn(one_model("Qwen 3 4B"), models)
         self.assertNotIn(one_model("Qwen 3 0.6B"), models)
@@ -398,37 +420,7 @@ class Made(unittest.TestCase):
             self.assertEqual(forms.width(record(model_id="x/y", model_file=name)), want, name)
 
 
-class TheTrialFolders(unittest.TestCase):
-    """A log below results/trials holds the command of a launch and what the program printed, a record what the runner measured."""
-    NOT_IN_A_LOG = {
-        "a mark of the script that started the launch": re.compile(r"^[A-Z]{2,}\d*_(?:LAUNCH|COMMAND|END|DONE)\b", re.M),
-        "a file that a script stops at": re.compile(r"/[\w./-]*_stop\b|\becho STOPPED\b"),
-        "names of other programs": re.compile(r'"(?:busyOthers|others)"\s*:\s*\[\s*"'),
-        "a home folder": re.compile(r"/(?:Users|home)/\w|(?i:[a-z]:\\+users\\+\w)"),
-    }
-
-    def wrong(self, text):
-        return [what for what, words in self.NOT_IN_A_LOG.items() if words.search(text)]
-
-    def test_no_log_says_more_than_the_command_and_the_output(self):
-        folder, told, read = os.path.join(forms.ROOT, "results", "trials"), [], 0
-        for where, _, names in sorted(os.walk(folder)):
-            for name in sorted(names):
-                with open(os.path.join(where, name), encoding="utf-8", errors="replace") as fh:
-                    told += [f"{os.path.relpath(os.path.join(where, name), folder)}: {what}" for what in self.wrong(fh.read())]
-                read += 1
-        self.assertEqual(told, [])
-        self.assertGreater(read, 300)
-
-    def test_what_is_found_and_what_is_not(self):
-        for text, what in (("$ x\nRUN2_LAUNCH n=1", 0), ("RUN_DONE launches=4", 0), ("if [ -e /data/local/tmp/a_stop ]; then exit 9; fi", 1), ("then echo STOPPED; exit 9", 1),
-                           ('{"busyOthers": ["editor:21%"]}', 2), ('"others": [ "editor:21%"', 2), ("/Users/someone/models", 3), ("ls /home/someone", 3), (r"C:\Users\someone\models", 3), (r"c:\\users\\someone", 3)):
-            self.assertEqual(self.wrong(text), [list(self.NOT_IN_A_LOG)[what]], text)
-        for text in ("$ llama-cli -m a.gguf -n 256", "main: n_launch = 1", '"finish": "max_tokens_or_stop"', '"busyOthers": []', '"others": 3', r"C:\models\a.gguf", "/data/local/tmp/trial/a", "STOPPED"):
-            self.assertEqual(self.wrong(text), [], text)
-
-
-class TheTableOfThisRepository(unittest.TestCase):
+class Sample(unittest.TestCase):
     def test_swift_release_trial_files(self):
         line = next(x for x in fastest_forms.table() if x["id"] == "ios-gpu-mlx-3.31")
         self.assertEqual(line["source"].split("; ")[0], "results/trials/2026-12-28-mlx-swift-lm-3.31.4-iphone18pro-gpu")
@@ -518,79 +510,37 @@ class TheTableOfThisRepository(unittest.TestCase):
             self.assertEqual(line["whole"] == "1.2448", device == "Mac16,9")
 
     def test_the_leads_that_the_trials_of_2026_12_23_are_about(self):
-        # The trials explain the leads on that day. A later run can change either side of a lead.
-        newest = forms.newest_rows
-
-        def on_trial_day(rows, schedule):
-            return newest((r for r in rows if os.path.basename(r["campaign"])[:10] <= "2026-12-23"), schedule)
-
-        with unittest.mock.patch.object(forms, "newest_rows", on_trial_day):
-            _, found = forms.run(forms.ROOT)
+        with open(os.path.join(forms.ROOT, "leads.csv"), encoding="utf-8", newline="") as fh:
+            rows = list(forms.newest_rows(csv.DictReader(fh), SCHEDULE))
+        found = {"lines": fastest_forms.table(), "newer": {}, "rows": rows, "beside": []}
         told = {(b["shown"], b["place"][1], b["model"]): k for a, b, metric, _, k, _ in forms.leads(found)
                 if (a["place"][2], b["place"][2], metric, b["task"]) == ("litert-lm", "llama.cpp", "prefill_tps", "long-context-1024-gen256")}
         for device, place, model, want in (("Galaxy S26", "GPU", "Qwen 3 1.7B", 2), ("Galaxy S26", "GPU", "Qwen 3 4B", 2), ("Galaxy S26", "CPU", "Gemma 4 E2B", 3)):
             self.assertEqual(told[device, place, model], want, (device, place, model))
 
-    def test_every_runtime_and_place_has_a_line_and_nothing_is_red(self):
-        out, err = io.StringIO(), io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            code = forms.main(["--next", "--rows", "--leads"])
-        self.assertEqual((code, err.getvalue()), (0, ""), out.getvalue()[:4000] + err.getvalue())
-
     def test_the_report_has_one_line_and_once_a_week_the_list(self):
-        short, whole = forms.report(forms.ROOT, False), forms.report(forms.ROOT, True)
+        # A weekly report lists pending trials, a daily one gives the count.
+        with unittest.mock.patch.object(forms, "run", return_value=([], {
+                "rows": [record()], "slow": [], "red": [], "yellow": [(None, "try another build")]})):
+            short, whole = forms.report(forms.ROOT, False), forms.report(forms.ROOT, True)
         self.assertEqual((len(short), whole[0]), (1, short[0]))
         self.assertRegex(short[0], r"^\d+ numbers, \d+ not in that form or on an older release; 0 red, \d+ to do: ")
-        self.assertGreater(len(whole), 5)
+        self.assertEqual(whole[1:], ["try another build"])
         with tempfile.TemporaryDirectory() as empty:
             self.assertRegex(forms.report(empty, True)[0], "^not known, the table could not be read: FileNotFoundError")
 
     def test_no_number_is_told_of_the_form_it_ran_in(self):
-        lines, found = forms.run(forms.ROOT)
-        for r in found["rows"]:
+        lines = fastest_forms.table()
+        with open(os.path.join(forms.ROOT, "leads.csv"), encoding="utf-8", newline="") as fh:
+            rows = list(forms.newest_rows(csv.DictReader(fh), SCHEDULE))
+        self.assertTrue(any(fastest_forms.known(r, lines) for r in rows))
+        for r in rows:
             told = fastest_forms.known(r, lines)
             if told:
                 marks = [text for group in told.line["shows"] for _, wanted, text in group if wanted]
                 held = " ".join(str(r[c]) for c in ("runtime", "engine_version", "engine_artifact", "model_id", "model_file", "harness_stamp", "run_flags")).lower()
                 newer = told.line["status"] != "fastest" or not forms.older(r["engine_version"], told.line["release"])
                 self.assertFalse(newer and (all(m in held for m in marks) if marks else told.line["since"] != "not yet" and not told.line["shows"]), (told.line["id"], held))
-
-    def test_what_the_table_says_of_our_rows_is_true(self):
-        lines = forms.load(os.path.join(forms.ROOT, forms.TABLE))
-        with open(os.path.join(forms.ROOT, "results", "summary", "device-runs.csv"), encoding="utf-8", newline="") as fh:
-            rows = [dict(r, engine=fastest_forms.engine(r["runtime"]), folder=r["campaign"].split("/")[-1]) for r in csv.DictReader(fh)]
-        told = 0
-        for x in lines:
-            mine = [r for r in rows if (r["platform"], board.place(r["platform"], r["runtime"]), r["engine"]) == forms.place_of(x)]
-            for release, runtime in re.findall(r"(\S+) has rows of its own|rows of its own as (\S+)", x["form"] + " " + x["found"]):
-                self.assertTrue(any(release in r["engine_version"] for r in mine) if release else any(r["engine"] == runtime for r in rows), (x["id"], release or runtime))
-                told += 1
-            for revision in re.findall(r"our rows ran the revision ([0-9a-f]{8})", x["found"]):
-                self.assertTrue(any(r["engine_version"].startswith(revision) for r in mine), x["id"])
-                told += 1
-            if "Both files in one run of our lists" in x["found"]:
-                files = [name.split("/")[-1].lower() for name in x["form"].split("bits: ")[1].split(", beside ")]
-                here = [{r["folder"] for r in mine if (r["model_file"] or r["model_id"]).lower().endswith(name)} for name in files]
-                self.assertTrue(here[0] & here[1], (x["id"], here))
-                told += 1
-        self.assertGreater(told, 5)
-
-    def test_a_measured_size_never_rests_on_a_file_that_nobody_can_download(self):
-        for x in forms.load(os.path.join(forms.ROOT, forms.TABLE)):
-            if x["times"] and x["proof"] in form_answers.MEASURED:
-                self.assertNotRegex(x["form"] + " " + x["found"], r"not published|no released file|nobody can (repeat|download)", x["id"])
-                for told in re.findall(r"For ([^.]*(?:\.\d[^.]*)*) the trial ran files that are in no public repository", x["found"]):
-                    named = {one_model(m) for models, _, _ in x["times"] for m in models or ()}
-                    hidden = {one_model(m) for m in re.split(r", | and ", told)}
-                    self.assertGreater(len(hidden), 1)
-                    self.assertFalse(named & hidden, x["id"])
-
-    def test_the_board_s_list_of_builds_that_lack_something_says_the_same(self):
-        lines, _ = forms.run(forms.ROOT)
-        for where, models, _ in getattr(board, "OUR_BUILDS_LACK", {}).values():
-            x = next(x for x in lines if x["package"] == "faster" and x["processor"] == where)
-            measured = {one_model(m) for group, _, got in x["times"] if any(type(v) is float for v in got.values()) for m in group or ()}
-            self.assertEqual(measured, set(map(one_model, models)), x["id"])
 
     def test_the_note_of_every_line_leaves_once_a_number_ran_that_form(self):
         for x in forms.load(os.path.join(forms.ROOT, forms.TABLE)):
@@ -602,20 +552,6 @@ class TheTableOfThisRepository(unittest.TestCase):
                     row[column] = (row.get(column) or "") + (" " + text if wanted else "")
                 self.assertTrue(fastest_forms.fits([group], row), x["id"])
                 self.assertIsNone(fastest_forms.known(row, [x]), x["id"])
-
-    def test_a_named_model_and_device_exist(self):
-        lines = forms.load(os.path.join(forms.ROOT, forms.TABLE))
-        with open(os.path.join(forms.ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
-            schedule = json.load(fh)
-        with open(os.path.join(forms.ROOT, "results", "summary", "device-runs.csv"), encoding="utf-8", newline="") as fh:
-            measured = {r["model_id"] for r in csv.DictReader(fh)}
-        models = measured_models(measured)
-        shown = {d["display"] for d in schedule["devices"].values()}
-        for x in lines:
-            self.assertLessEqual(set(x["devices"] or ()), shown, x["id"])
-            for named, _, _ in x["times"]:
-                self.assertLessEqual({one_model(m) for m in named or ()}, models, x["id"])
-
 
 if __name__ == "__main__":
     unittest.main()

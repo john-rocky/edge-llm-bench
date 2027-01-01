@@ -12,10 +12,12 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import new_records
+if __name__ == "__main__":
+    from frozen_records import checkout
+    checkout()
+
 import published_devices
 import widths
-from bench_common import in_cells
 
 # The short chat's widths of one day, for the reply speed, the prompt speed and the time to the first word. The file's own are counted anew with each day's
 # records (widths.counted), so a test that names a number of them reads this table.
@@ -50,43 +52,15 @@ def chat_widths():
 
 
 class TheFile(unittest.TestCase):
-    def test_every_place_has_a_line_with_its_count(self):
-        want = {(kind, place, number, task) for kind in widths.KIND.values() for place in ("CPU", "GPU", "NPU")[:3 if kind in ("Android", "Windows PC") else 2] for number in widths.NUMBER.values() for task in (widths.TEXT, widths.CHAT)}
-        self.assertEqual(want - set(widths.lines()), set())
-        for key, line in widths.lines().items():
-            with self.subTest(key):
-                self.assertGreaterEqual(float(line["width_percent"]), widths.ELSEWHERE)
-                self.assertLessEqual(int(line["sets_past_the_width"]), int(line["sets"]))
-                self.assertEqual(bool(int(line["sets"])), bool(line["measured_on"]))
-
-    def test_the_width_is_what_its_count_or_its_neighbours_give(self):
-        far = {}
-        for key, line in widths.lines().items():
-            with self.subTest(key):
-                if not int(line["sets"]):
-                    self.assertEqual((line["how_counted"], float(line["width_percent"])), (widths.NOT_COUNTED, widths.beside(key, widths.lines())))
-                    continue
-                self.assertGreaterEqual(int(line["sets"]), widths.FEWEST)
-                counted = line["one_in_twenty_lies_past_percent"]
-                if key[3] == widths.CHAT:
-                    self.assertEqual(line["width_percent"], counted)
-                elif int(counted) > 2 * float(line["width_percent"]) and not line["note"]:       # the widths of the texts are set by hand, with the count beside them
-                    far[key] = 2 * float(line["width_percent"])
-        self.assertEqual(new_records.overdue(self.without_a_note(far)), [])
-
-    def without_a_note(self, far):
-        """{line: twice its width} -> [(the day of the newest set that lies past it, what is missing)]"""
-        if not far:
-            return []
-        with (Path(widths.ROOT) / "results/summary/device-runs.csv").open(newline="", encoding="utf-8") as fh:
-            found = list(widths.sets(in_cells(list(csv.DictReader(fh))), widths.left_out()))
-        how = {k: line["how_counted"] for k, line in widths.lines().items()}        # the count takes one kind of sets
-        days = {k: max((x["day"] for x in found if (x["device_kind"], x["processor"], x["number"], x["task"], x["how"]) == (*k, how[k]) and x["move"] > limit), default="2026-01-01")
-                for k, limit in far.items()}
-        return [(days[k], f"methodology/widths.tsv: the {k[2]} of a text on {k[0]}, {k[1]}: more than one set in twenty lies past twice the width, and no note says why") for k in far]
+    def test_an_unmeasured_processor_takes_the_widest_neighbour(self):
+        table = {("Android", place, "reply speed", "text"): {"width_percent": width}
+                 for place, width in (("CPU", "10"), ("GPU", "20"))}
+        self.assertEqual(widths.beside(("Android", "NPU", "reply speed", "text"), table), 20)
 
     def test_a_count_past_twice_the_width_of_a_text_waits_for_its_note(self):
-        """A session can bring such a set at any hour. The test names it at once and fails some days later."""
+        """The newest qualifying set starts the grace period for callers of overdue()."""
+        import new_records
+        from records_fit import width_notes
         key = "Windows PC", "CPU", "reply speed", widths.TEXT
         stored, today = widths.lines(), datetime.date.today()
         for days, late in ((0, 0), (new_records.DAYS + 1, 1)):
@@ -95,11 +69,11 @@ class TheFile(unittest.TestCase):
             others = dict(one, day="2026-10-01", move=9.0), dict(one, day=str(today), how="another kind")
             with self.subTest(days=days), patch.object(widths, "sets", lambda rows, without: [one, *others]), \
                     contextlib.redirect_stdout(io.StringIO()) as said:
-                gaps = self.without_a_note({key: 10.0})
+                gaps = list(width_notes({key: 10.0}, []))
                 self.assertEqual([d for d, _ in gaps], [day])
                 self.assertEqual(len(new_records.overdue(gaps)), late)
                 self.assertEqual("needs a person" in said.getvalue(), not late)
-        self.assertEqual(self.without_a_note({}), [])
+        self.assertEqual(list(width_notes({}, [])), [])
         self.assertIn(key, stored)
 
     def test_the_readers_ask_by_runtime_or_by_processor(self):
@@ -153,8 +127,12 @@ class TheFile(unittest.TestCase):
     def test_the_listed_phones_do_not_change_widths_tsv(self):
         listed = published_devices.pattern()
         with (Path(widths.ROOT) / "results/summary/device-runs.csv").open(newline="", encoding="utf-8") as fh:
-            rows = list(csv.DictReader(fh))
-        public = [r for r in rows if r["platform"] != "android" or not listed.search(r["device"])]
+            public = list(csv.DictReader(fh))
+        # Give an unpublished phone both passes of a launch. No private records
+        # are needed to exercise the split and its state table.
+        with (Path(widths.ROOT) / "windows.csv").open(newline="", encoding="utf-8") as fh:
+            local_rows = [dict(r, platform="android", device=published_devices.names()[0]) for r in csv.DictReader(fh)]
+        rows = public + local_rows
         with tempfile.TemporaryDirectory() as folder:
             def count(name, records):
                 directory = Path(folder) / name / "methodology"
@@ -273,12 +251,9 @@ class TheCount(unittest.TestCase):
             self.assertEqual(widths.prompt_line("mac", "A", "litert-lm", "prefill_tps", "native-benchmark-20x128"), 0)
 
     def test_two_states_of_each_windows_program_have_their_own_line(self):
-        raw = os.path.join(widths.ROOT, "results", "raw")
-        if not os.path.isdir(raw) or not any("-windows-package-" in name for name in os.listdir(raw)):
-            self.skipTest("No records of Google's Windows package are in this repository.")
         import render_leaderboard as board
 
-        with open(os.path.join(widths.ROOT, "results", "summary", "device-runs.csv"), newline="", encoding="utf-8") as fh:
+        with open(os.path.join(widths.ROOT, "windows.csv"), newline="", encoding="utf-8") as fh:
             rows = [r for r in csv.DictReader(fh) if r["campaign"].endswith("2026-12-24-windows-package-q06")
                     and r["task"] == "native-benchmark-1024x256" and r["runtime"] == "litert-lm-cpu"]
         moves = [r for r in widths.state_moves(rows) if r["number"] == "reply speed"]

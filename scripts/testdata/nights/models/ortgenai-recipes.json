@@ -1,0 +1,30 @@
+{
+ "recipes": [
+  {
+   "model_id": "onnx-community/Qwen3-0.6B-ONNX",
+   "folder": "onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128",
+   "revision": "da1453100cf3ff33ef56d17983fc7a8648706db6",
+   "files": {
+    "chat_template.jinja": {},
+    "config.json": {},
+    "genai_config.json": {},
+    "model.onnx": {},
+    "tokenizer.json": {},
+    "tokenizer_config.json": {}
+   }
+  },
+  {
+   "model_id": "onnx-community/Qwen3-1.7B-ONNX",
+   "folder": "onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128",
+   "revision": "cc6a06a21d614e9b8e92a6adfab1074d4e7d2438",
+   "files": {
+    "chat_template.jinja": {},
+    "config.json": {},
+    "genai_config.json": {},
+    "model.onnx": {},
+    "tokenizer.json": {},
+    "tokenizer_config.json": {}
+   }
+  }
+ ]
+}

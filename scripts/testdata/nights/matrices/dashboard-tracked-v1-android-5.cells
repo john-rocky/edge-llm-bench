@@ -1,0 +1,4 @@
+android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
+android litert-lm litert-community/MiniCPM5-2B native-benchmark-1024x256 backend=cpu regime=warm cooldown=300 file=MiniCPM5-2B_int8.litertlm context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
+android litert-lm litert-community/MiniCPM5-2B native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm cooldown=300 file=MiniCPM5-2B_int8_v0200.litertlm context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
+android llama.cpp openbmb/MiniCPM5-2B-GGUF native-benchmark-1024x256 cooldown=300 file=MiniCPM5-2B-Q8_0.gguf exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json

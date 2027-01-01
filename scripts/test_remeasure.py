@@ -12,8 +12,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "history_page"))
 
+if __name__ == "__main__":
+    from frozen_records import checkout
+    checkout()
+
 import bench_common
-import new_records
 import records
 import remeasure
 import render_leaderboard as judge
@@ -201,14 +204,18 @@ class TheList(unittest.TestCase):
     def test_the_stored_results_give_a_list_whose_counts_add_up(self):
         import news
         folder = records.read(os.path.join(records.ROOT, "results"))
+        # Leave just one counted pass on one side of a same-bits pair.
+        # It needs a new set of runs. Three other pairs still have orders.
+        short = [r for r in folder.rows if r["platform"] == "ios" and r["runtime"] == "litert-lm"
+                 and r["model_id"] == "litert-community/Qwen3-1.7B"]
+        self.assertGreater(len(short), 2)
+        folder.rows = [r for r in folder.rows if r not in short[2:]]
         pairs = remeasure.pairs_of(news.compute(folder)["tables"], standings, judge,
                                    remeasure.listed_lines(records, folder))
         self.assertTrue(pairs)
-        def newest(row):        # a new record of another file of the model can change what stands between two older numbers
-            return max(point["a"]["date"] for one in standings.all_files([row]) for line in one["cells"].values() for point in line["every"])
-        self.assertEqual(new_records.overdue([(newest(p["row"]), f"scripts/remeasure.py knows no kind for {p['reasons']}: {p['row']['device']}, "
-                                                                 f"{p['row']['model']}, {p['row']['task']}") for p in pairs if p["kind"] == "unknown"]), [])
+        self.assertFalse([p["reasons"] for p in pairs if p["kind"] == "unknown"])
         sittings = remeasure.sittings_of(pairs, remeasure.minutes_of(folder.rows, standings), folder.commands)
+        self.assertTrue(sittings)
         self.assertEqual(sum(s["freed"] for s in sittings), sum(p["kind"] == "sitting" for p in pairs))
         for s in sittings:
             self.assertTrue(s["cells"] and s["minutes"] > 0, s["model"])

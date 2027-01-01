@@ -1,0 +1,2 @@
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat runs=4 context-tokens=2048

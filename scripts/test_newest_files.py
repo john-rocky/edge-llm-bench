@@ -48,7 +48,16 @@ def record(ref, sha, texts=None, runtime="litert-lm", date="2026-12-24"):
                                                       for (q, want), t in zip(answer_check.QUESTIONS, texts)]}
 
 
-class MacSummary:
+class TestContexts:
+    # TestCase.enterContext was added in Python 3.11.
+    if not hasattr(unittest.TestCase, "enterContext"):
+        def enterContext(self, manager):
+            value = manager.__enter__()
+            self.addCleanup(manager.__exit__, None, None, None)
+            return value
+
+
+class MacSummary(TestContexts):
     def mac_summary(self):
         self.summary_rows = []
         self.enterContext(mock.patch.object(mac_times.table, "SUMMARY", str(self.top)))
@@ -71,14 +80,26 @@ class MacSummary:
 
 
 class MacFiles(MacSummary, unittest.TestCase):
-    """The real list and the public table reader, with a temporary summary and answer records."""
+    """A short list for the Mac, with the public table reader and a temporary summary."""
 
     def setUp(self):
         self.top = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        self.d = ml.load()
-        self.m = ml.find(self.d, "lfm3-1.7b")
-        self.d["models"] = [self.m]
-        self.m.pop("fastest", None)
+        sample = Path(__file__).parent / "testdata/mac-files"
+        self.enterContext(mock.patch.object(ml.model_files, "BITS_FILE", sample / "bits.json"))
+        self.samples = json.loads((sample / "models.json").read_text())
+        answers = {}
+        for m in self.samples["models"]:
+            for f in m["files"]:
+                f["answers"] = {"cpu": dict(test_newer_files.PASS)}
+                answers[ml.ref_of(f), f["sha256"], f["runtime"]] = copy.deepcopy(f["answers"])
+        self.enterContext(mock.patch.object(ml, "records", return_value=answers))
+        self.m = ml.find(self.samples, "lfm3-1.7b")
+        self.m["sets"] = ml.model_files.sets_of(ml.shared_files(self.m)["files"], json.loads(ml.model_files.BITS_FILE.read_text()))
+        self.d = dict(self.samples, models=[self.m])
+        # The page asks for its own copy of the week, before any changes to it.
+        listing = self.top / "tracked-models.json"
+        listing.write_text(json.dumps(self.d))
+        self.enterContext(mock.patch.object(ml, "LIST", listing))
         self.old = ml.week_files(self.d, self.m, "mac")[1]["litert-lm", "gpu"]
         self.new = next(f for f in self.m["files"] if f["file"].endswith("_int4_gpu_ekv2048.litertlm"))
         self.new["answers"] = {"gpu": test_newer_files.PASS}
@@ -608,7 +629,8 @@ class MacFiles(MacSummary, unittest.TestCase):
     def test_a_night_counts_for_nothing_where_something_else_kept_the_number_away(self):
         self.with_folders()
         _, f = self.chosen()
-        one, two = [x for m in ml.load()["models"] for x in m["files"] if x["runtime"] == "llama.cpp" and m["id"] != self.m["id"]][:2]
+        one = dict(f, repo="org/Other-1", sha256="1" * 64)
+        two = dict(f, repo="LiquidAI/Other-2", sha256="2" * 64)
         mlx = next(x for x in self.m["files"] if x["runtime"] == "mlx-swift")
         old = copy.deepcopy(f)
         new = self.renew(f, "d" * 64, "a" * 40)
@@ -896,13 +918,13 @@ class MacFiles(MacSummary, unittest.TestCase):
         self.assertEqual((sha, [x[3] for x in row["waiting"]["llama.cpp"]]), (c["sha256"], ["a file whose answers cannot be used"]))
 
     def test_a_file_that_lost_its_place_is_not_said_to_run_next_week(self):
-        m = ml.find(ml.load(), "minicpm5-1b")
+        m = ml.find(self.samples, "minicpm5-1b")
         for key in ("fastest", "lighter_since"):
             m.pop(key, None)
         self.d["models"] = [m]
         files = {f["repo"]: f for f in m["files"] if f["runtime"] == "mlx-swift"}
         today = ml.week_files(self.d, m, "mac")[1]["mlx-swift", ""]
-        self.assertEqual(today["repo"], "mlboydaisuke/MiniCPM5-1B-MLX-w4h8")
+        self.assertEqual(today["repo"], "publisher/MiniCPM5-1B-MLX-w4h8")
         self.run_file(files["mlx-community/MiniCPM5-1B-8bit"], 9)
         notes = []
         self.assertFalse(ml.fastest(copy.deepcopy(self.d), "2026-12-25", notices=notes))
@@ -1084,7 +1106,7 @@ class MacFiles(MacSummary, unittest.TestCase):
             self.assertEqual((got["runs"], got["previous_seconds"]), (["day-22", "day-21"], 6))
 
     def test_fewer_reply_bits_get_fourteen_days(self):
-        m = ml.find(ml.load(), "qwen3-0.6b")
+        m = ml.find(self.samples, "qwen3-0.6b")
         m.pop("lighter_since", None)
         m.pop("fastest", None)
         self.d["models"] = [m]
@@ -1114,7 +1136,7 @@ class MacFiles(MacSummary, unittest.TestCase):
         self.assertTrue(ml.fastest(self.d, known={}))  # no guess from a file name
 
     def test_a_file_too_short_for_both_tasks_holds_no_place(self):
-        m = ml.find(ml.load(), "minicpm5-1b")
+        m = ml.find(self.samples, "minicpm5-1b")
         m.pop("fastest", None)
         self.d["models"] = [m]
         long = next(f for f in m["files"] if f["file"] == "MiniCPM5-1B_dynamic_wi8_afp32.litertlm")
@@ -1153,45 +1175,6 @@ class MacFiles(MacSummary, unittest.TestCase):
         with redirect_stdout(out), mock.patch.object(sys, "argv", ["model_list.py", "fastest", "--help"]), self.assertRaises(SystemExit):
             ml.main()
         self.assertIn("that wait counts twice", " ".join(out.getvalue().split()))
-
-
-class StoredMacWeek(unittest.TestCase):
-    def test_every_saved_choice_names_the_mac_of_its_runs(self):
-        d = ml.load()
-        choices = [(m, x) for m in d["models"] for x in m.get("fastest", {}).values()]
-        self.assertTrue(choices)
-        with open(Path(mac_times.table.SUMMARY) / "device-runs.csv", encoding="utf-8", newline="") as stream:
-            macs = {(r["campaign"].split("/")[-1], r["device"]) for r in csv.DictReader(stream) if r["platform"] == "mac"}
-        for m, x in choices:
-            self.assertEqual([run for run in x["runs"] if (run, x["device"]) not in macs], [], m["id"])
-            self.assertEqual(ml.fastest_errors(m), [])
-            with mock.patch.dict(x):
-                del x["device"]
-                self.assertIn("Mac (device)", ml.fastest_errors(m)[0])
-
-    def test_the_page_or_a_reason_for_each_front(self):
-        d = ml.load()
-        notes = []
-        ml.fastest(d, notices=notes)
-        page = mac_times.standings
-        lines, last, _ = mac_times.runs()
-        page.mark_newest(lines, last)
-        models = {page.model_name(f["repo"], f["file"]): m for m in ml.week_order(d) for f in m["files"]}
-        for (_, _, _, task), rows in page.build_rows(lines, last).items():
-            if task not in (*ml.TASKS["mac"], ml.WEEK_SHORT):
-                continue
-            for row in rows:
-                if not (m := models.get(row["model"])):
-                    continue
-                files = {r: f for (r, _), f in ml.week_files(d, m, "mac")[1].items()}
-                if not files:
-                    self.assertEqual(sum(n.startswith(m["name"] + " — ") for n in notes), 1)
-                    continue
-                for line in (row["cells"][key] for key in row["eligible"]):
-                    r = line["arm"]
-                    if r in ml.model_files.RUNTIMES and not line["variant"] and not (r in files and mac_times.matches(line, files[r])):
-                        title = f"{m['name']} {ml.RUNTIME_NAMES[r]}: "
-                        self.assertTrue(any(n.startswith(title) and page.file_title(line) in n for n in notes), (title, task))
 
 
 class NewestFiles(MacSummary, test_newer_files.MadeUpHub):
@@ -1968,7 +1951,7 @@ class NewestFiles(MacSummary, test_newer_files.MadeUpHub):
         self.assertEqual(followed(), [new, self.name])
 
 
-class Ask(unittest.TestCase):
+class Ask(TestContexts, unittest.TestCase):
     """The check of one file, with a made-up download and engine."""
 
     def setUp(self):

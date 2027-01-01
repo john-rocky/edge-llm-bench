@@ -1,0 +1,159 @@
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
+mac mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit short-chat context-tokens=2048
+mac mlx-swift mlx-community/Qwen3.8-27B-4bit short-chat cooldown=60 turns=qwen3.8-27b-chat
+mac mlx-swift mlx-community/Qwen3-4B-4bit short-chat cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat runs=4 context-tokens=2048
+# beside twins (2026-12-23): each line with beside=b13642 runs the b13642 release in the same set of runs as the pinned line before it (docs/dashboard-cells-v1.md, "A newer release beside the pinned row"); the pinned line stays on b13368.
+# beside twins (2026-12-25): each line with beside=b13683 runs the b13683 release in the same set of runs as the pinned line before it (docs/dashboard-cells-v1.md, "A newer release beside the pinned row"); the pinned line stays on b13368.
+android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
+android litert-lm litert-community/Qwen3-0.6B short-chat backend=cpu file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm
+android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat file=Qwen3-0.6B-Q4_K_M.gguf engine-build=b13642 beside=b13642 exclude-on=s26:a-faster-public-file-runs-on-this-phone
+android llama.cpp ggml-org/Qwen3-0.6B-GGUF short-chat file=Qwen3-0.6B-Q4_0.gguf exclude-on=pixel11pro,pixel8a:another-file-of-this-model-runs-on-this-phone
+android llama.cpp ggml-org/Qwen3-0.6B-GGUF short-chat file=Qwen3-0.6B-Q4_0.gguf engine-build=b13642 beside=b13642 exclude-on=pixel11pro,pixel8a:another-file-of-this-model-runs-on-this-phone
+android litert-lm litert-community/Qwen3-0.6B short-chat backend=gpu engine-build=v0.21.0-pregpu file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm
+android llama.cpp unsloth/Qwen3-0.6B-GGUF long-context-1024-gen256 file=Qwen3-0.6B-Q4_K_M.gguf context-tokens=2048 exclude-on=s26:a-faster-public-file-runs-on-this-phone
+android llama.cpp unsloth/Qwen3-0.6B-GGUF long-context-1024-gen256 file=Qwen3-0.6B-Q4_K_M.gguf context-tokens=2048 engine-build=b13683 beside=b13683 exclude-on=pixel11pro,s26:new-release-not-measured-on-this-phone
+android llama.cpp unsloth/Qwen3-0.6B-GGUF long-context-1024-gen256 file=Qwen3-0.6B-Q4_K_M.gguf context-tokens=2048 engine-build=b13642 beside=b13642 exclude-on=pixel11pro,s26:this-row-is-in-a-list-of-its-own
+android llama.cpp ggml-org/Qwen3-0.6B-GGUF long-context-1024-gen256 file=Qwen3-0.6B-Q4_0.gguf context-tokens=2048 exclude-on=pixel11pro,pixel8a:another-file-of-this-model-runs-on-this-phone
+android litert-lm litert-community/Qwen3-0.6B long-context-1024-gen256 backend=cpu file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048
+android litert-lm litert-community/Qwen3-0.6B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048
+android litert-lm litert-community/Qwen3.5-0.8B short-chat backend=cpu file=Qwen3.5-0.8B_mixed48_h1024.litertlm
+android litert-lm litert-community/Qwen3.5-0.8B short-chat backend=gpu engine-build=v0.21.0-pregpu file=Qwen3.5-0.8B_mixed48_h1024.litertlm
+android llama.cpp gguf-owner/Qwen_Qwen3.5-0.8B-GGUF short-chat file=Qwen_Qwen3.5-0.8B-Q4_K_M.gguf
+android llama.cpp gguf-owner/Qwen_Qwen3.5-0.8B-GGUF short-chat file=Qwen_Qwen3.5-0.8B-Q4_K_M.gguf engine-build=b13683 beside=b13683 exclude-on=pixel11pro,s26:new-release-not-measured-on-this-phone
+android llama.cpp gguf-owner/Qwen_Qwen3.5-0.8B-GGUF short-chat file=Qwen_Qwen3.5-0.8B-Q4_K_M.gguf engine-build=b13642 beside=b13642 exclude-on=pixel8a:the-list-would-take-longer-than-a-night
+android litert-lm litert-community/Qwen3.5-0.8B long-context-1024-gen256 backend=cpu file=Qwen3.5-0.8B_mixed48_h1024.litertlm context-tokens=2048
+android litert-lm litert-community/Qwen3.5-0.8B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=Qwen3.5-0.8B_mixed48_h1024.litertlm context-tokens=2048
+android llama.cpp gguf-owner/Qwen_Qwen3.5-0.8B-GGUF long-context-1024-gen256 file=Qwen_Qwen3.5-0.8B-Q4_K_M.gguf context-tokens=2048
+android llama.cpp gguf-owner/Qwen_Qwen3.5-0.8B-GGUF long-context-1024-gen256 file=Qwen_Qwen3.5-0.8B-Q4_K_M.gguf context-tokens=2048 engine-build=b13683 beside=b13683 exclude-on=pixel11pro,s26:new-release-not-measured-on-this-phone
+android llama.cpp gguf-owner/Qwen_Qwen3.5-0.8B-GGUF long-context-1024-gen256 file=Qwen_Qwen3.5-0.8B-Q4_K_M.gguf context-tokens=2048 engine-build=b13642 beside=b13642 exclude-on=pixel8a:the-list-would-take-longer-than-a-night
+android litert-lm litert-community/Qwen3-1.7B short-chat backend=cpu file=Qwen3_1.7B.litertlm
+android litert-lm litert-community/Qwen3-1.7B short-chat backend=gpu engine-build=v0.21.0-pregpu file=Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm
+android llama.cpp unsloth/Qwen3-1.7B-GGUF short-chat file=Qwen3-1.7B-Q4_K_M.gguf exclude-on=s26:a-faster-public-file-runs-on-this-phone
+android llama.cpp unsloth/Qwen3-1.7B-GGUF short-chat file=Qwen3-1.7B-Q4_K_M.gguf engine-build=b13683 beside=b13683 exclude-on=pixel11pro,s26:new-release-not-measured-on-this-phone
+android llama.cpp unsloth/Qwen3-1.7B-GGUF short-chat file=Qwen3-1.7B-Q4_K_M.gguf engine-build=b13642 beside=b13642 exclude-on=pixel11pro,s26:this-row-is-in-a-list-of-its-own
+android llama.cpp files-owner/edge-llm-bench-files short-chat file=Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf exclude-on=pixel11pro,pixel8a:another-file-of-this-model-runs-on-this-phone
+android litert-lm litert-community/Qwen3-1.7B long-context-1024-gen256 backend=cpu file=Qwen3_1.7B.litertlm context-tokens=2048
+android litert-lm litert-community/Qwen3-1.7B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm context-tokens=2048
+android llama.cpp unsloth/Qwen3-1.7B-GGUF long-context-1024-gen256 file=Qwen3-1.7B-Q4_K_M.gguf context-tokens=2048 exclude-on=s26:a-faster-public-file-runs-on-this-phone
+android llama.cpp unsloth/Qwen3-1.7B-GGUF long-context-1024-gen256 file=Qwen3-1.7B-Q4_K_M.gguf context-tokens=2048 engine-build=b13683 beside=b13683 exclude-on=pixel11pro,s26:new-release-not-measured-on-this-phone
+android llama.cpp unsloth/Qwen3-1.7B-GGUF long-context-1024-gen256 file=Qwen3-1.7B-Q4_K_M.gguf context-tokens=2048 engine-build=b13642 beside=b13642 exclude-on=pixel11pro,s26:this-row-is-in-a-list-of-its-own
+android llama.cpp files-owner/edge-llm-bench-files long-context-1024-gen256 file=Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf context-tokens=2048 exclude-on=pixel11pro,pixel8a:another-file-of-this-model-runs-on-this-phone
+android litert-lm litert-community/LFM3-1.7B-LiteRT short-chat backend=cpu file=LFM3-1.7B_mixed_int4_ekv2048.litertlm
+android litert-lm litert-community/LFM3-1.7B-LiteRT short-chat backend=gpu engine-build=v0.21.0-pregpu file=LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm exclude-on=s26:a-faster-public-file-runs-on-this-phone
+android litert-lm litert-community/LFM3-1.7B-LiteRT short-chat backend=gpu engine-build=v0.21.0-pregpu file=LFM3-1.7B_int4_gpu_ekv2048.litertlm exclude-on=pixel11pro,pixel8a:another-file-of-this-model-runs-on-this-phone
+android llama.cpp LiquidAI/LFM3-1.7B-GGUF short-chat file=LFM3-1.7B-Q4_K_M.gguf exclude-on=s26:a-faster-public-file-runs-on-this-phone
+android llama.cpp LiquidAI/LFM3-1.7B-GGUF short-chat file=LFM3-1.7B-Q4_K_M.gguf engine-build=b13683 beside=b13683 exclude-on=pixel11pro,s26:new-release-not-measured-on-this-phone
+android llama.cpp LiquidAI/LFM3-1.7B-GGUF short-chat file=LFM3-1.7B-Q4_K_M.gguf engine-build=b13642 beside=b13642 exclude-on=pixel8a:the-list-would-take-longer-than-a-night;s26:a-faster-public-file-runs-on-this-phone
+android llama.cpp gguf-owner/LFM3-1.7B-GGUF short-chat file=LFM3-1.7B-Q4_0.gguf exclude-on=pixel11pro,pixel8a:another-file-of-this-model-runs-on-this-phone
+android llama.cpp gguf-owner/LFM3-1.7B-GGUF short-chat file=LFM3-1.7B-Q4_0.gguf engine-build=b13642 beside=b13642 exclude-on=pixel11pro,pixel8a:another-file-of-this-model-runs-on-this-phone
+android litert-lm litert-community/LFM3-1.7B-LiteRT long-context-1024-gen256 backend=cpu file=LFM3-1.7B_mixed_int4_ekv2048.litertlm context-tokens=2048
+android litert-lm litert-community/LFM3-1.7B-LiteRT long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm context-tokens=2048 exclude-on=s26:a-faster-public-file-runs-on-this-phone
+android litert-lm litert-community/LFM3-1.7B-LiteRT long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=LFM3-1.7B_int4_gpu_ekv2048.litertlm context-tokens=2048 exclude-on=pixel11pro,pixel8a:another-file-of-this-model-runs-on-this-phone
+android llama.cpp LiquidAI/LFM3-1.7B-GGUF long-context-1024-gen256 file=LFM3-1.7B-Q4_K_M.gguf context-tokens=2048 exclude-on=s26:a-faster-public-file-runs-on-this-phone
+android llama.cpp LiquidAI/LFM3-1.7B-GGUF long-context-1024-gen256 file=LFM3-1.7B-Q4_K_M.gguf context-tokens=2048 engine-build=b13683 beside=b13683 exclude-on=pixel11pro,s26:new-release-not-measured-on-this-phone
+android llama.cpp LiquidAI/LFM3-1.7B-GGUF long-context-1024-gen256 file=LFM3-1.7B-Q4_K_M.gguf context-tokens=2048 engine-build=b13642 beside=b13642 exclude-on=pixel8a:the-list-would-take-longer-than-a-night;s26:a-faster-public-file-runs-on-this-phone
+android llama.cpp gguf-owner/LFM3-1.7B-GGUF long-context-1024-gen256 file=LFM3-1.7B-Q4_0.gguf context-tokens=2048 exclude-on=pixel11pro,pixel8a:another-file-of-this-model-runs-on-this-phone
+android llama.cpp gguf-owner/LFM3-1.7B-GGUF long-context-1024-gen256 file=LFM3-1.7B-Q4_0.gguf context-tokens=2048 engine-build=b13642 beside=b13642 exclude-on=pixel11pro,pixel8a:another-file-of-this-model-runs-on-this-phone
+android litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat backend=cpu cooldown=300 file=gemma-4-E2B-it.litertlm exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
+android litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=gemma-4-E2B-it.litertlm exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
+android llama.cpp unsloth/gemma-4-E2B-it-GGUF short-chat cooldown=300 file=gemma-4-E2B-it-Q4_K_M.gguf exclude-on=pixel11pro,pixel8a:file-over-this-device-limit-models-tracked-models-json
+android llama.cpp unsloth/gemma-4-E2B-it-GGUF short-chat cooldown=300 file=gemma-4-E2B-it-Q4_K_M.gguf exclude-on=pixel11pro,pixel8a:file-over-this-device-limit-models-tracked-models-json;s26:this-row-is-in-a-list-of-its-own engine-build=b13642 beside=b13642
+android litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 backend=cpu cooldown=300 file=gemma-4-E2B-it.litertlm context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
+android litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=gemma-4-E2B-it.litertlm context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
+android llama.cpp unsloth/gemma-4-E2B-it-GGUF long-context-1024-gen256 cooldown=300 file=gemma-4-E2B-it-Q4_K_M.gguf context-tokens=2048 exclude-on=pixel11pro,pixel8a:file-over-this-device-limit-models-tracked-models-json
+android llama.cpp unsloth/gemma-4-E2B-it-GGUF long-context-1024-gen256 cooldown=300 file=gemma-4-E2B-it-Q4_K_M.gguf context-tokens=2048 exclude-on=pixel11pro,pixel8a:file-over-this-device-limit-models-tracked-models-json;s26:this-row-is-in-a-list-of-its-own engine-build=b13642 beside=b13642
+android litert-lm litert-community/Qwen3-4B short-chat backend=cpu cooldown=300 file=qwen3_4b_mixed_int4.litertlm exclude-on=pixel8a:pixel8a-model-over-size-limit
+android litert-lm litert-community/Qwen3-4B short-chat backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=qwen3_4b_mixed_int4.litertlm exclude-on=pixel8a:pixel8a-model-over-size-limit
+android llama.cpp unsloth/Qwen3-4B-GGUF short-chat cooldown=300 file=Qwen3-4B-Q4_K_M.gguf exclude-on=pixel8a:pixel8a-model-over-size-limit;s26:a-faster-public-file-runs-on-this-phone
+android llama.cpp unsloth/Qwen3-4B-GGUF short-chat cooldown=300 file=Qwen3-4B-Q4_K_M.gguf exclude-on=pixel8a:pixel8a-model-over-size-limit;s26:a-faster-public-file-runs-on-this-phone engine-build=b13642 beside=b13642
+android llama.cpp files-owner/edge-llm-bench-files short-chat cooldown=300 file=Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf exclude-on=pixel11pro,pixel8a:another-file-of-this-model-runs-on-this-phone
+android llama.cpp files-owner/edge-llm-bench-files short-chat cooldown=300 file=Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf exclude-on=pixel11pro,pixel8a:another-file-of-this-model-runs-on-this-phone engine-build=b13642 beside=b13642
+android litert-lm litert-community/Qwen3-4B long-context-1024-gen256 backend=cpu cooldown=300 file=qwen3_4b_mixed_int4.litertlm context-tokens=2048 exclude-on=pixel8a:pixel8a-model-over-size-limit
+android litert-lm litert-community/Qwen3-4B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=qwen3_4b_mixed_int4.litertlm context-tokens=2048 exclude-on=pixel8a:pixel8a-model-over-size-limit
+android llama.cpp unsloth/Qwen3-4B-GGUF long-context-1024-gen256 cooldown=300 file=Qwen3-4B-Q4_K_M.gguf context-tokens=2048 exclude-on=pixel8a:pixel8a-model-over-size-limit;s26:a-faster-public-file-runs-on-this-phone
+android llama.cpp unsloth/Qwen3-4B-GGUF long-context-1024-gen256 cooldown=300 file=Qwen3-4B-Q4_K_M.gguf context-tokens=2048 exclude-on=pixel8a:pixel8a-model-over-size-limit;s26:a-faster-public-file-runs-on-this-phone engine-build=b13642 beside=b13642
+android llama.cpp files-owner/edge-llm-bench-files long-context-1024-gen256 cooldown=300 file=Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf context-tokens=2048 exclude-on=pixel11pro,pixel8a:another-file-of-this-model-runs-on-this-phone
+android llama.cpp files-owner/edge-llm-bench-files long-context-1024-gen256 cooldown=300 file=Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf context-tokens=2048 exclude-on=pixel11pro,pixel8a:another-file-of-this-model-runs-on-this-phone engine-build=b13642 beside=b13642
+android litert-lm litert-community/gemma-4-E4B-it-litert-lm short-chat backend=cpu cooldown=300 file=gemma-4-E4B-it.litertlm exclude-on=pixel8a:pixel8a-model-over-size-limit;pixel11pro:file-over-this-device-limit-models-tracked-models-json
+android litert-lm litert-community/gemma-4-E4B-it-litert-lm short-chat backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=gemma-4-E4B-it.litertlm exclude-on=pixel8a:pixel8a-model-over-size-limit;pixel11pro:file-over-this-device-limit-models-tracked-models-json
+android llama.cpp unsloth/gemma-4-E4B-it-GGUF short-chat cooldown=300 file=gemma-4-E4B-it-Q4_K_M.gguf exclude-on=pixel8a:pixel8a-model-over-size-limit;pixel11pro,s26:file-over-this-device-limit-models-tracked-models-json
+android litert-lm litert-community/gemma-4-E4B-it-litert-lm long-context-1024-gen256 backend=cpu cooldown=300 file=gemma-4-E4B-it.litertlm context-tokens=2048 exclude-on=pixel8a:pixel8a-model-over-size-limit;pixel11pro:file-over-this-device-limit-models-tracked-models-json
+android litert-lm litert-community/gemma-4-E4B-it-litert-lm long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=gemma-4-E4B-it.litertlm context-tokens=2048 exclude-on=pixel8a:pixel8a-model-over-size-limit;pixel11pro:file-over-this-device-limit-models-tracked-models-json
+android llama.cpp unsloth/gemma-4-E4B-it-GGUF long-context-1024-gen256 cooldown=300 file=gemma-4-E4B-it-Q4_K_M.gguf context-tokens=2048 exclude-on=pixel8a:pixel8a-model-over-size-limit;pixel11pro,s26:file-over-this-device-limit-models-tracked-models-json
+ios mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
+ios mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat runs=4 context-tokens=2048 context-was=672 exclude=another-public-file-of-this-model-runs-here
+ios mlx-swift Qwen/Qwen3-0.6B-MLX-4bit short-chat runs=4 context-tokens=2048
+ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat context-tokens=2048 context-was=672
+ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat backend=cpu context-tokens=2048 context-was=672
+ios llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M short-chat context-tokens=2048 context-was=672 exclude=another-public-file-of-this-model-runs-here
+ios llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 short-chat context-tokens=2048
+ios core-ai core-ai/qwen3-0.6b-4bit-gpu short-chat
+ios mlx-swift mlx-community/Qwen3-0.6B-4bit long-context-1024-gen256 exclude=another-public-file-of-this-model-runs-here
+ios mlx-swift Qwen/Qwen3-0.6B-MLX-4bit long-context-1024-gen256
+ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 long-context-1024-gen256 context-tokens=2048
+ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 long-context-1024-gen256 backend=cpu context-tokens=2048
+ios llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048 exclude=another-public-file-of-this-model-runs-here
+ios llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 long-context-1024-gen256 context-tokens=2048
+ios mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit short-chat context-tokens=2048 context-was=672
+ios litert-lm litert-community/Qwen3.5-0.8B/mixed48_h1024 short-chat context-tokens=2048 context-was=672
+ios llama.cpp gguf-owner/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M short-chat context-tokens=2048 context-was=672
+ios mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit long-context-1024-gen256
+ios litert-lm litert-community/Qwen3.5-0.8B/mixed48_h1024 long-context-1024-gen256 context-tokens=2048
+ios llama.cpp gguf-owner/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048
+ios mlx-swift mlx-community/Qwen3-1.7B-4bit short-chat context-tokens=2048 context-was=672 exclude=another-public-file-of-this-model-runs-here
+ios mlx-swift Qwen/Qwen3-1.7B-MLX-4bit short-chat context-tokens=2048
+ios litert-lm litert-community/Qwen3-1.7B short-chat context-tokens=2048 context-was=672
+ios llama.cpp unsloth/Qwen3-1.7B-GGUF/Q4_K_M short-chat context-tokens=2048 context-was=672 exclude=another-public-file-of-this-model-runs-here
+ios llama.cpp files-owner/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf short-chat context-tokens=2048
+ios core-ai core-ai/qwen3-1.7b-gpu short-chat
+ios mlx-swift mlx-community/Qwen3-1.7B-4bit long-context-1024-gen256 exclude=another-public-file-of-this-model-runs-here
+ios mlx-swift Qwen/Qwen3-1.7B-MLX-4bit long-context-1024-gen256
+ios litert-lm litert-community/Qwen3-1.7B long-context-1024-gen256 context-tokens=2048
+ios llama.cpp unsloth/Qwen3-1.7B-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048 exclude=another-public-file-of-this-model-runs-here
+ios llama.cpp files-owner/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf long-context-1024-gen256 context-tokens=2048
+ios mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit short-chat context-tokens=2048 context-was=672
+ios litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048 short-chat
+ios llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M short-chat context-tokens=2048 context-was=672
+ios mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit long-context-1024-gen256
+ios litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048 long-context-1024-gen256 context-tokens=2048
+ios llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048
+ios litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat cooldown=300 context-tokens=2048 context-was=672
+ios mlx-swift mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit short-chat cooldown=300 context-tokens=2048 context-was=672
+ios mlx-swift mlx-community/gemma-4-e2b-it-4bit short-chat cooldown=300 context-tokens=2048 context-was=672
+ios llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M short-chat cooldown=300 context-tokens=2048 context-was=672 exclude=another-public-file-of-this-model-runs-here
+ios llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-UD-Q4_K_XL short-chat cooldown=300 context-tokens=2048
+ios core-ai core-ai/gemma4-e2b-gpu short-chat cooldown=300 exclude=ple-bundle-needs-engine-patch
+ios litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 cooldown=300 context-tokens=2048
+ios mlx-swift mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit long-context-1024-gen256 cooldown=300
+ios mlx-swift mlx-community/gemma-4-e2b-it-4bit long-context-1024-gen256 cooldown=300
+ios llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M long-context-1024-gen256 cooldown=300 context-tokens=2048 exclude=another-public-file-of-this-model-runs-here
+ios llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-UD-Q4_K_XL long-context-1024-gen256 cooldown=300 context-tokens=2048
+ios mlx-swift mlx-community/Qwen3-4B-4bit short-chat cooldown=300 context-tokens=2048 context-was=672 exclude=another-public-file-of-this-model-runs-here
+ios mlx-swift Qwen/Qwen3-4B-MLX-4bit short-chat cooldown=300 context-tokens=2048
+ios litert-lm litert-community/Qwen3-4B short-chat cooldown=300 context-tokens=2048 context-was=672
+ios llama.cpp unsloth/Qwen3-4B-GGUF/Q4_K_M short-chat cooldown=300 context-tokens=2048 context-was=672 exclude=another-public-file-of-this-model-runs-here
+ios llama.cpp files-owner/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf short-chat cooldown=300 context-tokens=2048
+ios core-ai core-ai/qwen3-4b-gpu short-chat cooldown=300 exclude=core-ai-bundle-not-on-the-iphone
+ios mlx-swift mlx-community/Qwen3-4B-4bit long-context-1024-gen256 cooldown=300 exclude=another-public-file-of-this-model-runs-here
+ios mlx-swift Qwen/Qwen3-4B-MLX-4bit long-context-1024-gen256 cooldown=300
+ios litert-lm litert-community/Qwen3-4B long-context-1024-gen256 cooldown=300 context-tokens=2048
+ios llama.cpp unsloth/Qwen3-4B-GGUF/Q4_K_M long-context-1024-gen256 cooldown=300 context-tokens=2048 exclude=another-public-file-of-this-model-runs-here
+ios llama.cpp files-owner/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf long-context-1024-gen256 cooldown=300 context-tokens=2048
+ios litert-lm litert-community/gemma-4-E4B-it-litert-lm short-chat cooldown=300 context-tokens=2048 context-was=672
+ios mlx-swift mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit short-chat cooldown=300 exclude=app-killed-at-model-load-sigkill
+ios mlx-swift mlx-community/gemma-4-e4b-it-4bit short-chat cooldown=300 context-tokens=2048 context-was=672
+ios llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M short-chat cooldown=300 context-tokens=2048 context-was=672 exclude=another-public-file-of-this-model-runs-here
+ios llama.cpp unsloth/gemma-4-E4B-it-qat-GGUF/gemma-4-E4B-it-qat-UD-Q4_K_XL short-chat cooldown=300 context-tokens=2048
+ios core-ai core-ai/gemma4-e4b-gpu short-chat cooldown=300 exclude=ple-bundle-needs-engine-patch
+ios litert-lm litert-community/gemma-4-E4B-it-litert-lm long-context-1024-gen256 cooldown=300 context-tokens=2048
+ios mlx-swift mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit long-context-1024-gen256 cooldown=300 exclude=app-killed-at-model-load-sigkill
+ios mlx-swift mlx-community/gemma-4-e4b-it-4bit long-context-1024-gen256 cooldown=300
+ios llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M long-context-1024-gen256 cooldown=300 context-tokens=2048 exclude=another-public-file-of-this-model-runs-here
+ios llama.cpp unsloth/gemma-4-E4B-it-qat-GGUF/gemma-4-E4B-it-qat-UD-Q4_K_XL long-context-1024-gen256 cooldown=300 context-tokens=2048
+ios onnxruntime-genai onnx-community/Qwen3-0.6B-ONNX short-chat backend=cpu file=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 revision=da1453100cf3ff33ef56d17983fc7a8648706db6 context-tokens=2048
+ios onnxruntime-genai onnx-community/Qwen3-0.6B-ONNX long-context-1024-gen256 backend=cpu file=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 revision=da1453100cf3ff33ef56d17983fc7a8648706db6 context-tokens=2048
+ios onnxruntime-genai onnx-community/Qwen3-1.7B-ONNX short-chat backend=cpu file=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 revision=cc6a06a21d614e9b8e92a6adfab1074d4e7d2438 context-tokens=2048
+ios onnxruntime-genai onnx-community/Qwen3-1.7B-ONNX long-context-1024-gen256 backend=cpu file=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 revision=cc6a06a21d614e9b8e92a6adfab1074d4e7d2438 context-tokens=2048
+ios onnxruntime-genai onnx-community/Qwen3-4B-ONNX short-chat backend=cpu cooldown=300 file=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 revision=98ddba15d05dede4435afb63f13280abcdbc2a48 context-tokens=2048
+ios onnxruntime-genai onnx-community/Qwen3-4B-ONNX long-context-1024-gen256 backend=cpu cooldown=300 file=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 revision=98ddba15d05dede4435afb63f13280abcdbc2a48 context-tokens=2048

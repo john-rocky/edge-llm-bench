@@ -1,0 +1,88 @@
+{
+ "cells": "matrices/dashboard-text-v1.cells",
+ "slots": [
+  {
+   "at": "02:00",
+   "device": "auto"
+  },
+  {
+   "at": "05:30",
+   "device": "auto"
+  },
+  {
+   "at": "02:00",
+   "device": "auto",
+   "only": "s26"
+  },
+  {
+   "at": "05:30",
+   "device": "auto",
+   "only": "s26"
+  },
+  {
+   "at": "05:30",
+   "device": "auto",
+   "only": "iphone18pro"
+  },
+  {
+   "at": "08:30",
+   "device": "auto",
+   "only": "winpc",
+   "weekday": "tue"
+  },
+  {
+   "at": "08:30",
+   "device": "auto",
+   "only": "winpc",
+   "weekday": "fri"
+  },
+  {
+   "at": "05:30",
+   "device": "auto",
+   "only": "linux-cpu",
+   "weekday": "fri"
+  },
+  {
+   "at": "05:30",
+   "device": "auto",
+   "only": "linux-cpu",
+   "weekday": "sun"
+  }
+ ],
+ "devices": {
+  "m4max": {
+   "platform": "mac",
+   "display": "Mac Studio (M4 Max)",
+   "identifier": "Mac16,9",
+   "parts": [
+    {
+     "cells": "matrices/dashboard-text-v1.cells"
+    },
+    {
+     "cells": "matrices/turns.cells"
+    }
+   ]
+  },
+  "s26": {
+   "platform": "android",
+   "display": "Galaxy S26",
+   "identifier": "SM-S942Q",
+   "cpu_mask": ""
+  },
+  "iphone18pro": {
+   "platform": "iphone",
+   "display": "iPhone 18 Pro",
+   "identifier": "iPhone19,2"
+  },
+  "winpc": {
+   "platform": "windows",
+   "display": "Windows laptop",
+   "identifier": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)"
+  },
+  "linux-cpu": {
+   "platform": "linux",
+   "display": "Ryzen 7 5800X (Linux)",
+   "identifier": "AMD Ryzen 7 5800X 8-Core Processor"
+  }
+ }
+}

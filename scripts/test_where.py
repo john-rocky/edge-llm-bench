@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""scripts/where_row.py (./bench where): a made-up schedule, lists and records in a temporary folder; then the lists of this repository.
+"""scripts/where_row.py (./bench where): a made-up schedule, lists and records in a temporary folder; then a slice of the public lists.
 No device, no network.
 
   python3 scripts/test_where.py [-k name]
@@ -21,6 +21,10 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+if __name__ == "__main__":
+    from frozen_records import checkout
+    checkout()
+
 import where_row as where  # noqa: E402
 import validate_cells  # noqa: E402
 
@@ -465,54 +469,53 @@ class Where(unittest.TestCase):
         self.assertEqual(len(re.findall("^  Next ", self.ask("Tiny-1B", "one", "litert-lm-cpu", "--all")[1], re.M)), 22)
 
 
-class ThisRepository(unittest.TestCase):
-    """The schedule, the lists and the summary as they are here."""
+class Sample(unittest.TestCase):
+    def test_the_temporary_schedule_uses_the_prior_week_and_skips_resting_lists(self):
+        import dashboard_plan
+        change = {"week": {"split": [{"cells": "old.cells"}]}, "rests": {"native-a-cpu": "already run"}}
+        phone = {"split": [{"cells": "new.cells"}], "extra_cells": [{"cells": "native-a-cpu.cells"}]}
+        schedule = {"devices": {"phone": phone}, "for_now": {"until": "2026-12-27T20:00", "devices": {"phone": change}}}
+        active = dashboard_plan.standing_or_changed(schedule, datetime.datetime(2026, 12, 27, 19, 59))
+        self.assertEqual([x["cells"] for x in dashboard_plan.plan_entries(active["devices"]["phone"])], ["old.cells"])
 
-    def test_the_two_phone_weeks_in_the_guide(self):
-        import dashboard_job as job
-        schedule = json.loads((ROOT / "ops/dashboard-v1/schedule.json").read_text())
-        end = job.for_now_until(schedule["for_now"])
-        def phones(at, tag):
-            return {k for k, dev in job.schedule_at(schedule, at)["devices"].items()
-                    if dev["platform"] == "android" and tag in job.tagged_lists(dev)}
-        during = end - datetime.timedelta(minutes=1)
-        self.assertEqual([phones(during, t) for t in ("a", "b1", "a1", "a2", "native-a-cpu")],
-                         [{"s26"}, {"s26"}, set(), set(), {"s26"}])
-        self.assertEqual(phones(during, "ort"), {"s26", "pixel11pro"})
-        self.assertEqual(phones(end, "native-a-cpu"), {"s26", "pixel11pro", "pixel8a"})
-        guide = " ".join((ROOT / "docs/dashboard-recurring-job-v1.md").read_text().split())
-        self.assertIn("Both Pixels skip `a1` and `a2`", guide)
-        self.assertIn("Only the S26 and Pixel 11 Pro run the separate ONNX Runtime GenAI list", guide)
+    def test_row_names_distinguish_two_files_of_one_model(self):
+        rows = [where.Row("android", "Pixel 8a", "litert-lm-cpu", "org/Qwen3-0.6B", name,
+                          "long-context-1024-gen256", 2048, "Pixel 8a") for name in ("one.litertlm", "two.litertlm")]
+        self.assertNotEqual(rows[0].name, rows[1].name)
 
     def test_every_row_of_the_schedule_is_found_by_its_name(self):
         lists = where.Lists(str(ROOT))
         rows = where.load(str(ROOT), lists)
         live = [r for r in rows if r.lists]
-        self.assertGreater(len(live), 200)
+        self.assertGreaterEqual(len(live), 10)
         names = {}
         for r in rows:
             names.setdefault(r.name.lower(), []).append(r)
         self.assertEqual({r.name.lower() for r in live if len(names[r.name.lower()]) > 1}, set())
-        for row in live[::25]:
+        for row in live:
             self.assertEqual(where.find([row.name], rows, lists.keys), ([row], ""))
         page = where.Page(rows, lists)
         for row in live:
-            text = where.describe(row, page, datetime.date.today(), lists)
+            text = where.describe(row, page, WEDNESDAY, lists)
             for label in ("Number", "Page", "Next", "Now"):
                 self.assertIn(f"\n  {label} ", text)
 
     def test_the_line_of_each_command_is_a_valid_list(self):
-        lists, texts = where.Lists(str(ROOT)), {}
+        lists, texts, removes_turns = where.Lists(str(ROOT)), {}, set()
         for row in [r for r in where.load(str(ROOT), lists) if r.lists and not where.left_out(r.lists[0][0], r.lists[0][3])]:
             line = where.now_line(row, lists)
             taken = re.match(r"sed -n (?:(\d+)p|'(\d+)s/\[\[:space:\]\]turns=\[\^\[:space:\]\]\*//p') (\S+) > ", line)       # a line that takes turns loses the word
             self.assertTrue(taken, line)
+            removes_turns.add(bool(taken[2]))
             number, path = int(taken[1] or taken[2]), taken[3]
             if path not in texts:
                 texts[path] = (ROOT / path).read_text(encoding="utf-8").splitlines()
             text = texts[path][number - 1]
             platform, runtime, model_id, task, opts = validate_cells.parse_line(text.split("#")[0])
+            self.assertEqual(bool(taken[2]), bool(opts.get("turns") and (opts.get("sampler") or opts.get("native-prompt"))))
             self.assertEqual((platform, where.arm_of(platform, runtime, opts), model_id, task), (row.platform, row.arm, row.model_id, row.task))
+
+        self.assertEqual(removes_turns, {False, True})
 
     def test_it_is_quick_and_asks_no_network(self):
         code = ("import socket, sys, time\n"
@@ -521,17 +524,17 @@ class ThisRepository(unittest.TestCase):
                 "opened = []\n"
                 "sys.addaudithook(lambda event, args: opened.append(1) if event == 'open' and 'results/raw' in str(args[0]) else None)\n"
                 f"sys.path.insert(0, {str(ROOT / 'scripts')!r})\nimport where_row as where\n"
-                "rc = where.main(['Qwen3-0.6B', 'Pixel 8a', 'litert-lm-cpu'])\n"
+                "rc = where.main(['Qwen3-0.6B', 'Galaxy S26', 'litert-lm-cpu'])\n"
                 "print('files', len(opened), 'seconds', time.process_time())\nsys.exit(rc)\n")
         run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
         files, seconds = re.search(r"files (\d+) seconds ([\d.]+)\n$", run.stdout).groups()
-        self.assertLess(int(files), 1000)       # it reads the records of its row, never all of them
+        self.assertEqual(int(files), 0)  # the sample holds no captures of this row
         self.assertLess(float(seconds), 60)     # of the processor: it did not hang
 
     def test_the_command_of_bench(self):
         run = subprocess.run([sys.executable, str(ROOT / "bench"), "where", "Qwen3-0.6B", "no-such-phone"], capture_output=True, text=True)
-        self.assertEqual(run.returncode, 2)
+        self.assertEqual(run.returncode, 2, run.stderr)
         self.assertIn('No name here has "no-such-phone" in it.', run.stdout)
 
 

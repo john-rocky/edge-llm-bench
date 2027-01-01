@@ -56,6 +56,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -89,6 +90,7 @@ changed, count_moves = optional("changed"), optional("count_moves")
 MORNING = os.path.join(job.LOG_DIR, "morning")
 UNREAD = {}         # what the check wanted to read and could not, and why: {file, or the name of the source: words}. One finding each
 RECORDS = "results/summary/device-runs.csv"
+PUSHES = "repos/{owner}/{repo}/actions/workflows/data-pipeline.yml/runs?branch=main&event=push&per_page=100"
 UNREAD_MOST = 5     # more than that, and the last finding names all the rest
 
 
@@ -356,6 +358,32 @@ def day(t):
 
 # ---------------------------------------------------------------- what only the live machine can say
 
+def record_messages(pages):
+    """Match records_fit's completion notice to the warnings GitHub actually kept."""
+    warnings, notices, count = [], [], 0
+    for page in pages:
+        for note in page:
+            if note.get("title") != "Records and lists":
+                continue
+            text = note["message"]
+            if note["annotation_level"] == "notice":
+                notices.append(text)
+            else:
+                repeat = re.fullmatch(r"([1-9]\d*) × (.+)", text)
+                if note["annotation_level"] != "warning" or not repeat:
+                    raise ValueError("unreadable records warning")
+                warnings.append(text)
+                count += int(repeat[1])
+    done = len(notices) == 1 and re.fullmatch(r"(\d+) findings, (\d+) more on the run page", notices[0])
+    if not done:
+        raise ValueError("no single completion notice for records and lists")
+    total, left = map(int, done.groups())
+    if (total != count + left or len(warnings) != len(set(warnings))
+            or len(warnings) > 9 or left and len(warnings) != 9):
+        raise ValueError("the records count disagrees with the warnings")
+    return [notices[0] if left else f"{total} findings", *warnings]
+
+
 class Probes:
     """launchd, git, the phones, the holds, the disk and upstream's releases. Each answer is None when it could not be
     read. `given` (--probes FILE) answers in their place: {"launchd": {label: bool}, "phones": {key: {"state": word,
@@ -389,6 +417,45 @@ class Probes:
             self.spent += time.monotonic() - t
         self.refused = job.one_line(p.stderr, 160) if p.returncode else ""
         return p.stdout if p.returncode == 0 else None
+
+    def record_findings(self):
+        """The newest successful records step, even while other jobs are still running."""
+        if self.given is not None:
+            return self.given.get("record_findings") or []
+        repo = "repos/{owner}/{repo}"
+        source = []
+
+        def read(path, pages=False):
+            cmd = ["gh", "api", path] + (["--paginate", "--slurp"] if pages else [])
+            reply = self.run(cmd)
+            if not reply:
+                raise ValueError(self.refused or "GitHub gave no answer")
+            return json.loads(reply)
+
+        try:
+            for number in itertools.count(1):
+                runs = read(f"{PUSHES}&page={number}")["workflow_runs"]
+                for run in runs:
+                    rid = run["id"]
+                    pages = read(f"{repo}/actions/runs/{rid}/jobs?filter=all&per_page=100", True)
+                    jobs = [j for page in pages for j in page["jobs"]]
+                    ids = {j["id"] for j in jobs if type(j.get("id")) is int}
+                    if not pages or len(ids) != len(jobs) or any(page["total_count"] != len(jobs) for page in pages):
+                        raise ValueError(f"incomplete jobs for run {rid}")
+                    for j in sorted(jobs, key=lambda x: x.get("run_attempt", run["run_attempt"]), reverse=True):
+                        for step in j.get("steps") or []:
+                            if (step["name"] != "Check current records and lists" or step["status"] != "completed"
+                                    or step["conclusion"] != "success"):
+                                continue
+                            attempt = j.get("run_attempt", run["run_attempt"])
+                            stamp = step.get("completed_at") or run["created_at"]
+                            source = [f"[Run {rid}, attempt {attempt}]({run['html_url']}/attempts/{attempt}) — {stamp}"]
+                            return source + record_messages(read(f"{repo}/check-runs/{j['id']}/annotations?per_page=100", True))
+                if len(runs) < 100:
+                    break
+            raise ValueError("no successful records step on main")
+        except Exception as error:
+            return source + [f"not looked at: {job.one_line(error)}"]
 
     def loaded(self, label):
         if self.given is not None:
@@ -2072,20 +2139,81 @@ FILES_WAIT_DAYS = 14        # what an evening step found and no commit took for 
 def beside(argv, limit):
     """Starts a program the sheet does not wait for -> a function that gives (its lines, its exit code, "" or why there is none), `limit` seconds after the start at the latest."""
     said, end = tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace"), time.monotonic() + limit
-    p = subprocess.Popen(argv, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=said, stderr=subprocess.STDOUT, start_new_session=True)
+    try:
+        p = subprocess.Popen(argv, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=said, stderr=subprocess.STDOUT, start_new_session=True)
+    except Exception:
+        said.close()
+        raise
 
     def answer():
-        why = ""
+        with said:
+            why = ""
+            try:
+                p.wait(max(0, end - time.monotonic()))
+            except subprocess.TimeoutExpired:
+                why = f"no answer in {limit} s"
+                try:
+                    os.killpg(p.pid, signal.SIGKILL)        # what it started too
+                except ProcessLookupError:
+                    pass
+                p.wait(timeout=.2)
+            said.seek(0)
+            return said.read().splitlines(), p.returncode, why
+    return answer
+
+
+RETRIES_S = 120      # shared by the week and the records step, while the sheet is being made
+
+
+def ask_retries(probes):
+    """Read the week while the rest of the report is being made."""
+    if probes.given is not None:
+        return lambda: probes.given.get("retries") or []
+    try:
+        asked = beside([sys.executable, os.path.join(ROOT, "scripts", "ask_again.py"), "--week"], RETRIES_S)
+    except Exception as error:
+        return lambda why=str(error): [f"not looked at: {why}"]
+
+    def answer():
         try:
-            p.wait(max(0.1, end - time.monotonic()))
-        except subprocess.TimeoutExpired:
-            why = f"no answer in {limit} s"
-            os.killpg(p.pid, signal.SIGKILL)        # what it started too
-            p.wait()
-        said.seek(0)
-        lines = said.read().splitlines()
-        said.close()
-        return lines, p.returncode, why
+            lines, code, why = asked()
+            if why or code or not lines:
+                reason = why or (job.one_line(lines[-1], 200) if lines else "GitHub gave no answer")
+                return [f"not looked at: {reason}"]
+            return lines
+        except Exception as error:
+            return [f"not looked at: {job.one_line(error)}"]
+    return answer
+
+
+def ask_github(probes):
+    """Give both optional lookups one deadline, independent of the live probes' budget."""
+    if probes.given is not None:
+        return lambda: dict(records=probes.record_findings(), retries=ask_retries(probes)())
+    end = time.monotonic() + RETRIES_S
+    threads, results = [], {}
+
+    def collect(key, read):
+        try:
+            lines = read()
+        except Exception as error:
+            lines = [f"not looked at: {job.one_line(error)}"]
+        if time.monotonic() <= end:
+            results[key] = lines
+
+    for key, read in (("records", Probes().record_findings), ("retries", lambda: ask_retries(probes)())):
+        results[key] = [f"not looked at: no answer in {RETRIES_S} s"]
+        try:
+            thread = threading.Thread(target=collect, args=(key, read), daemon=True)
+            thread.start()
+            threads.append(thread)
+        except Exception as error:
+            results[key] = [f"not looked at: {job.one_line(error)}"]
+
+    def answer():
+        for thread in threads:
+            thread.join(max(0, end - time.monotonic()))
+        return results.copy()
     return answer
 
 
@@ -4263,6 +4391,8 @@ def render(facts, calls, state, now, untold=""):
     out += ["The week: " + "; ".join(f"{v} {', '.join(ks)}" for v, ks in week.items() if ks) + ".", ""] if any(week.values()) else []
     out += [facts["page_off"], ""] if facts.get("page_off") else []
     out += [facts["files"], ""] if facts.get("files") else []
+    if facts.get("retries"):
+        out += part("Failed steps in the last seven days", facts["retries"], "") + [""]
     out += [facts["first"], "", "<details>", "<summary>The rest: what should have run, what ran, the pages, what stopped, who moves next, the week, the counts</summary>"]
     out += part("1. Should have run", facts["should"], "Nothing was due.")
     out += part("2. Ran", facts["ran"] + (facts["parts"] if short != facts["parts"] else []), "Nothing.")
@@ -4276,6 +4406,8 @@ def render(facts, calls, state, now, untold=""):
     out += part("Counts", [f"{k}: {v}" for k, v in facts["counts"]], "")
     if facts.get("forms"):
         out += part("The fastest public form of each runtime", facts["forms"], "")
+    if facts.get("records"):
+        out += part("Records and lists to look at", facts["records"], "")
     out += ["", "</details>"]
     if facts.get("renewed_today"):
         out += ["", facts["renewed_today"]]
@@ -4357,11 +4489,12 @@ def main(argv=None):
     t0 = time.monotonic()
 
     slow = []
+    waiting_for_github = False
 
     def over(_, frame):
         left = BUDGET_S - (time.monotonic() - t0)
         if left > 0:
-            slow.append(place(frame))
+            slow.append("waiting for GitHub" if waiting_for_github else place(frame))
             signal.setitimer(signal.ITIMER_REAL, left, 3)
             return
         raise Overrun(f"not over after {BUDGET_S} s, at {place(frame)}")
@@ -4376,13 +4509,22 @@ def main(argv=None):
         probes = Probes(read_json(args.probes, {}) if args.probes else None)
         out = last.get("left_out") if isinstance(last.get("left_out"), dict) else {}
         earlier = last.get("left_out_before") if out.get("week") == f"{job.week_start(now):%F}" else out        # of the week before, whichever day it is
+        github = ask_github(probes)
         facts = build(schedule, now, probes, before, earlier)
-        if slow:
-            facts["stopped"].insert(0, f"this check itself was slow: {time.monotonic() - t0:.0f} s; after {SLOW_S} s it was at {slow[0]} (over {BUDGET_S} s there is no sheet)")
         if before and now - before > datetime.timedelta(hours=MISSED_H):
             facts["stopped"].insert(0, f"this check itself made no report between {before:%m-%d %H:%M} and now; this one covers the time since")
         if check_fastest_forms:
             facts["forms"] = check_fastest_forms.report(ROOT, whole=now.weekday() == 0)     # the list once a week, on Monday
+        waiting_for_github = True
+        facts.update(github())
+        waiting_for_github = False
+        if slow:
+            elapsed = time.monotonic() - t0
+            if slow[0] == "waiting for GitHub":
+                message = f"after {SLOW_S} s the sheet was waiting for GitHub"
+            else:
+                message = f"this check itself was slow: {elapsed:.0f} s; after {SLOW_S} s it was at {slow[0]}"
+            facts["stopped"].insert(0, f"{message} (over {BUDGET_S} s there is no sheet)")
         calls, state = to_call(facts["findings"], told_before(), now)
         text = render(facts, calls, state, now)
         if args.print_only:

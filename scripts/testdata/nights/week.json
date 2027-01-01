@@ -1,0 +1,272 @@
+{
+  "cells": "matrices/dashboard-text-v1.cells",
+  "hold_cli": "tools/hold_cli.py",
+  "anchors": "matrices/anchors.cells",
+  "slots": [
+    {"at": "02:00", "device": "auto"},
+    {"at": "05:30", "device": "auto"},
+    {"at": "02:00", "device": "auto", "only": "s26"},
+    {"at": "05:30", "device": "auto", "only": "s26"},
+    {"at": "02:00", "device": "auto", "only": "pixel8a"},
+    {"at": "05:30", "device": "auto", "only": "pixel8a"},
+    {"at": "02:00", "device": "auto", "only": "pixel11pro"},
+    {"at": "05:30", "device": "auto", "only": "pixel11pro"},
+    {"at": "05:30", "device": "auto", "only": "iphone18pro"},
+    {"at": "08:30", "device": "auto", "only": "winpc", "weekday": "tue"},
+    {"at": "08:30", "device": "auto", "only": "winpc", "weekday": "fri"},
+    {"at": "05:30", "device": "auto", "only": "linux-cpu", "weekday": "fri"},
+    {"at": "05:30", "device": "auto", "only": "linux-cpu", "weekday": "sun"}
+  ],
+  "admission": {
+    "min_anchor_runs": 2,
+    "collapse_ratio": 0.5,
+    "thermal_tolerance_pct": 5.0
+  },
+  "retry": {
+    "busy_poll_minutes": 15,
+    "busy_window_minutes": 120,
+    "abort_retry_after_minutes": {
+      "anchor-collapse": 30,
+      "anchor-thermal": 60
+    },
+    "max_attempts_per_slot": 2
+  },
+  "own_firing_line": true,
+  "own_firing_part_yield": "waiting",
+  "pc_send_limit": {
+    "mb_per_s": 8,
+    "phones": [
+      "pixel8a",
+      "pixel11pro"
+    ]
+  },
+  "no_send_window": {
+    "from": "02:00",
+    "to": "07:00"
+  },
+  "evening_send": {
+    "from": "20:30",
+    "until": "01:50"
+  },
+  "devices": {
+    "m4max": {
+      "platform": "mac",
+      "display": "Mac Studio (M4 Max)",
+      "identifier": "Mac16,9",
+      "queue": {
+        "lane": "dashboard-m4max",
+        "mem_gb": 48,
+        "number": 2
+      },
+      "release_sitting": {
+        "hours": 1,
+        "a_week": 3,
+        "numbers": [
+          1,
+          2
+        ]
+      },
+      "expected_hours": 2.0,
+      "timeout_hours": 5,
+      "parts": [
+        {"tag": "t", "cells": "matrices/dashboard-text-v1-mac-t.cells", "mem_gb": 16, "expected_hours": 0.7},
+        {"tag": "u", "cells": "matrices/dashboard-text-v1-mac-u.cells", "expected_hours": 1.2},
+        {"tag": "b", "cells": "matrices/dashboard-text-v1-mac-b.cells", "mem_gb": 16, "expected_hours": 2.3},
+        {"tag": "a", "cells": "matrices/dashboard-text-v1-mac-a.cells", "mem_gb": 16, "expected_hours": 2.7},
+        {"tag": "n", "cells": "matrices/dashboard-native-v1-mac.cells", "own_set": "matrices/dashboard-native-v1-mac.cells", "mem_gb": 48, "expected_hours": 1.35, "rungs": ["matrices/rungs/m4max-n-1.cells", "matrices/rungs/m4max-n-2.cells"]}
+      ],
+      "env": {
+        "BENCH_EXTRA_CATALOG": "models/extra-catalog.json",
+        "ET_PAUSE": "0"
+      }
+    },
+    "s26": {
+      "platform": "android",
+      "display": "Galaxy S26",
+      "identifier": "SM-S942Q",
+      "cpu_mask": "",
+      "hold": ".hold-s26",
+      "release_by": "08:00",
+      "first_night_minutes": 120,
+      "first_night_for": [
+        "litert-lm"
+      ],
+      "first_day_minutes": 120,
+      "first_when_due": true,
+      "storage_gb_full": 35,
+      "free_floor_gib": 60,
+      "in_parts": [
+        "matrices/dashboard-executorch-v1-android.cells",
+        "matrices/dashboard-ortgenai-v1-android-ort.cells"
+      ],
+      "split": [
+        {"cells": "matrices/dashboard-text-v1-android-t.cells", "env": {"GATE_RETRY": "0"}, "min_free_gb": 6.6, "expected_hours": 1.5},
+        {"cells": "matrices/dashboard-text-v1-android-qwen06.cells", "env": {"GATE_RETRY": "0"}, "min_free_gb": 3},
+        {"cells": "matrices/dashboard-text-v1-android-qwen17.cells", "env": {"GATE_RETRY": "0"}, "min_free_gb": 9},
+        {"cells": "matrices/dashboard-text-v1-android-e2b.cells", "env": {"GATE_RETRY": "0"}, "min_free_gb": 14},
+        {"cells": "matrices/dashboard-text-v1-android-qwen4b-short.cells", "env": {"GATE_RETRY": "0"}, "min_free_gb": 13},
+        {"cells": "matrices/dashboard-text-v1-android-qwen4b-long.cells", "env": {"GATE_RETRY": "0"}, "min_free_gb": 13},
+        {"cells": "matrices/dashboard-text-v1-android-b2.cells", "min_free_gb": 13}
+      ],
+      "extra_cells": [
+        {"cells": "matrices/dashboard-native-v1-android-e2b.cells", "env": {"GATE_RETRY": "0"}, "tag": "native-e2b", "min_free_gb": 9, "expected_hours": 1.4, "timeout_hours": 3, "every_week": true},
+        {"cells": "matrices/dashboard-native-v1-android-t.cells", "env": {"GATE_RETRY": "0"}, "tag": "native-t", "min_free_gb": 6.6, "expected_hours": 1.25, "timeout_hours": 4, "every_week": true},
+        {"cells": "matrices/dashboard-native-v1-android-b1.cells", "env": {"GATE_RETRY": "0"}, "tag": "native-b1", "min_free_gb": 10, "expected_hours": 1.9, "timeout_hours": 4, "every_week": true},
+        {"cells": "matrices/dashboard-native-v1-android-b2.cells", "tag": "native-b2", "min_free_gb": 13, "expected_hours": 0.7, "timeout_hours": 4, "every_week": true},
+        {"cells": "matrices/dashboard-native-v1-android-a-cpu.cells", "tag": "native-a-cpu", "every_week": true, "expected_hours": 0.85, "timeout_hours": 3, "env": {"GATE_RETRY": "0"}},
+        {"cells": "matrices/dashboard-tracked-v1-android-1.cells", "env": {"GATE_RETRY": "0"}, "tag": "tracked1", "expected_hours": 2.6, "timeout_hours": 4},
+        {"cells": "matrices/dashboard-tracked-v1-android-2.cells", "env": {"GATE_RETRY": "0"}, "tag": "tracked2", "expected_hours": 1.3, "timeout_hours": 3},
+        {"cells": "matrices/dashboard-tracked-v1-android-3.cells", "env": {"GATE_RETRY": "0"}, "tag": "tracked3", "expected_hours": 1.3, "timeout_hours": 3},
+        {"cells": "matrices/dashboard-tracked-v1-android-4.cells", "env": {"GATE_RETRY": "0"}, "tag": "tracked4", "expected_hours": 1.45, "timeout_hours": 3},
+        {"cells": "matrices/dashboard-tracked-v1-android-5.cells", "env": {"GATE_RETRY": "0"}, "tag": "tracked5", "expected_hours": 1.4, "timeout_hours": 3},
+        {"cells": "matrices/dashboard-tracked-v1-android-6.cells", "env": {"GATE_RETRY": "0"}, "tag": "tracked6", "expected_hours": 2.0, "timeout_hours": 4},
+        {"cells": "matrices/dashboard-samebits-v1-android.cells", "env": {"GATE_RETRY": "0"}, "tag": "samebits", "min_free_gb": 14, "expected_hours": 1.0, "timeout_hours": 2},
+        {"cells": "matrices/dashboard-npu-v1-android-s26-short.cells", "tag": "npu", "min_free_gb": 7, "timeout_hours": 4},
+        {"cells": "matrices/dashboard-npu-protocol1024-v1-android-s26-gemmae2b.cells", "tag": "npu1k-gemmae2b", "min_free_gb": 4, "expected_hours": 1.25, "timeout_hours": 3},
+        {"cells": "matrices/dashboard-npu-protocol1024-v1-android-s26-qwen4b.cells", "tag": "npu1k-qwen4b", "min_free_gb": 3, "expected_hours": 1.25, "timeout_hours": 3},
+        {"cells": "matrices/dashboard-npu-protocol1024-v1-android-s26-qwen17.cells", "tag": "npu1k-qwen17", "min_free_gb": 2, "expected_hours": 0.6, "timeout_hours": 2},
+        {"cells": "matrices/dashboard-npu-protocol1024-v1-android-s26-qwen06.cells", "tag": "npu1k-qwen06", "min_free_gb": 1, "expected_hours": 0.6, "timeout_hours": 2},
+        {"cells": "matrices/dashboard-stress-v1-s26-android.cells", "tag": "stress", "min_free_gb": 7, "timeout_hours": 2}
+      ],
+      "monthly": [
+        {"tag": "l4a", "cells": "matrices/dashboard-longinput-v1-android-s26-4k-qwen3.5-0.8b.cells", "env": {"GATE_RETRY": "0"}, "own_set": "matrices/dashboard-longinput-v1-android-s26-4k-qwen3.5-0.8b.cells", "expected_hours": 1.7},
+        {"tag": "l4b", "cells": "matrices/dashboard-longinput-v1-android-s26-4k-qwen3-1.7b.cells", "env": {"GATE_RETRY": "0"}, "own_set": "matrices/dashboard-longinput-v1-android-s26-4k-qwen3-1.7b.cells", "expected_hours": 1.9},
+        {"tag": "l8a", "cells": "matrices/dashboard-longinput-v1-android-s26-8k-qwen3.5-0.8b.cells", "env": {"GATE_RETRY": "0"}, "own_set": "matrices/dashboard-longinput-v1-android-s26-8k-qwen3.5-0.8b.cells", "expected_hours": 1.9},
+        {"tag": "l8b", "cells": "matrices/dashboard-longinput-v1-android-s26-8k-qwen3-1.7b.cells", "env": {"GATE_RETRY": "0"}, "own_set": "matrices/dashboard-longinput-v1-android-s26-8k-qwen3-1.7b.cells", "expected_hours": 2.3},
+        {"tag": "x2a", "cells": "matrices/dashboard-longctx-v2-android-s26-gemmae2b-gpu.cells", "env": {"ROUNDS": "3", "COOLDOWN": "300", "CACHES_FIRST": "60", "GATE_RETRY": "0"}, "own_set": "matrices/dashboard-longctx-v2-android-s26-gemmae2b-gpu.cells", "expected_hours": 2.9},
+        {"tag": "x2d", "cells": "matrices/dashboard-longctx-v2-android-s26-gemmae4b-gpu.cells", "env": {"ROUNDS": "3", "COOLDOWN": "300", "CACHES_FIRST": "60", "GATE_RETRY": "0"}, "own_set": "matrices/dashboard-longctx-v2-android-s26-gemmae4b-gpu.cells", "expected_hours": 2.9},
+        {"tag": "x2b", "cells": "matrices/dashboard-longctx-v2-android-s26-qwen-cpu.cells", "env": {"ROUNDS": "3", "CACHES_FIRST": "60", "GATE_RETRY": "0"}, "own_set": "matrices/dashboard-longctx-v2-android-s26-qwen-cpu.cells", "expected_hours": 3.7},
+        {"tag": "x2c", "cells": "matrices/dashboard-longctx-v2-android-s26-gemmae2b-cpu.cells", "env": {"ROUNDS": "3", "COOLDOWN": "300", "CACHES_FIRST": "60", "GATE_RETRY": "0"}, "own_set": "matrices/dashboard-longctx-v2-android-s26-gemmae2b-cpu.cells", "expected_hours": 2.9}
+      ],
+      "expected_hours": 16.7,
+      "timeout_hours": 36,
+      "env": {}
+    },
+    "pixel8a": {
+      "platform": "android",
+      "display": "Pixel 8a",
+      "identifier": "Pixel 8a",
+      "cpu_mask": "f0",
+      "hold": ".hold-pixel8a",
+      "first_night_minutes": 120,
+      "first_night_for": [
+        "litert-lm"
+      ],
+      "first_day_minutes": 120,
+      "release_by": "08:00",
+      "first_when_due": false,
+      "storage_gb_full": 35,
+      "free_floor_gib": 15,
+      "in_parts": [
+        "matrices/dashboard-executorch-v1-android.cells",
+        "matrices/dashboard-ortgenai-v1-android-ort.cells"
+      ],
+      "split": [
+        {"cells": "matrices/dashboard-text-v1-android-t.cells", "env": {"GATE_RETRY": "0"}, "min_free_gb": 6.6, "expected_hours": 2.0},
+        {"cells": "matrices/dashboard-text-v1-android-qwen06.cells", "env": {"GATE_RETRY": "0"}, "min_free_gb": 3},
+        {"cells": "matrices/dashboard-text-v1-android-qwen17.cells", "env": {"GATE_RETRY": "0"}, "min_free_gb": 9}
+      ],
+      "extra_cells": [
+        {"cells": "matrices/dashboard-native-v1-android-e2b.cells", "env": {"GATE_RETRY": "0"}, "tag": "native-e2b", "min_free_gb": 8, "expected_hours": 1.5, "timeout_hours": 3, "every_week": true},
+        {"cells": "matrices/dashboard-native-v1-android-t.cells", "env": {"GATE_RETRY": "0"}, "tag": "native-t", "min_free_gb": 6.6, "expected_hours": 1.25, "timeout_hours": 4, "every_week": true},
+        {"cells": "matrices/dashboard-native-v1-android-a-cpu.cells", "tag": "native-a-cpu", "every_week": true, "expected_hours": 1.25, "timeout_hours": 3, "env": {"GATE_RETRY": "0"}},
+        {"cells": "matrices/dashboard-tracked-v1-android-1.cells", "env": {"GATE_RETRY": "0"}, "tag": "tracked1", "expected_hours": 2.75, "timeout_hours": 6},
+        {"cells": "matrices/dashboard-tracked-v1-android-2.cells", "env": {"GATE_RETRY": "0"}, "tag": "tracked2", "expected_hours": 1.5, "timeout_hours": 4},
+        {"cells": "matrices/dashboard-tracked-v1-android-3.cells", "env": {"GATE_RETRY": "0"}, "tag": "tracked3", "expected_hours": 1.5, "timeout_hours": 4},
+        {"cells": "matrices/dashboard-tracked-v1-android-4.cells", "env": {"GATE_RETRY": "0"}, "tag": "tracked4", "expected_hours": 1.25, "timeout_hours": 3},
+        {"cells": "matrices/dashboard-tracked-v1-android-6.cells", "env": {"GATE_RETRY": "0"}, "tag": "tracked6", "expected_hours": 1.0, "timeout_hours": 3}
+      ],
+      "expected_hours": 16.75,
+      "timeout_hours": 24,
+      "env": {}
+    },
+    "pixel11pro": {
+      "platform": "android",
+      "display": "Pixel 11 Pro",
+      "identifier": "Pixel 11 Pro",
+      "cpu_mask": "",
+      "hold": ".hold-pixel11pro",
+      "release_by": "08:00",
+      "first_night_for": [
+        "litert-lm"
+      ],
+      "first_when_due": true,
+      "storage_gb_full": 48,
+      "free_floor_gib": 30,
+      "in_parts": [
+        "matrices/dashboard-executorch-v1-android.cells",
+        "matrices/dashboard-ortgenai-v1-android-ort.cells"
+      ],
+      "split": [
+        {"cells": "matrices/dashboard-text-v1-android-t.cells", "env": {"GATE_RETRY": "0"}, "min_free_gb": 6.6, "expected_hours": 1.5},
+        {"cells": "matrices/dashboard-text-v1-android-qwen06.cells", "env": {"GATE_RETRY": "0"}, "min_free_gb": 3},
+        {"cells": "matrices/dashboard-text-v1-android-qwen17.cells", "env": {"GATE_RETRY": "0"}, "min_free_gb": 9},
+        {"cells": "matrices/dashboard-text-v1-android-e2b.cells", "min_free_gb": 7},
+        {"cells": "matrices/dashboard-text-v1-android-qwen4b-short.cells", "env": {"GATE_RETRY": "0"}, "min_free_gb": 13},
+        {"cells": "matrices/dashboard-text-v1-android-qwen4b-long.cells", "env": {"GATE_RETRY": "0"}, "min_free_gb": 13}
+      ],
+      "extra_cells": [
+        {"cells": "matrices/dashboard-native-v1-android-e2b.cells", "tag": "native-e2b", "min_free_gb": 9, "expected_hours": 0.75, "timeout_hours": 3, "every_week": true},
+        {"cells": "matrices/dashboard-native-v1-android-t.cells", "env": {"GATE_RETRY": "0"}, "tag": "native-t", "min_free_gb": 6.6, "expected_hours": 1.5, "timeout_hours": 4, "every_week": true},
+        {"cells": "matrices/dashboard-native-v1-android-b1.cells", "env": {"GATE_RETRY": "0"}, "tag": "native-b1", "min_free_gb": 10, "expected_hours": 2.0, "timeout_hours": 4, "every_week": true},
+        {"cells": "matrices/dashboard-native-v1-android-a-cpu.cells", "tag": "native-a-cpu", "every_week": true, "expected_hours": 1.0, "timeout_hours": 3, "env": {"GATE_RETRY": "0"}},
+        {"cells": "matrices/dashboard-tracked-v1-android-1.cells", "env": {"GATE_RETRY": "0"}, "tag": "tracked1", "expected_hours": 2.75, "timeout_hours": 6},
+        {"cells": "matrices/dashboard-tracked-v1-android-2.cells", "env": {"GATE_RETRY": "0"}, "tag": "tracked2", "expected_hours": 1.5, "timeout_hours": 4},
+        {"cells": "matrices/dashboard-tracked-v1-android-3.cells", "env": {"GATE_RETRY": "0"}, "tag": "tracked3", "expected_hours": 1.5, "timeout_hours": 3},
+        {"cells": "matrices/dashboard-tracked-v1-android-4.cells", "env": {"GATE_RETRY": "0"}, "tag": "tracked4", "expected_hours": 1.5, "timeout_hours": 3},
+        {"cells": "matrices/dashboard-tracked-v1-android-5.cells", "env": {"GATE_RETRY": "0"}, "tag": "tracked5", "expected_hours": 1.5, "timeout_hours": 3},
+        {"cells": "matrices/dashboard-tracked-v1-android-6.cells", "env": {"GATE_RETRY": "0"}, "tag": "tracked6", "expected_hours": 2.25, "timeout_hours": 4}
+      ],
+      "expected_hours": 16.5,
+      "timeout_hours": 32,
+      "env": {}
+    },
+    "iphone18pro": {
+      "platform": "iphone",
+      "display": "iPhone 18 Pro",
+      "identifier": "iPhone19,2",
+      "app": "com.example.CoreMLLLMChat",
+      "hold": ".hold-iphone18pro",
+      "auto_window": "05:00-08:00",
+      "auto_idle_hours": 4,
+      "release_by": "08:00",
+      "beside": {"cells": "matrices/iphone-beside-v1.cells", "until": "07:50", "sittings": 2},
+      "expected_hours": 2.7,
+      "timeout_hours": 4.0,
+      "parts": [
+        {"tag": "t", "cells": "matrices/dashboard-text-v1-ios-t.cells", "min_free_gb": 5.3, "expected_hours": 0.6},
+        {"tag": "b1", "cells": "matrices/dashboard-text-v1-ios-b1.cells", "expected_hours": 2.0},
+        {"tag": "b2", "cells": "matrices/dashboard-text-v1-ios-b2.cells", "expected_hours": 1.6},
+        {"tag": "a", "cells": "matrices/dashboard-text-v1-ios-a.cells", "expected_hours": 2.0},
+        {"tag": "native", "cells": "matrices/dashboard-native-v1-ios.cells", "own_set": "matrices/dashboard-native-v1-ios.cells", "expected_hours": 2.1},
+        {"tag": "k", "cells": "matrices/dashboard-tracked-v1-ios.cells", "own_set": "models/tracked-models.json", "expected_hours": 2.0}
+      ],
+      "env": {
+        "CELL_TIMEOUT": "3600"
+      }
+    },
+    "winpc": {
+      "display": "Windows laptop",
+      "platform": "windows",
+      "release_by": "12:30",
+      "files_at": "19:30",
+      "release_mornings": {
+        "on": true
+      },
+      "parts": [
+        {"cells": "matrices/dashboard-windows-v1.cells", "tag": "chat"},
+        {"cells": "matrices/dashboard-windows-native-v1.cells", "tag": "task"}
+      ]
+    },
+    "linux-cpu": {
+      "display": "Ryzen 7 5800X (Linux)",
+      "platform": "linux",
+      "release_mornings": {
+        "on": true
+      },
+      "parts": [
+        {"cells": "matrices/dashboard-linux-v1.cells", "tag": "cpu"}
+      ]
+    }
+  }
+}

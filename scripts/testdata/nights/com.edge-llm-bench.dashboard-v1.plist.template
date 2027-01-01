@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>__LABEL__</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/bin/zsh</string>
+		<string>-lc</string>
+		<string>export PATH="__HOME__/Library/Android/sdk/platform-tools:__HOME__/google-cloud-sdk/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"; cd __REPO_SH__ &amp;&amp; ./bench dashboard-job auto__ARGS__</string>
+	</array>
+	<key>StartCalendarInterval</key>
+	<array>
+__TIMES__
+	</array>
+	<key>StandardOutPath</key>
+	<string>__REPO__/logs/dashboard-job/__LOG__.out</string>
+	<key>StandardErrorPath</key>
+	<string>__REPO__/logs/dashboard-job/__LOG__.err</string>
+	<key>RunAtLoad</key>
+	<false/>
+</dict>
+</plist>

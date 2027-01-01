@@ -30,12 +30,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import parsers  # noqa: E402
 import run_campaign as campaign  # noqa: E402
 import run_cell as cell  # noqa: E402
+from test_thinking import expected_thinking, minicpm5_rows  # noqa: E402
 
 sys.path.insert(1, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "scripts"))
 import run_flags  # noqa: E402
 
 ROOT = pathlib.Path(cell.ROOT)
-WEEKLY = ROOT / "matrices/dashboard-text-v1.cells"
+SCHEDULE = ROOT / "ops/dashboard-v1/schedule.json"
 GATE = ROOT / "scripts/cell_gate.py"
 LONG = "long-context-1024-gen256"
 # llama_two_pass.sh around the real llama-server b13368, started by the runner's own launch shell under mksh and toybox,
@@ -244,21 +245,33 @@ class Launch(unittest.TestCase):
 # ------------------------------------------------------------------ what the engines are asked for
 
 def weekly_text_rows():
-    """The Android rows of LiteRT-LM and llama.cpp in the weekly set that run a text."""
-    out = []
-    for raw in WEEKLY.read_text().splitlines():
-        parts = raw.split("#", 1)[0].split()
-        if parts[:1] == ["android"] and parts[1] in ("litert-lm", "llama.cpp") and parts[3] in ("short-chat", LONG):
-            out.append({"runtime": parts[1], "model_id": parts[2], "task": parts[3],
-                        "opts": dict(kv.split("=", 1) for kv in parts[4:])})
-    return out
+    """The text rows of each phone's scheduled parts, with its exclusions."""
+    for key, dev in json.loads(SCHEDULE.read_text())["devices"].items():
+        if dev["platform"] != "android":
+            continue
+        for part in dev.get("split") or dev.get("parts", []):
+            if part.get("own_set"):
+                continue
+            anchors, payload, _ = campaign.parse_cells(ROOT / part["cells"])
+            for row in anchors + payload:
+                if (row["runtime"] in ("litert-lm", "llama.cpp") and row["task"] in ("short-chat", LONG)
+                        and key not in campaign.exclude_on(row)):
+                    yield row
 
 
 class Commands(unittest.TestCase):
     def test_every_weekly_text_row_makes_two_passes(self):
-        rows = weekly_text_rows()
+        rows = list(weekly_text_rows())
         self.assertEqual({(r["runtime"], r["task"]) for r in rows},
                          {(rt, t) for rt in ("litert-lm", "llama.cpp") for t in ("short-chat", LONG)})
+        for task in ("short-chat", LONG):
+            rows.extend(minicpm5_rows(task))
+            # Command checks only. Every phone excludes these Gemma rows.
+            for size, build in (("E4B", {}), ("E2B", {"engine-build": "b13642", "beside": "b13642"})):
+                opts = {"file": f"gemma-4-{size}-it-Q4_K_M.gguf", "cooldown": "300", **build}
+                if task == LONG:
+                    opts["context-tokens"] = "2048"
+                rows.append(dict(runtime="llama.cpp", model_id=f"unsloth/gemma-4-{size}-it-GGUF", task=task, opts=opts))
         for row in rows:
             command, binary, sampler = campaign.planned_command(row)
             opts, budget = row["opts"], 128 if row["task"] == "short-chat" else 256
@@ -270,7 +283,7 @@ class Commands(unittest.TestCase):
                 for flag in (" -c 2048 ", f" -n {budget} ", " -np 1 ", " --no-cache-prompt ", " --cache-ram 0 ",
                              " --ctx-checkpoints 0 ", " --temp 0 --top-p 1 "):
                     self.assertIn(flag, command + " ")
-                said = {None: "", False: ".nothink", True: ".think"}[cell.thinking(row["model_id"])]
+                said = {None: "", False: ".nothink", True: ".think"}[expected_thinking(row)]
                 self.assertIn(f"/{row['task']}{said}.http ", command)
             else:
                 self.assertEqual((binary, sampler), ("litert_lm_advanced_main", "engine-default"))

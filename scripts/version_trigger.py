@@ -904,8 +904,9 @@ def save_patch(root, folder, name, before, after):
 # workflow that uses one stops the checks instead of being run differently from CI.
 UNSUPPORTED_KEYS = ("working-directory", "shell", "env", "if", "continue-on-error", "timeout-minutes",
                     "defaults", "container", "services", "strategy", "needs")
-# Except these two: run_checks starts every step, after a failed one too, and has a time limit of its own.
+# Except these: run_checks starts every step, after a failed one too, has a time limit of its own, and takes the Mac's steps for every push.
 APPLIED_ANYWAY = r"\s*(if: \$\{\{ !cancelled\(\) \}\}|timeout-minutes: \d+)\s*"
+MAC_GUARD = ["    needs: which-files", "    if: ${{ !cancelled() && needs.which-files.outputs.mac != 'no' }}"]
 
 
 def single_line_scalar(text, path):
@@ -966,6 +967,9 @@ def workflow_steps(path):
         name = re.fullmatch(r"  ([\"']?)([A-Za-z0-9_.-]+)\1:\s*(#.*)?", line) if in_jobs else None
         if name:
             job = name[2]
+            continue
+        if in_jobs and job == "macos-selftest" and lines[i-1:i+2] == [*MAC_GUARD, "    runs-on: macos-15"]:
+            i += 1  # consume the pair together, only on the expected runner
             continue
         if re.fullmatch(APPLIED_ANYWAY, line):
             continue
@@ -1322,8 +1326,8 @@ class Tree:
             began, used = time.monotonic(), []
             if self.name:
                 print(f"{self.name}: at work: {title(step)}", flush=True)
-            with own_tmp() as own:          # a later step takes what it needs from RUNNER_TEMP
-                step_env = dict(env, TMPDIR=own)
+            with own_tmp() as own, tempfile.NamedTemporaryFile(dir=self.temp) as summary:
+                step_env = dict(env, TMPDIR=own, GITHUB_STEP_SUMMARY=summary.name)
                 if self.local:
                     home = Path(own) / "home"
                     home.mkdir()
