@@ -306,8 +306,8 @@
   },
   "Qwen3.5-2B_int8_fp16_gpu_composite_v0200.litertlm": {
    "bytes": 2043740160,
-   "sha256": "b3cb155924a5b60e82063bcfc1e3cdd14914ea58da6667b28ab633121f102e1b",
-   "revision": "2ae0bcc00a9a85f058756a78fcb8bd4890d70ae1"
+   "sha256": "971fb00d80e222ac3b51b6da2f5cc5ff50b985f370f5a4152cf4fbdbac066edf",
+   "revision": "b8a5aac35cd7d4d96bf281c29b01c92988414ab9"
   }
  },
  "unsloth/Qwen3.5-2B-GGUF": {

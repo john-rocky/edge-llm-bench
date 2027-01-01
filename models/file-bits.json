@@ -15446,6 +15446,38 @@
    }
   }
  },
+ "971fb00d80e222ac3b51b6da2f5cc5ff50b985f370f5a4152cf4fbdbac066edf": {
+  "read_from": "litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_fp16_gpu_composite_v0200.litertlm",
+  "format": "litertlm",
+  "bpw": 8.016,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 1371734016,
+    "bpw": 8.017,
+    "width": "8",
+    "widths": {
+     "8": 0.9999,
+     "32": 0.0001
+    },
+    "forms": {
+     "INT8 per channel": 0.9999,
+     "FLOAT32": 0.0001
+    }
+   },
+   "embedding": {
+    "weights": 508559360,
+    "bpw": 8.016,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   }
+  }
+ },
  "9752caf7f72d1d38e2f3e63409f70312f6791ca6772bbace4a0b364905fed8b8": {
   "read_from": "mlboydaisuke/qwen3-0.6b-CoreAI-official/macos",
   "format": "coreai",
@@ -20697,6 +20729,36 @@
    }
   }
  },
+ "c92b4a554bfd9d01ea928a3f2096776b28a2aa3c1304e5d91dec0583d861afec": {
+  "read_from": "litert-community/Hy-MT3-1.8B/Hy-MT3-1.8B_int8_mac_gpu_v0200.litertlm",
+  "format": "litertlm",
+  "bpw": 8.013,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 1543503872,
+    "bpw": 8.013,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 247435264,
+    "bpw": 8.016,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   }
+  }
+ },
  "c931a4469f94c73b567011b3caf9fae3b741d1e84c5504bc05cc640f78062ec2": {
   "read_from": "mlboydaisuke/LFM2.5-2.6B-MLX-w4h8",
   "format": "mlx",
@@ -25398,6 +25460,47 @@
    }
   },
   "embedding_length": 2560
+ },
+ "f8a5ffacea35148511ab2fd7284963cc8fc52c38849c65663fc49dc81985aa14": {
+  "read_from": "litert-community/G9v3-3B/G9v3-3B_int4_light_v0200.litertlm",
+  "format": "litertlm",
+  "bpw": 4.1,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 2453667840,
+    "bpw": 4.013,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 per channel": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 267386880,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
+    }
+   },
+   "head": {
+    "weights": 267386880,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
+    }
+   }
+  }
  },
  "f93f517f38e696d35a1a7df2c0e3155a64f4c4dcd662107a146ae263f7fb14ce": {
   "read_from": "unsloth/Qwen3.6-27B-GGUF/Qwen3.6-27B-Q8_0.gguf",
