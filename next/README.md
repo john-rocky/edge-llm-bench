@@ -52,7 +52,8 @@ To measure a model of your own and see it in the table, read [ADDING.md](ADDING.
   **Fastest decode** shows, for each runtime, the set of runs with the highest Decode speed, among its complete sets whose answers were counted and
   did not fail the check and, unless its answers failed the check, the set that Newest shows. A speed with too few runs or passes, or marked as wrong, comes last. Apart from that set, one with a warning takes part only where nothing
   better placed does. Where no release has a complete set, one with too few runs stands and says so. **Same day** shows the newest day
-  on which at least two runtimes ran on one device.
+  on which at least two runtimes ran on one device. There a speed timed in an older way counts only if the same file and program has none timed as now,
+  or if Newest shows such a speed of that runtime too.
 - **Total time** starts when the program asks the runtime for a reply and ends when the call returns. If no clock says when it returned, we add
   the engine’s own times for that pass up to the last token. Where our program stopped its clock and the engine wrote on, no whole time is shown,
   and the table says why.

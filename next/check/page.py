@@ -216,9 +216,8 @@ def faster_words(replay, key, m, n, z, outside=False):
     where = ""
     if outside:
         field = difference(ref,z,("day","unit","system"))
-        if not field:
-            return None
-        where = " on another " + field
+        if field:
+            where = " on another " + field
     return f"{what} faster{where}: {value_text(b,z,m)}" + "".join(f" ({', '.join(told)})" for told in [burden(z,m)] if told)
 
 

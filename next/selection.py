@@ -359,11 +359,34 @@ def no_day(ns, apart, listed, several):
     return F.UNSAID_UNIT if unsaid else F.NO_DAY
 
 
-def shared_day(ns, apart, listed):
+def within(ns, spec, several, whole, table):
+    """The numbers of a row that can stand in a view, and the choices from them. Where a machine is several devices, a view that keeps these apart takes no number of an unknown one."""
+    if not several or not (spec.get("one_day") or F.DEVICE in spec.get("apart", ())):
+        return ns, whole
+    known = [n for n in ns if n[F.DEVICE] is not None]
+    return known, {r: Choice(pool, table) for r, pool in by_runtime(known).items()}
+
+
+def outdated(ns, stands):
+    """The numbers of a row that a view of one day does not take: timed in the older way, where the same file and program has one timed as today.
+    stands: for each runtime, what the view of the newest numbers shows. Where one of these was timed in the older way, the runtime keeps them all."""
+    older = lambda n: F.OLDER_WAY in n["asides"]
+    own = lambda n: (n["runtime"], n["file"]["mark"], n["counted_by"])
+    again = {own(n) for n in ns if not older(n)}
+    found = [n for n in ns if older(n) and own(n) in again]
+    kept = {r for r, shown in stands.items() if any(map(older, shown))}
+    return [n for n in found if n["runtime"] not in kept]
+
+
+def shared_day(ns, apart, listed, left=()):
+    """The newest day on which two runtimes met, its numbers, and the runtimes that it lacks because their number is one of those in left."""
     # Filtering representatives first would lose an earlier shared measurement.
-    groups = defaultdict(list)
+    groups, left, late = defaultdict(list), {n["id"] for n in left}, {}
     for n in ns:
         groups[n["day"], key([F.fact(n, f) for f in apart])].append(n)
+    for at, g in groups.items() if left else ():
+        late[at] = {n["runtime"] for n in g if n["id"] in left}          # a file that failed its check does not stand in for such a number
+        groups[at] = [n for n in g if n["id"] not in left and not (n["runtime"] in late[at] and n["checked"] is False)]
     positions = {n["id"]: i for i, n in enumerate(ns)}
 
     def priority(g):
@@ -371,6 +394,6 @@ def shared_day(ns, apart, listed):
         newest = min(positions[n["id"]] for pool in cells.values() for n in eligible(pool))
         return g[0]["day"], len(cells), -newest
 
-    candidates = (g for g in groups.values() if len({n["runtime"] for n in g} & listed.keys()) >= 2)
-    group = max(candidates, key=priority, default=[])
-    return group[0]["day"] if group else None, group
+    candidates = (at for at, g in groups.items() if len({n["runtime"] for n in g} & listed.keys()) >= 2)
+    at = max(candidates, key=lambda at: priority(groups[at]), default=None)
+    return (at[0], groups[at], late.get(at, set()) - {n["runtime"] for n in groups[at]}) if at else (None, [], set())

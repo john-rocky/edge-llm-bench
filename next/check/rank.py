@@ -18,6 +18,10 @@ def weak_reply(n):
     return REPLY in n.wrong or REPLY in n.incomplete
 
 
+def usable_files(ns):
+    return [n for n in ns if n.ok is not False] or ns
+
+
 def compatible(a, b):
     return (a.variant[1:] == b.variant[1:] and same_program(a.data,b.data) and
             all(a.settings[k] == b.settings[k] for k in a.settings.keys() & b.settings.keys()))
@@ -81,7 +85,7 @@ class Pool:
         self.cache = {} if cache is None else cache
         self.cache[mode] = self
         # Failed files drop out before selection and the common reply length.
-        usable = [n for n in ns if n.ok is not False] or ns
+        usable = usable_files(ns)
         # Unlisted programs share one release count and cannot trigger a split, and neither can one that has only failed files.
         self.split = len({n.series for n in usable if n.series[0] == 0}) >= 2
         self.reps = list(representatives(b, usable, mode))
@@ -216,7 +220,12 @@ class Pool:
         shown = self.tier[0].tier[1:]
         # Visibility narrows the fastest fallback, without promoting a day
         # pick past the row's variant, class or warning rules.
-        ordinary = self.eligible(self.for_view("newest").latest.picks.values())
+        newest = self.for_view("newest").latest
+        ordinary = self.eligible([newest.own])
+        # A guest for one measure cannot put a whole set behind it.
+        for n in newest.picks.values():
+            if n.ok is not False and n not in ordinary:
+                ordinary.append(n)
         extra = [n for n in self.reps if n not in ordinary and n.ok is not False
                  and not behind(self.book,n,self.mode)
                  and (n.tier[1:] >= shown or n.tier[2] >= shown[1])]
@@ -299,26 +308,49 @@ class Pool:
         return [n.id for n in ordered(by_release.values())[:6]]
 
 
-def pools_for(b, cells, view):
+def older_timings(pool, newest):
+    """Keep the whole cell if Newest shows an older timing for any measure."""
+    older = {n for n in pool.ns if "older way of measuring" in n.asides}
+    if not older or (newest and not older.isdisjoint(newest.latest.picks.values())):
+        return set()
+    current = {(n.mark,n.series) for n in pool.ns if n not in older}
+    return {n for n in older if (n.mark,n.series) in current}
+
+
+def pools_for(b, full, view):
     fields = view.get("apart", [])
+    daily = view.get("one_day")
+    if not daily and "unit" not in fields:
+        return None, {rt:p.for_view(view["id"]) for rt,p in full.items()}, set()
     groups = defaultdict(lambda:defaultdict(list))
-    for rt, ns in cells.items():
-        for n in ns:
+    for rt,pool in full.items():
+        for n in pool.ns:
             if ("unit" in fields and n.x.get("unit") is None and
                     b.lines("machines").get(n.row[0], {}).get("several")):
                 continue
-            key = (n.day, tuple(n.field(f) for f in fields)) if view.get("one_day") else (None, ())
+            key = (n.day, tuple(n.field(f) for f in fields)) if daily else (None, ())
             groups[key][rt].append(n)
-    if not view.get("one_day"):
+    if not daily:
         day, leader = None, groups[None, ()]
     else:
+        first = next((v for v in b.views.values() if v.get("pick") == "newest" and not v.get("one_day")), None)
+        pools = pools_for(b, full, first)[1] if first else {}
+        aside = {n for rt,pool in full.items() for n in older_timings(pool, pools.get(rt))}
+        for group in groups.values():
+            for rt,ns in group.items():
+                if not aside.isdisjoint(ns):
+                    # Keep an empty list to explain the absence if this group wins.
+                    group[rt] = [n for n in ns if n not in aside and n.ok is not False]
         known = b.lines("runtimes").keys()
         def size(g):
-            return len(g.keys() & known)
+            return sum(bool(ns) for rt,ns in g.items() if rt in known)
+        def newest(g):
+            return min(n.tie for rt,ns in g.items() if rt in known for n in usable_files(ns))
         day = max((d for (d,_),g in groups.items() if size(g)>1), default=None)
         leader = min((g for (d,_),g in groups.items() if d == day and size(g)>1),
-                     key=lambda g:(-size(g), min(n.tie for rt in g if rt in known for n in g[rt])), default={})
-    return day, {rt:Pool(b, leader.get(rt, []), view["id"]) for rt in cells}
+                     key=lambda g:(-size(g),newest(g)), default={})
+    emptied = {rt for rt,ns in leader.items() if not ns}
+    return day, {rt:Pool(b, leader.get(rt, []), view["id"]) for rt in full}, emptied
 
 
 def reason(b,row,rt):
@@ -351,18 +383,22 @@ def unit_unsaid(b, row, view):
     return any(len(set(runtimes)) > 1 and None in units for runtimes, units in met.values())
 
 
-def absence(b, row, rt, ns, pool, day, picks, view):
+def absence(row, rt, ns, pool, day, picks, emptied):
+    b = pool.book
     if not ns:
         return reason(b,row,rt)
     if not picks:
         if pool.ns:
             return FAILED
+        view = b.views[pool.mode]
         if not view.get("one_day"):
             return "Measured on an unknown unit"
         if day is None and unit_unsaid(b, row, view):
             return "Measured on one day, but the records do not say whether on one device"
         if day is None:
             return "No day on which two runtimes were measured together"
+        if rt in emptied:
+            return "Timed in an older way that day"
         if any(n.day == day for n in ns):
             return "Measured that day on another unit or system build"
         return "Not measured that day"

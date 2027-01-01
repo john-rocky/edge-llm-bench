@@ -35,7 +35,7 @@ def day_first(lists):
     views = cycle(v["id"] for v in lists["views"].values() if v.get("one_day"))
     table, select = choose.Table(lists, {}, None), selection.shared_day
 
-    def grouped(ns, apart, listed):
+    def grouped(ns, apart, listed, left=()):
         v = next(views)
         cells = defaultdict(list)
         for n in ns:
@@ -44,7 +44,7 @@ def day_first(lists):
         for numbers in cells.values():
             eligible = [n for n in numbers if n["checked"] is not False] or numbers
             keep.update(n["id"] for n in selection.representatives(eligible, table.held, v))
-        return select([n for n in ns if n["id"] in keep], apart, listed)
+        return select([n for n in ns if n["id"] in keep], apart, listed, left)
     return grouped
 
 

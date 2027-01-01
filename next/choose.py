@@ -246,16 +246,15 @@ class Table:
                 n["history_rep"] = True
         listed = self.ranks["runtime"]
         several = self.catalog["machine"][row["machine"]].get("several")
+        within = lambda spec: selection.within(ns, spec, several, whole, self)
+        newest = next((s for s in self.view["views"] if s["pick"] == "newest" and not s.get("one_day")), None)
+        stands = {r: choice.select(newest).values() for r, choice in within(newest)[1].items()} if newest else {}
         for spec in self.view["views"]:
-            v, choices = spec["id"], whole
-            against = spec.get("against", "row")
-            permitted = ns
-            if several and (spec.get("one_day") or F.DEVICE in spec["apart"]):
-                permitted = [n for n in ns if n[F.DEVICE] is not None]
-                choices = {r: Choice(pool, self) for r, pool in by_runtime(permitted).items()}
+            v, late, against = spec["id"], (), spec.get("against", "row")
+            permitted, choices = within(spec)
             scope = choices
             if spec.get("one_day"):
-                days[v], group = selection.shared_day(permitted, spec["apart"], listed)
+                days[v], group, late = selection.shared_day(permitted, spec["apart"], listed, selection.outdated(ns, stands))
                 choices = {r: Choice(pool, self) for r, pool in by_runtime(group).items()}
                 if against == "group" and self.orders:
                     ids = {n["id"] for n in group}
@@ -264,17 +263,17 @@ class Table:
             scope = choices if against == "group" else scope
             if against != "shown" and self.orders:
                 self.strong[row["id"], v] = {r: ch.opponents() for r, ch in scope.items()}
-            self.show(row, fields, ns, spec, pools, choices, days.get(v))
+            self.show(row, fields, ns, spec, pools, choices, days.get(v), late)
         for by in (held.get((row["id"], s["id"]), {}) for held in (self.strong, self.outside) for s in self.view["views"]):
             by.update({r: selection.that_stand(pool, row["cells"][r]["show"].values(), self.behind) for r, pool in by.items()})
         row["day"] = days if len(days) > 1 else next(iter(days.values()), None)
 
-    def show(self, row, fields, ns, spec, pools, choices, day):
+    def show(self, row, fields, ns, spec, pools, choices, day, late):
         v, picks, listed = spec["id"], {}, self.ranks["runtime"]
         for r, c in row["cells"].items():
             picks[r] = chosen = choices[r].select(spec) if r in choices else {}
             c["show"][v] = {m: n["id"] for m, n in chosen.items()}
-            self.explain(row, fields, r, spec, chosen, pools.get(r, []), r in choices, day, ns)
+            self.explain(row, fields, r, spec, chosen, pools.get(r, []), r in choices, day, ns, r in late)
             for m, n in chosen.items():
                 if self.catalog["measure"][m].get("between") is not False:
                     self.shown[fields[:4], v, m].append((row, n))
@@ -286,12 +285,12 @@ class Table:
         for r, pick in picks.items():
             row["cells"][r]["beside"][v] = remarks.beside(self, pick, pools.get(r, []), selected, spec, choices.get(r))
 
-    def explain(self, row, fields, r, spec, chosen, pool, present, day, ns):
+    def explain(self, row, fields, r, spec, chosen, pool, present, day, ns, late):
         why, v = row["cells"][r]["why"], spec["id"]
         if not pool:
             why[v] = self.missing(fields, r, next((self.view["numbers"][str(i)]["apart"] for i in row["cells"][r]["all"]), None))
         elif not chosen:
-            that_day = F.OTHER_GROUP if any(n["day"] == day for n in pool) else "Not measured that day"
+            that_day = F.OLDER_DAY if late else F.OTHER_GROUP if any(n["day"] == day for n in pool) else "Not measured that day"
             several = self.catalog["machine"][row["machine"]].get("several")
             why[v] = F.FAILED if present else that_day if day else selection.no_day(ns, spec["apart"], self.ranks["runtime"], several)
         elif len(chosen) < len(self.catalog["measure"]):

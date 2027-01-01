@@ -219,6 +219,134 @@ class SelectionAndPrecision(Witness):
         self.decision("open","another day",a=4,z=1,v="day")
         self.decision("same",a=2,z=3)
 
+    def test_an_unchecked_first_token_cannot_hide_a_faster_reply(self):
+        self.data["runtimes"][1]["counted_apart"] = ["p","q"]
+        self.data["measures"].append(dict(id=FIRST,label="First",better="low",digits=0))
+        self.data["asides"] = [aside("trial","Trial",["fastest"])]
+        self.opt["fastest_by"] = "reply"
+        other = launch(3,program="q",mark=4,speed=40,ms=300)
+        other["passes"][0]["values"][FIRST] = reading(70)
+        self.good(launch(1,rel=2,mark=4,speed=60,ms=200,asides=["trial"]),
+                  launch(2,speed=90,ms=100,asides=["trial"]),other,launch(4,rt=2,speed=70))
+        self.chose(3,1,m=FIRST)
+        self.chose(2,1,"fastest")
+        self.decision("b",a=4,z=2)
+
+    def test_newest_keeps_history_even_when_limited_to_one_day(self):
+        self.data["views"] = [dict(id="newest",label="Newest",one_day=True,pick="newest")]
+        self.good(launch(1),launch(2,rt=2,rel=None,release=None))
+        self.assertEqual(cell(self.view)["history"],[number(self.view)])
+        self.spoil(lambda d:cell(d[0])["history"].clear(),"shows history")
+
+    def test_unknown_unit_is_not_another_unit(self):
+        self.data["machines"][0]["several"] = True
+        self.good(launch(1),launch(2,rt=2),launch(3,unit=None,start="2026-03-01T02:00:00Z"))
+        note = dict(text="newer that day on another unit: 100",measure=RATE)
+        self.spoil(lambda d:cell(d[0])["beside"].update(day=[note]),"shows beside")
+
+    def test_faster_older_release_must_say_how_few_passes(self):
+        self.data["machines"][0]["complete"] = {"*":{"passes":2}}
+        self.data["measures"][0]["digits"] = 0
+        other = sample()
+        del other["values"][RATE]
+        self.good(launch(1,rel=2,passes=[sample(10)]*2),launch(2,passes=[sample(20),other]))
+        text = "older version faster: 20"
+        self.words([dict(text=text+" (1 of 2 passes)",measure=RATE)])
+        self.spoil(lambda d:cell(d[0])["beside"]["newest"][0].update(text=text),"shows beside")
+
+
+class OlderTiming(Witness):
+    def setUp(self):
+        super().setUp()
+        self.old = ["older way of measuring"]
+
+    def test_newest_keeps_the_older_timing_when_the_newer_unit_is_unknown(self):
+        self.data["machines"][0]["several"] = True
+        self.data["views"][0]["apart"] = ["unit"]
+        self.good(launch(1,asides=self.old),launch(2,rt=2),launch(3,day=2,unit=None))
+        self.chose(1,3)
+        self.assertEqual(self.view["rows"][0]["day"],"2026-03-01")
+        self.chose(1,3,"day")
+        self.assertEqual(shown(self.view,"day",rt=2),number(self.view,2))
+
+    def test_newest_minds_the_words_for_its_own_name(self):
+        self.data["views"][0].update(id="latest",pick="newest",apart=["unit"])
+        self.data["asides"] = [aside(self.old[0],"Older",["latest"])]
+        self.good(launch(1),launch(2,day=2,asides=self.old),launch(3,day=2,rt=2))
+        self.chose(1,2,"latest")
+        self.assertIsNone(self.view["rows"][0]["day"])
+
+    def test_same_file_and_program_leave_room_for_another_file(self):
+        self.opt["orders"] = False
+        a,b = ("sha256:" + digit*64 for digit in "12")
+        self.data["files"] = [dict(id="file",mark=a,also=[b])]
+        old = launch(1,rel=2,asides=self.old)
+        current = launch(2,rel=3,program="q",day=2,unit="v")
+        old["file"]["mark"],current["file"]["mark"] = a,b
+        xs = old,current,launch(3,mark=2),launch(4,rt=2)
+        self.good(*xs)
+        self.chose(2,1)
+        self.chose(3,1,"day")
+        self.data["runtimes"][1]["counted_apart"] = ["p","q"]
+        self.good(*xs)
+        self.chose(2,1)
+        self.chose(1,3,"day")
+
+    def test_one_older_measure_in_newest_keeps_the_whole_runtime(self):
+        self.data["runtimes"][1]["counted_apart"] = ["p","q"]
+        self.data["asides"] = [aside(self.old[0],"Older",[])]
+        self.good(launch(1,asides=self.old),launch(2,rel=2,day=2,ms=20),
+                  launch(3,program="q",day=2,speed=150,asides=self.old),launch(4,rt=2))
+        self.chose(2,3,m=TOTAL)
+        self.chose(3,2)
+        self.chose(1,2,"day")
+
+    def test_one_day_view_alone(self):
+        self.data["views"] = [dict(id="shared",label="Shared",pick="newest",one_day=True,apart=["unit","system"])]
+        self.good(launch(1,rel=2,asides=self.old),launch(2,day=2),launch(3,rt=2))
+        self.assertIsNone(self.view["rows"][0]["day"])
+        self.assertFalse(cell(self.view)["history"])
+
+    def test_failed_file_cannot_keep_a_day(self):
+        xs = (launch(1,day=2,asides=self.old),launch(2,rel=2),
+              launch(3,day=2,mark=9),launch(4,day=2,rt=2))
+        self.good(*xs,launch(5,rt=2))
+        self.assertEqual(self.view["rows"][0]["day"],"2026-03-01")
+        self.chose(2,1,"day")
+        self.good(*xs)
+        self.assertIsNone(self.view["rows"][0]["day"])
+        self.assertEqual(cell(self.view)["why"]["day"],"No day on which two runtimes were measured together")
+
+    def test_only_usable_numbers_break_a_tie_between_units(self):
+        xs = (launch(1,rel=2),launch(2,rt=2),launch(3,unit="v",start="2026-03-01T02:00:00Z"),
+              launch(4,rt=2,unit="v"),launch(5,mark=9,start="2026-03-01T03:00:00Z"))
+        for extra in ([],[launch(6,asides=self.old,start="2026-03-01T04:00:00Z")]):
+            self.good(*xs,*extra)
+            self.chose(3,1,"day")
+
+    def test_an_older_number_outside_the_group_can_still_be_named(self):
+        self.data["views"][-1]["against"] = "group"
+        self.data["asides"] = [aside(self.old[0],"Older",["newest"])]
+        self.data["machines"][0]["complete"] = {"*":{"passes":2}}
+        other = sample()
+        del other["values"][RATE]
+        self.good(launch(1,asides=self.old,passes=[sample(140),other]),
+                  launch(2,rel=2,passes=[sample(90)]*2),launch(3,rt=2,passes=[sample(110)]*2))
+        self.assertIn(RATE,cell(self.view,2)["best"]["day"])
+        self.assertFalse(any(p.get("strongest") and p["view"]=="day" for p in self.pairs))
+        self.words([dict(text="older version faster: 140 (1 of 2 passes)",measure=RATE)],"day")
+
+    def test_only_the_chosen_group_explains_the_empty_cell(self):
+        elsewhere = "Measured that day on another unit or system build"
+        for system,why in (("os","Timed in an older way that day"),("other",elsewhere)):
+            with self.subTest(system=system):
+                self.good(launch(1,asides=self.old,system=system),launch(2,rel=2,unit="v"),
+                          launch(3,rt=2),launch(4,rt=3),launch(5,mark=9,system=system))
+                self.assertEqual(cell(self.view)["why"].get("day"),why)
+                self.assertFalse(cell(self.view)["show"]["day"])
+                self.assertEqual(self.view["rows"][0]["coverage"],{"day":[2,3]})
+                self.spoil(lambda d:cell(d[0])["why"].update(day="Not measured that day"),"shows why")
+
 
 if __name__ == "__main__":
     unittest.main()

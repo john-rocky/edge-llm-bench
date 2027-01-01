@@ -97,8 +97,8 @@ class Replay:
             cells = {rt:[n for n in ns if not n.apart] for rt,ns in all_cells.items()}
             full = {rt:Pool(b,ns) for rt,ns in cells.items()}
             for rt,p in full.items():
-                self.history[row,rt] = p.history()
-            visible = self.select(row, cells, full)
+                self.history[row,rt] = p.history() if "newest" in b.views else []
+            visible = self.select(row, full)
             if b.orders:
                 self.opponents(row, cells, full, visible)
         for row,days in self.by_day.items():
@@ -108,20 +108,17 @@ class Replay:
             if b.measures[m].get("between") is not False:
                 self.contests(mode,m,ns)
 
-    def select(self, row, cells, full):
+    def select(self, row, full):
         # Finish every view before deciding which demoted numbers are hidden.
         b = self.book
         visible = defaultdict(set)
         known = b.lines("runtimes")
         for mode,view in b.views.items():
-            if view.get("one_day") or "unit" in view.get("apart",[]):
-                day,pools = pools_for(b,cells,view)
-            else:
-                day,pools = None,{rt:p.for_view(mode) for rt,p in full.items()}
+            day,pools,emptied = pools_for(b,full,view)
             count = 0
             for rt,pool in pools.items():
                 picks = pool.choose(view)
-                why = absence(b,row,rt,cells[rt],pool,day,picks,view)
+                why = absence(row,rt,full[rt].ns,pool,day,picks,emptied)
                 self.places[row,mode,rt] = Place(pool,picks,why)
                 count += bool(picks) and rt in known
                 for m,n in picks.items() if b.orders else ():

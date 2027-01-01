@@ -28,6 +28,8 @@ MEASURE_DEFAULTS = dict(unit="")
 
 OTHER_GROUP = "Measured that day on another unit or system build"
 NO_DAY = "No day on which two runtimes were measured together"
+OLDER_WAY = "older way of measuring"
+OLDER_DAY = "Timed in an older way that day"
 UNSAID_UNIT = "Measured on one day, but the records do not say whether on one device"
 FAILED = "The only file failed the check of its answers"
 NOT_PART = "Not part of this measurement"

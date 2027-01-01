@@ -665,6 +665,46 @@ class Days(Table):
         self.assertEqual(len(pairs), 4)
         self.assertEqual(sum(p["may"] for p in pairs), 2)
 
+    def test_a_day_leaves_out_what_was_timed_again(self):
+        # Reed ran in the older way with two others, and later alone in the way of today.
+        old = dict(asides=["older way of measuring"])
+        late, none = "Timed in an older way that day", "No day on which two runtimes were measured together"
+        met = [run("b", "ash"), run("c", "birch", hour=2)]
+        def reed(*launches, others=met):
+            self.table(*launches, *others)
+            shown = {r: self.cell(r)["show"].get("day") for r in ("reed", "ash") if r in self.rows[0]["cells"]}
+            return [r for r, pick in shown.items() if pick], self.cell()["why"].get("day"), self.rows[0]["day"], self.rows[0]["coverage"]["day"]
+        self.assertEqual(reed(run("a", **old), run("d", day=D2)), (["ash"], late, D1, [2, 3]))
+        self.assertEqual(reed(run("a", **old), run("d", day=D2, program="write")), (["ash"], late, D1, [2, 3]))
+        # Nothing of today for this file, for this program where programs are counted apart, or Newest has the older way too.
+        self.assertEqual(reed(run("a", **old))[0], ["reed", "ash"])
+        self.assertEqual(reed(run("a", **old), run("d", day=D2, mark="stem"))[0], ["reed", "ash"])
+        self.assertEqual(reed(run("a", day=D2, release=2, **old), run("d"), others=[run("b", "ash", day=D2)])[:3], (["reed", "ash"], None, D2))
+        # Another number of that day stands in, but not one that failed its check.
+        self.assertEqual(reed(run("a", **old), run("e", mark="stem", hour=3), run("d", day=D2))[0], ["reed", "ash"])
+        self.lists["answers"]["stem"] = dict(ok=False)
+        self.assertEqual(reed(run("a", **old), run("e", mark="stem", hour=3), run("d", day=D2))[:2], (["ash"], late))
+        # With fewer than two left the day before is taken, or none.
+        two = [run("b", "ash", day=D2), run("f", "ash")]
+        self.assertEqual(reed(run("a", day=D2, **old), run("d", day=D3), run("g", mark="twig"), others=two)[:3], (["reed", "ash"], None, D1))
+        self.assertEqual(reed(run("a", **old), run("d", day=D2), others=met[:1])[:3], ([], none, None))
+        self.lists["runtimes"]["reed"]["counted_apart"] = ["write"]
+        self.assertEqual(reed(run("a", **old), run("d", day=D2, program="write"))[0], ["reed", "ash"])
+        # Newest is the view as it stands. Here it keeps devices apart, and d has none.
+        self.lists["runtimes"]["reed"].pop("counted_apart")
+        newer = [run("a", **old), run("d", day=D2, unit=None, release=2)]
+        self.lists["machines"]["tulip"]["several"] = True
+        self.assertEqual(reed(*newer)[0], ["ash"])
+        self.lists["views"]["newest"]["apart"] = ["unit"]
+        self.assertEqual(reed(*newer)[0], ["reed", "ash"])
+        # It is known by what it picks. Only there does a word of this line put the older way behind, whatever its id.
+        kept = self.lists["views"].pop("newest")
+        self.assertEqual(reed(*newer)[0], ["ash"])
+        self.lists["machines"]["tulip"].pop("several")
+        self.lists["views"] = {"latest": dict(kept, id="latest", apart=[]), **self.lists["views"]}
+        self.lists["asides"] = {"older way of measuring": dict(id="older way of measuring", label="older way of measuring", views=["latest"], order=[{}])}
+        self.assertEqual(reed(run("a", day=D2, **old), run("d"), others=[run("b", "ash", day=D2)])[:3], ([], none, None))
+
     def test_badge_order(self):
         # Classification, check, estimate, differences, length, width, notes in that order.
         self.lists["machines"]["daisy"]["complete"] = {"*": {"launches": 2}}
