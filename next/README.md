@@ -1,20 +1,24 @@
 # One table from every record
 
 This folder turns the speed records of the bench into one page. A row is one model on one processor,
-with one task and one condition. The runtimes stand side by side in it. Run the commands in the top folder of a clone. On Windows, use PowerShell and type `python` for `python3`, in printed commands too.
+with one task and one condition. The runtimes stand side by side in it. You need Git and Python 3.9 or newer, about 1.5 GB of disk space, and nothing else: no model, no phone, no `setup`. On Windows, use PowerShell and type `python` for `python3`, in printed commands too.
 
 ```sh
+git clone --depth 1 -c core.longpaths=true https://github.com/john-rocky/edge-llm-bench
+cd edge-llm-bench
 python3 next/make.py --records results/raw --out mine/page
 ```
 
-A clone without the raw records has no `results/raw`. `git sparse-checkout disable` downloads them (about 1 GB on disk). On Windows, run `git config core.longpaths true` before it, because some of the records have long names. To put your runs beside the published numbers, give both folders in one command.
+Then open `mine/page/index.html` in a browser. Run all commands of this guide in the top folder of the clone.
+
+If you have a clone already and the command says that `results/raw is not a directory`, the clone was made without the raw records. `git sparse-checkout disable` downloads them (about 1 GB on disk). On Windows, run `git config core.longpaths true` before it, because some of the records have long names. To put your runs beside the published numbers, give both folders in one command.
 
 ```sh
 python3 next/make.py --records results/raw --records mine/results --out mine/page
 ```
 
-Open `mine/page/index.html`. You need Python 3.9 or newer. At a terminal the command reports
-each stage and prints the page path when it finishes. All public records take about ten minutes to read and compare. Where Node is
+At a terminal the command reports
+each stage and prints the page path when it finishes. All public records take about ten minutes to read. Where Node is
 installed, the page is then drawn and checked in every state, which can take another hour. For a first look, give one folder of `results/raw`.
 
 Keep the folders outside one another and separate from `--out`.
@@ -36,19 +40,21 @@ To measure a model of your own and see it in the table, read [ADDING.md](ADDING.
 - **A row holds one condition.** A 4-bit file, an 8-bit file, a run with a draft model and the first reply
   after a start each have a row of their own. A file that mixes widths belongs to the smallest width that
   holds at least a tenth of its weights. Widths up to 4 bits count as 4, those from 5 to 8 as 8. **Details** shows the mix.
-- **Newest** shows the newest release of each runtime, a complete measurement before a partial one. **Fastest decode** shows, for each runtime, the
-  set of runs with the highest Decode speed, among complete sets whose answers were checked and the set that Newest shows. **Same day** shows the newest day on which at least two
-  runtimes ran on one device.
+- **Newest** shows the newest release of each runtime that was measured on the line; where a newer one is left out, **Details** says why.
+  **Fastest decode** shows, for each runtime, the set of runs with the highest Decode speed, among its complete sets whose answers passed the
+  check and the set that Newest shows. A set with a warning takes part only where nothing better placed does. **Same day** shows the newest day
+  on which at least two runtimes ran on one device.
 - **Total time** starts when the program asks the runtime for a reply and ends when the call returns. If no clock says when it returned, we add
   the engine’s own times for that pass up to the last token. Where our program stopped its clock and the engine wrote on, no whole time is shown,
   and the table says why.
-- **The page shows numbers and the conditions of each one.** It does not say which runtime is better. **Colour the fastest** is off when the page opens. It marks
-  in green, in the Decode columns alone, the highest number of a row and those within 5% of it. It looks at the numbers only: they can be from different
-  days, files or releases. A number with a broken reply, a failed answer check or too few runs, or an
+- **The page shows numbers and the conditions of each one.** It does not say which runtime is better. **Colour the fastest** is off when the page opens, unless the link has it on. It marks
+  in green, in the Decode columns alone, the highest number of a row and those within 5% of it before rounding. It looks at the numbers only: they can be from different
+  days, files or releases, and their answers may not have been checked yet. A number with a broken reply, a failed answer check or too few runs or passes, or an
   estimate, is never green; if it is the highest, its row has no green. A row that shows only one Decode speed has no green either.
-- **A few words beside a number** say what to know about it: a day that differs, answers that nobody checked,
-  other programs that ran beside it. The number stays, for every runtime alike.
-- **Details** in a row opens the release, the file, the day, the settings, the command and the record of its numbers.
+- **A few words beside a number** say what to know about it, such as a day that differs, too few runs or an estimate. The number stays, for
+  every runtime alike.
+- **Details** in a row opens the release, the file, the day, the settings, the command and the record of its numbers, as far as they were
+  recorded. It also says what does not stand beside a number: answers that nobody checked, another program that ran at the same time.
 
 ## When there is a new release
 
@@ -70,7 +76,7 @@ Use the one for your computer to check every Friday at 05:30.
 | 0 | Nothing was measured, no new change was found, or the machine was busy. |
 | 1 | Something failed, is waiting or was given up. |
 | 2 | Check the command or the lists. |
-| 10 | A measurement finished and the page reports a new change. |
+| 10 | A measurement finished and found a new change. The screen names it. |
 
 ## When something is wrong
 
@@ -89,8 +95,8 @@ JSON, the build stops because the entry cannot be identified. The page lists omi
 ## What comes out
 
 `index.html` is the page in one file. It asks no server for anything. `view.json` holds the same numbers for other
-programs, `pairs.json` every comparison with its result or the reason why it has none, `inputs.json` the way of every record, and `watch.json`
-what became faster or slower from one release to the next.
+programs, `inputs.json` the way of every record, and `watch.json` what became faster or slower from one release to the next.
+`pairs.json` is empty while the option `orders` is false; with `orders` true it holds every comparison with its result or the reason why it has none.
 
 ## What is in this folder
 

@@ -918,7 +918,7 @@ class Cases(Garden):
         self.go(tags=["v2","v1"],speeds=[["fig","v1","v2",1,2,"faster","rate"],["pear","v0","v2",1,2,"faster","rate"],
                                          *pears(("open","rate"),("faster","rate"),("slower","start"))])
         self.assertEqual(self.msg.splitlines()[0],"pear v1 -> v2: 44.7 -> 54.3 tokens/s, 21 percent faster "
-                                                  "(Reply, fruit4, test, core; 1 more on the page)")
+                                                  "(Reply, fruit4, test, core; 1 more in watch.json)")
         self.go(tags=["v3","v2","v1"],speeds=[["pear","v2","v3",143.6,140.2,"small","rate"]])
         self.assertIn("pear v2 -> v3: 144 -> 140 tokens/s, too small a move to report",self.msg)
         self.go(tags=["v4","v3"],speeds=[["pear","v3","v4",19,22,"open","rate"],["pear","v3","v4",10,30,"open","rate"]])

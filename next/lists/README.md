@@ -124,7 +124,7 @@ Where the clocks are missing, the three numbers are estimates and keep the ends 
 
 On a pass, `total_ms` has `made: true` only when the time was added up from parts, and `how` still describes the clocks of those parts.
 The table gives `values.total_ms` the same mark if any pass used for its median has it.
-A pass with `ran_on: true` had all its tokens while the engine was not stopped, so nobody knows when that reply would have come back.
+On a pass with `ran_on: true` the engine wrote on after the last token that was asked for, so nobody knows when that reply would have come back.
 A number with such a pass has no `total_ms`, and the table says why in its place.
 
 A program that can answer the same question several times in one start can declare `replies`.
@@ -249,9 +249,9 @@ A line of `widths` says how far two numbers must be apart before one is called f
 key fields takes an id or `*`, and `machine` also `kind:Android`.
 A line of `releases` gives a release its day, its place in the order or a label. `"order":null` says that it is no release.
 A line of `asides` names a reason why a number stands behind others.
-Its `id` is the word itself. One `*` in it stands for any text. `measures` keeps the word to some measures, `also_at` shows it at further ones
-where nothing else of the line holds, and `"wrong":true`
-says that the value itself is wrong there: it is shown with its word and compared with nothing. `"spoiled":true` says that the reply itself went wrong:
+Its `id` is the word itself. One `*` in it stands for any text. `measures` keeps the word to some measures, and `"wrong":true`
+says that the value itself is wrong at these: it is shown with its word and compared with nothing. `also_at` shows the word at further measures,
+where it changes nothing. `"spoiled":true` says that the reply itself went wrong:
 the page gives the speed of such a reply no colour.
 
 A line of `cautions` is a sentence for two compared numbers that differ in one thing, its `fact`. With `percent` no order is

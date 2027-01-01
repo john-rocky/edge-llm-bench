@@ -116,7 +116,7 @@ def speed(name,o,again,watch,view,lists):   # Summarize the speed comparison for
     more = len({f[3] for f in found if f[0]==at})-1
     said = (f"{-move:.0f} percent {way}" if way in ("slower","faster") else
             "too small a move to report" if way=="small" else "not decided")
-    where = ", ".join((m["label"],r["model"],r["task"],r["processor"]))+f"; {more} more on the page"*bool(more)
+    where = ", ".join((m["label"],r["model"],r["task"],r["processor"]))+f"; {more} more in watch.json"*bool(more)
     return f"{name} {old} -> {new}: {shown(a)} -> {shown(b)} {m['unit']}, {said} ({where})"
 def machine(stack, serial):   # the lock that run.py holds while it measures
     import places

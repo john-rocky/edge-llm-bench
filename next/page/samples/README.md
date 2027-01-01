@@ -1,6 +1,6 @@
 # Bench views for contracts 1, 2 and 3
 
-All measurements are invented. Use these expected results to check the rendered page against its input. Where Newest and Fastest are offered, look for the release and date under each value. In Same day, look for the date once at the head of the line. Dates are Dec 27 unless specified. A missing runtime entry gets the page's dash and words. A present cell with a missing result gets its own explanation.
+All measurements are invented. Use these expected results to check the rendered page against its input. Where Newest and Fastest are offered, look for the release and date under each value. In Same day, look for the date once at the head of the line. Dates are Dec 27 unless specified. To see the marks, distances and changes that are named below, first put `"orders": true` at the top level of a sample. Without it the page shows numbers and their conditions alone. A missing runtime entry gets the page's dash and words. A present cell with a missing result gets its own explanation.
 
 ## Contract 1
 

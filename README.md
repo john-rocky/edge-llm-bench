@@ -1,12 +1,13 @@
 # edge-llm-bench
 
-A neutral, reproducible benchmark harness for local LLM engines on real devices. It has stored runs for LiteRT-LM, llama.cpp, MLX (Swift package; on the Mac its Python package mlx-lm too), Apple Core AI, ExecuTorch and ONNX Runtime GenAI on a Mac Studio, iPhones, Android phones and a Windows laptop.
+A neutral, reproducible benchmark harness for local LLM engines on real devices. It has stored runs for LiteRT-LM, llama.cpp, MLX (Swift package; on the Mac its Python package mlx-lm too), Apple Core AI, ExecuTorch and ONNX Runtime GenAI on a Mac Studio, iPhones, Android phones, a Windows laptop and the CPU of a Linux computer.
 
 | Your question | What to type or open |
 |---|---|
 | Which runtime is fastest on my machine? | the six lines below, for one model. Other models and your own files: [docs/compare.md](docs/compare.md) |
 | How many school maths questions does a file answer correctly? | [Count right answers](docs/right-answers.md) with `./bench answers` |
 | Is LiteRT-LM faster than the best of the others, and where? | `./bench page --subject litert-lm` shows the [listed processors](methodology/first-screen.tsv) first, then the others by device, and ranks only comparable runs (one to three minutes) |
+| Can I look at your numbers in a browser, without measuring? | Yes: one table of speeds and the conditions of each number, with one button for colour. It needs a clone with all records (about 1.5 GB) and Python 3.9 or newer, no `setup` and no model. In the clone: `python3 next/make.py --records results/raw --out mine/page`, then open `mine/page/index.html` ([the commands from the start](next/README.md)) |
 | Where are your newest numbers? Is the new release in them? | `./bench dashboard` writes `DASHBOARD.md`: a table for each Mac and phone, with the engine version and the day of every number |
 | Is my model in the weekly run? If not, why? | `./bench track <model> --dry-run`, with the name it has on Hugging Face. It counts the runs that are stored and the rows that are planned |
 | Which operation takes the time when a model is slow? | `./bench profile "<row>"` reruns an Android LiteRT-LM CPU or GPU row and shows time by operation. Read [a saved profile](results/raw/2026-09-11-catalog-x13-s26-android/profiles/PROFILE.md) offline. |
@@ -16,9 +17,9 @@ A neutral, reproducible benchmark harness for local LLM engines on real devices.
 | Can my own Android phone measure by itself every week? | [Yes, over USB from a Mac or Linux computer](docs/weekly-on-your-phone.md), with no cloud account |
 | Can it measure by itself, and how do I see that it ran? | Schedule a week on [your Mac](docs/weekly-on-your-mac.md) or [cloud phones](docs/cloud-week.md). The [nightly job](docs/OPERATIONS.md#runbook-the-dashboard-recurring-job-each-device-once-a-week-first-free-device-first) runs on the repository owner's computer. See [the log](https://github.com/john-rocky/edge-llm-bench/tree/heartbeat) and [GitHub's watch](https://github.com/john-rocky/edge-llm-bench/actions/workflows/still-measuring.yml). |
 
-`page` and `dashboard` work in the clone that the six lines make, and say why a number is missing. `dashboard` shows each runtime with its own model file and settings.
+`page` and `dashboard` measure nothing: the first three of the six lines below are enough for them. They say why a number is missing. `dashboard` shows each runtime with its own model file and settings.
 
-Green and bold: the fastest number of the row, and every number too close to it to call. How close depends on the machine and the task.
+In these two, green and bold mark the fastest number of the row and every number too close to it to call. How close depends on the machine and the task.
 See the [table of widths](methodology/widths.tsv).
 
 ## Compare one model on your own machine
@@ -41,7 +42,7 @@ git sparse-checkout set --no-cone '/*' '!/results/raw/'
 | Windows | five lines for PowerShell or cmd: [docs/compare.md](docs/compare.md#on-a-windows-pc) | Windows 10 or 11, an Intel or AMD processor, Git, 64-bit Python 3.11 or newer |
 | Android phone on a USB cable | `./bench setup android`, which prints the next line | a Mac with `adb` |
 
-`setup` downloads the benchmark programs and checks them. `--fetch` downloads the model files to `~/.cache/huggingface`: 1.4 GB on a Mac, 0.8 GB on Linux and Windows. The last line estimates the time, measures and prints the report. Allow about 12 minutes on an M4 Max. Add `--quick` for about four minutes and speeds without a verdict. Close heavy programs before you start it. On Linux, each measurement first waits until the computer is quiet. On Windows, a measurement on a busy PC does not count.
+`setup` downloads the benchmark programs and checks them. `--fetch` downloads the model files to `~/.cache/huggingface`: 1.4 GB on a Mac, 0.8 GB on Linux and Windows. The last line estimates the time, measures and prints the report. Allow about 12 minutes on an M4 Max. Add `--quick` for about four minutes and speeds without a verdict. Close heavy programs before you start it. On Linux, each measurement first waits until the computer is quiet, for up to an hour. On a computer that others use too, end the wait with Ctrl-C and add `--now` to the last line: it measures at once, and the report marks its numbers as no result. On Windows, a measurement on a busy PC does not count.
 
 When a line cannot go on, it says what to do. If macOS offers to install its command line developer tools at the first line, accept, then start again: `git` and Python come with them.
 
@@ -84,7 +85,7 @@ python3 scripts/build_summary.py && python3 scripts/render_leaderboard.py
 
 `./bench memory <record>` says where one stored run's memory goes: the load, the prompt or the reply ([docs/memory-of-one-run.md](docs/memory-of-one-run.md)).
 
-`./bench page` shows the newest numbers, their history and what changed in one HTML file, starting with the GPUs of the Mac Studio (M5 Max), Galaxy S26 and iPhone 18 Pro. `./bench digest --print` shows what changed in at most five lines, and the commands that look into it: [from a lower number to the commits behind it](docs/from-a-change-to-its-commits.md). `--results <folder>` reads a results folder of your own ([what they write](docs/cloud-week.md#where-the-results-are)).
+`./bench page` shows the newest numbers, their history and what changed in one HTML file, starting with the GPUs of the Mac Studio (M5 Max), Galaxy S26 and iPhone 18 Pro. It takes a few minutes and writes `.dashboard/history/index.html`, about 16 MB. Open that file in a browser. On a computer without a screen, copy it to your own first. `./bench digest --print` shows what changed in at most five lines, and the commands that look into it: [from a lower number to the commits behind it](docs/from-a-change-to-its-commits.md). `--results <folder>` reads a results folder of your own ([what they write](docs/cloud-week.md#where-the-results-are)).
 
 ## Setup
 
