@@ -213,6 +213,11 @@ class Verdict(unittest.TestCase):
             found = report(*a)
             return dict(found,pairs=[p for p in found["pairs"] if p["measure"]=="memory_mb"])
         with patch.object(watch,"watch",memory): self.assertIn("missing numbers on main",self.decide()[1])
+        # Every launch has its memory and the older release only estimates its speed: nobody compared a speed.
+        def turns(*a):
+            found = memory(*a)
+            return dict(found,pairs=[dict(p,in_turns=True) for p in found["pairs"]])
+        with patch.object(watch,"watch",turns): self.assertIn("missing numbers on main",self.decide()[1] or "")
         # One column of the replies has speeds, the other only estimates: it cannot say "none slower".
         fixture = test_watch.fixture
         def columns(rows,**kw):
