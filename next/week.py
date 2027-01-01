@@ -80,9 +80,9 @@ def schedule(day, when, args):
           f"-Action (New-ScheduledTaskAction {said(cmd[0])} {said(sp.list2cmdline(cmd[1:]))} {said(os.getcwd())})")
 class Busy(Exception): pass
 def lock(stack, file):
-    from places import single
+    if file.is_symlink(): raise ValueError(f"{file} is a link. Move it away and retry.")
     file.parent.mkdir(parents=True,exist_ok=True)
-    f = stack.enter_context(single(file).open("a+b")); f.seek(0)
+    f = stack.enter_context(file.open("a+b")); f.seek(0)
     try:
         if WIN: import msvcrt; msvcrt.locking(f.fileno(),msvcrt.LK_NBLCK,1)
         else: import fcntl; fcntl.flock(f,fcntl.LOCK_EX | fcntl.LOCK_NB)
