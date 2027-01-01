@@ -13,3 +13,6 @@ day	machine	started_by	ended	rows
 2026-12-29	Windows PC	schedule	complete	46
 2026-12-30	lab phone	schedule	stopped: cause not known	21
 2026-12-30	Windows PC	schedule	stopped: cause not known	0
+2026-12-31	lab phone	schedule	stopped: time limit	76
+2026-12-31	Windows PC	schedule	complete	17
+2026-12-31	Linux	schedule	stopped: did not start	0
