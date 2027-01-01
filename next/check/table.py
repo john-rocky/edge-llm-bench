@@ -354,7 +354,7 @@ class Audit:
         vals = obj.get("values") or {}
         self.check(loc,"measures",sorted(vals),sorted(n.values))
         for m,truth in n.data["values"].items():
-            for k in ("v","low","high","how","runs","passes","order"):
+            for k in ("v","low","high","how","runs","passes","order","made"):
                 default = "timed" if k=="how" else obj.get(k,ABSENT) if k in ("runs","passes") else ABSENT
                 got = vals.get(m,{}).get(k,default)
                 if k == "order" and k in truth and isinstance(got,dict):
@@ -592,8 +592,8 @@ class Audit:
             elif isinstance(reasons["*"],dict) and reasons["*"].keys() - fallback:
                 self.errors.add("why",f"{place(rid,rt)} shows why * for an unused measure")
         elif len(b.views)>1 and all(v in reasons for v in b.views):
-            common = {replay.places[key,v,rt].why for v in b.views}
-            if len(common)==1 and None not in common:
+            common = [replay.places[key,v,rt].why for v in b.views]
+            if common[0] is not None and common.count(common[0])==len(common):
                 self.errors.add("why",f"{place(rid,rt)} shows why separately, expected a shared *")
         self.check_picks(replay,page,key,rt,c)
         self.scoped(rid,rt,"beside_in",c.get("beside_in",ABSENT),beside_in(replay,page,key,rt) or ABSENT)
@@ -623,7 +623,7 @@ class Audit:
             loc = place(rid,rt,v,"/".join(picks or b.measures) or "*",ids)
             missing = "/".join(m for m in b.measures if m not in picks)
             reason = plain.reason_for(reasons,v,b.measures.keys()-picks.keys())
-            if isinstance(reason,dict) and why:
+            if isinstance(reason,dict) and isinstance(why,str):
                 why = {m:why for m in b.measures if m not in picks}
             self.check(place(rid,rt,v,missing or "*",ids),"why",reason,why)
             self.check(loc,"beside",c.get("beside",{}).get(v,[]),page.beside[key,v,rt])

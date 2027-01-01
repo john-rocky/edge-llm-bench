@@ -6,6 +6,7 @@ from collections import defaultdict
 import sys
 from pathlib import Path
 from . import logs
+from .elapsed import finish_totals, remember, total, verified_rows
 from .fields import *
 from .records import put_away
 from .identity import mapping, word
@@ -69,7 +70,7 @@ def measurements(m, p, embedded=False):
              if name not in vals and any(metrics.get(k) not in (None,'') for k in keys+('ttft_s',)*(name==TTFT))}
     return {PROMPT: integer(metrics.get('promptTokenCount', metrics.get(PROMPT, metrics.get('prefill_tokens')))),
             REPLY: integer(metrics.get('generatedTokenCount', metrics.get(REPLY, metrics.get('decode_tokens')))),
-            VALUES: vals, UNUSABLE: named}
+            VALUES: vals, UNUSABLE: named, '_metrics': metrics}
 
 def named_by(field):
     """The measure that a field of a record holds."""
@@ -105,23 +106,6 @@ def without_summary(row, d):
     if early:
         for p in row[PASSES]: p[VALUES].pop(PREFILL, None)
     if len(row[PASSES]) == 1: reply_length(row[PASSES][0], flags)
-
-
-def total(p):
-    """The time to the last token, of the first token on record. Then the first token has the value that a table prints (printed)."""
-    v, n = p[VALUES], p[REPLY]
-    if TOTAL in v or TTFT not in v or not n or n > 1 and DECODE not in v: return
-    first, rate = v[TTFT], v[DECODE] if n > 1 else value(1)
-    def end(a,b):
-        x, y = first.get(a,first[V]), rate.get(b,rate[V])
-        if x is not None and y:
-            t = x + (n-1)/y * 1000
-            return t if math.isfinite(t) else None
-        return None
-    if (t := end(V,V)):
-        v[TOTAL] = value(t)
-        if ESTIMATE in (first[HOW],rate[HOW]):
-            v[TOTAL].update(how=ESTIMATE,low=end('low','high'),high=end('high','low'))
 
 
 def printed(r, page, clock, bounded_first=False):
@@ -236,6 +220,9 @@ class Public:
 
     def add(self,row,path,d):
         b, meta = self.builder, row['_']
+        told = word(mapping(d.get('provenance')).get('rawLog'))
+        d = logs.named(self.root, path, d)
+        remember(row, d)
         # The reader has now checked for empty passes, so a bad decode rate alone cannot disqualify this one.
         if meta['warmup'] and (row[RUNTIME] == 'litert-lm' or meta['arm'].startswith('litert-lm')):
             no_first_step(row[PASSES][0])
@@ -243,8 +230,6 @@ class Public:
         if not d.get('schemaVersion') or not mapping(d.get('model')) or not mapping(d.get('device')) or not word(d.get(RUNTIME)) or not word(d.get(TASK)):
             return without_summary(row, d)
         f=str(path)
-        told=word(mapping(d.get('provenance')).get('rawLog'))
-        d=logs.named(self.root,path,d)
         try:
             known=self.named/path.relative_to(self.root)
             x=b.device_row(str(known) if known.exists() else f,d,self.screens,raw_dirs=None if self.public else [str(self.root)])
@@ -322,6 +307,12 @@ class Public:
         b.cpu_library.fill(raw)
         b.mark_the_models_word(raw)
         table.sort(key=lambda t: (t[2]['campaign'], t[2]['timestamp'] or ''))
+        verified = list(verified_rows(table))
+        if any(r is not old for r, (_, _, old) in zip(verified, table)):
+            for (_, p, _), r in zip(table, b.with_first_tokens(verified)):
+                clock = p.get('_elapsed')
+                if clock and clock.from_prompt and (p[REPLY] == 1 or PREFILL not in clock.raw or not p[PROMPT]):
+                    clock.corrected = measurements(b.as_csv_row(r), {})[VALUES]
         return [(a, p, b.as_csv_row(r)) for (a, p, _), r in
                 zip(table, b.with_first_tokens([t[2] for t in table]))]
 
@@ -376,6 +367,7 @@ class Public:
 
     def check_numbers(self, launches):
         """What only a whole number can say, with all its starts: the answer to a text of its length, and the words of numbers.py."""
+        finish_totals(launches)
         if not self.builder: return
         from .summary import local_tables
         def long(x):
@@ -425,7 +417,11 @@ class Public:
     def apply(self,row,p,r):
         page, meta = self.page, row['_']
         p[VALUES] = printed(r, page, self.clock, bounded_first=meta.get('bounded_first') and r.get('launch_pass') == '1')
-        if first := meta.pop('first',None): self.put_first(row,first)
+        if first := meta.pop('first',None):
+            self.put_first(row,first)
+            warm = row[PASSES][0].get('_elapsed')
+            if warm and warm.rejected and not warm.step:
+                warm.corrected = {}
         if r.get('run_flags'): reply_length(p, page.run_flags.row_flags(r))
         p[PROMPT],p[REPLY]=integer(r['prompt_tokens']),integer(r['gen_tokens'])
         row[CONTEXT]=integer(r['context_tokens']) or row[CONTEXT]

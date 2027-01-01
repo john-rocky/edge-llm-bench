@@ -62,7 +62,7 @@ class Contract(unittest.TestCase):
 
     def test_estimate(self):
         a=self.one(old(metrics=dict(ttft_ms=dict(v=44,how='estimate',low=None,high=None),generatedTokenCount=1)))
-        self.assertEqual(a['passes'][0]['values']['total_ms'],dict(v=44,how='estimate',low=None,high=None))
+        self.assertEqual(a['passes'][0]['values']['total_ms'],dict(v=44,how='estimate',low=None,high=None,made=True))
 
     def test_release(self):
         tables=dict(releases=[dict(runtime='example',release='v1.0-build',order=None,day='2020-02-01')])

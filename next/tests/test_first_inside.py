@@ -9,6 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from next.read import read
+from next.tests.clock_inputs import setUpModule
 
 
 def record(**changes):
@@ -82,10 +83,11 @@ def values(row, n=1):
 
 
 class FirstInside(unittest.TestCase):
-    def assert_hidden(self, v):
-        for name in ("prefill_tps", "ttft_ms", "total_ms"):
+    def assert_hidden(self, v, total=2500):
+        for name in ("prefill_tps", "ttft_ms"):
             self.assertIsNone(v.get(name, {}).get("v"), v)
         self.assertEqual(v["decode_tps"], {"v": 64, "how": "timed"})
+        self.assertEqual(v.get("total_ms"), None if total is None else {"v": total, "how": "timed", "made": True})
 
     def test_log_wins_over_the_record(self):
         """Using the last pass, the stored step or the whole step for speed gives three wrong answers."""
@@ -97,10 +99,43 @@ class FirstInside(unittest.TestCase):
             self.assertAlmostEqual(v["prefill_tps"]["v"], 256 / .625)
             self.assertEqual(v["prefill_tps"]["engine"], 512)
             self.assertEqual(v["ttft_ms"], {"v": 875, "how": "timed"})
-            self.assertEqual(v["total_ms"]["v"], 875 + 127 * 1000 / 64)
+            # The other 125 ms of the first step lie between the two clocks.
+            self.assertEqual(v["total_ms"], {"v": 875 + 2000 - 125, "how": "timed", "made": True})
+            self.assertEqual(values(row, 2)["total_ms"], {"v": 500 + 1000 - 62.5, "how": "timed", "made": True})
             for name, ms in (("first_step_ms", 250), ("first_step_in_reply_ms", 125),
                              ("ttft_before_ms", 125), ("ttft_engine_ms", 516)):
                 self.assertEqual(float(row["details"]["passes.1." + name]), ms)
+
+    def test_replaced_first_block(self):
+        # A second block that agrees with its record can still supply its clocks.
+        wrong = TWO.replace("Decode Speed: 64.00", "Decode Speed: 95.00")
+        _, first = launches(record(firstStepMS=200), wrong)
+        t = values(first)["total_ms"]
+        self.assertEqual(t, {"v": 2600, "how": "estimate", "low": 2500, "high": 2700, "made": True})
+        self.assertEqual(values(first, 2)["total_ms"]["v"], 500 + 1000 - 62.5)
+
+    def test_zero_overlap(self):
+        # The 100 ms of decoding start at the first token, after a 250 ms gap.
+        d = record(decodeTokensPerSecond=1280, firstTokenLatencyMS=501)
+        log = line(0, "Creating engine") + turn(1.875, 2, 2.85, 2.75, 500, 100)
+        _, first = launches(d, log)
+        self.assertEqual(values(first)["total_ms"], {"v": 875 + 100, "how": "timed", "made": True})
+
+    def test_short_warmup_time_does_not_add_a_launch(self):
+        later, = launches(record(generatedTokenCount=4))
+        warm = later["passes"][0]
+        self.assertEqual(warm["values"].get("total_ms"), {"v": 562.5, "how": "timed", "made": True})
+        self.assertFalse(warm["counts"])
+        self.assertEqual(warm["why"], "The first pass warmed up the engine.")
+
+    def test_replaced_log_for_one_token(self):
+        d = record()
+        d["metrics"] = dict(d["conditions"].pop("warmupIteration"), generatedTokenCount=1, coldRun=True)
+        d["conditions"] = {"iterationIndex": 1}
+        without, = launches(d)
+        logged, = launches(d, ONE)
+        self.assertEqual(values(logged)["total_ms"], values(without)["total_ms"])
+        self.assertEqual(values(logged)["ttft_ms"], {"v": 875, "how": "timed"})
 
     def test_record_alone(self):
         """Ignoring the stored first step loses a measurement when the console is gone."""
@@ -139,7 +174,7 @@ class FirstInside(unittest.TestCase):
         """Borrowing the next timed block gives the first pass its neighbour's step."""
         log = TWO.replace("  Init to first token: 2.75 s\n", "")
         later, first = launches(record(), log)
-        self.assert_hidden(values(first))
+        self.assert_hidden(values(first), 2625)
         self.assertEqual(values(later, 2)["ttft_ms"]["v"], 500)
 
     def test_opencl_without_a_step(self):
@@ -253,7 +288,9 @@ class FirstInside(unittest.TestCase):
             for bad in ("many", 0, -1, None):
                 with self.subTest(field=field, bad=bad):
                     later, first = launches(record(firstStepMS=200, **{field: bad}))
-                    self.assert_hidden(values(first))
+                    self.assert_hidden(values(first), None)
+                    self.assertEqual(values(later, 2)["total_ms"],
+                                     {"v": 1275, "how": "estimate", "low": 1250, "high": 1300, "made": True})
                     self.assertEqual(values(later, 2)["ttft_ms"]["v"], 300)
 
     def test_other_bad_readings(self):

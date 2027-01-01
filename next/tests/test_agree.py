@@ -296,6 +296,15 @@ class Comparison(unittest.TestCase):
                 r = self.one()
                 self.assertEqual((r["verdict"], r["why"] if why else ""), (X, why) if why else (A, ""))
 
+    def test_the_reason_for_one_measure(self):
+        """A cell gives one reason for all that it does not show, or one for each measure."""
+        for why, told in ((dict(newest={"rate": "It ran on", "lag": "Not part"}), "It ran on"), ({"*": {"rate": "It ran on"}}, "It ran on"),
+                          (dict(newest={"lag": "Not part"}), "not in our table")):
+            with self.subTest(why=why):
+                self.cells[0]["show"]["newest"].pop("rate", None)
+                self.cells[0]["why"] = why
+                self.assertEqual(self.one()["why"], told)
+
     def test_history(self):
         self.assertEqual(self.one(release="v0.20.rc", value=95)["ours"], 12)
         r = self.one(release="v0.19", file="absent", value=95)      # the release that they named, and its file is another one

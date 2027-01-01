@@ -1,9 +1,11 @@
 """Pass validation, per-launch medians and full-precision watch data."""
 import json
 from collections import Counter, defaultdict
+from fractions import Fraction
 from importlib import import_module
 from math import isfinite
 from statistics import median
+from sys import float_info
 
 F = import_module((__package__ + "." if __package__ else "") + "fields")
 
@@ -25,6 +27,92 @@ def end(x):
     return x is None or (type(x) in (float, int) and x >= 0 and isfinite(x))
 
 
+def exact(value):
+    return value if isinstance(value, Fraction) else Fraction(str(value))
+
+
+def lower_time(value):
+    """The earliest time consistent with one reading."""
+    if value:
+        return value.get("low") if value["how"] == "estimate" else value["v"]
+
+
+def bounded_total(value, least=None, most=None):
+    """The last text can raise a sum. A limit can rule it out, but cannot supply a duration."""
+    if not value or least is not None and most is not None and least > most:
+        return None
+    low, high = least, most
+    if value["how"] == "estimate":
+        if value.get("low") is not None:
+            low = max(low or 0, value["low"])
+        if value.get("high") is not None:
+            high = min(high, value["high"]) if high is not None else value["high"]
+        if low is not None and high is not None and low > high:
+            return None
+        value = dict(value, low=low, high=high)
+    ms = max(value["v"], low) if low is not None else value["v"]
+    if high is not None and ms > high:
+        return None
+    if value["how"] != "estimate" and ms != value["v"]:
+        value = {k: ms if k in ("low", "high") else v for k, v in value.items()}
+    return dict(value, v=ms)
+
+
+def from_rate(first, size, speed):
+    """Only values from the same pass share a clock. Throughput reverses the endpoints."""
+    if not first or not valid(size) or size < 1:
+        return None
+    if size == 1:
+        return dict(first, made=True)
+    if not speed:
+        return None
+
+    def duration(a, b):
+        t = first.get(a) if first["how"] == "estimate" else first["v"]
+        rate = speed.get(b) if speed["how"] == "estimate" else speed["v"]
+        if t is None or not rate:
+            return None
+        ms = exact(t) + (exact(size) - 1) * 1000 / exact(rate)
+        return float(ms) if 0 < ms <= float_info.max else None
+
+    how = max(first["how"], speed["how"], key=CLOCKS.index)
+    total = dict(v=duration("v", "v"), low=duration("low", "high"), high=duration("high", "low"))
+    if total["v"] is not None:
+        return dict(total, how=how, made=True)
+
+
+def clock_reading(v):
+    """Unknown ends do not bound a time. Leave the displayed reading alone."""
+    if v and v["how"] == "estimate":
+        return dict(v, **{k: None for k in ("low", "high") if not valid(v.get(k))})
+    return v
+
+
+def pass_total(p):
+    """A missing total can be reconstructed unless the reader found conflicting clocks."""
+    if p.get("total_unavailable"):
+        return None
+
+    def reading(name):
+        v = (p.get("values") or {}).get(name)
+        if isinstance(v, dict) and valid(v.get("v")) and v.get("how") in CLOCKS:
+            return clock_reading(v)
+
+    first = reading(F.FIRST)
+    total = reading(F.TOTAL) or from_rate(first, p.get("reply_tokens"), reading(F.SPEED))
+    outside = p.get("outside")
+    if not isinstance(outside, dict):
+        return total
+    start, last, end = (outside.get(k) if valid(outside.get(k)) else None
+                        for k in ("first_text_ms", "last_text_ms", "end_ms"))
+    if start and last and start > last:
+        return None
+    least = max(start or 0, last or 0, lower_time(first) or 0) or None
+    if end:
+        return None if least and least > end else dict(v=end, how="timed")
+    return bounded_total(total, least)
+
+
 def measurements(p):
     vals = {m: v for m, v in (p.get("values") or {}).items() if isinstance(v, dict)
             and valid(v.get("v")) and (v.get("how") in ("timed", "outside") or
@@ -32,20 +120,12 @@ def measurements(p):
     for m in (F.SPEED, F.PROMPT_SPEED):         # a speed of 0 is an end that nobody knows
         if vals.get(m, {}).get("low") == 0:
             vals[m] = dict(vals[m], low=None)
-    first, speed, size = vals.get(F.FIRST), vals.get(F.SPEED), p.get("reply_tokens")
-    # Only values from the same pass share a clock. Throughput reverses the endpoints.
-    if F.TOTAL not in vals and first and valid(size) and (size == 1 or speed):
-        if size == 1:
-            vals[F.TOTAL] = first
-        else:
-            def duration(a, b):
-                t = first.get(a) if first["how"] == "estimate" else first["v"]
-                rate = speed.get(b) if speed["how"] == "estimate" else speed["v"]
-                return None if t is None or not rate else t + (size - 1) / rate * 1000
-            how = max(first["how"], speed["how"], key=CLOCKS.index)
-            total = dict(v=duration("v", "v"), low=duration("low", "high"), high=duration("high", "low"))
-            if all(x is None or valid(x) for x in total.values()):
-                vals[F.TOTAL] = dict(total, how=how)
+    vals = {m: {k: x for k, x in v.items() if k != "made" or m == F.TOTAL and x is True} for m, v in vals.items()}
+    total = pass_total(p)
+    if total:
+        vals[F.TOTAL] = total
+    else:
+        vals.pop(F.TOTAL, None)
     return vals
 
 def summarize(x, measures):
@@ -112,6 +192,8 @@ def combined(samples):
             low, high = (bound(passes, k, middle) if m in F.POOLED else bound([{k: bound(ps, k, middle)} for ps in launches], k, middle) for k in ("low", "high"))
         result[m] = dict(v=middle([p["v"] for p in passes] if m in F.POOLED else values), low=low, high=high, how=how,
                          runs=len(values), passes=len(passes), span=spanned(launches, how))
+        if m == F.TOTAL and any(p.get("made") for p in passes):
+            result[m]["made"] = True
         if how != "estimate" and any("order" in p for p in passes):
             low, high = result[m]["span"]["shown"]
             result[m]["order"] = dict(v=middle(middle(map(ordered, ps)) for ps in launches), low=low, high=high)
@@ -235,6 +317,17 @@ def origins(known, x):
             known[f] = min(origin, known.get(f, "record"), key=lambda o: order.index(o) if o in order else 2)
 
 
+def without_an_end(group):
+    """Did the engine run on after the last token asked for, in all or in some of the counted passes? Such a number has no whole time:
+    one of the other passes alone would stand for fewer passes than its other values do."""
+    cut = [bool(p.get("ran_on")) for _, _, passes, _ in group for p in passes]
+    if any(cut):
+        for _, values, _, _ in group:
+            for pair in [k for k in values if k[0] == F.TOTAL]:
+                del values[pair]
+        return "all" if all(cut) else "some"
+
+
 def aggregate(group, ident, machine, answers, measures):
     launches = [x for x, *_ in group]
     first = launches[0]
@@ -244,7 +337,7 @@ def aggregate(group, ident, machine, answers, measures):
     description = checks.get("text") or ("checked" if checks.get("ok") else "failed the check")
     need = machine.get("complete") or {}
     need = need.get(first["processor"], need.get("*", {}))
-    samples = defaultdict(dict)
+    samples, ran_on = defaultdict(dict), without_an_end(group)
     known, faults, runs, counted = {}, Counter(), [], []
     for i, (x, values, passes, invalid) in enumerate(group):
         counted.extend(passes)
@@ -270,7 +363,7 @@ def aggregate(group, ident, machine, answers, measures):
              records=sum(len(x.get("records") or x.get("source") or ()) for x in launches),
               source=next(iter(sources), None), notes=list(dict.fromkeys(notes)),
              answers=description if checks else None, checked=checks.get("ok"), values=result, required=need)
-    n["complete"] = not warning(n, need)
+    n["complete"], n["ran_on"] = not warning(n, need), ran_on
     if any(x.get("bits_told") for x in launches):
         n["labels"] = list(dict.fromkeys(x["bits_label"] for x in launches if x.get("bits_label")))
     return n

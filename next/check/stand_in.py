@@ -77,8 +77,9 @@ def add_rows(view, replay, page):
                 marks = [m for m,n in picks.items() if (mode,m,n) in replay.winners]
                 if marks:
                     cell["best"][mode] = marks
-            if len(cell["why"]) == len(b.views) and len(set(cell["why"].values())) == 1:
-                cell["why"] = {"*":next(iter(cell["why"].values()))}
+            every = list(cell["why"].values())
+            if len(every) == len(b.views) and every.count(every[0]) == len(every):
+                cell["why"] = {"*":every[0]}
     return docs
 
 

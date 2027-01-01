@@ -42,7 +42,8 @@ class SelectionAndPrecision(Witness):
         a = timed(1,10,20,3)
         a["passes"][0]["values"][RATE] = estimate(20,None,25)
         self.good(a,launch(2,rt=2,passes=[sample(30,80)|dict(reply_tokens=3)]))
-        self.assertEqual(obj(self.docs)["values"][TOTAL],dict(v=110,low=90,high=None,how="estimate",runs=1,passes=1))
+        self.assertEqual(obj(self.docs)["values"][TOTAL],dict(v=110,low=90,high=None,how="estimate",
+                                                             runs=1,passes=1,made=True))
         self.decision("a",m=TOTAL)
         self.decision("a")
         self.spoil(lambda d:obj(d)["values"][TOTAL].update(high=110),"shows high")
@@ -50,7 +51,8 @@ class SelectionAndPrecision(Witness):
         b["passes"][0]["values"][RATE] = estimate(20,15,None)
         self.good(a,b,launch(2,rt=2,passes=[sample(30,100)|dict(reply_tokens=3)]))
         for measure in (RATE,TOTAL):
-            self.assertEqual(set(obj(self.docs)["values"][measure]),{"v","how","runs","passes","low","high"})
+            fields = {"v", "how", "runs", "passes", "low", "high"}
+            self.assertEqual(set(obj(self.docs)["values"][measure]), fields | {"made"} if measure == TOTAL else fields)
             self.decision("open","an estimate that does not decide it",best="a",may=False,m=measure)
             self.spoil(lambda d:obj(d)["values"][measure].update(low=1),"shows low")
         self.good(b,launch(2,rt=2,passes=[sample(10,180)|dict(reply_tokens=3)]))

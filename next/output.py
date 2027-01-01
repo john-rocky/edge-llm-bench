@@ -34,7 +34,7 @@ def label_of(n, names):
 def display(n, names):
     label = label_of(n, names)
     hidden = ("history_rep", "required", "first_id", "known", "id", "condition", "machine", "processor",
-              "model", "task", "start", "order", "complete", "told", "counted_by", "apart")
+              "model", "task", "start", "order", "complete", "told", "counted_by", "apart", "ran_on")
     result = {k: v for k, v in n.items() if k not in hidden and v not in (None, {}, [], "")}
     result["order"] = n["order"]
     result["release"] = n["release"] or "not told"
@@ -53,6 +53,8 @@ def display(n, names):
                 value[count] = fields[count]
         if fields["how"] != "timed":
             value["how"] = fields["how"]
+        if fields.get("made"):
+            value["made"] = True
         if "order" in fields:
             value["order"] = {k: rounded(x) for k, x in fields["order"].items()}
         result["values"][m] = value
@@ -81,13 +83,23 @@ def page(view, names):
     for row in view["rows"]:
         for cell in row["cells"].values():
             reasons = cell["why"]
-            if len(reasons) == len(view["views"]) > 1 and len(set(reasons.values())) == 1:
-                cell["why"] = {"*": next(iter(reasons.values()))}
+            said = list(reasons.values())
+            if len(said) == len(view["views"]) > 1 and all(reason == said[0] for reason in said):
+                cell["why"] = {"*": said[0]}
             for k in ("beside", "show", "best", "why"):
                 cell[k] = {v: values for v, values in cell[k].items() if values}
                 if not cell[k]:
                     del cell[k]
     return view
+
+
+def absent(chosen, measures):
+    """Why a cell shows nothing of these measures: one sentence, or one for each where the time of the reply has its own."""
+    reasons = {m: F.NOT_PART for m in measures if m not in chosen}
+    ran_on = next((n["ran_on"] for n in chosen.values() if n["ran_on"]), None)
+    if ran_on and F.TOTAL in reasons:
+        reasons[F.TOTAL] = F.RAN_ON[ran_on][0].upper() + F.RAN_ON[ran_on][1:]
+    return reasons if len(set(reasons.values())) > 1 else next(iter(reasons.values()))
 
 
 def exclusions(failures, ranks, where=None):
@@ -214,6 +226,10 @@ def words(n, asides, measures, adjacent=False):
         if how in ("estimate", "outside"):
             text = estimate(n["values"][m], measure) if how == "estimate" else "another clock"
             yield 4, text if adjacent else measure["label"] + ": " + text
+        if n["values"].get(m, {}).get("made"):
+            yield 4, F.MADE if adjacent else measure["label"] + ": " + F.MADE
+        if m == F.TOTAL and n["ran_on"]:
+            yield 4, F.RAN_ON[n["ran_on"]] if adjacent else measure["label"] + ": " + F.RAN_ON[n["ran_on"]]
     for m, measure in measures.items():
         if m in n["values"]:
             warning = measurements.warning(n["values"][m], n["required"])

@@ -37,7 +37,10 @@ To measure a model of your own and see it in the table, read [ADDING.md](ADDING.
   after a start each have a row of their own. A file that mixes widths belongs to the smallest width that
   holds at least a tenth of its weights. Widths up to 4 bits count as 4, those from 5 to 8 as 8. **Details** shows the mix.
 - **Newest** shows the newest release of each runtime, a complete measurement before a partial one. **Fastest whole reply** shows, for each runtime, the
-  release and file that finish a reply of the asked length first. A time that was not measured at this length is worked out from the speeds. **Same day** shows the newest day on which at least two
+  release and file that finish a reply of the asked length first. The time for a whole reply starts when the program
+  asks the runtime for a reply and ends when the call returns. If no clock says when it returned, we add
+  the engine’s own times for that pass up to the last token.
+  **Same day** shows the newest day on which at least two
   runtimes ran on one device.
 - **Green** means that no other runtime has a clearly better number in this line, older releases and other
   files included. How far apart is clear depends on the machine, the task and the measure: `lists/widths.jsonl`

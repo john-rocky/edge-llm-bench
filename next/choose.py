@@ -295,7 +295,7 @@ class Table:
                 reason = F.OTHER_GROUP if other else "Not measured that day"
             why[v] = F.FAILED if present else reason
         elif len(chosen) < len(self.catalog["measure"]):
-            why[v] = "Not part of this measurement"
+            why[v] = output.absent(chosen, self.catalog["measure"])
 
     def rules(self, name, machine, processor, measure):
         kind = self.catalog["machine"].get(machine, {}).get("kind")

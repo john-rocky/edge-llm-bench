@@ -92,6 +92,10 @@ The tables and the orders of the Mac and the iPhones read `reply_tps` (`scripts/
 
 Wall clock from `generate(...)` call to the runtime returning a final completion event. Includes prefill + decode + any internal teardown.
 
+Where a record holds no clock that runs from the call to its return, the table in `next/` adds the engine's own times of the same pass, up to the last token. Where the log of the run gives a limit for that pass, a sum beyond it is not used. The table says beside the number that it was added up. Where nobody knows whether the first step is already part of the engine's reply time, the total is an estimate, the middle between the sum with it and the sum without it.
+
+In earlier text runs on the Mac and the iPhone our program gave LiteRT-LM no limit. It stopped its own clock at the last token asked for and let the engine write on until it stopped by itself or reached the end of its context (`ios/BenchmarkApp/Sources/Runtimes/MediaPipeRuntime.swift`, `cappedAt`). The return of such a call belongs to a longer reply, and nobody knows when the reply that was asked for would have come back. The table shows no total time for these runs and says why. Their other values stand.
+
 ## Memory
 
 The number of an iPhone or Mac row is `phys_footprint` (`task_info(TASK_VM_INFO)`), in runs before 2026-06 `resident_size`; Android, Windows and ExecuTorch on the Mac read the resident memory of the engine's process. [memory.md](memory.md) names the counter and the window of every row; no order between runtimes is read from them. We track:

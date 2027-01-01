@@ -214,8 +214,9 @@ class Table:
     def lookup(self, cells, m, d, notes):
         shown = [(i, c) for c in cells if (i := c.get("show", {}).get("newest", {}).get(m)) is not None]
         if not shown:
-            reasons = (why.get("newest") or why.get("*") for why in (c.get("why", {}) for c in cells))
-            return notes.append(next(filter(None, reasons), "not in our table"))
+            reasons = (why.get(view) for why in (c.get("why", {}) for c in cells) for view in ("newest", "*"))
+            told = (reason.get(m) if isinstance(reason, dict) else reason for reason in reasons)       # one for the cell, or one for each measure
+            return notes.append(next(filter(None, told), "not in our table"))
         conflicts, missing, kept = defaultdict(list), {}, []
         for i, c in shown:
             facts, unknown, ok = self.numbers[i].get("conditions") or {}, [], True

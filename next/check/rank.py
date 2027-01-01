@@ -283,4 +283,9 @@ def absence(b, row, rt, ns, pool, day, picks, view):
             return "Measured that day on another unit or system build"
         return "Not measured that day"
     if len(picks) < len(b.measures):
-        return "Not part of this measurement"
+        missing = dict.fromkeys((m for m in b.measures if m not in picks), "Not part of this measurement")
+        running = [n.unfinished for n in picks.values() if n.unfinished]
+        if running and "total_ms" in missing:
+            missing["total_ms"] = running[0][:1].upper() + running[0][1:]
+        reasons = list(missing.values())
+        return missing if len(set(reasons)) > 1 else reasons[0]

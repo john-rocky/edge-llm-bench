@@ -3,14 +3,15 @@ from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from decimal import Decimal
 import re
-from math import isfinite
 from statistics import median
 from next import read_lists
 from .column import column_of, encode, read, catalog, row_name
 from .command import one_text
 from .identity import Files
 from .limits import digit_steps
+from .readings import positive, present, printed, readings, summarize
 from . import cautions, own, sets
+from .words import clock_words, unfinished
 
 BASE = ("machine", "processor", "model", "task")
 AXES = BASE + ("condition", "runtime")
@@ -36,72 +37,6 @@ def instant(x):
         return float("-inf")
     d = datetime.fromisoformat(x["start"].replace("Z", "+00:00"))
     return (d if d.tzinfo else d.replace(tzinfo=timezone.utc)).timestamp()
-
-def positive(v):
-    return type(v) in (int, float) and v > 0 and isfinite(v)
-
-def present(value):
-    # False and zero are observations too.
-    return value is not None and value != "" and value != [] and value != {}
-
-def printed(value):
-    return float(format(value, ".7g")) if type(value) in (int,float) else value
-
-def endpoint(value, key):
-    if key == "v" or value.get("how") != "estimate":
-        return value["v"]
-    return value.get(key)
-
-
-def readings(p, measures):
-    data = {m:v for m,v in (p.get("values") or {}).items() if isinstance(v,dict) and positive(v.get("v"))}
-    for m in {"decode_tps","prefill_tps"} & data.keys():
-        if data[m].get("how") == "estimate":
-            for key in ("low","high"):
-                if data[m].get(key) is not None and data[m][key] <= 0:
-                    data[m] = dict(data[m], **{key:None})
-    n, delay, rate = p.get("reply_tokens"), data.get("ttft_ms"), data.get("decode_tps")
-    if "total_ms" not in data and n and delay and (rate or n == 1):
-        rate = rate if n != 1 else {"v": 1}
-        def total(d, r):
-            dt, speed = endpoint(delay, d), endpoint(rate, r)
-            if dt is None or not speed:
-                return None
-            return dt + (n-1) / speed * 1000
-        kinds = {v.get("how") for v in (delay,rate)}
-        how = "estimate" if "estimate" in kinds else "outside" if "outside" in kinds else "timed"
-        data["total_ms"] = dict(v=total("v","v"), low=total("low","high"), high=total("high","low"), how=how)
-    return data if measures is None else {m:v for m,v in data.items() if m in measures}
-
-def middle(values):
-    return None if None in values else median(values)
-
-
-def summarize(groups, how, memory):
-    """Keep launch votes separate from the runs used to test an order."""
-    passes = [v for group in groups for v in group]
-    votes = [median(v["v"] for v in group) for group in groups]
-    value = dict(v=median([v["v"] for v in passes] if memory else votes),
-                 how=how, runs=len(groups), passes=len(passes), low=min(votes), high=max(votes))
-    # With a single start the passes themselves are the runs.
-    runs = groups if len(groups) > 1 else [[v] for v in passes]
-    if how == "estimate":
-        limits = []
-        for end, extreme in (("low", min), ("high", max)):
-            # An end of the number is made as the number is: the middle of each start, then the middle of these.
-            value[end] = middle([endpoint(v, end) for v in passes] if memory else [middle([endpoint(v, end) for v in group]) for group in groups])
-            votes_at_end = [middle([endpoint(v, end) for v in run]) for run in runs]
-            limits.append(None if None in votes_at_end else extreme(votes_at_end))
-        shown = [median(v["v"] for v in run) for run in runs]
-    else:
-        def clock(group):
-            return median(v.get("order", v["v"]) for v in group)
-        shown = [clock(run) for run in runs]
-        limits = min(shown), max(shown)
-        if any("order" in v for v in passes):
-            value["order"] = dict(v=median(map(clock, groups)), low=limits[0], high=limits[1])
-    return value, (*limits, min(shown), max(shown))
-
 
 def aggregate(xs, samples):
     pools, tokens = defaultdict(list), defaultdict(list)
@@ -130,6 +65,12 @@ def aggregate(xs, samples):
         how = "outside" if outside else "estimate" if "estimate" in methods else "timed"
         memory = m in ("memory_mb", "memory_steady_mb")
         values[m], ranges[m] = summarize(pools[m,outside], how, memory)
+        if any(v.get("made") for votes in pools[m,outside] for v in votes):
+            values[m]["made"] = True
+    return values, watch_of(xs, samples, values, launches, tokens), ranges
+
+
+def watch_of(xs, samples, values, launches, tokens):
     watch = dict(launches=launches, order=xs[0].get("order"), way={}, out={})
     if values.get("prefill_tps", {}).get("how") == "estimate":
         for launch, sample in zip(launches, samples):
@@ -157,7 +98,7 @@ def aggregate(xs, samples):
             if x.get(k):
                 watch[k] = True
     watch["way"] = {k:" and ".join(sorted(v)) for k,v in ways.items()}
-    return values, watch, ranges
+    return watch
 
 
 def shortfall(need, runs, passes):
@@ -197,24 +138,11 @@ def helper(draft):
     return " ".join(["draft model",*filter(None,[draft.get("name")])])
 
 
-def clock_word(value, high):
-    if value["how"] == "outside":
-        return "another clock"
-    if high and value["v"] == value.get("high") and (value.get("low") or 0) <= 0:
-        return "estimate, or less"
-    if not high and value["v"] == value.get("low") and value.get("high") is None:
-        return "estimate, or more"
-    return "estimate"
-
-
 def number_words(book,n):
     words = [n.apart, not n.tier[0] and "not a release", n.short, not n.tier[2] and "file not public",
              n.mixed, n.labels is not None and LABELLED,
              {None:"answers not checked", False:"answers failed the check"}.get(n.ok)]
-    n.clocks = {m:clock_word(n.values[m],line.get("better") == "high")
-                for m,line in book.measures.items()
-                if m in n.values and n.values[m]["how"] in ("estimate","outside")}
-    words.extend(book.measures[m]["label"]+": "+text for m,text in n.clocks.items())
+    words.extend(book.measures[m]["label"]+": "+text for m,items in n.clocks.items() for text in items)
     words.extend(book.measures[m]["label"]+": "+n.incomplete[m] for m in book.measures
                  if m in n.incomplete and n.incomplete[m] != n.short)
     words.extend(book.aside_text(k) for k in n.asides)
@@ -254,7 +182,11 @@ class Number:
         self.tie, self.release = tie(x,xs), release(x)
         self.series = release_group(book.lists, x)
         self.apart = x.get("apart")
+        self.unfinished = unfinished(samples)
+        if self.unfinished:
+            samples = [[(p, {m:v for m,v in data.items() if m != "total_ms"}) for p,data in group] for group in samples]
         self.values, watch, self.ranges = aggregate(xs, samples)
+        self.clocks = clock_words(book, self.values, self.unfinished)
         self.starts = [(instant(a),a["id"]) for a in xs]
         self.entries, self.order_facts = own.collect(xs)
         self.prompt = watch["prompt_tokens"]
@@ -265,6 +197,10 @@ class Number:
         self.bounds = defaultdict(list)
         self.reply = watch["reply_tokens"]
         self.ctx = x.get("context")
+        self.describe(book, xs, samples, watch)
+
+    def describe(self, book, xs, samples, watch):
+        x = self.x
         machine = book.lines("machines").get(x["machine"], {})
         limits = machine.get("complete", {})
         need = limits.get(x["processor"], limits.get("*", {}))
@@ -296,6 +232,10 @@ class Number:
                 note = f"{line['label']}: no usable value in {invalid[m]} of {passes} passes"
                 if note not in self.notes:
                     self.notes.append(note)
+        self.publish(book, xs, watch, answer, known, record_count, passes)
+
+    def publish(self, book, xs, watch, answer, known, record_count, passes):
+        x = self.x
         words = {w for a in xs for w in a.get("asides") or []}
         self.asides = book.aside_order(words)
         self.wrong = {m for w in self.asides if book.aside(w).get("wrong")

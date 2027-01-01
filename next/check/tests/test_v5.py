@@ -116,7 +116,7 @@ class Numbers(Witness):
         a = timed(1,4,10,3)
         a["passes"][0]["values"] = {FIRST:estimate(4,3,6), RATE:estimate(10,5,20)}
         self.good(a)
-        self.assertEqual(obj(self.docs)["values"][TOTAL],estimate(204,103,406)|dict(runs=1,passes=1))
+        self.assertEqual(obj(self.docs)["values"][TOTAL],estimate(204,103,406)|dict(runs=1,passes=1,made=True))
         self.spoil(lambda d:obj(d)["values"][TOTAL].update(high=206),"shows high")
         a["passes"][0].update(reply_tokens=1,values={FIRST:reading(17)})
         self.good(a)

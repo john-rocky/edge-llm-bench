@@ -1,0 +1,74 @@
+"""The clocks and qualifications of a number, in the order of the measures."""
+
+
+def clock_word(value, high):
+    if value["how"] == "outside":
+        return "another clock"
+    if high and value["v"] == value.get("high") and (value.get("low") or 0) <= 0:
+        return "estimate, or less"
+    if not high and value["v"] == value.get("low") and value.get("high") is None:
+        return "estimate, or more"
+    return "estimate"
+
+
+def unfinished(samples):
+    """What a number says where the app left the engine running: the end of the reply that was asked for is unknown, whatever the other passes tell."""
+    running = {p.get("ran_on") is True for group in samples for p, _ in group}
+    if True in running:
+        where = " in some of the runs" if False in running else ""
+        return f"the app did not stop the engine{where}, so there is no time to the end of the reply"
+
+
+def clock_words(book, values, unfinished):
+    """The clock of each value, then whether it is a sum, then why the time of the reply is absent."""
+    result = {}
+    for m, line in book.measures.items():
+        value = values.get(m, {})
+        texts = []
+        if value.get("how") in ("estimate", "outside"):
+            texts.append(clock_word(value, line.get("better") == "high"))
+        if value.get("made"):
+            texts.append("added up from the engine's own times")
+        if m == "total_ms" and unfinished:
+            texts.append(unfinished)
+        if texts:
+            result[m] = texts
+    return result
+
+
+def collect(section, words, measures):
+    for slot,text in enumerate(words):
+        if text and (not isinstance(text,tuple) or text[1] in measures):
+            section[slot,text].extend(measures)
+
+
+def aside_texts(b, n, asides, ms, details):
+    aside_words = []
+    for w in asides:
+        line = b.aside(w)
+        text = b.aside_text(w)
+        if w not in n.asides:
+            aside_words.append(None)
+        elif "measures" in line:
+            aside_words.append(None)
+            for m in ms:
+                if m in line["measures"]:
+                    details[len(aside_words),(text,m)].append(m)
+        else:
+            aside_words.append(text)
+    return aside_words
+
+
+def render(b, picks, section):
+    # Within a single kind of warning, read across the measures in list
+    # order even when the first and last belong to the same program.
+    result = {}
+    for (slot,w),ms in section.items():
+        if isinstance(w,tuple):
+            result[slot,b.ranks["measure"][w[1]]] = dict(text=w[0],measure=w[1])
+        elif len(ms) == len(picks):
+            result[slot,-1] = w
+        else:
+            for m in ms:
+                result[slot,b.ranks["measure"][m]] = dict(text=w,measure=m)
+    return [result[k] for k in sorted(result)]

@@ -122,6 +122,11 @@ starts earlier add `began` and `asked`, each with the time of its line: `first` 
 line too. `again` finds what the engine reads once more behind the reply, with two groups for tokens and tokens per second.
 Where the clocks are missing, the three numbers are estimates and keep the ends that are sure.
 
+On a pass, `total_ms` has `made: true` only when the time was added up from parts, and `how` still describes the clocks of those parts.
+The table gives `values.total_ms` the same mark if any pass used for its median has it.
+A pass with `ran_on: true` had all its tokens while the engine was not stopped, so nobody knows when that reply would have come back.
+A number with such a pass has no `total_ms`, and the table says why in its place.
+
 A program that can answer the same question several times in one start can declare `replies`.
 Put it in the runtime, platform or build entry. An example is
 

@@ -30,6 +30,8 @@
 {"text": "the runs of the two overlap, or they are too few: *", "place": "head", "short": "the runs of the two overlap or are too few"}
 {"text": "a model of * GB or more heats the machine, and the two were not measured in turns", "place": "head"}
 {"text": "drew its tokens at random, which takes time", "place": "head"}
+{"text": "added up from the engine's own times", "place": "head"}
+{"text": "{runtime}: added up from the engine's own times", "place": "head"}
 {"text": "first token timed by another clock", "place": "head"}
 {"text": "a reply of another length", "place": "head"}
 {"text": "a prompt of another length", "place": "head"}

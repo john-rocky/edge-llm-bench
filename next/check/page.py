@@ -5,6 +5,7 @@ from fractions import Fraction
 from .limits import ahead, exact, label, multiplier, value_text
 from .compare import compare, width, needed, COST, HELP
 from .evidence import helper, LABELLED
+from .words import collect, render, aside_texts
 from .rank import behind
 
 FIELDS = {"day":"day", "unit":"unit", "system":"system build"}
@@ -214,18 +215,13 @@ def faster_words(replay, key, m, n, z, outside=False):
     return f"{what} faster{where}: {value_text(b,z,m)}" + "".join(f" ({', '.join(told)})" for told in [burden(z,m)] if told)
 
 
-def annotations(replay, key, ref, mixed):
+def sections(replay, key, ref, mixed):
     b = replay.book
     row,mode,rt = key
     view = b.views[mode]
     pool,picks,_ = replay.places[key]
     warnings, releases, details, lengths, widths = (defaultdict(list) for _ in range(5))
     asides = b.aside_order({w for n in picks.values() for w in n.asides})
-
-    def collect(section, words, measures):
-        for slot,text in enumerate(words):
-            if text and (not isinstance(text,tuple) or text[1] in measures):
-                section[slot,text].extend(measures)
 
     for n in dict.fromkeys(picks.values()):
         ms = [m for m in picks if picks[m] is n]
@@ -244,19 +240,7 @@ def annotations(replay, key, ref, mixed):
             pool.newer_set(n),
             failed and "a newer release is not shown: its file failed the check of its answers",
             newer and not complete and "a newer release has no complete set yet"], ms)
-        aside_words = []
-        for w in asides:
-            line = b.aside(w)
-            text = b.aside_text(w)
-            if w not in n.asides:
-                aside_words.append(None)
-            elif "measures" in line:
-                aside_words.append(None)
-                for m in ms:
-                    if m in line["measures"]:
-                        details[len(aside_words),(text,m)].append(m)
-            else:
-                aside_words.append(text)
+        aside_words = aside_texts(b, n, asides, ms, details)
         collect(details, [
             view.get("one_day") and elsewhere(b,n,view),
             *aside_words,
@@ -270,25 +254,19 @@ def annotations(replay, key, ref, mixed):
             if width(b,n,m).get("machine") == "*":
                 collect(widths,["width of this machine not measured"],[m])
 
-    def render(section):
-        # Within a single kind of warning, read across the measures in list
-        # order even when the first and last belong to the same program.
-        result = {}
-        for (slot,w),ms in section.items():
-            if isinstance(w,tuple):
-                result[slot,b.ranks["measure"][w[1]]] = dict(text=w[0],measure=w[1])
-            elif len(ms) == len(picks):
-                result[slot,-1] = w
-            else:
-                for m in ms:
-                    result[slot,b.ranks["measure"][m]] = dict(text=w,measure=m)
-        return [result[k] for k in sorted(result)]
+    return [render(b, picks, part) for part in (warnings, releases, details, lengths, widths)]
 
+
+def annotations(replay, key, ref, mixed):
+    b = replay.book
+    row, mode, rt = key
+    picks = replay.places[key].picks
+    warnings, releases, details, lengths, widths = sections(replay, key, ref, mixed)
     clocks, short, faster, unseen, withheld, bounded, answered, turned, near = ([] for _ in range(9))
     for m in b.measures:
         n = picks.get(m)
         if n and m in n.clocks:
-            clocks.append(dict(measure=m,text=n.clocks[m]))
+            clocks.extend(dict(measure=m,text=text) for text in n.clocks[m])
         if n and m in n.incomplete and n.incomplete[m] != n.short:
             short.append(dict(measure=m,text=n.incomplete[m]))
         for outside in (False,True):
@@ -308,8 +286,8 @@ def annotations(replay, key, ref, mixed):
         if (mode,m,n) in replay.winners:
             turned.extend(dict(measure=m,text=text) for text in forms_text(replay,mode,m,n))
             near.extend(dict(measure=m,text=text) for text in [apart_text(replay,row,mode,m)] if text)
-    return (render(warnings) + clocks + short + render(releases) + faster + unseen + withheld + bounded + answered + turned + near
-            + render(details) + render(lengths) + render(widths))
+    return (warnings + clocks + short + releases + faster + unseen + withheld + bounded + answered + turned + near
+            + details + lengths + widths)
 
 
 def distances(replay, compares):

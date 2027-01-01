@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from next.fields import MADE
 from next.tests import test_changes as changes
 from next.tests.test_choose import run, sample, estimate, REPLY, FIRST, TOTAL, D1, D2
 
@@ -13,6 +14,49 @@ class Reading(unittest.TestCase):
     build = changes.Changes.build
     pick = changes.Changes.pick
     pair = changes.Changes.pair
+
+    def test_one_sum_among_three_passes(self):
+        passes = [sample(10, 100), sample(10, 120), sample(10, ttft_ms=100)]
+        self.build(run("a", passes=passes))
+        values = self.pick()["values"]
+        self.assertEqual(values[TOTAL], dict(v=120, low=120, high=120, made=True))
+        for key in (FIRST, REPLY):
+            self.assertNotIn("made", values[key])
+        passes[-1]["counts"] = False
+        self.build(run("a", passes=passes))
+        self.assertNotIn("made", self.pick()["values"][TOTAL])
+
+    def test_sum_in_either_launch_order(self):
+        launches = [run("a", total=110), run("b", hour=2, passes=[sample(10, ttft_ms=100)]),
+                    run("c", "ash", total=150)]
+        self.build(*launches)
+        table = self.view, self.pairs, self.where
+        self.build(*reversed(launches))
+        self.assertEqual((self.view, self.pairs, self.where), table)
+        self.assertIs(self.pick()["values"][TOTAL].pop("made", None), True)
+        self.assertNotIn("made", self.pick(runtime="ash")["values"][TOTAL])
+        self.assertEqual(self.pick().pop("words"), ["Total time: " + MADE])
+        for cell in self.view["rows"][0]["cells"].values():
+            for mode, words in list(cell.get("beside", {}).items()):
+                words[:] = [w for w in words if MADE not in str(w)]
+                if not words:
+                    del cell["beside"][mode]
+            if not cell.get("beside", True):
+                del cell["beside"]
+        # Stating the same time leaves every choice, comparison and other word in place.
+        launches[1]["passes"][0]["values"][TOTAL] = dict(v=300, how="timed")
+        unmarked = self.view, self.pairs, self.where
+        self.build(*launches)
+        self.assertEqual((self.view, self.pairs, self.where), unmarked)
+
+    def test_only_the_clocks_in_the_median_can_mark_it(self):
+        stated = sample(10, 100)
+        other = sample(10, dict(v=200, how="outside", made=True))
+        self.build(run("a", passes=[stated, other]))
+        self.assertNotIn("made", self.pick()["values"][TOTAL])
+        other["values"][TOTAL] = dict(estimate(200, 150, 300), made=True)
+        self.build(run("a", passes=[stated, other]))
+        self.assertEqual(self.pick()["values"][TOTAL], dict(estimate(150, 125, 200), made=True))
 
     def test_partial_seconds(self):
         self.build(run("a", start=D1 + "T01:00:00Z"),

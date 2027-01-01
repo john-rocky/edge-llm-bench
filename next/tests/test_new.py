@@ -141,7 +141,7 @@ class NewRecords(unittest.TestCase):
         self.assertNotIn('why',first['passes'][0])
         self.assertIsNone(e['start'])
         self.assertIn('The record does not say when it ran',e['notes'])
-        self.assertEqual(f['passes'][0]['values']['total_ms'],estimate(200,130,None))
+        self.assertEqual(f['passes'][0]['values']['total_ms'],dict(estimate(200,130,None), made=True))
         self.assertEqual((g['release'],g['order'],g['release_day']),('v5.9-beta',None,'2026-11-01'))
         self.assertEqual((g['known']['order'],g['known']['release_day']),('list','list'))
         self.assertEqual([r['asides'] for r in result if r['asides']],[['slow']])
@@ -222,12 +222,14 @@ class NewRecords(unittest.TestCase):
         v = values(3,**{str(k):timed(x) for k,x in enumerate(bad)}, energy=timed(3.5))
         # A measure that the record names and nobody can use stays, without a value.
         self.assertEqual(v,{'energy':timed(3.5),**{str(k):timed(None) for k in range(len(bad))}})
-        self.assertEqual(values(3,ttft_ms=timed(100),decode_tps=timed(20),total_ms=timed(0))['total_ms'],timed(200))
-        self.assertEqual(values(3,ttft_ms=timed(100),decode_tps=timed(20),total_ms=timed(77))['total_ms'],timed(77))
-        self.assertEqual(values(1,ttft_ms=estimate(10,None,20))['total_ms'],estimate(10,None,20))
-        self.assertEqual(values(3,ttft_ms=timed(100),decode_tps=estimate(20,None,40))['total_ms'],estimate(200,150,None))
+        self.assertEqual(values(3,ttft_ms=timed(100),decode_tps=timed(20),total_ms=timed(0))['total_ms'],dict(timed(200), made=True))
+        self.assertEqual(values(3,ttft_ms=timed(100),decode_tps=timed(20),total_ms=timed(177))['total_ms'],timed(177))
+        self.assertEqual(values(1,ttft_ms=estimate(10,None,20))['total_ms'],dict(estimate(10,None,20), made=True))
+        self.assertEqual(values(3,ttft_ms=timed(100),decode_tps=estimate(20,None,40))['total_ms'],dict(estimate(200,150,None), made=True))
+        # A stated time that ends before its own first token is no time of this reply.
+        self.assertNotIn('total_ms',values(3,ttft_ms=timed(100),decode_tps=timed(20),total_ms=timed(77)))
         self.assertEqual(values(3,ttft_ms=estimate(100,80,200),decode_tps=estimate(20,10,40))['total_ms'],
-                         estimate(200,130,400))
+                         dict(estimate(200,130,400), made=True))
         self.assertNotIn('total_ms',values(None,ttft_ms=timed(100),decode_tps=timed(50)))
         self.assertIn('No pass of it counts',one(record(passes=[dict(counts=True,values={'bad':timed(0)})]))['broken'])
 

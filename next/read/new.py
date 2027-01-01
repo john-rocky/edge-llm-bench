@@ -1,7 +1,8 @@
-"""Convert form 1 records without interpreting runtime or file names."""
+"""Convert form 1 records into launches."""
 import json, math, re
 from copy import deepcopy
 from datetime import datetime, timedelta
+from .elapsed import current_total, finish_totals
 from .fields import UNUSABLE, SHORT_REPLY
 from .identity import quantization
 from .tables import say_made_for
@@ -63,25 +64,22 @@ def told_by_a_line(a, line):
 
 CLOCKS = 'timed', 'estimate', 'outside'
 
-def measures(p):
+def measures(p, launch=None, outside=None, defer=False):
+    launch = mapping(launch)
+    if outside is None:
+        outside = mapping(p.get('outside'))
     told = mapping(p.get('values'))
     vals = p['values'] = {k:v for k,v in told.items() if number(mapping(v).get('v')) and v['v'] > 0 and v.get('how') in CLOCKS}       # Require a positive reading and a recognized timing method.
     p[UNUSABLE] = {k:'estimate' if mapping(v).get('how')=='estimate' else 'timed' for k,v in told.items() if k not in vals}
     for v in vals.values():
         for end in ('low','high'):
             if v.get('how') == 'estimate' and (not number(v.get(end)) or v[end] < 0): v[end] = None
-    t, r, n = vals.get('ttft_ms'), vals.get('decode_tps'), p.get('reply_tokens')
-    if 'total_ms' in vals or not t or type(n) is not int or n < 1: return
-    if n == 1: vals['total_ms'] = t.copy()
-    elif r:
-        def total(a,b):
-            x, y = t.get(a,t['v']), r.get(b,r['v'])
-            if x is not None and y and math.isfinite(z := x + (n-1)/y*1000): return z
-        if (value := total('v','v')) is not None:
-            result = vals['total_ms'] = dict(v=value, how='timed')
-            if 'estimate' in (t.get('how'),r.get('how')):
-                result.update(how='estimate', low=total('low','high'), high=total('high','low'))
-    if n < SHORT_REPLY: vals.pop('decode_tps', None)
+    # Only hide a short reply speed when the pass supplied a first token and no total.
+    n = p.get('reply_tokens')
+    hide = 'total_ms' not in vals and 'ttft_ms' in vals and type(n) is int and 0 < n < SHORT_REPLY
+    current_total(p, launch.get('runtime'), launch.get('program'), outside, defer)
+    if hide:
+        vals.pop('decode_tps', None)
 
 def enrich(a, lists, files):
     if type(a.get('context')) is float and a['context'].is_integer(): a['context'] = int(a['context'])
@@ -124,8 +122,10 @@ def enrich(a, lists, files):
 def split(a):
     ps, c = a['passes'], a['conditions']
     for i,p in enumerate(ps):
+        outside = mapping(p.get('outside')).copy()
         extract(p, PASS, a['details'], f'passes.{i}.')
-        measures(p)
+        measures(p, a, outside, defer=True)
+        if not isinstance(p.get('counts'), bool): p.pop('_total', None)       # a time is added up only for a pass that says whether it counts
     for p in ps:
         p.setdefault('n')
         if not isinstance(p.get('counts'), bool): p.update(counts=False, why=p.get('why') or 'The record does not say whether it counts')
@@ -153,10 +153,7 @@ def parts_early(entry):
     return any('first_token' in mapping(mapping(x).get('reads')) for x in [entry, *mapping(entry.get('programs')).values()])
 
 def launches(objects, lists):
-    files = {k:x for x in rows(lists,'files') for k in [x.get('mark'), *(x.get('also') or [])] if k}
-    machines = {x['id']:x.get('kind') for x in rows(lists,'machines')}
-    early = {x['id'] for x in rows(lists,'runtimes') if parts_early(x)}
-    times, kinds, prepared, result = {}, {}, [], []
+    times, kinds, prepared = {}, {}, []
     for rid, source, obj, *said in sorted(objects, key=lambda row: str(row[0])):
         d = mapping(obj)
         if (t := parse(d.get('start'))) and not t.tzinfo: t = None
@@ -164,21 +161,37 @@ def launches(objects, lists):
         if t and ((m,s) not in times or t < times[m,s]): times[m,s] = t
         kind = d.get('kind') or (str(d.get('system') or '').split() or [None])[0]
         if kind and (m not in kinds or t and (not kinds[m][0] or t > kinds[m][0])): kinds[m] = t, kind
-        prepared.append((rid,source,obj,d,t,s,m,*(said[0] if said else ((),None))))
-    for rid, source, obj, d, t, s, m, said, no_launch in prepared:
+        prepared.append((rid,source,obj,d,t,s,m,bool(said),*(said[0] if said else ((),None))))
+    result = converted(prepared, times, kinds, lists)
+    for a in result:
+        for p in a['passes']:
+            for k,how in p.pop(UNUSABLE,{}).items(): p['values'].setdefault(k,{'v':None,'how':how})
+    return sorted(result,key=lambda a:a['id'])
+
+
+def prepare(a, rid, d, early, said, no_launch):
+    a.update(deepcopy({k:v for k,v in d.items() if k not in ('form','id','source')}))
+    extract(a, FIELDS, a.setdefault('details',{}))
+    if d.get('id',rid)!=rid: a['details']['id'] = d['id']
+    a['builds'] = sorted(a['builds']) if isinstance(a.get('builds'),list) else []
+    if marks := [b for b in a['builds'] if isinstance(b,str)]: a['ran_as'] = ' | '.join(marks)
+    if a.get('runtime') in early and 'asked_replies' not in d:
+        # The runner took these clocks as the engine prints them until it asked for several replies in one start.
+        for p in a['passes'] if isinstance(a.get('passes'), list) else []:
+            for k in ('prefill_tps','decode_tps','ttft_ms','total_ms'): mapping(mapping(p).get('values')).pop(k, None)
+        a['broken'] = a.get('broken') or 'Its speeds were taken before they were parted at the first token. Measure it again'
+    a['notes'], a['broken'] = [*(a.get('notes') or ()), *said], no_launch or a.get('broken')
+
+
+def converted(prepared, times, kinds, lists):
+    files = {k:x for x in rows(lists,'files') for k in [x.get('mark'), *(x.get('also') or [])] if k}
+    machines = {x['id']:x.get('kind') for x in rows(lists,'machines')}
+    early = {x['id'] for x in rows(lists,'runtimes') if parts_early(x)}
+    result = []
+    for rid, source, obj, d, t, s, m, full_reader, said, no_launch in prepared:
         a = dict(id=str(rid),source=[str(source)],conditions={},notes=[],known={},asides=[],broken=None)
         try:
-            a.update(deepcopy({k:v for k,v in d.items() if k not in ('form','id','source')}))
-            extract(a, FIELDS, a.setdefault('details',{}))
-            if d.get('id',rid)!=rid: a['details']['id'] = d['id']
-            a['builds'] = sorted(a['builds']) if isinstance(a.get('builds'),list) else []
-            if marks := [b for b in a['builds'] if isinstance(b,str)]: a['ran_as'] = ' | '.join(marks)       # which program ran it; without a mark nothing is told
-            if a.get('runtime') in early and 'asked_replies' not in d:
-                # The runner took these clocks as the engine prints them until it asked for several replies in one start.
-                for p in a['passes'] if isinstance(a.get('passes'), list) else []:
-                    for k in ('prefill_tps','decode_tps','ttft_ms','total_ms'): mapping(mapping(p).get('values')).pop(k, None)
-                a['broken'] = a.get('broken') or 'Its speeds were taken before they were parted at the first token. Measure it again'
-            a['notes'], a['broken'] = [*(a.get('notes') or ()), *said], no_launch or a.get('broken')
+            prepare(a, rid, d, early, said, no_launch)
             a['start'] = d.get('start') if t else None
             if not t: a['notes'].append('The record does not say when it ran')
             day = times[m,s]-timedelta(hours=12) if (m,s) in times else parse(s[:10])
@@ -198,11 +211,12 @@ def launches(objects, lists):
             elif missing=='passes' and a.get('passes') is not None: a['broken'] = 'The passes of the record are not a list'
             elif missing: a['broken'] = a['broken'] or 'The record does not say its '+missing
             if not isinstance(a.get('passes'),list): a['passes'] = []
-            result.extend(split(a))
+            made = list(split(a))
+            # The full reader validates the launches once more before adding their totals.
+            if not full_reader:
+                finish_totals(made)
+            result.extend(made)
         except (ValueError, TypeError, AttributeError, LookupError, ArithmeticError, RecursionError):
             a.update(broken='The record has invalid fields', passes=[])
             result.append(a)
-    for a in result:
-        for p in a['passes']:
-            for k,how in p.pop(UNUSABLE,{}).items(): p['values'].setdefault(k,{'v':None,'how':how})
-    return sorted(result,key=lambda a:a['id'])
+    return result

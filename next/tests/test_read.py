@@ -71,7 +71,7 @@ class Reader(unittest.TestCase):
     def test_unknowns_and_six_only(self):
         d=record(futureOption=42)
         d['conditions']['kv_cache']='8bit'
-        d['metrics'].update(totalGenerationTimeSeconds=3,total_ms=99,memoryMedianMB=9,memoryPeakDuringDecodeMB=12)
+        d['metrics'].update(totalGenerationTimeSeconds=3,total_ms=2990,memoryMedianMB=9,memoryPeakDuringDecodeMB=12)
         a,=self.load(d)
         self.assertIsNone(a['broken'])
         self.assertEqual((a['runtime'],a['processor'],a['model']),('future','tensor-grid','new/model'))
@@ -79,7 +79,7 @@ class Reader(unittest.TestCase):
         self.assertEqual(a['conditions'],dict(bits='4',context='usual',draft=False,kv_cache='8bit',reply='first'))
         v=a['passes'][0]['values']
         self.assertEqual(set(v),{'prefill_tps','decode_tps','ttft_ms','total_ms','memory_mb','memory_steady_mb'})
-        self.assertEqual((v['total_ms']['v'],v['memory_mb']['v']),(99,12))
+        self.assertEqual((v['total_ms']['v'],v['memory_mb']['v']),(2990,12))
         self.assertEqual(a['order'],[0,21,0])
         self.assertEqual(read(self.raw,{}),read(self.root,{}))
 
@@ -446,11 +446,14 @@ class Reader(unittest.TestCase):
         d['passes'][0]['values']=dict(ttft_ms=dict(v=100,how='estimate',low=80,high=200),
                                         decode_tps=dict(v=20,how='estimate',low=10,high=40))
         x,=self.load(d)
-        self.assertEqual(x['passes'][0]['values']['total_ms'],dict(v=200,low=130,high=400,how='estimate'))
+        self.assertEqual(x['passes'][0]['values']['total_ms'],dict(v=200,low=130,high=400,how='estimate',made=True))
         d=record()
-        d['metrics'].update(ttftEstimated=True,totalGenerationTimeSeconds=4)
+        d['metrics'].update(ttftEstimated=True)
         x=next(x for x in self.load(d) if 'app-path' in x['id'])
         self.assertEqual(x['passes'][0]['values']['total_ms']['how'],'estimate')
+        d['metrics'].update(totalGenerationTimeSeconds=4)       # the call came back then, whatever is known of its first token
+        x=next(x for x in self.load(d) if 'app-path' in x['id'])
+        self.assertEqual(x['passes'][0]['values']['total_ms'],dict(v=4000,how='timed'))
 
     def test_peak_precedes_whole_run_resident_median(self):
         d=record()

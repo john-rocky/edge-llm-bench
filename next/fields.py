@@ -27,6 +27,10 @@ MEASURE_DEFAULTS = dict(unit="")
 
 OTHER_GROUP = "Measured that day on another unit or system build"
 FAILED = "The only file failed the check of its answers"
+NOT_PART = "Not part of this measurement"
+MADE = "added up from the engine's own times"
+RAN_ON = {"all": "the app did not stop the engine, so there is no time to the end of the reply",       # by which of the counted passes the engine ran on in
+          "some": "the app did not stop the engine in some of the runs, so there is no time to the end of the reply"}
 
 DISPLAY_ONLY = ("prompt", "purpose", "details", "command", "notes", "known")
 

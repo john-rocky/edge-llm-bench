@@ -213,7 +213,8 @@ class RightFiles(unittest.TestCase):
             return view[f.NUMBERS][str(number(view))][f.VALUES]
         self.assertEqual(values("medians")[f.DECODE], {f.V: 31, f.LOW: 11, f.HIGH: 51, f.HOW: f.TIMED, "runs":2, "passes":6})
         self.assertEqual(values("timed with estimates")[f.DECODE][f.V], 650.25)
-        self.assertEqual(values("derive total")[f.TOTAL], {f.V: 1007, f.LOW: None, f.HIGH: None, f.HOW: f.ESTIMATE, "runs":1, "passes":1})
+        self.assertEqual(values("derive total")[f.TOTAL], {f.V: 1007, f.LOW: None, f.HIGH: None,
+                                                           f.HOW: f.ESTIMATE, "runs":1, "passes":1, "made":True})
 
     def test_witnesses(self):
         for case, newest, fast in (("complete before newer", 1, 1), ("older set faster", 3, 3),
