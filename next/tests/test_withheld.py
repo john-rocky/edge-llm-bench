@@ -51,12 +51,12 @@ class Withheld(unittest.TestCase):
             saved = files in ('none', 'read')
             for x in (first, later):
                 self.assertIsNone(x['broken'])
-                expected = REST.copy()
+                expected = REST.copy() if saved else {'decode_tps'}
                 if wait == .2 and (x is later or order):
                     expected.add('total_ms')
                     if x is later or saved: expected.update(PROMPT)
                 self.assertEqual(set(counted(x)['values']), expected)
-                self.assertEqual(len(x['notes']), (wait != .2) + (x is first and not order) + (x is first and not saved))
+                self.assertEqual(len(x['notes']), (wait != .2) + (x is first and not order) + (x is first and not saved) + (not saved))
             self.assertEqual(d, before)
 
     def test_first_reply_on_a_mac_keeps_only_decode_for_every_runtime(self):
@@ -74,15 +74,17 @@ class Withheld(unittest.TestCase):
                     if files: d['kept_files'] = files
                     later, first = new.launches([('x', 'x.json', d)], self.book)
                     all_values = PROMPT | REST | {'total_ms'}
-                    self.assertEqual(set(counted(later)['values']), all_values)
-                    self.assertEqual(set(counted(first)['values']), all_values if files in ('none', 'read') else all_values - PROMPT)
-                    self.assertIsNone(first['broken'])
-                    self.assertEqual(bool(first['notes']), files not in ('none', 'read'))
+                    saved = files in ('none', 'read')
+                    self.assertEqual(set(counted(later)['values']), all_values if saved else all_values - {'memory_mb'})
+                    self.assertEqual(set(counted(first)['values']), all_values if saved else {'decode_tps'})
+                    for x, notes in ((later, 1), (first, 2)):
+                        self.assertIsNone(x['broken'])
+                        self.assertEqual(len(x['notes']), 0 if saved else notes)
                 for change in (dict(runtime='llama.cpp'), dict(task='native-benchmark-1024x256')):
                     other = dict(d, kept_files='made', **change)
                     rows = new.launches([('x', 'x.json', other)], self.book)
                     self.assertFalse(any(x['notes'] for x in rows))
-                    self.assertIn('prefill_tps', counted(rows[1])['values'])
+                    self.assertTrue({'prefill_tps', 'memory_mb'} <= counted(rows[1])['values'].keys())
 
     def test_total_cannot_return_as_a_sum(self):
         rule = dict(machine='desk', tasks=['short-*'], measures=['total_ms'], reply='later',
