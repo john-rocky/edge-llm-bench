@@ -297,7 +297,7 @@ LiteRT-LM's Python program keeps the files that it builds for a model on disk un
 One start for a single token fills the folder and does not count. The record says under `kept_files` whether its own start only read them.
 A start that still wrote some is left out, and the next one takes its place. If that one wrote too, the engine builds them every time: it counts, and `kept_files` is `made`. Without any files it is `none`.
 
-On Mac, Linux and Windows, `keep_litert` applies to both CPU and GPU runs. For text questions the first reply gives prompt speed and first-token time only when `kept_files` is `read`.
+On Mac, Linux and Windows, `keep_litert` applies to both CPU and GPU runs. For text questions the first reply gives prompt speed and first-token time only when `kept_files` is `read`, or `none` where LiteRT-LM keeps no files.
 On a Windows CPU, the log must also say that the program loaded the same weight file.
 
 When a task has no measured times, the night planner includes the waits the program can actually make between replies.
