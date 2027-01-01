@@ -110,6 +110,18 @@ class Native(unittest.TestCase):
         self.assertIsNone(wrong["broken"])
         self.assertNotIn("prompt_split", wrong["passes"][0])
 
+    def test_a_report_too_many(self):
+        entry = mode("mlx-swift", "mac-arm64")
+        def measured(*speeds):
+            facts = lambda v: dict(prompt_tokens=1024, reply_tokens=256, prefill_tps=11700., decode_tps=v, ttft_ms=87.5, outside=dict(end_ms=750.))
+            log = "".join(f"<<< reply {n+1} >>>\n{json.dumps(facts(v))}\n" for n, v in enumerate(speeds))
+            return run.measure(entry, "gpu", done(log.encode(), b"device: Device(gpu, 0)\n"), 256, [], False,
+                               answer=False, prompt_tokens=1024, replies=2)
+        self.assertTrue(all(p["counts"] for p in measured(388., 389.)["passes"]))
+        record = measured(999., 388., 389.)
+        self.assertEqual("The program printed extra reply markers.", record["broken"])
+        self.assertFalse(any(p["counts"] for p in record["passes"]))
+
     def test_mac_prompt(self):
         with patch.object(sys, "platform", "darwin"), patch.object(server.http.client, "HTTPConnection") as link:
             link.return_value.getresponse.return_value = io.BytesIO(b'{"data":[{"meta":{"n_vocab":32000}}]}')

@@ -184,7 +184,7 @@ def measure(entry, cpu, done, tokens, notes, trial, changed=False, question="", 
     markers = 0 if driver and replies == 1 else replies
     if entry.get("benchmark_info") and len(parts) != replies:
         broken = broken or "Wrong number of benchmark iterations or turns."
-    elif extra or "reply" in entry["reads"] and len(parts) > markers:
+    elif extra or ("reply" in entry["reads"] or not answer) and len(parts) > markers:
         broken = broken or "The program printed extra reply markers."
     elif not tests and replies == 1 and not parts and not engines.captured_replies(entry):       # no marker when the program was given no count
         parts = [(0, out, done.err)]
