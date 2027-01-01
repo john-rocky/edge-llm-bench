@@ -19,12 +19,12 @@ def here(book, facts, host):
     return machine, rules
 
 
-def programs(book, rules, host, facts=None, say=None):
+def programs(book, rules, host, facts=None, say=None, report=None):
     """Defer defaults that depend on a release until the publishers answer."""
     tags = {name:{...:None} for name,e in book["runtimes"].items()
             if host in e.get("programs", {}) and not e.get("runner")}
     builds = defaultdict(set)
-    for _, _, row in plans(book, facts or {}, host, rules, tags, say if say is not None else []):
+    for _, _, row in plans(book, facts or {}, host, rules, tags, say if say is not None else [], report=report):
         q = row["asked"]
         builds[q["runtime"]].add((q["processor"],q["settings"].get("build")))
     return builds
@@ -94,8 +94,8 @@ class Row:
         return dict(doc, lines=lines, days=days, rows=rows)
 
 
-def unplanned(book, host, machine, rule, names, tags, rows, reasons, gaps):
-    """A rule can ask for several rows even when the runner can make only one."""
+def unplanned(book, host, machine, rule, names, tags, rows, reasons, gaps, report=None, rules=(), large=()):
+    """A rule can ask for several rows even when the runner can make only one. Nobody waits for a file that is too large for this machine."""
     when = rule["when"]
     kind = machine.get("kind") or run.KINDS[host.split("-")[0]]
     planned = defaultdict(set)
@@ -104,19 +104,33 @@ def unplanned(book, host, machine, rule, names, tags, rows, reasons, gaps):
         planned[q["runtime"],q["release"],q["processor"],q["task"]].add(q["file"])
     for name in names:
         entry = engines.on(book["runtimes"][name],host)
-        processors = {p for p,b in engines.ways(entry,host) if engines.matches(when,dict(processor=p,build=b))}
+        processors = {p for p,b in engines.ways(entry,host) if engines.matches(when,dict(processor=p,build=b))
+                      and run.on_this_chip(entry,host,b,p,machine.get("chip"))[0]}
         for cpu,model,bits in product(processors,engines.choices(when["model"]),engines.choices(when.get("bits"))):
             files = [f for f in book["files"].values() if f["model"]==model and f["kind"] in entry["kinds"]
                      and not f.get("helper") and (not bits or f.get("facts",{}).get("bits")==bits)]
-            wanted = run.first_of_each(files,machine["id"],kind,cpu,name,listed=True)
+            if "file" in when:
+                named = set(engines.choices(when["file"]))
+                wanted = named.intersection(f["id"] for f in files)
+                if report: wanted.update(named-book["files"].keys())
+            else:
+                wanted = run.first_of_each(files,machine["id"],kind,cpu,name,listed=True)
             if not wanted and "runtime" not in when: continue
             for tag,task in product(tags[name],engines.choices(when["task"])):
-                if not engines.in_range(when,tag): continue
+                if tag is not ... and not engines.in_range(when,tag): continue
                 missing = wanted-planned[name,tag,cpu,task]
+                if missing and "file" not in when:
+                    q = dict(runtime=name,processor=cpu,model=model,task=task,release=tag,conditions=dict(bits=bits),settings={})
+                    missing = {f for f in missing if not separate(rules,dict(q,file=f))}
                 if wanted and not missing: continue
                 why = next((s for k in (task,*sorted(missing),model,name) for s in reasons if k in s),
                            "no matching file or program")
-                gaps[name,tag,cpu,bool(wanted)].add(f"{rule['id']} {model} {cpu} {task} {bits or '?'} bit: {why}")
+                what = f"{rule['id']} {model} {cpu} {task} {bits or '?'} bit"
+                if gaps is not None: gaps[name,tag,cpu,bool(wanted)].add(f"{what}: {why}")
+                missing = {f for f in missing if (cpu,f) not in large}
+                if report and missing:
+                    if book["tasks"].get(task,{}).get("family")=="native" and not entry.get("native"): continue
+                    report(name,cpu,task,missing,rule["days"],what,why)
 
 
 def within(limit, doc, mine, notice):
@@ -134,7 +148,7 @@ def within(limit, doc, mine, notice):
     return [r for r in doc["rows"] if row(r) not in gone]
 
 
-def plans(book, facts, host, rules, tags, say, catalogs=None, gaps=None):
+def plans(book, facts, host, rules, tags, say, catalogs=None, gaps=None, report=None):
     """Use the runner's file choices, chip checks, defaults and grouping before joining rules."""
     def notice(text):
         if text not in say: say.append(text)
@@ -158,10 +172,14 @@ def plans(book, facts, host, rules, tags, say, catalogs=None, gaps=None):
                 if why not in say: notice(rule["id"] + " skipped: " + why)
                 print(exc,file=messages)
                 doc = None
+            large = set()
             if doc and local["id"] not in engines.choices(rule.get("machine", "*")):
-                doc["rows"] = within(local.get("max_file_bytes"), doc, mine, notice)
-        if gaps is not None and rule.get("trial"):
-            unplanned(book,host,local,rule,names,tags,doc["rows"] if doc else [],messages.getvalue().splitlines(),gaps)
+                found, doc["rows"] = doc["rows"], within(local.get("max_file_bytes"), doc, mine, notice)
+                large = {id(r) for r in found} - {id(r) for r in doc["rows"]}
+                large = {(r["asked"]["processor"],r["asked"]["file"]) for r in found if id(r) in large}
+        if (gaps is not None and rule.get("trial")) or (report and messages.tell()):
+            machine = dict(local,chip=local.get("chip") or facts.get("chip"))
+            unplanned(book,host,machine,rule,names,tags,doc["rows"] if doc else [],messages.getvalue().splitlines(),gaps,report,rules,large)
         if not doc: continue
         doc["lines"]["machine"] = local
         for r in doc["rows"]:
@@ -259,8 +277,7 @@ def selected_trials(book, name, group, host, facts, cpus, left_out):
     _,rules = here(book,facts,host)
     old,new = (group[0]["cause"][k] for k in ("old","new"))
     omitted,gaps = defaultdict(set),defaultdict(set)
-    rows = table(book,facts,host,[r for r in rules if r.get("trial")],
-                 {name:{old:None,new:None}},[],omitted=omitted,gaps=gaps)
+    rows = table(book,facts,host,rules,{name:{old:None,new:None}},[],omitted=omitted,gaps=gaps)
     for (_,_,cpu),labels in omitted.items():
         if not cpus or cpu in cpus: left_out.update(labels)
     asked = {item for o in group for item in ordered(o["wanted"])}
@@ -406,12 +423,17 @@ def versions(book, host, name, builds, old, orders, today, dry, say, waiting, ca
         if lookup not in cache or not named <= {key(r.name) for r in cache[lookup]}:
             cache[lookup] = week.published(entry,host,some,book,dry,lambda why: say.append(f"{name}: {why}"),(old,repeat))
         return cache[lookup]
+    def stopped(tag):
+        for build in builds:
+            if why := week.stopped(entry,host,build,tag): return why
     try:
+        if old and (why := stopped(old)):
+            waiting.append(dict(what=name,why=why))
+            return {}
         known = published(builds)
         early = not source or isinstance(source, dict) and source.get("early")
-        check = host=="ios-arm64" or engines.has_sets(entry["programs"][host])
         def usable(r):
-            return r.there and (early or not r.early) and not (check and releases.stopped(entry,dict(old=None,new=r.name),host))
+            return r.there and (early or not r.early) and not stopped(r.name)
         if driver := releases.android_driver(entry["programs"][host]):
             installed = releases.android_installed(entry,host,book["packages"])
             for r in known:
@@ -486,8 +508,9 @@ def versions(book, host, name, builds, old, orders, today, dry, say, waiting, ca
                 say.append(f"{name} {new} waits between trials")
                 if key(recent)==key(old): return tags
                 if not any(key(o["cause"]["old"])==key(old) and o["cause"]["new"]==recent for o in orders): return tags
-                new = recent
-        tags[new] = day(top) if new==top.name else None
+                top = next((r for r in live if key(r.name)==key(recent)),None)
+                if not top: return tags
+        tags[top.name] = day(top)
         return tags
     except releases.BadAnswer as exc:
         if not any(w["why"]==str(exc) for w in waiting):
@@ -752,7 +775,13 @@ def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, tim
             if r["id"] in o["wanted"]["base"] or c["old"] and q["release"]!=c["new"]: continue
             place = q["runtime"],q["processor"],build_of(o["wanted"],q)
             if place not in last or when>last[place][0]: last[place] = when,q["release"]
-    builds = programs(book,rules,host,facts,say)
+    def report(name,cpu,task,files,days,what,why):
+        # A missing input can remove the only row before release discovery.
+        if (name,None) not in valid and (name,cpu) not in valid: return
+        if all((last := latest.get((name,cpu,task,f))) and (today-last).days/days < .7 for f in files): return
+        item = dict(what=what,why=why,deferred=True)
+        if item not in ans["waiting"]: ans["waiting"].append(item)
+    builds = programs(book,rules,host,facts,say,report)
     needed, spelled, together, gone, catalogs = defaultdict(set), defaultdict(set), {}, {}, {}
     with releases.one_run():     # every build of an engine asks the same publisher
         for name,group,line,cpus in jobs:
@@ -921,12 +950,14 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
     total = max(0,(a.end-a.start).total_seconds())
     today = standard.night(a.start)
     latest = dict(latest or {})
-    windows = {d:w for d,w in (windows or {}).items() if today.toordinal()-int(d)<7}
+    age = lambda d: today.toordinal()-int(d)
+    keep = max([7]+[row.days for row in rows.values()])
+    windows = {d:w for d,w in (windows or {}).items() if age(d)<keep}
     tonight = windows.setdefault(str(today.toordinal()),dict(seconds=0,late=[]))
     scheduled = (a.end-a.start.replace(second=0,microsecond=0)).total_seconds()
     tonight["seconds"] = max(scheduled,tonight["seconds"])
-    longest = max(w["seconds"] for w in windows.values())
-    window, measured, first, untried = Window(total), False, [], []
+    longest = max(w["seconds"] for d,w in windows.items() if age(d)<7)
+    window, measured, first_run, first, untried = Window(total), False, None, [], []
     failed, spare = set(), []
     def turns():
         yield from window.order(jobs)
@@ -1001,20 +1032,26 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
         began = week.now()
         left = (a.end-began).total_seconds()
         window.left = min(window.left,left) if a.dry_run else left      # what a sitting really took, not what was expected
-        if reason=="open" and any(prior["id"] in day["late"] for day in windows.values()):
-            waiting.append(dict(what=title,why="ran out of time, will try again after seven nights"))
+        days = rows[k].days if k in rows else 7
+        pause = max(7,days)
+        if reason=="open" and any(age(d)<pause and prior["id"] in day["late"] for d,day in windows.items()):
+            wait = "seven nights" if pause==7 else f"{pause} days"
+            waiting.append(dict(what=title,why=f"ran out of time, will try again after {wait}"))
             continue
         again = any(job is other for other in spare)
         limit = window.left if again else total
         timing = seconds>limit
-        if timing and (minimum := cost(w,minimum=True))>=total:
+        if timing and (minimum := cost(w,minimum=True)) >= (longest if reason=="held" else total):
             waiting.append(dict(what=title,why=f"fits no night, needs {seconds:.0f}s"))
             continue
         if timing:
+            if seconds>total and not prior and not name and all(
+                    (p := part(k,w,r)) in latest and (today-latest[p]).days<days for r in w["rows"]): continue
             if scheduled+60<longest:
+                if reason!="open" and not window.queue: window.queue.append([k,name])
                 waiting.append(dict(what=title,why="waiting for the longest window to time it"))
                 continue
-            if again and minimum<window.left: seconds = window.left
+            if (again or reason in ("held","open")) and minimum<window.left: seconds = window.left
         if not window.fits(reason,k,name,seconds,prior):
             if not (again or measured) and (window.extra or [None])[-1]!=job: spare.append(job)
             elif reason=="open": waiting.append(dict(what=title,why="too late today"))
@@ -1052,6 +1089,8 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
             if len(first)<3: first.append(title)
             # A download can take the time that a row had. Then it waits for the next night, and the rows behind it have their turn.
             if o: o["timing"] = timing
+            ran = week.now()
+            first_run = first_run or ran
             finished = a.dry_run or start(o,reason=="open")
             if finished:
                 measured = True
@@ -1064,7 +1103,8 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
                     for trial in rows[k].after_failure:
                         if any(cell in broken for cell,_ in rows[k].trials[trial]):
                             returned.append(("trial",k,trial,None))
-                if timing and "left" in o and o["left"]+60>=total and o["ended"]>=a.end:      # without "left" nothing was started
+                # Other rows took less than a tenth of the night before it, so no night gives it much more. Without "left" nothing was started.
+                if timing and "left" in o and (ran-first_run).total_seconds()*10<total and o["ended"]>=a.end:
                     tonight["late"].append(o["id"])
         except week.Busy: raise
         except (ValueError,OSError,RuntimeError) as exc:
@@ -1080,8 +1120,9 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
     if first: summary.append("First: "+", ".join(first))
     if untried: summary.append(f"{(n := len({k for k,_ in untried}))} {'row waits' if n==1 else 'rows wait'} for the iPhone")
     if window.later:
-        next_up = " Next: "+label(rows[window.held[0]].plan()) if window.held else ""
-        summary.append(f"{window.later} wait for more time."+next_up)
+        next_up = label(rows[window.held[0]].plan()) if window.held else ""
+        if next_up: waiting.append(dict(what=next_up,why="not enough time today",deferred=True))
+        summary.append(f"{window.later} wait for more time."+(" Next: "+next_up if next_up else ""))
     elif window.left>0 and not getattr(a,"gone",False) and not waiting and not ans["given_up"] and not count["open"] and count["age"]+count["new"]<len(rows): summary.append("Finished early. No other row has reached 70% of its days.")
     if not a.dry_run and saved is not None:
         # After a phone that went silent the next night begins with the row that was next.

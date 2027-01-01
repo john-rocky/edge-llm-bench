@@ -477,6 +477,13 @@ def wished(name,entry,last,orders,cutoff,a,on,lists,idle,say,waiting,baseline=No
             idle.append(f"{name} {old} -> {new} not once more, {exc}")
     if lost: say.append(f"{name}: {len(lost)} not once more, run.py cannot measure "+lost[0]+", ..."*(len(lost)>1))
     return o
+def stopped(entry,host,build,tag):
+    """Use the same release and build directory as the installer."""
+    import engines, releases
+    own = engines.on(entry,host,build)
+    if tag and engines.COMES.intersection(own.get("programs",{}).get(host,{})):
+        return releases.stopped(own,dict(old=None,new=tag),host)
+
 def build_time(a,entry,host,tag):
     import releases
     spec = entry["programs"][host]
@@ -735,7 +742,8 @@ def tick(a,ans,say,idle,moved,stack,night=None):
                         q = r["asked"]
                         k = nights.key(lists,doc["machine"],q,rules),q["runtime"],nights.build_of(doc,q)
                         if listed:
-                            for key in (k,)*whole+((q["processor"],*k[1:]),):
+                            file = q["runtime"],q["processor"],q["task"],q["file"]
+                            for key in (k,file)*whole+((q["processor"],*k[1:]),):
                                 latest[key] = max(evening,latest.get(key,evening))
                         here = measured[doc["machine"],doc.get("unit"),q["runtime"]]
                         place = q["processor"],k[2],q["model"],q["task"],q["conditions"].get("bits")
@@ -761,15 +769,14 @@ def tick(a,ans,say,idle,moved,stack,night=None):
         if "debt" not in o: o["debt"] = checked(plan.owed(o["wanted"],fs,tries(o)))
         states = {v["state"] for v in o["debt"].values()}
         if states=={"done"}: return "done"
-        w,c = o["wanted"],o["cause"]
-        causes = {c["runtime"]:c}
-        if "row" in c and not c["old"]:
-            causes = {q["runtime"]:dict(old=None,new=q["release"]) for q in (r["asked"] for r in w["rows"])}
-        for name,cause in causes.items():
-            entry = w["lines"]["runtimes"].get(name,{})
-            if host=="ios-arm64" or engines.has_sets(entry.get("programs",{}).get(host,{})):
-                import releases
-                if why := releases.stopped(entry,cause,host): o["stop"] = why
+        w = o["wanted"]
+        if not o.get("stop"):
+            for q in (r["asked"] for r in w["rows"]):
+                entry = w["lines"]["runtimes"][q["runtime"]]
+                if why := stopped(entry,host,q["settings"].get("build"),q["release"]):
+                    o["stop"] = why
+                    if listed and "row" in o["cause"]: retire(o,why)      # what a person asked for waits for --again
+                    break
         if len(fs)>=6: o["stop"] = "6 sittings"
         if stamp(o["made"])<=cutoff: o["stop"] = "28 days old"
         return "open" if states & {"owed","busy"} and not o.get("stop") else "given_up"
@@ -897,7 +904,7 @@ def tick(a,ans,say,idle,moved,stack,night=None):
     def start(o,opened=False):
         if not opened:
             if not dry:
-                p = store/(o["made"].replace(":","")+"-"+o["id"]+".json")
+                paths[o["id"]] = p = store/(o["made"].replace(":","")+"-"+o["id"]+".json")
                 replace_note(p,json.dumps({k:v for k,v in o.items() if k!="timing"}))
                 if not listed: say.append(o["why"])
                 if night is not None: night["new"].append(o["why"])
@@ -1071,7 +1078,7 @@ def tick(a,ans,say,idle,moved,stack,night=None):
                     if why: moved.insert(0,why)
                 except Exception as exc: errors.append(str(exc))
     except Exception as exc: errors.append(str(exc))
-    return 1 if ans["waiting"] or ans["given_up"] else 10 if ans["measured"] and ans["moved"] else 0
+    return 1 if any(not w.get("deferred") for w in ans["waiting"]) or ans["given_up"] else 10 if ans["measured"] and ans["moved"] else 0
 def old_answers():
     """What each copy of releases.py went by instead of an answer of today. The checks import it under a second name."""
     return [m.old_answers for m in map(sys.modules.get,("releases","next.releases")) if hasattr(m,"old_answers")]

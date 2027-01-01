@@ -110,6 +110,7 @@ def fetch(entry, release, platform):
     return Path(".")
 def program_of(entry, folder, platform): return folder / "engine"
 def spent(entry, platform): return {}
+def stopped(entry, cause, platform): return None
 '''
 FETCH = '''
 from read_lists import *

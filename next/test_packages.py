@@ -587,6 +587,8 @@ class Packages(unittest.TestCase):
             week.tick(args, result, [], [], [], stack)
             self.assertEqual([], result["errors"])
             self.assertEqual(0, result["orders"]["open"])
+        # An order of a person comes back after --again.
+        self.assertEqual(order, json.loads((store / "one.json").read_text()))
 
     def test_display_day(self):
         import run

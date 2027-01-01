@@ -41,7 +41,7 @@ class Night(unittest.TestCase):
             code = week.main(["--results",str(self.root),"--page",str(self.lab.root/"page"),*args],night)
         self.said = out.getvalue()
         self.answer = json.loads(self.said.splitlines()[-1])
-        self.assertIn(code,(1,2) if error else (0,10),self.said)
+        if error is not None: self.assertIn(code,(1,2) if error else (0,10),self.said)
         return [week.read(self.root / sid / "plan.json") for sid in self.answer["measured"]]
 
     def standards(self, *lines):
@@ -137,6 +137,58 @@ class Night(unittest.TestCase):
             trial, = self.night(2,"--until","13:06")
         self.assertEqual(LONG,trial["rows"][0]["asked"]["task"])
         self.assertIn("slower",[p["call"] for p in self.lab.watch["pairs"]])
+
+    def test_missing_prompt_waits_only_when_due(self):
+        self.book["nights"] = dict(test=rule(runtime="mlx"),
+                                   regular=dict(rule(runtime="mlx",task=LONG),trial=False,id="regular"))
+        self.assertEqual(2,len(self.night(1)))
+        with patch.dict(self.book["tasks"][LONG],prompt="missing.txt"):
+            self.night(2)
+            self.assertFalse(self.answer["waiting"])
+            self.assertEqual(1,len(self.night(8)))
+            item, = self.answer["waiting"]
+            self.assertIn(LONG,item["what"])
+            self.assertIn("missing.txt",item["why"])
+            self.assertNotIn("No other row",self.said)
+        doc, = self.night(9)
+        self.assertEqual(LONG,doc["rows"][0]["asked"]["task"])
+
+    def test_missing_only_file_and_helper(self):
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        with patch.dict(self.lab.file,{"from":str(self.lab.root/"absent")}):
+            self.night(1)
+            item, = self.answer["waiting"]
+            self.assertIn(CHAT,item["what"])
+            self.assertIn("absent",item["why"])
+            self.lab.file["helper"] = True
+            self.night(2)
+            self.assertFalse(self.answer["waiting"])
+
+    def test_a_file_above_the_limit_is_not_waited_for(self):
+        self.book["nights"]["test"] = rule(runtime="mlx",task=[CHAT,LONG])
+        self.lab.file["bytes"] = 101
+        self.book["machines"]["Mac16,9"]["max_file_bytes"] = 100
+        with patch.dict(self.book["tasks"][LONG],prompt="missing.txt"): self.night(1,"--dry-run")
+        self.assertEqual([],self.answer["waiting"])
+
+    def test_missing_input_in_a_partial_rule(self):
+        self.book["nights"]["test"] = rule(runtime="mlx",task=[CHAT,LONG])
+        with patch.dict(self.book["tasks"][LONG],prompt="missing.txt"):
+            self.night(1,"--dry-run")
+            item, = self.answer["waiting"]
+            self.assertIn(LONG,item["what"])
+            self.assertIn("missing.txt",item["why"])
+            self.book["nights"]["own"] = dict(rule(runtime="mlx",task=LONG,file=self.lab.file["id"]),
+                                               id="own",days=28,trial=False)
+            self.night(1,"--dry-run")
+            item, = self.answer["waiting"]
+            self.assertIn("own",item["what"])
+            del self.book["nights"]["own"]
+        self.book["nights"]["test"] = rule(runtime="mlx",file="absent")
+        self.night(2,"--dry-run")
+        item, = self.answer["waiting"]
+        self.assertIn(CHAT,item["what"])
+        self.assertIn("absent",item["why"])
 
     def test_unreadable_trial_still_counts(self):
         self.long_loss()
@@ -1788,6 +1840,45 @@ class Night(unittest.TestCase):
         self.assertFalse(self.night(1,error=True))
         self.assertIn("no trial row for mlx",self.said)
 
+    def test_stopped_archive_leaves_the_other_build_and_runtime(self):
+        entry = self.book["runtimes"]["mlx"]
+        entry["programs"][MAC].update(python=["mlx"],build="vulkan",builds=dict(cuda={}))
+        self.standards(dict(runtime="mlx",machine="kind:Mac",release="0.32.5"),
+                       dict(runtime="mlx",machine="kind:Mac",program=SWIFT,release="0.33.0"))
+        home = releases.slot(run.engines.on(entry,MAC,"cuda"),"0.32.5",MAC)
+        install = releases.install
+        def broken(e,spec,tag,folder,*args,**kw):
+            if folder==home: raise releases.BadRelease("cannot be unpacked")
+            return install(e,spec,tag,folder,*args,**kw)
+        with patch.object(releases,"install",broken):
+            for day in (1,2,3): self.assertFalse(self.night(day,error=True))
+        order, = (self.root/"orders").glob("*.json")
+        plans = self.night(4,error=True)
+        self.assertEqual(1,len(plans),self.said)
+        doc, = plans
+        self.assertIn("retired",week.read(order))
+        self.assertEqual({("mlx","vulkan"),(SWIFT,None)},
+                         {(q["runtime"],q["settings"].get("build")) for q in (r["asked"] for r in doc["rows"])})
+        self.assertIn("cuda",str(self.answer["waiting"]))
+        (home/"tries").write_bytes(b"")
+        recovered, = self.night(5)
+        self.assertEqual(["cuda"],[r["asked"]["settings"].get("build") for r in recovered["rows"]])
+
+    def test_stopped_archive_keeps_the_order_of_a_person(self):
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        def late(file,*args,**kw):
+            if "--plan" not in args: return self.lab.call(file,*args,**kw)
+            raise ValueError("could not start")
+        with patch.object(week,"call",late): self.night(1,"--runtime","mlx",error=None)
+        order, = (self.root/"orders").glob("*.json")
+        self.assertNotIn("row",week.read(order)["cause"])
+        tries = [releases.slot(self.book["runtimes"]["mlx"],r["asked"]["release"],MAC)/"tries" for r in week.read(order)["wanted"]["rows"]]
+        for path in tries: path.write_bytes(b"...")
+        self.assertNotIn(week.read(order)["id"],[w["week"] for w in self.night(2,error=None)])
+        self.assertNotIn("retired",week.read(order))
+        for path in tries: path.write_bytes(b"")
+        self.assertIn(week.read(order)["id"],[w["week"] for w in self.night(3,error=None)])
+
     def test_a_program_that_never_installs(self):
         """It holds back its own numbers, not the comparison of the releases of another program in its row."""
         original = releases.needed
@@ -1893,6 +1984,74 @@ class Night(unittest.TestCase):
         with patch.object(week,"published",slow), patch.object(week,"guess",lambda w,q:20*minutes[q["task"]]):
             self.book["nights"]["test"] = rule(runtime="mlx",task=[LONG,CHAT])
             self.assertEqual(CHAT,self.night(1,"--until","13:06")[0]["rows"][0]["asked"]["task"])
+
+    def test_held_timing_before_daily_chat(self):
+        self.book["nights"] = dict(chat=dict(rule(runtime="mlx"),days=1),
+                                   long=dict(rule(runtime="mlx",task=LONG),id="long",days=10,trial=False))
+        def cost(w,r,times,minimum=False):
+            return 60 if r["asked"]["task"]==CHAT else 3000 if minimum else 7200
+        def tasks(day,end="13:06",**kw):
+            return [w["rows"][0]["asked"]["task"] for w in self.night(day,"--until",end,**kw)]
+        with patch.object(week,"cost",cost):
+            self.assertEqual([CHAT],tasks(1))
+            waiting = self.answer["waiting"]
+            self.assertEqual([CHAT],tasks(2,"12:45",error=True))
+            self.assertEqual([LONG,CHAT],tasks(3))
+            self.assertEqual([CHAT],tasks(10))
+            self.assertTrue(any(LONG in w["what"] and "time" in w["why"] for w in waiting))
+
+    def test_held_timing_timeout_uses_row_days(self):
+        self.book["nights"]["test"] = dict(rule(runtime="mlx"),days=10)
+        attempts = []
+        def late(file,*args,**kw):
+            if "--plan" not in args: return self.lab.call(file,*args,**kw)
+            attempts.append((self.lab.clock().day,kw["timeout"]))
+            self.lab.now = (self.lab.clock()+timedelta(seconds=kw["timeout"])).isoformat()
+            raise week.TimeLimit("run.py stopped at the time limit")
+        with patch.object(week,"guess",return_value=1500), patch.object(week,"call",late):
+            for day in (1,8,11): self.night(day,"--until","13:06",error=True)
+        self.assertEqual([(1,3960),(11,3960)],attempts)
+
+    def test_row_that_never_ends_leaves_the_other_nights_alone(self):
+        published = week.published
+        def slow(*args):
+            self.lab.now = (self.lab.clock()+timedelta(seconds=61)).isoformat()
+            return published(*args)
+        def cost(w,r,times,minimum=False):
+            return 60 if r["asked"]["task"]==CHAT else 3000 if minimum else 7200
+        cut = []
+        def call(file,*args,**kw):
+            if "--plan" in args and week.read(Path(args[args.index("--plan")+1]))["rows"][0]["asked"]["task"]==LONG:
+                cut.append(self.lab.clock().day)
+                self.lab.now = (self.lab.clock()+timedelta(seconds=kw["timeout"])).isoformat()
+                raise week.TimeLimit("run.py stopped at the time limit")
+            return self.lab.call(file,*args,**kw)
+        self.book["nights"] = {k:dict(rule(runtime="mlx",task=t),id=k,days=1,trial=k=="chat") for k,t in (("chat",CHAT),("long",LONG))}
+        with patch.object(week,"published",slow), patch.object(week,"cost",cost), patch.object(week,"call",call):
+            short = [day for day in range(1,13) if any(w["rows"][0]["asked"]["task"]==CHAT for w in self.night(day,"--until","13:06",error=None))]
+        self.assertEqual(7,cut[1]-cut[0],cut)
+        self.assertEqual(set(range(1,13))-set(cut),set(short))
+
+    def test_when_a_row_that_was_cut_is_tried_again(self):
+        """A row that fits the night waits for its own number of days only after it had nearly the whole night and was cut at the end of it."""
+        def cost(w,r,times,minimum=False):
+            return 60 if r["asked"]["task"]==CHAT else 600 if minimum else 3000 if spent==2800 else 7200
+        for spent,ends,days in ((2800,True,[1,2]),(20,True,[1]),(20,False,[1,2])):
+            with self.subTest(spent=spent,ends=ends):
+                self.doCleanups(); self.setUp()
+                tried = []
+                def call(file,*args,**kw):
+                    if "--plan" not in args: return self.lab.call(file,*args,**kw)
+                    if week.read(Path(args[args.index("--plan")+1]))["rows"][0]["asked"]["task"]==CHAT:
+                        self.lab.now = (self.lab.clock()+timedelta(seconds=spent)).isoformat()
+                        raise ValueError("the program exited with code 1")
+                    tried.append(self.lab.clock().day)
+                    self.lab.now = (self.lab.clock()+timedelta(seconds=kw["timeout"] if ends else 100)).isoformat()
+                    raise week.TimeLimit("run.py stopped at the time limit") if ends else ValueError("the program exited with code 1")
+                self.book["nights"] = {k:dict(rule(runtime="mlx",task=t),id=k,days=d,trial=k=="chat") for k,t,d in (("chat",CHAT,1),("long",LONG,28))}
+                with patch.object(week,"cost",cost), patch.object(week,"call",call):
+                    for day in (1,2): self.night(day,"--until","13:06",error=None)
+                self.assertEqual(days,tried)
 
     def test_a_row_over_half_of_the_night_comes_back(self, chat=35):
         published = week.published
@@ -2093,6 +2252,11 @@ class Night(unittest.TestCase):
         with patch.object(week,"published",return_value=live):
             self.assertEqual(["v1","v2"],offered(7))
             self.assertEqual(["v1","v3"],offered(8))
+            live[1] = live[1]._replace(there=False)
+            self.assertEqual(["v1"],offered(7))
+            del live[1]
+            self.assertEqual(["v1"],offered(7))
+            self.assertEqual(["v1","v3"],offered(8))
 
     def test_trial_needs_the_same_settings(self):
         self.standards(dict(runtime="mlx",machine="kind:Mac",program="mlx-lm",release="0.32.4"))
@@ -2260,6 +2424,19 @@ class Plans(unittest.TestCase):
             nights.schedule(args,book,MAC,rows,[("age",key,None,None)],0,{},Path(folder)/"next",lambda o,opened:started.append(o) or True,
                             answer,latest={(key,fresh,build):standard.night(now)})
         self.assertEqual([expected],[[(r["asked"]["runtime"],r["asked"]["file"]) for r in o["wanted"]["rows"]] for o in started],answer)
+
+    def test_selected_trials_after_separating_files(self):
+        for machine,host,name in (("AMD Ryzen 7 5800X 8-Core Processor","linux-x64","llama.cpp"),
+                                  ("Mac16,9",MAC,SWIFT),("iPhone19,2","ios-arm64",SWIFT)):
+            with self.subTest(machine=machine):
+                facts = dict(machine=machine,cores=8)
+                _,rules = nights.here(self.book,facts,host)
+                old,new = ("0.33.0","0.33.1") if name==SWIFT else ("b14000","b14001")
+                rows = nights.table(self.book,facts,host,rules,{name:{old:None,new:None}},[])
+                trials = {k for k,row in rows.items() if name in row.trials}
+                self.assertTrue(trials)
+                group = [dict(cause=dict(old=old,new=new),wanted=rows[k].plan(name)) for k in trials]
+                self.assertEqual((trials,[]),nights.selected_trials(self.book,name,group,host,facts,[],set()))
 
     def test_shipped_commands(self):
         def commands(doc, row):
