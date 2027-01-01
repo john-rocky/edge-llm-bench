@@ -161,7 +161,7 @@ def measure(entry, cpu, done, tokens, notes, trial, changed=False, question="", 
             proof, broken = False, str(error)
         if trial and parts: print(parts)
     else:
-        parts = engines.parts(entry, out, done.err, *texts, replies=replies)
+        parts = engines.parts(entry, out, done.err, *texts)
         log, errors = engines.messages(entry, out, done.err, parts, *texts)
         proof = engines.ran_on(entry, cpu, log, errors)
     if proof is None and "ios-arm64" not in entry.get("programs", {}):   # The app's runtime label was checked on every pass.

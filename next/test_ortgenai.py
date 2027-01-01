@@ -154,8 +154,24 @@ class GenAI(unittest.TestCase):
         quote = b'Example:\n{"field": "prompt_tokens"}\n<<< reply 99 >>>\n'
         out = p.stdout.replace(b"<<< reply 5 >>>\n", b"<<< reply 5 >>>\n" + quote)
         record = run.measure(entry, "cpu", done(out, p.stderr), 9, [], False, replies=5)
-        self.assertEqual([16.] * 4, [p["values"]["decode_tps"]["v"] for p in record["passes"] if p["counts"]])
-        self.assertIn("<<< reply 99 >>>", record["passes"][-1]["reply"])
+        self.assertIn("extra reply markers", record["broken"])
+        self.assertFalse(any(p["counts"] for p in record["passes"]))
+
+    def test_every_marker_is_one_reply(self):
+        """A reply that quotes a whole report and the marker that comes next: the made-up speed is nobody's number."""
+        for name, host in ((BASE, MAC), (BASE+"-directml", "windows-x64")):
+            entry, p = self.launch(name, host, replies=5)
+            cpu, = entry["processors"]
+            self.assertEqual([16.] * 4, [one["values"]["decode_tps"]["v"] for one in
+                                         run.measure(entry, cpu, done(p.stdout, p.stderr), 9, [], False, replies=5)["passes"] if one["counts"]])
+            for at in range(1, 6):
+                for n in (at, at+1, 99):
+                    with self.subTest(name, at=at, n=n):
+                        quote = b'Example:\n{"prompt_tokens": 2, "reply_tokens": 8, "decode_tps": 999}\n<<< reply %d >>>\n' % n
+                        mark = b"<<< reply %d >>>\n" % at
+                        record = run.measure(entry, cpu, done(p.stdout.replace(mark, mark + quote), p.stderr), 9, [], False, replies=5)
+                        self.assertIn("extra reply markers", record["broken"])
+                        self.assertFalse(any(one["counts"] for one in record["passes"]))
 
     def test_numbered_lines_in_answers(self):
         for name, host, n in ((BASE, MAC, 99), (BASE+"-directml", "windows-x64", 6)):
@@ -165,8 +181,7 @@ class GenAI(unittest.TestCase):
                 out = p.stdout.replace(b"<<< reply 5 >>>\n", b"<<< reply 5 >>>\n" + quote)
                 cpu, = entry["processors"]
                 result = run.measure(entry, cpu, done(out, p.stderr), 9, [], False, replies=5)
-                self.assertEqual([16.] * 4, [p["values"]["decode_tps"]["v"] for p in result["passes"] if p["counts"]])
-                self.assertIn(quote.decode(), result["passes"][-1]["reply"])
+                self.assertFalse(any(p["counts"] for p in result["passes"]))
         entry = engines.on(self.entries[BASE], ANDROID)
         quote = (b"ORTGENAI_PASS pass=2 passes=2\nORTGENAI prompt_tokens=4 decode_tps=999\n"
                  b"[OUTPUT END]\nORTGENAI_PASS pass=3 passes=3\n")

@@ -602,7 +602,7 @@ def told(find, question, chat=None):
     return re.sub(r"\{(prompt|chat)\}", echo, find)
 
 
-def parts(entry, out, err, question="", chat=None, replies=None):
+def parts(entry, out, err, question="", chat=None):
     """Each reply's byte offset in stdout for the clock, its output and its matching messages."""
     if "replies" not in entry:
         return [(0, out, err)]
@@ -656,41 +656,31 @@ def parts(entry, out, err, question="", chat=None, replies=None):
     rule = entry["reads"].get("reply", "stdout")
     if isinstance(rule, str):
         rule = told(rule, question, chat)
-    streamed = isinstance(rule, str) and rule.startswith(r"\A")
 
     def split(data):
-        """(the line of the mark, where it begins, where the reply begins, where it ends)"""
-        at, mark, number = 0, None, 0
+        """(the line of the mark, where it begins, where the reply begins, where it ends)
+        A reply can hold a line like the program's own marks, with a made-up report before it. Nobody can tell the two apart. So every such
+        line counts as a mark, and run.py counts none of the replies where there is one too many."""
+        at, mark = 0, None
         for line in data.splitlines(keepends=True):
             name = line.rstrip(b"\r\n")
             start, at = at, at + len(line)
             if not marker.search(name.decode("utf-8", "replace")):
                 continue
-            android = name.startswith(b"ORTGENAI_PASS ")
-            if android:
+            if name.startswith(b"ORTGENAI_PASS "):
                 if not mark and b"[OUTPUT BEGIN]" in data[:start]:
                     continue        # a single pass has no header
                 if not data.startswith(b"ORTGENAI prompt_tokens=", at):
                     continue
-            if mark and data is out and (streamed or android):
-                stdout = data[mark[2]:start].decode("utf-8", "replace")
-                errors = messages.get(mark[0])
-                text = stdout + "\n" + (errors[0].decode("utf-8", "replace") if errors else "")
-                value, _, (_, end, _) = answer(entry, stdout, text, question, chat)
-                if value is None:
-                    continue
-                if streamed and name.startswith(b"<<< reply "):
-                    if name not in (mark[0], b"<<< reply %d >>>" % (number+1)):
+                if mark and data is out:        # this program ends every reply with a mark of its own
+                    stdout = data[mark[2]:start].decode("utf-8", "replace")
+                    errors = messages.get(mark[0])
+                    text = stdout + "\n" + (errors[0].decode("utf-8", "replace") if errors else "")
+                    if answer(entry, stdout, text, question, chat)[0] is None:
                         continue
-                    # GenAI ends every reply with all the listed fields except the optional outside clock.
-                    if number == replies and entry.get("id", "").startswith("onnxruntime-genai"):
-                        fields = json_fields(entry["reads"]) - {"outside"}
-                        if not fields.issubset(last_object(text[end:], fields)[0]):
-                            continue
             if mark:
                 yield (*mark, start)
             mark = name, start, at
-            number += 1
         if mark:
             yield (*mark, at)
 
