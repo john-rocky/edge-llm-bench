@@ -3779,7 +3779,14 @@ class Grid:
         percent = size if size == "0%" else ("+" if pct > 0 else "−") + size
         same("percentage", [b.text() for b in td.inside("b")], [percent])
         self.report.asked["distances"].add((row["id"], self.first, self.v, mid, self.s["compare"]))
-        ref = g["to"]
+        text = self.gap_text(row, mid, g["to"], pct)
+        if text:
+            caption, want = text
+            same("caption", [x.text() for x in td.inside("small")], [clean(caption)])
+            same("text", td.text(), clean(percent + " " + caption))
+            same("title", title, clean(want))
+
+    def gap_text(self, row, mid, ref, pct):
         nums = self.view["numbers"]
         other = nums[str(ref)]
         t = other["runtime"]
@@ -3804,17 +3811,16 @@ class Grid:
             current = nums[str(displayed)]
             if value(current) == amount:
                 caption = label
-            elif release_name(current) != release_name(other):
-                caption = f"{label} {release_name(other)}: {amount}"
-            elif (current.get("file") or {}).get("name") != (other.get("file") or {}).get("name"):
-                caption += ", other file"
             else:
-                caption += ", " + date
-        same("caption", [x.text() for x in td.inside("small")], [clean(caption)])
-        same("text", td.text(), clean(percent + " " + caption))
+                same_release = release_name(current) == release_name(other)
+                if not same_release:
+                    caption = f"{label} {release_name(other)}: {amount}"
+                if (current.get("file") or {}).get("name") != (other.get("file") or {}).get("name"):
+                    caption += ", other file"
+                elif same_release:
+                    caption += ", " + date
         tie = " · counted as the same" if pct < 0 and self.winning(row["cells"][self.first], mid) else ""
-        want = f'{label} {other["release"]} · {date} · {amount}{line}{tie}'
-        same("title", title, clean(want))
+        return caption, f'{label} {other["release"]} · {date} · {amount}{line}{tie}'
 
     def eligible(self, row):
         place = self.withheld.get(row["id"])

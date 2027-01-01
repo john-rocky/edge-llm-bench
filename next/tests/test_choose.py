@@ -18,6 +18,7 @@ import unittest
 NEXT = Path(__file__).resolve().parents[1]
 LISTS = NEXT / "tests" / "fixtures"
 sys.path.insert(0, str(NEXT.parent))
+from next import output
 from next.choose import choose, read_lists
 
 REPLY, FIRST, TOTAL, PROMPT = "decode_tps", "ttft_ms", "total_ms", "prefill_tps"
@@ -300,6 +301,13 @@ class Choices(Table):
         self.assertEqual(self.shown("fastest")["release"], "r1")
         self.assertEqual(self.words("fastest"), ["older release"])
         self.assertEqual(self.words(), [dict(text="older version faster: 10", measure=TOTAL)])
+        # Where the file is another one too, the release alone is not the difference.
+        self.table(run("a", total=10, mark="stem"), run("b", release=2, day=D2))
+        self.assertEqual(self.words(), [dict(text="older version with another file faster: 10", measure=TOTAL)])
+        fast, shown = self.nums[self.cell()["show"]["fastest"][TOTAL]], self.nums[self.cell()["show"]["newest"][TOTAL]]
+        for order, what in (([3], "newer version"), (None, "another build")):
+            other = dict(fast, release="own", order=order, complete=True, checked=True, counted_by=None)
+            self.assertTrue(output.faster(other, dict(shown, counted_by=None), TOTAL, dict(digits=[[0, 0]]), False).startswith(what + " with another file faster: "))
 
     def test_five_nights(self):
         # Both loose views take night five. Night two survives for day.

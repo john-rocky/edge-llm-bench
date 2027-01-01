@@ -277,7 +277,7 @@ class Pairs(unittest.TestCase):
             self.assertFalse(any(p.get("strongest") and p["b"] == 4 for p in self.pairs))
             self.reason("")
         self.good("hidden, unchecked")
-        self.word(A,"MLX: older version faster: 470 (answers not checked)")
+        self.word(A,"MLX: older version with another file faster: 470 (answers not checked)")
 
     def test_shown_pair_without_order_after_a_hidden_challenge(self):
         self.good("too few runs")

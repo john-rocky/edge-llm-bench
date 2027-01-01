@@ -2968,6 +2968,9 @@ class PageTests(unittest.TestCase):
         said = lambda: place("z").find("small")[0].text
         self.assertEqual(said(), "Able rev-12: 302")          # the line shows rev-10, 300
         ten, twelve = (self.view["numbers"][i] for i in ("10", "12"))
+        kept, twelve["file"] = twelve.get("file"), {"name": "another"}
+        self.assertEqual(said(), "Able rev-12: 302, other file")
+        twelve["file"] = kept
         twelve["values"]["speed"]["v"] = 300.2
         self.assertEqual(said(), "Able")          # it reads like the number of the line
         twelve["values"]["speed"]["v"], twelve["release"], twelve["file"] = 302, ten["release"], {"name": "another"}

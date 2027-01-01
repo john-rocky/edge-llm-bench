@@ -11,9 +11,12 @@
 {"text": "a faster one is not shown: *", "place": "head", "holds": ["{runtime} has a faster number that is not shown"]}
 {"text": "not compared with a better one: *", "place": "head", "holds": "always"}
 {"text": "older version faster: *", "place": "head", "holds": "always"}
+{"text": "older version with another file faster: *", "place": "head", "holds": "always"}
 {"text": "newer version faster: *", "place": "head", "holds": "always"}
+{"text": "newer version with another file faster: *", "place": "head", "holds": "always"}
 {"text": "another file faster: *", "place": "head", "holds": "always"}
 {"text": "another build faster: *", "place": "head", "holds": "always"}
+{"text": "another build with another file faster: *", "place": "head", "holds": "always"}
 {"text": "another program faster: *", "place": "head", "holds": "always"}
 {"text": "another setting faster: *", "place": "head", "holds": "always"}
 {"text": "* of * passes", "place": "head", "holds": ["too few runs"]}
@@ -288,8 +291,11 @@
 {"text": "{runtime}: could be a little faster than shown (timed first pass)", "place": "head", "short": "{runtime}: could be a little faster than shown (by its first pass, which was timed)", "holds": "always"}
 {"text": "{runtime}: could be faster (timed first pass)", "place": "head", "short": "{runtime}: could be faster (by its first pass, which was timed)", "holds": "always"}
 {"text": "*: older version faster: *", "place": "head", "short": "*: older version faster", "holds": "always"}
+{"text": "*: older version with another file faster: *", "place": "head", "short": "*: older version with another file faster", "holds": "always"}
 {"text": "*: newer version faster: *", "place": "head", "short": "*: newer version faster", "holds": "always"}
+{"text": "*: newer version with another file faster: *", "place": "head", "short": "*: newer version with another file faster", "holds": "always"}
 {"text": "*: another build faster: *", "place": "head", "short": "*: another build faster", "holds": "always"}
+{"text": "*: another build with another file faster: *", "place": "head", "short": "*: another build with another file faster", "holds": "always"}
 {"text": "*: another program faster: *", "place": "head", "short": "*: another program faster", "holds": "always"}
 {"text": "*: another file faster: *", "place": "head", "short": "*: another file faster", "holds": "always"}
 {"text": "*: another setting faster: *", "place": "head", "short": "*: another setting faster", "holds": "always"}

@@ -748,8 +748,9 @@ function draw(v,input,w) {
     if(!r.cells[t]?.all.includes(g.to)) amount+=line=', '+get('condition',source.condition).label;
     else if(current&&val(current)===amount) amount='';
     else if(current) {
-      if(rel(rival)!==rel(current)) amount=rel(rival)+': '+amount;
-      else amount+=', '+(current.file?.name!==rival.file?.name?'other file':date(rival,v));
+      const release=rel(rival)!==rel(current), file=current.file?.name!==rival.file?.name;
+      if(release) amount=rel(rival)+': '+amount;
+      if(file||!release) amount+=', '+(file?'other file':date(rival,v));
     }
     const tie=g.pct<0&&(pair?self.best_in?.[s.compare]:self.best)?.[s.view]?.includes( m.id );
     const title=name+' '+rival.release+' · '+date(rival,v)+' · '+val(rival)+line+(tie?' · counted as the same':'');
@@ -3379,10 +3380,18 @@ console.log(JSON.stringify([check(true),check(false),check(true,true),check(fals
             (r'<b>\+3.8%</b>', '<b>−3.8%</b>', 'gap percentage'),
         ], compare="ab")
         self.plant([
-            ('<small>Arc Test build: 12.0</small>', '<small>Arc</small>', 'gap caption'),
+            ('<small>Arc Test build: 12.0, other file</small>', '<small>Arc</small>', 'gap caption'),
             ('<small>Arc 25.0, other file</small>', '<small>Arc 25.0</small>', 'gap caption'),
             ('<small>Arc 111, Dec 18</small>', '<small>Arc 111</small>', 'gap caption'),
         ])
+
+    def test_gap_release_and_file(self):
+        data = fixture(True)
+        both = "<small>Arc Test build: 12.0, other file</small>"
+        release = "<small>Arc Test build: 12.0</small>"
+        self.plant([(both, release, "gap caption")], data)
+        data["numbers"]["85"]["file"].update(name=data["numbers"]["31"]["file"]["name"], mark="rev:leaf")
+        self.plant([(release, both, "gap caption")], data)
 
     def dated(self):
         data = fixture(True)

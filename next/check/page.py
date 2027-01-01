@@ -209,6 +209,8 @@ def faster_words(replay, key, m, n, z, outside=False):
         what = "another build"
         if None not in (mine,other) and mine != other:
             what = "newer version" if other > mine else "older version"
+        if z.mark != ref.mark:
+            what += " with another file"
     elif z.variant[2] != ref.variant[2]:
         what = "another file"
     else:

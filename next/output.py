@@ -203,6 +203,8 @@ def faster(b, shown, m, measure, outside):
     elif shown["release"] != b["release"]:
         ours, theirs = shown["order"], b["order"]
         word = "another build" if None in (ours, theirs) or ours == theirs else "older version" if theirs < ours else "newer version"
+        if shown["file"]["mark"] != b["file"]["mark"]:
+            word += " with another file"
     elif shown["file"]["mark"] != b["file"]["mark"]:
         word = "another file"
     else:

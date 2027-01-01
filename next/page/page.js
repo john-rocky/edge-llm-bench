@@ -682,8 +682,9 @@ function gapPlace(row, measure, ctx) {
   const other = !away && drawn && formatValue(drawn.values[measure.id].v, measure) !== value;
   let printed = !away && drawn && !other ? name : `${name} ${value}${where}`;          // the value stands in the line already
   if (other) {          // not the number of the line: what differs is said
-    printed = brief(rival) !== brief(drawn) ? `${name} ${esc(brief(rival, 14))}: ${value}`
-      : `${printed}, ${rival.file?.name !== drawn.file?.name ? words.otherFile : day(dated(rival), ctx)}`;
+    const release = brief(rival) !== brief(drawn), file = rival.file?.name !== drawn.file?.name;
+    if (release) printed = `${name} ${esc(brief(rival, 14))}: ${value}`;
+    if (file || !release) printed += `, ${file ? words.otherFile : day(dated(rival), ctx)}`;
   }
   const same = gap.pct < 0 && isBest(row.cells[pair ? pair[0] : view.runtimes[0].id], measure, ctx) ? " · " + words.tie : "";
   return `${start} data-to="${gap.to}" title="${name} ${esc(rival.release)} · ${day(dated(rival), ctx)} · ${value}${where}${same}">` +

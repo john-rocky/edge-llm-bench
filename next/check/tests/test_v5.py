@@ -211,8 +211,27 @@ class Picks(Witness):
         self.good(launch(1,rel=3,ms=90,mark=5),launch(2,rel=1,ms=10,mark=6),launch(3,rel=2,ms=50,mark=1))
         self.chose(1,3)
         self.chose(3,2,"fastest")
-        self.words(["answers not checked",dict(text="older version faster: 10.0 (answers not checked)",measure=TOTAL)])
-        self.words(["older release","a faster one is not shown: answers not checked",dict(text="older version faster: 10.0 (answers not checked)",measure=TOTAL)],"fastest")
+        faster = dict(text="older version with another file faster: 10.0 (answers not checked)",measure=TOTAL)
+        self.words(["answers not checked",faster])
+        self.words(["older release","a faster one is not shown: answers not checked",faster],"fastest")
+
+    def test_faster_versions_use_the_joined_marks(self):
+        checksum, alias = "sha256:" + "a"*64, "sha1:" + "b"*40
+        self.data["files"] = [dict(mark=checksum,also=[alias])]
+        for mark in (checksum,"rev:leaf"):
+            self.data["answers"].append(dict(mark=mark,ok=True,text="checked"))
+        for mark, name, extra in ((alias,"other",""), ("rev:leaf","leaf"," with another file")):
+            with self.subTest(mark=mark):
+                a,b = launch(1,ms=10),launch(2,rel=2,speed=140)
+                a["file"].update(mark=checksum,name="leaf")
+                b["file"].update(mark=mark,name=name)
+                self.good(a,b)
+                self.words([dict(text=f"older version{extra} faster: 10.0",measure=TOTAL)])
+                self.words(["older release",dict(text=f"newer version{extra} faster: 140",measure=RATE)],"fastest")
+
+    def test_faster_build_with_another_file(self):
+        self.good(launch(1,rel=None,release="test",ms=10,mark=2),launch(2))
+        self.words([dict(text="another build with another file faster: 10.0 (not a release)",measure=TOTAL)])
 
     def test_variant_includes_draft_excludes_usual_context(self):
         self.good(launch(1,ms=1),launch(2,day=2,ms=100,context=1280,unit="v",system="new"),
