@@ -866,6 +866,10 @@ def schedule_cases() -> None:
     fresh = {k: v for k, v in b["sizes"].items() if k not in a["sizes"]}
     eq((b["lengths"] == a["lengths"], a["sizes"].items() <= b["sizes"].items(), all(k.startswith("example_new-") for k in fresh), bool(fresh)),
        (True, True, True, True), "a new file's size is added under the name it has on the phone")
+    pair = {**d["models"][0], "beside": [{"new": "example/Pair/x.litertlm", "old": {
+        "repo": "example/Pair", "file": "x.litertlm", "revision": "1234567" + "0" * 33, "bytes": 7}}]}
+    b = json.loads(ml.phone_week_with_sizes({**d, "models": [pair]}, ["android litert-lm example/Pair short-chat file=x_at-1234567.litertlm"]))
+    eq(b["sizes"].get("example_Pair_x_at-1234567.litertlm"), 7, "and the size of the older file of a pair")
 
 
 def followed(d: dict) -> dict:

@@ -2806,10 +2806,12 @@ def schedule_with_parts(text: str, cuts: dict[Path, str]) -> str:
 
 
 def phone_week_with_sizes(d: dict, rows: list[str]) -> str:
-    """PHONE_WEEK with the size of every file the Android table runs: the job's self-test plays the phones' weeks with it."""
+    """PHONE_WEEK with the size of every file the Android table runs, the older one of a pair too: the job's self-test plays the
+    phones' weeks with it."""
     text = PHONE_WEEK.read_text(encoding="utf-8")
     known = json.loads(text)["sizes"]
-    sizes = {ref_of(f): f["bytes"] for m in d["models"] for f in shared_files(m)["files"]}
+    sizes = {ref_of(f): f["bytes"] for m in d["models"]
+             for f in [*shared_files(m)["files"], *(newer_files.aside(p["old"], p["new"]) for p in m.get("beside", []))]}
     sizes.update({x["ref"]: x["bytes"] for m in d["models"] for x in m.get("follow", []) if x.get("bytes")})
     new = {}
     for line in rows:
