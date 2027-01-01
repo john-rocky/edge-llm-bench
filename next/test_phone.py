@@ -139,15 +139,15 @@ class Android(unittest.TestCase):
             self.assertEqual((others, False), (state["others"], "busy" in state))
 
     def test_resident(self):
-        for seconds in (1.7, 9):        # a busy computer looks less often
+        for seconds in (1.7, 9, 30):    # a busy computer looks less often
             script = f"import time; print('a', flush=True); held=bytearray(32<<20); time.sleep({seconds}); print('b')"
-            done = self.p.start([sys.executable, "-c", script], {}, phone.ROOT, 5 * seconds)
+            done = self.p.start([sys.executable, "-c", script], {}, phone.ROOT, 60 + 5 * seconds)
             numbers = {}
             places.outside(done, numbers, 2, {}, (0, 3))
             if len(done.samples) > 2 and "memory_steady_mb" in numbers: break
         self.assertGreater(len(done.samples), 2)
         self.assertLess(len(done.samples), 3 + (done.ended - done.started) / .5)       # a look each half second, and one at the end
-        self.assertGreater(done.samples[-1][1], 32)
+        self.assertGreater(max(size for _, size, *_ in done.samples), 32)     # the last look can come when the program has let go of it
         self.assertGreater(numbers["memory_steady_mb"], 32)
 
     def test_the_lowest_clock_limit_during_a_launch(self):
