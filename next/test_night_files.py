@@ -7,7 +7,7 @@ import engines, nights, read_lists, week
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.append(str(ROOT / "scripts"))
-import dashboard_plan, measured_files, prefetch_models, validate_cells, version_pins
+import dashboard_plan, measured_files, prefetch_models, published_devices, validate_cells, version_pins
 from cloud_week import this_mac
 
 
@@ -27,24 +27,6 @@ def exceptions():
                                                "gemma-4-e4b-it/mlx/gemma-4-e4b-it-4bit"])
     reason = "This ExecuTorch export has no listed size."
     add(["s26"], ["cpu"], [CHAT,LONG], ["gemma-4-e2b-it/pte/gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048"])
-    reason = "The Android bench still supplies these files pending its device-specific selections."
-    pixels, galaxy = ["pixel8a","pixel11pro"], ["s26"]
-    all_tasks = [CHAT,LONG,NATIVE]
-    small, middle, large, gemma, newer = [m+"/gguf/Q4_K_M" for m in ("qwen3-0.6b","qwen3-1.7b","qwen3-4b","gemma-4-e2b-it","qwen3.5-0.8b")]
-    add(pixels, ["cpu"], all_tasks, [small,middle,newer])
-    add(["pixel8a"], ["cpu"], [NATIVE], [gemma])
-    add(["pixel11pro"], ["cpu"], all_tasks, [large])
-    add(galaxy, ["cpu"], [CHAT], [small])
-    add(galaxy, ["cpu"], all_tasks, [gemma,newer,"lfm3-1.7b/gguf/Q4_0-bartowski"])
-    add(galaxy, ["gpu","npu"], [CHAT,NATIVE], [small,middle,large,gemma])
-    add(pixels, ["gpu"], all_tasks, ["lfm3-1.7b/litertlm/LFM3-1.7B_mixed_int4_gpu_ekv2048"])
-    add(galaxy, ["gpu"], [LONG], ["lfm3-omni-2b/litertlm/LFM3-Omni-2B_int8_gpu"])
-    add(["s26","pixel11pro"], ["gpu"], [LONG], ["minicpm-v-4.7-1b/litertlm/MiniCPM-V-4.7-1B-VL_int8_gpu_composite_v0200",
-                                              "minitranslator-2b/litertlm/MiniTranslator-2B_int8_v0200"])
-    add(pixels+galaxy, ["gpu"], [LONG], ["hy-mt3-1.8b/litertlm/Hy-MT3-1.8B_int8_gpu_composite_v0200",
-                                       "lfm3-vl-2b/litertlm/LFM3-VL-2B_int4_gpu_composite_v0210",
-                                       "minicpm-ocr-1.0/litertlm/MiniCPM-OCR-1.0-VL_int8_gpu_composite_v0200",
-                                       "xiaomi-ocr-0/litertlm/Xiaomi-OCR-0_int8_gpu_composite_litert-lm-0.20.1"])
     return out
 
 
@@ -122,6 +104,7 @@ class NightFiles(unittest.TestCase):
                 releases[rt].add(opts.get("beside") or opts.get("engine-build","").split("-")[0] or tag)
             if not old: continue
             local = book["machines"][machine]
+            if published_devices.pattern().search(machine): continue     # These lists name no first file for this machine.
             chip = re.search(r"\bSM\d+\b",local.get("about",""))
             facts = dict(machine=machine,chip=local.get("chip") or (chip and chip[0]))
             _,rules = nights.here(book,facts,host)
