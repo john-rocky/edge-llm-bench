@@ -60,7 +60,7 @@ _LISTS = {
 # The other fields that a line may have, beside those that the repository's own lines use. An unknown one is kept and handed on,
 # and named once in the notes, since it may be a slip of the pen.
 _EXTRA = {
-    "nights": "set trial",
+    "nights": "set trial except_machines",
     "models": "base also link about chat thinking",
     "files": "mark also revision bytes facts make_up told_by with first_on made_for public about label mark_of",
     "facts": "words usual about",
@@ -383,6 +383,8 @@ def _check(name, row, needed):
             raise ValueError("Give positive days and true or false for trial.")
         if not row["machine"] or not _names(engines.choices(row["machine"])):
             raise ValueError("Give a machine or kind.")
+        if not _names(row.get("except_machines", [])):
+            raise ValueError("Give a list of machine IDs in except_machines.")
         for field in ("model", "processor", "task", "bits"):
             if field not in row["when"]:
                 raise ValueError(f"missing {field} in when.")
@@ -521,7 +523,8 @@ def _references(name, row):
     if name == "nights":
         for key in engines.choices(row["machine"]):
             if key not in [f"kind:{kind}" for kind in MACHINES]: yield "machines", key
-        for field in ("model", "processor", "task", "runtime"):
+        for key in row.get("except_machines", []): yield "machines", key
+        for field in ("model", "processor", "task", "runtime", "file"):
             for key in engines.choices(row["when"].get(field, [])): yield field + "s", key
     if name in ("cautions", "forms"):
         yield from ((k + "s", row[k]) for k in _PLACES if row.get(k, "*") != "*" and not (k == "machine" and row[k] in [f"kind:{kind}" for kind in MACHINES]))
@@ -751,6 +754,8 @@ class Lists(dict):
 
     def _problem(self, name, row, at, patterns):
         if name == "nights":
+            if "file" in row["when"] and row.get("trial"):
+                return f"{at}: a file with its own turn cannot be a trial."
             rule = {k: row[k] for k in ("when", "set") if k in row}
             if why := engines.default_error(dict(defaults=[rule]), self.get("runtimes", {}), night=True):
                 return f"{at}: {why}"

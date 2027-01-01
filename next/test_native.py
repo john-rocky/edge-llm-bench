@@ -108,6 +108,43 @@ class Native(unittest.TestCase):
         self.assertEqual(result["passes"][1]["values"]["decode_tps"], dict(v=32, how="timed"))
         self.assertTrue(measure(entry, done(log.replace(b"1024", b"1023"), cpu))["broken"])
 
+    def test_mlx_tokens(self):
+        entry = mode("mlx", "mac-arm64")
+        model, package, core = object(), Mock(), Mock()
+        package.load.return_value = model, None
+        core.array.side_effect = lambda ids: ids
+        steps = Mock(side_effect=lambda prompt, model, max_tokens: iter(range(max_tokens)))
+        output = io.BytesIO()
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "config.json").write_text('{"text_config":{"vocab_size":32000}}')
+            command, _ = engines.command(entry, ".", dict(program=sys.executable, file=folder, prompt_tokens=1024,
+                                         tokens=256, replies=2), {}, "gpu")
+            modules = {"mlx": SimpleNamespace(core=core), "mlx.core": core, "mlx_lm": package,
+                       "mlx_lm.generate": SimpleNamespace(generate_step=steps)}
+            with patch.dict(sys.modules, modules), patch.object(sys, "argv", command[1:]), \
+                    patch.object(sys, "stdout", SimpleNamespace(buffer=output)), \
+                    patch("time.perf_counter", side_effect=[1, 2, 5, 6, 7, 8, 11, 12]):
+                from programs import mlx_replies
+                mlx_replies.main()
+        package.load.assert_called_once_with(folder)
+        self.assertEqual(steps.call_count, 2)
+        self.assertEqual(core.synchronize.call_count, 2)
+        for call in steps.call_args_list:
+            ids, loaded = call.args
+            self.assertIs(loaded, model)
+            self.assertEqual(len(ids), 1024)
+            self.assertEqual(ids[:4], [19700, 25679, 30444, 14747])
+        result = run.measure(entry, "gpu", done(output.getvalue()), 256, [], False,
+                             answer=False, prompt_tokens=1024, replies=2)
+        self.assertIsNone(result["broken"])
+        self.assertEqual(len(result["passes"]), 2)
+        for p in result["passes"]:
+            self.assertTrue(p["counts"])
+            self.assertEqual(p["values"]["decode_tps"]["v"], 85)   # 255 steps after the first token
+            self.assertEqual(p["values"]["prefill_tps"]["v"], 1024)
+            self.assertEqual(p["values"]["ttft_ms"]["v"], 1000)
+            self.assertEqual(p["outside"]["end_ms"], 5000)
+
     def test_prompt_split(self):
         entry = mode("mlx-swift", "mac-arm64")
         facts = dict(prompt_tokens=1024, reply_tokens=256, prefill_tps=11700., decode_tps=388., ttft_ms=87.5, outside=dict(end_ms=750.))

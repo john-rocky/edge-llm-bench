@@ -202,7 +202,7 @@ def default_error(row, runtimes=None, inherited=None, night=False):
                 return why
     rules = row.get("defaults", [])
     names = {"processor", "model", "build"} | ({"runtime"} if runtimes is not None else set())
-    if night: names.update(("task", "bits"))
+    if night: names.update(("task", "bits", "file"))
     for rule in rules if isinstance(rules, list) else [None]:
         if not isinstance(rule, dict) or rule.keys() - {"when", "set"}:
             return f"Each defaults rule requires set and optionally accepts when. Received {rule!r}."

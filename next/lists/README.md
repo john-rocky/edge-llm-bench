@@ -69,6 +69,7 @@ Where the page of a file names it for some places only, its line says so in the 
 `add.py file ... --made-for "*/gpu"`. A run without `--file` or `--all-files` does not take it on another processor there, and a number that was measured
 so says `ran with the file made for the GPU`.
 In `made_for` and `first_on`, a place may also name a `runtime`, one program id or a list of ids. Omit it for all programs.
+A choice naming both a particular machine and a program leaves the usual file order elsewhere alone.
 Only a matching `first_on` that names the program can override `made_for` in a default run.
 Give a local path, HTTPS URL or `hf:ORG/REPO/PATH` in `from`. End a folder with `/`.
 Use `with` for additional sources by role, such as a tokenizer.
@@ -239,7 +240,10 @@ Give several names or quoted shell patterns to allow any of them. The log names 
 Each line of `nights.jsonl` needs an `id`, a `machine` (a name or `kind:Mac`, for example), a positive whole number of `days` and a `when` naming `model`, `processor`, `task` and `bits`.
 Use a name or list for each. The launch defaults below describe the optional `set` and other conditions.
 To add a phone to a rule, put its id in the `machine` list, for example `["phone-a","phone-b"]`.
+To keep a rule for a whole kind except for machines with their own schedule, list their IDs in `except_machines` alongside `machine`.
 Without `runtime`, all runtimes that fit are measured. Overlapping rules share a sitting and take the shorter interval.
+Give `file` in `when` (one file ID or a list) to measure each named file on its own interval, outside the shared row and its release trials.
+If `when` also names a `runtime`, only that program takes its turn separately. Another program can still use the same file in the shared row.
 Include a row with `"trial":true` for each runtime to compare new releases against the standard.
 Keep these few, as all of them have to pass twice, and a short window may be over before they do. A release that is slower with another model only
 still becomes the standard; the watch names that row after its next measurement.

@@ -523,10 +523,15 @@ def no_file(entry, models, book, a=None):
     if "runtime" in when: a.notice(why)
     return why
 
+def unassigned(places):
+    """A choice for a particular program leaves the usual order elsewhere alone."""
+    return all("runtime" in p and p.get("machine", "*") != "*" and not p["machine"].startswith("kind:") for p in places)
+
 def first_of_each(files, *here):
     """Which files a run takes that names none, by their ids. here: the machine, its kind, the processor and the program.
     Of each form, width and companion that can be had: every file whose line names this place in `first_on`. Where no line names it,
-    the first that names no place, and where all of them are for other places, the first of all.
+    the first that was made for this processor alone (`made_for`), then the first without a general assignment, and where all of them are for
+    other places, the first of all.
     Only a place naming this very program can override made_for."""
     alike = {}
     for f in files:
@@ -535,7 +540,9 @@ def first_of_each(files, *here):
     taken = set()
     for some in alike.values():
         named = [f for f in some if any(read_lists.is_here(place, *here) for place in f.get("first_on", []))]
-        taken.update(f["id"] for f in named or [next((f for f in some if not f.get("first_on")), some[0])])
+        free = [f for f in some if unassigned(f.get("first_on", []))]
+        own = [f for f in free if not f.get("first_on") and len({p.get("processor", "*") for p in f.get("made_for", [])} - {"*"}) == 1]      # it fits here, and nowhere else
+        taken.update(f["id"] for f in named or own[:1] or free[:1] or some[:1])
     return taken
 
 def order(rows, launches):

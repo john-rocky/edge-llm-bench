@@ -89,19 +89,21 @@ def arranged(rows, bits, wanted):
         return [p for p in row.get("first_on", []) if "runtime" in p or p.get("machine", "*") not in ("*", *(f"kind:{kind}" for kind in PLATFORMS))]
     alone = collections.Counter(min(ids) for ids in wanted.values() if len(ids) == 1)
     # The file that most places take needs no word, unless it stands beside another one somewhere.
-    quiet = next((key for key, n in alone.most_common() if n == len(at[key]) and not any(by_hand(r) for r in rows if r["id"] == key)), None)
+    quiet = next((key for key, n in alone.most_common() if n == len(at[key]) and all(run.unassigned(by_hand(r)) for r in rows if r["id"] == key)), None)
     result = []
     for row in rows:
         if row.get("facts", {}).get("bits") == bits and not row.get("with"):
             places = by_hand(row) + (named(at[row["id"]], set(wanted)) if row["id"] in at and row["id"] != quiet else [])
-            if places != row.get("first_on", []):
+            if len(places) != len(row.get("first_on", [])) or any(p not in places for p in row.get("first_on", [])):
                 row = {k: v for k, v in row.items() if k != "first_on"}
                 row.update({"first_on": places} if places else {})
         result.append(row)
     if quiet:
-        first = next(r for r in result if r.get("facts", {}).get("bits") == bits and not r.get("with") and not r.get("first_on"))
-        if first["id"] != quiet:
-            line = next(r for r in result if r["id"] == quiet)
+        free = [r for r in result if r.get("facts", {}).get("bits") == bits and not r.get("with") and run.unassigned(r.get("first_on", []))]
+        line = next(r for r in free if r["id"] == quiet)
+        if any(run.first_of_each([line, *free], "", *place) != {quiet} for place in at[quiet]):
+            result[result.index(line)] = dict(line, first_on=by_hand(line) + named(at[quiet], set(wanted)))
+        elif free[0] is not line:
             result = [line, *(r for r in result if r is not line)]
     return result
 

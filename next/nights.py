@@ -13,7 +13,8 @@ SPLIT = 14      # nights after which a comparison that is not through gives way 
 def here(book, facts, host):
     machine = run.machine_of(book, facts.get("machine", host))
     kind = machine.get("kind") or run.KINDS[host.split("-")[0]]
-    rules = [r for r in book["nights"].values() if {machine["id"], "kind:" + kind}.intersection(engines.choices(r["machine"]))]
+    rules = [r for r in book["nights"].values() if machine["id"] not in r.get("except_machines", ())
+             and {machine["id"], "kind:" + kind}.intersection(engines.choices(r["machine"]))]
     return machine, rules
 
 
@@ -28,10 +29,21 @@ def programs(book, rules, host, facts=None, say=None):
     return builds
 
 
-def key(book, machine, q):
+def separate(rules, q):
+    """Does this file have its own turn instead of joining the shared sitting?"""
+    for rule in rules:
+        when = rule["when"]
+        if "file" not in when or q["file"] not in engines.choices(when["file"]): continue
+        if engines.matches(when, dict(q, bits=q["conditions"].get("bits"), build=q["settings"].get("build"))):
+            if q["release"] is ... or engines.in_range(when, q["release"]): return True
+    return False
+
+
+def key(book, machine, q, rules=()):
     # A launch with several replies supplies both columns.
     cond = {k:v for k,v in q["conditions"].items() if k != "reply"}
     facts = read_lists.column_of(book, cond, q["runtime"], machine).facts
+    if separate(rules, q): facts = dict(facts, file=q["file"])
     return read_lists.row_id(machine, q["processor"], q["model"], q["task"], facts)
 
 
@@ -54,6 +66,7 @@ class Row:
     cells: dict = field(default_factory=dict)
     trials: dict = field(default_factory=dict)
     tags: dict = field(default_factory=dict)
+    shared: str = None
 
     def pair(self, slot):
         return slot if isinstance(slot,tuple) else (slot,*self.tags[slot])
@@ -88,7 +101,7 @@ def plans(book, facts, host, rules, tags, say, catalogs=None):
         when = rule["when"]
         names = [name for name in book["runtimes"] if name in tags and engines.matches(when, dict(runtime=name))]
         if not names: continue
-        a = run.preview(runtime=names, when=when, notice=notice,
+        a = run.preview(runtime=names, when=when, notice=notice, file=engines.choices(when.get("file", [])),
                         **{k:engines.choices(when[k]) for k in ("processor","model","task")})
         machine = local
         if "set" in rule:
@@ -102,8 +115,9 @@ def plans(book, facts, host, rules, tags, say, catalogs=None):
                 continue
         doc["lines"]["machine"] = local
         for r in doc["rows"]:
-            tag = r["asked"]["release"]
-            if tag is ... or engines.in_range(when, tag): yield rule, doc, r
+            q = r["asked"]
+            if "file" not in when and separate(rules, q): continue
+            if q["release"] is ... or engines.in_range(when, q["release"]): yield rule, doc, r
 
 
 def table(book, facts, host, rules, tags, say, places=None, needed=None, catalogs=None, omitted=None):
@@ -122,8 +136,9 @@ def table(book, facts, host, rules, tags, say, places=None, needed=None, catalog
         if tag not in releases: continue
         base = tag == next(iter(releases))
         if not base and not rule.get("trial"): continue
-        k = key(book, doc["machine"], q)
+        k = key(book, doc["machine"], q, (rule,))
         row = rows.setdefault(k, Row(rule["days"]))
+        if "file" in rule["when"]: row.shared = key(book,doc["machine"],q)
         if name not in row.tags or not own and len(row.tags[name])<2: row.tags[name] = releases
         cell = name, build, q["file"]
         if base:
@@ -434,7 +449,11 @@ def due(rows, orders, status, dates, latest, today, saved, failed, waiting, scop
                 jobs.pop(i)
                 opened.append(("held",*job[1:]))
                 break
-    return opened+jobs, expected, sum(age>1 for age,_ in rest)
+    # Even a held file waits behind its shared row when both are due.
+    jobs = opened+jobs
+    due_here = {k for _,k,_,_ in jobs if k in rows}
+    jobs.sort(key=lambda job: job[1] in rows and rows[job[1]].shared in due_here)
+    return jobs, expected, sum(age>1 for age,_ in rest)
 
 
 class Unavailable(ValueError):

@@ -147,6 +147,10 @@ def configure(root):
         kept = [line for line in path.read_text(encoding='utf-8').splitlines()
                 if path.name == 'machines.jsonl' or not line.strip() or json.loads(line).get('machine') != M5]
         write(path, '\n'.join(kept) + '\n')
+    files = [json.loads(line) for line in (lists / 'files.jsonl').read_text(encoding='utf-8').splitlines() if line.strip()]
+    for r in files:
+        if 'first_on' in r: r['first_on'] = [x for x in r['first_on'] if x.get('machine') != M5]
+    write(lists / 'files.jsonl', '\n'.join(json.dumps(r, ensure_ascii=False) for r in files) + '\n')
     # Run an unchanged copy with an empty default list layer. Otherwise
     # --lists overwrites the M4 value but keeps its original position.
     code = root / 'next'

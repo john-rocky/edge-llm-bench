@@ -1712,7 +1712,8 @@ class Night(unittest.TestCase):
         self.assertEqual(28,self.book["nights"]["new-new-mac"]["days"])
         self.book["runtimes"].pop(SWIFT)
         docs = self.night(5)
-        self.assertEqual({("new",CHAT),("new",LONG)}, {(q["model"],q["task"]) for doc in docs for q in (r["asked"] for r in doc["rows"])})
+        self.assertEqual({("new",CHAT),("new",LONG),("new",test_source.NATIVE)},
+                         {(q["model"],q["task"]) for doc in docs for q in (r["asked"] for r in doc["rows"])})
 
     def test_repeat_spelled_another_way(self):
         live = [releases.describe(t) for t in ("1","2","3")]
@@ -1844,7 +1845,8 @@ class Plans(unittest.TestCase):
         tags = {name:{tag:None} for name,tag in zip(names,("b14000","0.32.5","0.33.0"))}
         rows = nights.table(book,dict(machine="Mac16,9"),MAC,[rule(runtime=names)],tags,[])
         key, row = max(rows.items(),key=lambda pair:len(pair[1].cells))
-        first, failed, fresh = (cell[0] for cell in row.cells)
+        first, failed, fresh = dict.fromkeys(n for n,_,_ in row.cells)
+        expected = [(n,f) for n,_,f in row.cells if n==first]
         build = next(b for n,b,_ in row.cells if n==fresh)
         def needed(entry,*args):
             if entry["id"]==failed: raise ValueError("archive unavailable")
@@ -1854,7 +1856,7 @@ class Plans(unittest.TestCase):
                 patch.object(week,"build_time"), patch.object(week,"machine"), patch.object(nights,"prepare",lambda w:w):
             nights.schedule(args,book,MAC,rows,[("age",key,None,None)],0,{},Path(folder)/"next",lambda o,opened:started.append(o) or True,
                             answer,latest={(key,fresh,build):standard.night(now)})
-        self.assertEqual([[first]],[[r["asked"]["runtime"] for r in o["wanted"]["rows"]] for o in started],answer)
+        self.assertEqual([expected],[[(r["asked"]["runtime"],r["asked"]["file"]) for r in o["wanted"]["rows"]] for o in started],answer)
 
     def test_shipped_commands(self):
         def commands(doc, row):

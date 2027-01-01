@@ -677,6 +677,7 @@ def tick(a,ans,say,idle,moved,stack,night=None):
     cleanup = ["--make-room-on-iphone"] if host=="ios-arm64" and night and night.get("make_room_on_iphone") else []
     removed,a.gone = [],False      # gone: nothing more can be measured on the iPhone, so the rest waits for the next night
     seats,times,orders,seen,fresh = {},defaultdict(list),defaultdict(list),set(),set()
+    rules = ()      # the nightly list alone has some
     dates,scores,latest,report,evenings,past = {},{},{},[],defaultdict(list),defaultdict(set)
     def tries(o):      # several starts in one night are one try
         return TRIES+len(evenings[o["id"]])-len(set(evenings[o["id"]]))
@@ -730,7 +731,7 @@ def tick(a,ans,say,idle,moved,stack,night=None):
                         whole = scores[sid]["groups"][r["group"]]["state"]=="whole"
                         if not whole and not scores[sid]["rows"][r["id"]]["good"]: continue
                         q = r["asked"]
-                        k = nights.key(lists,doc["machine"],q),q["runtime"],nights.build_of(doc,q)
+                        k = nights.key(lists,doc["machine"],q,rules),q["runtime"],nights.build_of(doc,q)
                         place = (q["processor"],*k[1:])
                         if not listed: place = doc["machine"],doc.get("unit"),*place
                         for k in (k,)*(whole and listed)+(place,):

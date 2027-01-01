@@ -1481,6 +1481,9 @@ jobs:
       - name: The model file list covers the tracked machines and their supported formats.
         if: ${{ !cancelled() }}
         run: python next/tools/test_first_on.py
+      - name: The weekly file keeps up with the page’s fastest good decode.
+        if: ${{ !cancelled() }}
+        run: python next/tools/test_weekly_files.py
       - name: The allowed speed variation for each machine agrees with the benchmark digest.
         if: ${{ !cancelled() }}
         run: python next/tools/test_first_swings.py
@@ -1515,6 +1518,9 @@ jobs:
       - name: The native benchmark tasks keep their fixed prompt and reply lengths.
         if: ${{ !cancelled() }}
         run: python next/test_native.py
+      - name: Nightly rules keep the files of the scheduled cells they cover.
+        if: ${{ !cancelled() }}
+        run: python next/test_night_files.py
       - name: The nightly list measures the right rows, releases and order within its time.
         if: ${{ !cancelled() }}
         run: python next/test_nights.py

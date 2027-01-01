@@ -25,6 +25,15 @@
     "--tokens",
     "{tokens}"
   ],
+  "native": [
+    "{program}",
+    "{programs}/mlx_replies.py",
+    "{file}",
+    "--prompt-tokens",
+    "{prompt_tokens}",
+    "--tokens",
+    "{tokens}"
+  ],
   "replies": {
     "add": [
       "--replies",
