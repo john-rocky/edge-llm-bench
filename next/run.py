@@ -1,5 +1,5 @@
 """Measure the programs described in the lists."""
-import argparse, contextlib, difflib, functools, itertools, json, math, os, re, shlex, signal, sys, threading, time
+import argparse, contextlib, difflib, functools, itertools, json, math, os, re, shlex, signal, stat, sys, threading, time
 from datetime import datetime
 from hashlib import sha256
 from pathlib import Path
@@ -146,7 +146,8 @@ def read_pass(entry, done, part, texts, n, replies, notes, trial):
     values = {k: dict(v, how="estimate") if isinstance(v, dict) else dict(v=v, how="outside" if k in clock else "timed") for k, v in numbers.items()}
     return dict(fields, values=values, reply=text if "reply" in entry["reads"] else None)
 
-def measure(entry, cpu, done, tokens, notes, trial, changed=False, question="", answer=True, replies=1, chat=None, rests=0, prompt_tokens=None, tests=None, threads=None):
+def measure(entry, cpu, done, tokens, notes, trial, changed=False, question="", answer=True, replies=1, chat=None, rests=0,
+            prompt_tokens=None, tests=None, threads=None, saved=None, weights=None):
     notes = list(notes)
     broken = None
     texts = (question,) if chat is None else (question, chat)
@@ -176,6 +177,10 @@ def measure(entry, cpu, done, tokens, notes, trial, changed=False, question="", 
         broken = f"it did not rest: told to rest {rests:g} seconds in all between its replies, it ended after {done.ended - done.started:.3g} seconds"
     if done.exit:
         broken = f"The program exited with code {done.exit}."
+        if "{programs}/llama_server_replies.py" in entry.get("run", ()):
+            reason = re.search(rb"llama-server (?:stream|reply|exited) [^\r\n]{1,100}\Z", done.err.rstrip())
+            if reason:
+                broken = reason[0].decode(errors="replace")
     if done.killed:
         broken = f"The program was stopped after {done.ended - done.started:.3g} seconds, its time limit."
     if changed:
@@ -227,8 +232,13 @@ def measure(entry, cpu, done, tokens, notes, trial, changed=False, question="", 
     if not any(p["counts"] for p in passes):
         broken = passes[0]["why"]
     reply = passes[0]["reply"] if replies > 1 else passes[0].pop("reply") or None
-    return dict(passes=passes, reply=reply, broken=broken, notes=notes, exit=done.exit, asked_replies=replies,
-                processor=None if proof is False else cpu, asked_processor=cpu, asked_tokens=tokens, context=length)
+    record = dict(passes=passes, reply=reply, broken=broken, notes=notes, exit=done.exit, asked_replies=replies,
+                  processor=None if proof is False else cpu, asked_processor=cpu, asked_tokens=tokens, context=length)
+    if saved or weights:
+        messages = (log + b"\n" + errors).decode(errors="replace")
+        if saved: record["kept_files"] = kept_files(*saved, messages)
+        if weights: record["weight_state"] = weights.state(messages)
+    return record
 
 def fetched(entry, platform):
     """The releases of an engine that lie here."""
@@ -451,6 +461,9 @@ def elsewhere(task):
         return "it has no prompt file"
     if task.get("family") not in (None, "short", "long"):
         return f"it is of the family {task['family']}"
+
+def required_numbers(task):
+    return task.get("numbers") or ["decode_tps"]
 
 def unread(engine, task, numbers, replies):
     """Include the estimates and outside clocks that can count on every wanted pass."""
@@ -984,7 +997,7 @@ def make_plan(a, facts, platform, book, releases_here=None, machine=None, catalo
                 for name in engine.get("replies", {}).get("only", []):
                     settings.pop(name, None)        # the program refuses it without a second reply
             rows.append(dict(id=f"r{len(rows)+1}", asked=asked, group=groups.setdefault(key, f"g{len(groups)+1}"),
-                             wants=dict(numbers=task.get("numbers") or ["decode_tps"], answer=task.get("answer", True) and "reply" in engine.get("reads", {"reply": 0})), launches=[]))
+                             wants=dict(numbers=required_numbers(task), answer=task.get("answer", True) and "reply" in engine.get("reads", {"reply": 0})), launches=[]))
     if not rows:
         raise SelectionError("\n".join(dict.fromkeys([*skipped, *unused.values()]))      # each engine that reads one of the files, else what one reads
                              or next(reversed([*other_kind.values()]), "No build fits these defaults. Name one with --fact build=NAME."))
@@ -1098,11 +1111,40 @@ def resolve_preview(doc, q):
 
 
 def inside(folder):
-    """The files of a folder with their sizes and times, to see whether a start wrote any."""
-    return {str(p.relative_to(folder)): (p.stat().st_size, p.stat().st_mtime_ns) for p in folder.rglob("*") if p.is_file()}
+    """Keep empty files and links visible, but never trust them as saved data."""
+    files = {}
+    try:
+        for path in folder.rglob("*"):
+            s = path.lstat()
+            if stat.S_ISDIR(s.st_mode): continue
+            files[path] = ((s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns)
+                           if stat.S_ISREG(s.st_mode) and s.st_size else None)
+    except OSError:
+        return None
+    return files
 
 
-def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready):
+def kept_files(before, after, log):
+    if before is None or after is None or before.keys() - after.keys() or not all(after.values()):
+        return "unknown"
+    if before != after:
+        return "made"
+    # XNNPack names the file it loaded. Other caches have no such message.
+    if "xnnpack weight cache" in log.lower() or any(p.suffix.lower() == ".xnnpack_cache" for p in after):
+        from scripts.cpu_weights import evidence
+        if evidence(before, after, log) != "loaded":
+            return "unknown"
+    return "read" if after else "none"
+
+
+def complete(record, task):
+    """A single good reply can leave the launch unbroken even when another reply failed."""
+    needed = set(required_numbers(task))
+    return not record["broken"] and all(p["counts"] and needed <= p["values"].keys()
+                                        for p in record["passes"] if p.get("wanted", True))
+
+
+def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready, left_out=None):
     if not a.dry_run: resolve_preview(doc, q)
     lines, platform = doc["lines"], doc["platform"]
     rid, tag, cpu = q["runtime"], q["release"], q["processor"]
@@ -1212,18 +1254,17 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready):
         return
     pauses = timing.pauses
     limit = (doc["limit"] or 60 + info["bytes"] / 5e7 + replies * (2 * tokens + len(task["text"]) / 20)) + pauses
-    before, notes = wait_for(place, a)
-    waited = len(notes)
+    before, waits = wait_for(place, a)
+    notes = []
     def pair():
         runs = [place.start(command, env, str(folder), limit)]
         if not runs[0].exit and not runs[0].killed:
             a.pause = doc["rest"]
             _, extra = wait_for(place, a)
-            notes.extend(extra)
+            waits.extend(extra)
             runs.append(place.start(decode, env, str(folder), limit))
         return runs
 
-    weights = None
     if bench and cpu == "gpu" and platform.startswith("windows-") and not a.trial:
         def prepare_driver():
             runs = pair()
@@ -1231,78 +1272,83 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready):
                 llama_bench.passes(entry, cpu, runs, task["prompt_tokens"], tokens, replies, settings.get("threads"))
             return runs[-1]
         if get_ready(limit * 2, entry, prepare_driver):
-            before, notes = wait_for(place, a)
+            before, waits = wait_for(place, a)
         notes.append("The first pair of tests builds the driver cache and does not count.")
     elif prepares and not a.trial:
         once, around = engines.command(entry, folder, engines.one_token(values), settings, cpu)
         files = tuple(place.copy_of(paths[k]) for k in local) if platform == "android-arm64" else (cuts,) if keep else ()
         if get_ready(limit - pauses, entry, lambda: place.start(first + once, around, str(folder), limit - pauses), files):
             if keep: fetch._room(cache, 0)
-            before, notes = wait_for(place, a)
-        if rid == "litert-lm" and "cache" in values and cpu == "cpu" and platform.startswith("windows-"):
-            from scripts import cpu_weights
-            weights = cpu_weights.Launch(values["cache"])
-        waited = len(notes)
+            before, waits = wait_for(place, a)
         notes.append("Before the first of these launches the program was started once with this file, for one token and without a clock.")
-    kept = inside(cache) if keep else None
-    start = now()
     if delay and not extra:
         notes.append(f"This program cannot wait {delay:g} seconds between replies. It ran without the requested wait.")
-    begin(limit, pauses)
-    tests = None
-    with sign_of_life():
-        if bench:
-            tests = pair()
-            done = tests[0]
-            if len(tests) == 2:
-                done = llama_bench.together(*tests)
-                command = [*command, "&&", *decode]
-        else:
-            done = place.start(command, env, str(folder), limit)
-            if keep and kept != inside(cache) and not (done.exit or done.killed or Path(f"{cache}.built").exists()):
-                # The rule leaves out a launch that builds files. Once for each folder: an engine may build a part in every start.
-                Path(f"{cache}.built").touch()
-                a.pause = doc["rest"]
-                before, more = wait_for(place, a)
-                notes = [*more, *notes[waited:], "The start before this one still built files for this model. It is left out."]
-                kept, start = inside(cache), now()
-                done = place.start(command, env, str(folder), limit)
-    if keep and (done.exit or done.killed): Path(f"{beside}.cut{cuts}").touch()
-    a.ended, a.reading, a.stopped = None, None, None
-    ended = now()
-    try:
-        if platform == "android-arm64" and "week" in doc:
-            # Keep the wait out of the launch time used to plan tomorrow.
-            after, a.reading = place.after_launch()
-            if a.reading:
-                a.ended = ended
-                notes.append(a.reading)
-        else:
-            after = place.state()
-    except KeyboardInterrupt as error:
-        if a.trial:
-            raise
-        # The launch is complete. Save it, then stop.
-        after, a.ended, a.stopped = {}, ended, error
-    except (RuntimeError, ValueError) as error:
-        if platform != "android-arm64":
-            raise
-        phone.notice(f"Could not read the phone after the launch. {error}", stdout=False)
-        after = {}
     if not native and (said := read_lists.told_about_thinking(line, rid, entry.get("runtime"))) is not None and "thinking" not in q["conditions"]:
         notes.append(f'The list of models says "thinking": {json.dumps(said)}, and this program has no words for it.')
     if own and tag and "version" not in entry:
         notes.append(f"The release {tag} was given by hand. The entry of {rid} has no version to ask the program for.")
-    record = measure(entry, cpu, done, tokens, notes, a.trial, changed=not fetch.same(stamps),
-                     question=task["text"], chat=chat, answer=task.get("answer", True), replies=replies, rests=pauses,
-                     prompt_tokens=task["prompt_tokens"] if native else None, tests=tests, threads=settings.get("threads"))
+    while True:
+        kept = inside(cache) if keep else None
+        weights = None
+        if not a.trial and rid == "litert-lm" and "cache" in values and cpu == "cpu" and platform.startswith("windows-"):
+            from scripts import cpu_weights
+            weights = cpu_weights.Launch(values["cache"])
+        start = now()
+        begin(limit, pauses)
+        tests = None
+        with sign_of_life():
+            if bench:
+                tests = pair()
+                done = tests[0]
+                if len(tests) == 2:
+                    done = llama_bench.together(*tests)
+                    command = [*command, "&&", *decode]
+            else:
+                done = place.start(command, env, str(folder), limit)
+        if keep and (done.exit or done.killed): Path(f"{beside}.cut{cuts}").touch()
+        a.ended, a.reading, a.stopped = None, None, None
+        ended = now()
+        try:
+            if platform == "android-arm64" and "week" in doc:
+                # Keep the wait out of the launch time used to plan tomorrow.
+                after, a.reading = place.after_launch()
+                if a.reading:
+                    a.ended = ended
+                    notes.append(a.reading)
+            else:
+                after = place.state()
+        except KeyboardInterrupt as error:
+            if a.trial:
+                raise
+            # The launch is complete. Save it, then stop.
+            after, a.ended, a.stopped = {}, ended, error
+        except (RuntimeError, ValueError) as error:
+            if platform != "android-arm64":
+                raise
+            phone.notice(f"Could not read the phone after the launch. {error}", stdout=False)
+            after = {}
+        record = measure(entry, cpu, done, tokens, waits + notes, a.trial, changed=not fetch.same(stamps),
+                         question=task["text"], chat=chat, answer=task.get("answer", True), replies=replies, rests=pauses,
+                         prompt_tokens=task["prompt_tokens"] if native else None, tests=tests, threads=settings.get("threads"),
+                         saved=(kept, inside(cache)) if keep else None, weights=weights)
+        weight_state = record.pop("weight_state", None)
+        # Only a successful start that built files can take the place of preparation, once per folder.
+        if record.get("kept_files") != "made":
+            break
+        built = Path(f"{cache}.built")
+        if built.exists() or a.stopped or not complete(record, task) or weights and weight_state not in ("built", "loaded"):
+            break
+        built.touch()
+        note = "The start before this one still built files for this model. It is left out."
+        if left_out: left_out(start, note)
+        notes.append(note)
+        a.pause = doc["rest"]
+        before, waits = wait_for(place, a)
     if doc.get("reply_wait"):
         record["reply_wait"] = extra
-    if keep:
-        record["kept_files"] = "none" if not inside(cache) else "read" if kept == inside(cache) else "made"
     fixed = {k: v for k, v in {**entry.get("fixed", {}), **q["settings"]}.items() if k not in q["conditions"]}
     failure = None
-    if weights and weights.state((done.out + b"\n" + done.err).decode(errors="replace")) != "loaded":
+    if weights and weight_state != "loaded":
         failure = "The program did not load an unchanged CPU weight cache."
     if entry.get("benchmark_info") and "ynnpack" in settings:
         took = re.search(rb"(?m)^(?:VERBOSE: |INFO: )?Replacing [1-9]\d*(?: out of [1-9]\d*)? node\(s\) with delegate "
@@ -1582,6 +1628,9 @@ def execute(a, place, installed=None):
                 def begin(limit, pauses):
                     event("began", launch=key)
                     say(prefix + "started, at most " + until(limit) + (f", including {pauses:g} seconds of rest between replies" if pauses else ""))
+                def left_out(start, why):
+                    event("prepared", launch=key, began=start, exit=0, how="ok", why=why)
+                    say(prefix + why)
                 def get_ready(limit, entry, start, files=()):
                     """Once in a set for each file, program and way to run it. It is no launch: nothing of it is a number."""
                     what = (q["file"], q["runtime"], q["release"], q["processor"], tuple(entry["run"]), json.dumps(q["settings"], sort_keys=True),
@@ -1614,7 +1663,7 @@ def execute(a, place, installed=None):
                         marks.update(info["mark"] for r in later if isinstance(item := inputs.get(r["file"]), tuple)
                                      for info in item[1:3] if info)
                         place.later = {mark[7:23] for mark in marks if mark and mark.startswith("sha256:")}
-                    result = launch(place, doc, q, inputs.get(q["file"]), question, a, begin, get_ready)
+                    result = launch(place, doc, q, inputs.get(q["file"]), question, a, begin, get_ready, left_out)
                 except (OSError, ValueError, KeyError, re.error, phone.Refused) as error:
                     if place.platform == "android-arm64" and not a.dry_run:
                         place.left_out()

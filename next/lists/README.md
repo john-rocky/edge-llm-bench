@@ -295,8 +295,10 @@ It ranks prompt speeds by the engine's own clock. If a pass lacks `outside.first
 `{"machine":"kind:Mac","setting":"keep_litert","value":true}`
 
 LiteRT-LM's Python program keeps the files that it builds for a model on disk until the sitting ends, in a folder for each task and way to run.
-One start for a single token fills the folder and does not count. The record says under `kept_files` whether its own start only read them.
-A start that still wrote some is left out, and the next one takes its place. If that one wrote too, the engine builds them every time: it counts, and `kept_files` is `made`. Without any files it is `none`.
+One start for a single token fills the folder and does not count. If a successful start still builds files, the runner logs it and repeats it once per folder.
+The record says `kept_files` is `made` if that start built files too. It says `none` if the folder stayed empty.
+For `read`, the files must be nonempty and keep their identities, sizes and times. XNNPack must also name a saved weight file it loaded.
+Empty or missing files and unconfirmed loads give `unknown`.
 
 On Mac, Linux and Windows, `keep_litert` applies to both CPU and GPU runs. For text questions the first reply gives prompt speed, first-token time and total time only when `kept_files` is `read`, or `none` where LiteRT-LM keeps no files. The same holds for its memory in both replies.
 On a Mac the first reply to such a question gives neither of them, nor a total time, for any runtime: it is faster or slower with the runtime that ran just before it (`mac-first-order` in `withheld.jsonl`).

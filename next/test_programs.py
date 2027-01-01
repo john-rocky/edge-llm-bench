@@ -227,7 +227,9 @@ class Programs(unittest.TestCase):
                 patch.dict(os.environ, BENCH_SERVER_MEMORY=str(report)), patch.object(places, "high_power", return_value=None), \
                 patch.object(places, "monitor", return_value=nullcontext([(1, 200, 80)])) as monitor:
             free.return_value.__enter__.return_value.getsockname.return_value = ("", 1)
+            start.return_value.poll.return_value = None
             wrapper.main()
+            start.return_value.terminate.assert_called_once()
         monitor.assert_called_once_with(start.return_value)
         self.assertEqual([[[1, 200, 80]], None], json.loads(report.read_bytes()))
         self.assertNotIn("--rest", start.call_args.args[0])
@@ -254,6 +256,7 @@ if [ "$method" = POST ]; then echo reply >>events; echo '{"cache_n":0,"tokens":1
                          [s for s in (self.root / "events").read_text().splitlines() if s != "0.2"])
 
     def test_server_text(self):
+        import places, run
         from io import BytesIO
         from unittest.mock import patch
         from programs import llama_server_replies as wrapper
@@ -263,8 +266,16 @@ if [ "$method" = POST ]; then echo reply >>events; echo '{"cache_n":0,"tokens":1
             answer.status = 200
             with patch.object(wrapper.http.client, "HTTPConnection") as link, patch.object(wrapper, "say"), patch.object(wrapper.time, "monotonic", side_effect=[2, 3, 5, 6]):
                 link.return_value.getresponse.return_value = answer
+                if not end:
+                    with self.assertRaisesRegex(SystemExit, "DONE") as error:
+                        wrapper.ask(1, {}, 10)
+                    entry = engines.on(json.loads((HERE / "lists/runtimes/llama.cpp.json").read_bytes()), "mac-arm64")
+                    done = places.Done(1, b"", str(error.exception).encode(), 0, [], 6, False, None)
+                    record = run.measure(entry, "cpu", done, 32, [], False)
+                    self.assertIn("[DONE]", record["broken"])
+                    continue
                 _, clock = wrapper.ask(1, {}, 10)
-            self.assertEqual(dict(first_text_ms=1000, last_text_ms=3000, texts=3, end_ms=4000) if "On" in words and end else None, clock)
+            self.assertEqual(dict(first_text_ms=1000, last_text_ms=3000, texts=3, end_ms=4000) if "On" in words else None, clock)
 
     @unittest.skipIf(os.name == "nt", "the stand-in is a script")
     def test_every_counted_reply_of_a_computer_has_the_clock(self):

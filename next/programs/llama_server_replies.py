@@ -98,7 +98,7 @@ def ask(port, body, limit):
                 texts = pieces
                 say(text)
     else:
-        texts = 0       # the stream broke off, so nobody knows when the reply was over
+        raise SystemExit("llama-server stream ended before [DONE].")
     if not timings:
         raise SystemExit("llama-server gave no timings")
     outside = dict(first_text_ms=1000 * first_text, last_text_ms=1000 * last_text, texts=texts, end_ms=1000 * ended) if texts else None
@@ -142,7 +142,10 @@ def main():
                 for n in range(1, a.replies + 1):
                     if n > 1 and a.rest: time.sleep(a.rest)
                     say(f"<<< reply {n} >>>\n")
-                    t, outside = ask(port, body, a.limit)
+                    try:
+                        t, outside = ask(port, body, a.limit)
+                    except (http.client.IncompleteRead, ConnectionError, json.JSONDecodeError) as error:
+                        raise SystemExit(f"llama-server reply was interrupted ({type(error).__name__}).") from None
                     if t.get("cache_n"):
                         raise SystemExit(f"llama-server took {t['cache_n']} tokens of reply {n} from a cache")
                     info = dict(prompt_tokens=t["prompt_n"], reply_tokens=t["predicted_n"], prefill_tps=t["prompt_per_second"],
@@ -153,14 +156,18 @@ def main():
             if report:
                 with open(report, "x", encoding="utf-8") as file: json.dump([readings, note], file)
         finally:
-            server.terminate()
-            try:
-                server.wait(10)
-            except subprocess.TimeoutExpired:
-                server.kill()
-                server.wait()
+            code = server.poll()
+            if code is None:
+                server.terminate()
+                try:
+                    server.wait(10)
+                except subprocess.TimeoutExpired:
+                    server.kill()
+                    server.wait()
             log.seek(0)
             sys.stderr.buffer.write(re.sub(rb"127\.0\.0\.1:\d+", b"127.0.0.1", log.read()))
+        if code is not None:
+            raise SystemExit(f"llama-server exited on its own with code {code}.")
 
 
 if __name__ == "__main__":

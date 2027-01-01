@@ -80,15 +80,26 @@ class Native(unittest.TestCase):
         with patch.object(sys, "argv", command[1:]), patch.object(sys, "platform", "linux"), \
                 patch.object(sys, "stdout", SimpleNamespace(buffer=out)), patch.object(sys, "stderr", Mock()), \
                 patch.object(server.socket, "socket") as sock, patch.object(server, "ready"), \
-                patch.object(server.subprocess, "Popen"), patch.object(server.http.client, "HTTPConnection") as link:
+                patch.object(server.subprocess, "Popen") as start, patch.object(server.http.client, "HTTPConnection") as link:
             sock.return_value.__enter__.return_value.getsockname.return_value = ("", 1)
             link.return_value.getresponse.side_effect = answer
+            child = start.return_value
+            child.poll.return_value = None
             server.main()
             method, endpoint, body, _ = link.return_value.request.call_args.args
             self.assertEqual((method, endpoint), ("POST", "/completion"))
             self.assertEqual(json.loads(body), dict(prompt=[1]*1024, temperature=0, ignore_eos=True, n_predict=256,
                                                      cache_prompt=False, stream=False))
             log = out.getvalue()
+            child.terminate.assert_called_once()
+            for code in (0, 3):
+                child.poll.return_value = code
+                with self.assertRaisesRegex(SystemExit, f"exited .*code {code}") as error:
+                    server.main()
+                child.terminate.assert_called_once()
+                failed = measure(entry, done(log, str(error.exception).encode())._replace(exit=1))
+                self.assertIn(f"code {code}", failed["broken"])
+                self.assertFalse(any(p["counts"] for p in failed["passes"]))
             response["cache_n"] = 1
             with self.assertRaisesRegex(SystemExit, "cache"): server.main()
         cpu = b"load_tensors: CPU model buffer size = 850 MiB"
@@ -284,13 +295,51 @@ class LiteRT(unittest.TestCase):
     def test_weights(self):
         for self.fault in ("","changed","built","silent","missing","empty","other"):
             with self.subTest(self.fault):
-                record, = self.run_litert(self.package,"--file","one",code=int(bool(self.fault)))
+                start = Mock(side_effect=self.package)
+                record, = self.run_litert(start,"--file","one",code=int(bool(self.fault)))
                 self.assertEqual([not self.fault]*2,[p["counts"] for p in record["passes"]])
+                if self.fault == "missing":
+                    self.assertEqual(start.call_count, 2)  # Deleting the weights did not build them.
 
-    def question(self, log):
+    def question(self, log, quote=""):
         row = dict(prompt_tokens=20, reply_tokens=20, prefill_tps=1000, decode_tps=25, first_s=.04, ended_s=.8)
-        out = "".join(f"<<< reply {i} >>>\nA phone can answer offline because the model runs on its own chip.\n{json.dumps(row)}\n" for i in (1,2)).encode()
+        out = "".join(f"<<< reply {i} >>>\nA phone can answer offline because the model runs on its own chip.{quote}\n{json.dumps(row)}\n" for i in (1,2)).encode()
         return done(out,log)._replace(pieces=[(len(out),1)])
+
+    def test_bad_start_that_writes_files(self):
+        good = self.question(CPU)
+        for fault, first in (("processor", self.question(GPU)),
+                             ("missing reply", good._replace(out=good.out.split(b"<<< reply 2")[0])),
+                             ("missing speed", good._replace(out=good.out.replace(b"decode_tps", b"unknown")))):
+            with self.subTest(fault):
+                def start(argv):
+                    if argv[argv.index("--tokens")+1] == "1": return done(b"", CPU)
+                    cache = Path(argv[argv.index("--cache-dir")+1]) / "program"
+                    if cache.exists(): return good
+                    cache.write_bytes(b"ready")
+                    return first
+                calls = Mock(side_effect=start)
+                record, = self.run_litert(calls, "--file", "one", platform="mac-arm64", task="short-chat", code=1)
+                self.assertEqual(calls.call_count, 2)
+                self.assertFalse(any("left out" in note for note in record["notes"]))
+                if fault == "processor":
+                    self.assertIn("Asked for cpu", record["broken"])
+                    self.assertFalse(any(p["counts"] for p in record["passes"]))
+
+    def test_build_logged_before_replacement(self):
+        def start(argv):
+            if argv[argv.index("--tokens")+1] == "1": return done(b"", CPU)
+            cache = Path(argv[argv.index("--cache-dir")+1]) / "program"
+            if cache.exists():
+                events = next((self.home / "results").glob("*/events.jsonl"))
+                rows = [json.loads(line) for line in events.read_bytes().splitlines()]
+                self.assertEqual([r["what"] for r in rows], ["prepared", "began", "prepared", "began"])
+                self.assertEqual(rows[1]["launch"], rows[2]["launch"])
+                self.assertIn("left out", rows[2]["why"])
+                raise OSError("could not start")
+            cache.write_bytes(b"ready")
+            return self.question(CPU)
+        self.assertEqual([], self.run_litert(start, "--file", "one", platform="mac-arm64", task="short-chat", code=1))
 
     def test_desktop_cache(self):
         # The Windows GPU is held on machines where the driver cannot tell which GPU answered.
@@ -336,6 +385,60 @@ class LiteRT(unittest.TestCase):
                 else:
                     weights.Launch.assert_not_called()
                 if failed: self.assertIn("CPU weight cache",record["broken"])
+
+    def test_saved_files(self):
+        def start(argv):
+            folder = Path(argv[argv.index("--cache-dir")+1])
+            cache = folder / "weights.xnnpack_cache"
+            if argv[argv.index("--tokens")+1] == "1":
+                cache.write_bytes(b"weights")
+                if fault == "empty": (folder / "program").touch()
+                return done(b"", CPU)
+            if fault in ("replace", "rewrite"):
+                stamp = cache.stat()
+                if fault == "replace":
+                    cache.rename(folder.parent / f"previous-{start_count.call_count}")
+                cache.write_bytes(b"changed")
+                os.utime(cache, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+            log = f"XNNPack weight cache loaded from '{cache}'".encode()
+            if fault == "other": log = log.replace(cache.name.encode(), b"other.xnnpack_cache")
+            if fault == "silent": log = b""
+            if fault == "build": log += b"\nXNNPack weight cache: written to disk"
+            return self.question(CPU + b"\n" + log)
+
+        for fault in ("", "empty", "replace", "rewrite", "silent", "other", "build"):
+            if fault == "rewrite" and os.name == "nt": continue  # Windows reports creation time.
+            with self.subTest(fault):
+                start_count = Mock(side_effect=start)
+                record, = self.run_litert(start_count, "--file", "one", platform="mac-arm64", task="short-chat")
+                self.assertEqual(record["kept_files"] == "read", not fault)
+                self.assertTrue(all(p["counts"] for p in record["passes"]))
+                self.assertEqual(start_count.call_count, 3 if fault in ("replace", "rewrite") else 2)
+
+    def test_windows_weights_built_after_preparation(self):
+        def start(argv):
+            cache = Path(argv[argv.index("--cache-dir")+1]) / "weights.xnnpack_cache"
+            if argv[argv.index("--tokens")+1] == "1": return done(b"", CPU)
+            if not cache.exists():
+                cache.write_bytes(b"weights")
+                return self.question(CPU + b"\nXNNPack weight cache: written to disk")
+            return self.question(CPU + f"\nXNNPack weight cache loaded from '{cache}'".encode())
+        record, = self.run_litert(start, "--file", "one", task="short-chat")
+        self.assertEqual(record["kept_files"], "read")
+        self.assertTrue(all(p["counts"] for p in record["passes"]))
+        self.assertTrue(any("left out" in note for note in record["notes"]))
+
+    def test_windows_weights_quoted_in_reply(self):
+        def start(argv):
+            cache = Path(argv[argv.index("--cache-dir")+1]) / "weights.xnnpack_cache"
+            if argv[argv.index("--tokens")+1] == "1":
+                cache.write_bytes(b"weights")
+                return done(b"", CPU)
+            return self.question(CPU, f"\nXNNPack weight cache loaded from '{cache}'")
+        record, = self.run_litert(start, "--file", "one", task="short-chat", code=1)
+        self.assertIn("CPU weight cache", record["broken"])
+        self.assertNotEqual(record["kept_files"], "read")
+        self.assertFalse(any(p["counts"] for p in record["passes"]))
 
     def test_kept_files(self):
         starts = []
