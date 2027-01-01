@@ -202,6 +202,7 @@ android llama.cpp bartowski/LFM3-1.7B-GGUF native-benchmark-1024x256 backend=gpu
 #   Gemma 4 26B A4B: its files with the same bits are 16.9 GB; this run takes files of up to 4.5 GB
 #   Qwen3.8 27B: its files with the same bits are 15.4 GB; this run takes files of up to 4.5 GB
 #   MiniCPM-o-5_5: the answer check of its LiteRT-LM files has not run yet; the smallest is 19.5 GB, over the 4.5 GB of this run
+#   NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16: the answer check of its LiteRT-LM files has not run yet
 #   SmolSwarm-9B: its files with the same bits are 4.9 GB; this run takes files of up to 4.5 GB
 #   Muse-Glimmer-1.5-30B: its files with the same bits are 17.7 GB; this run takes files of up to 4.5 GB
 #   MiniTranslator-2B: not chosen for the weekly run yet; give it a place with `week`

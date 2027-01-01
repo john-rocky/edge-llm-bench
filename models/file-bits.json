@@ -3082,6 +3082,48 @@
   },
   "model_type": "llama"
  },
+ "1fbb7df0d13b88ef0c2448e3acbdb3ab14c31a2ca1f757f5a788579a4ca3dea4": {
+  "read_from": "mlboydaisuke/Nemotron-Labs-Dory2.0-4B-DFlash2/Dory2.0-4B-with-drafts.litertlm",
+  "format": "litertlm",
+  "bpw": 4.201,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 3191734272,
+    "bpw": 4.125,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 128": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 402653184,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
+    }
+   },
+   "head": {
+    "weights": 402653184,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
+    }
+   }
+  },
+  "helper": "inside"
+ },
  "1ff7b1023e6d081863ab33e93da5eaf05d8ac90c3131cb40d181e1fbff735270": {
   "read_from": "mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-head-emb-Q8_0.gguf",
   "format": "gguf",
@@ -10031,6 +10073,49 @@
    }
   },
   "embedding_length": 1536
+ },
+ "606c0722e44aab9a659bb166dd237a51b5a8148a48ce6faf08214bdd2c5e564b": {
+  "read_from": "litert-community/NVIDIA-Nemotron-Labs-Dory2.0-4B/NVIDIA-Nemotron-Labs-Dory2.0-4B_int4.litertlm",
+  "format": "litertlm",
+  "bpw": 4.547,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 3198517248,
+    "bpw": 4.558,
+    "width": "4",
+    "widths": {
+     "4": 0.9979,
+     "32": 0.0021
+    },
+    "forms": {
+     "INT4 block 32": 0.9979,
+     "FLOAT32": 0.0021
+    }
+   },
+   "embedding": {
+    "weights": 402653184,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
+    }
+   },
+   "head": {
+    "weights": 402653184,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
+    }
+   }
+  }
  },
  "61b70d0e2d66b7c03164c2a82e36f419f6266df713696b0c12d2cb5cc73e3af4": {
   "read_from": "bartowski/MiniCPM5-15B-A2.5B-GGUF/MiniCPM5-15B-A2.5B-Q4_0.gguf",

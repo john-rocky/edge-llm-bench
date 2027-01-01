@@ -10117,6 +10117,108 @@
    }
   },
   {
+   "id": "nvidia-nemotron-labs-dory2.0-4b-bf16",
+   "name": "NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16",
+   "base": "nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16",
+   "base_revision": "ce8aed8438f7c3a6987c39e6fe1f75744dbc2d36",
+   "released": "2026-12-20",
+   "params_b": 4.12,
+   "experts": 0,
+   "why": [
+    "named"
+   ],
+   "added": "2027-01-01",
+   "licence": {
+    "tag": "other",
+    "file": null,
+    "sha256": null,
+    "texts": {},
+    "read": "2027-01-01",
+    "declared": null,
+    "note": "no licence file in the repo; the README at revision ce8aed8438f7c3a6987c39e6fe1f75744dbc2d36 says \"Use of this model is governed by the OpenMDW-1.1 model license\"",
+    "history": []
+   },
+   "thinking": null,
+   "files": [
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/NVIDIA-Nemotron-Labs-Dory2.0-4B",
+     "file": "NVIDIA-Nemotron-Labs-Dory2.0-4B_int4.litertlm",
+     "revision": "a39c98c29f540ca053030f604b9a106a2461ee8b",
+     "sha256": "606c0722e44aab9a659bb166dd237a51b5a8148a48ce6faf08214bdd2c5e564b",
+     "shards": 1,
+     "bytes": 2296119296,
+     "set": "w4",
+     "answers": {}
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "mlboydaisuke/Nemotron-Labs-Dory2.0-4B-DFlash2",
+     "file": "Dory2.0-4B-with-drafts.litertlm",
+     "revision": "2949e4453743c5a53a865cd68b42e90ec2113428",
+     "sha256": "1fbb7df0d13b88ef0c2448e3acbdb3ab14c31a2ca1f757f5a788579a4ca3dea4",
+     "shards": 1,
+     "bytes": 2368719344,
+     "set": "w4",
+     "answers": {}
+    }
+   ],
+   "sets": {
+    "w4": {
+     "litert-lm": [
+      "litert-community/NVIDIA-Nemotron-Labs-Dory2.0-4B/NVIDIA-Nemotron-Labs-Dory2.0-4B_int4.litertlm",
+      "mlboydaisuke/Nemotron-Labs-Dory2.0-4B-DFlash2/Dory2.0-4B-with-drafts.litertlm"
+     ],
+     "llama.cpp": {
+      "missing": "no file of this runtime is in the model list"
+     },
+     "mlx-swift": {
+      "missing": "no file of this runtime is in the model list"
+     }
+    },
+    "w8": {
+     "litert-lm": {
+      "missing": "no file with these bits in every group is in the model list"
+     },
+     "llama.cpp": {
+      "missing": "no file of this runtime is in the model list"
+     },
+     "mlx-swift": {
+      "missing": "no file of this runtime is in the model list"
+     }
+    },
+    "w4e8": {
+     "litert-lm": {
+      "missing": "no file with these bits in every group is in the model list"
+     },
+     "llama.cpp": {
+      "missing": "no file of this runtime is in the model list"
+     },
+     "mlx-swift": {
+      "missing": "no file of this runtime is in the model list"
+     }
+    },
+    "w4h8": {
+     "litert-lm": {
+      "missing": "no file with these bits in every group is in the model list"
+     },
+     "llama.cpp": {
+      "missing": "no file of this runtime is in the model list"
+     },
+     "mlx-swift": {
+      "missing": "no file of this runtime is in the model list"
+     }
+    }
+   },
+   "skip": {},
+   "weekly_round": false,
+   "unread": [],
+   "litert_repos": [
+    "litert-community/NVIDIA-Nemotron-Labs-Dory2.0-4B",
+    "mlboydaisuke/Nemotron-Labs-Dory2.0-4B-DFlash2"
+   ]
+  },
+  {
    "id": "nanbeige4.2-3b",
    "name": "Nanbeige4.2-3B (Q4_K_M)",
    "base": "Nanbeige/Nanbeige4.2-3B",
