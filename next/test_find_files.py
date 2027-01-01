@@ -19,7 +19,7 @@ PUBLISHERS = tuple(ff.read(HERE / "lists")["publishers"])
 WIDTHS = {
     "Qwen3-0.6B.litertlm": 8, "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm": 4,
     "LFM2.5-1.2B-Instruct_int4.litertlm": 4, "LFM2.5-1.2B-Instruct_int8.litertlm": 8,
-    "model_q4.onnx": 4, "model_int8.onnx": 8, "model_q8.onnx": 8,
+    "model.onnx": 4,
     "Qwen3-0.6B-Q8_0.gguf": 8, "Qwen3-0.6B-Q4_0.gguf": 4,
     "LFM2.5-1.2B-Instruct-Q4_0.gguf": 4, "LFM2.5-1.2B-Instruct-Q8_0.gguf": 8,
     "Qwen3-0.6B-MLX-4bit": 4, "Qwen3-0.6B-8bit": 8, "Qwen3-0.6B-4bit": 4,
@@ -47,6 +47,10 @@ def tensor(bits, key="layer"):
 def measured(src, *args):
     bits = WIDTHS[Path(src.url).name]
     return {"groups": {"body": {"widths": {str(bits): 1}}}, "bpw": bits}
+
+def genai(provider=None, name="model.onnx"):
+    options = [{provider: {"enable_cuda_graph": "0"}}] if provider else []
+    return json.dumps(dict(model=dict(decoder=dict(filename=name, session_options=dict(provider_options=options))))).encode()
 
 class Hub:
     def __init__(self, base=BASE):
@@ -93,6 +97,8 @@ class Hub:
         bits = WIDTHS.get(repo.split("/")[1])
         if (repo, name) in self.files:
             data = self.files[repo, name]
+        elif name.endswith("/genai_config.json"):
+            data = genai(next((p for p in ("cuda", "webgpu") if "/" + p + "/" in name), None))
         elif name.endswith(".json"):
             cfg = {"quantization": {"bits": bits, "group_size": 64}} if bits and name == "config.json" else {}
             data = json.dumps(cfg).encode()
@@ -119,32 +125,38 @@ class Files(unittest.TestCase):
         for mock in (patch.dict(os.environ, BENCH_CACHE=tmp.name),
                      patch.object(ff.fetch, "look", side_effect=AssertionError("unexpected network")),
                      patch.object(ff.mb, "open_hub", side_effect=AssertionError("unexpected Hub request")),
-                     patch.object(ff.mb, "read_onnx", measured), patch.object(ff.mb, "read_litertlm", measured),
+                     patch.object(ff.mb, "read_litertlm", measured),
                      patch.object(ff.mb, "litertlm_sections", return_value=[])):
             mock.start()
             self.addCleanup(mock.stop)
         self.hub = Hub()
 
-    def replay(self, model, expected):
+    def replay(self, model, expected, folders=()):
         hub = Hub(model)
         found = ff.find(model, hub, PUBLISHERS)
         self.assertEqual(found.model_entry["base"], model)
-        self.assertCountEqual([((r["kind"], r["facts"]["bits"]), r["from"][3:]) for r in found.taken], expected.items())
+        self.assertCountEqual([((r["kind"], r["facts"]["bits"]), r["from"][3:]) for r in found.taken],
+                              [*expected.items(), *((("onnx", "4"), path) for path in folders)])
         self.assertTrue(all(r["model"] == found.model_entry["id"] for r in found.taken + found.others))
         self.assertLessEqual(len(hub.calls), 80)
         self.assertNotIn("Search stopped", " ".join(found.left_out))
         return hub, found
 
+    @patch.object(ff.mb, "read_onnx", measured)
     def test_qwen(self):
+        prefix = "onnx-community/Qwen3-0.6B-ONNX/onnxruntime/"
         hub, found = self.replay(QWEN, {
             ("gguf", "8"): "Qwen/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q8_0.gguf",
             ("gguf", "4"): "ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0.gguf",
             ("litertlm", "8"): "litert-community/Qwen3-0.6B/Qwen3-0.6B.litertlm",
             ("litertlm", "4"): "litert-community/Qwen3-0.6B/Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
             ("mlx", "4"): "lmstudio-community/Qwen3-0.6B-MLX-4bit/",
-            ("mlx", "8"): "mlx-community/Qwen3-0.6B-8bit/",
-            ("onnx", "4"): "onnx-community/Qwen3-0.6B-ONNX/onnx/model_q4.onnx",
-            ("onnx", "8"): "onnx-community/Qwen3-0.6B-ONNX/onnx/model_int8.onnx"})
+            ("mlx", "8"): "mlx-community/Qwen3-0.6B-8bit/"},
+            [prefix + path for path in ("cpu_and_mobile/cpu-int4-kld-block-128/", "cuda/cuda-int4-kld-block-128/", "webgpu/webgpu-int4-kld-block-32/")])
+        self.assertCountEqual([r["made_for"][0] for r in found.taken if r["kind"] == "onnx"],
+                              [dict(processor=p, runtime="onnxruntime-genai" + suffix)
+                               for p, suffix in (("cpu", ""), ("gpu", "-cuda"), ("gpu", "-ep-webgpu"))])
+        self.assertFalse(any(f["kind"] == "onnx" for f in found.others))
         left = "\n".join(found.left_out)
         self.assertLessEqual(len(hub.ranges()), 20)
         self.assertEqual(len(hub.calls), len(set(hub.calls)))
@@ -164,10 +176,11 @@ class Files(unittest.TestCase):
         self.assertLess(len(lines), 40)
         self.assertEqual(json.loads(lines[0]), found.model_entry)
         self.assertIn("gguf 8 639.4 MB", lines[1])
-        self.assertIn("1 " + found.others[0]["from"][3:], lines[9])
-        self.assertTrue(lines[23].startswith("15 "))
-        self.assertEqual(lines[24], f"and {len(found.others)-15} more")
-        self.assertIn("1 chip-specific file", lines[25:])
+        shown = lines[1 + len(found.taken):]
+        self.assertIn("1 " + found.others[0]["from"][3:], shown[0])
+        self.assertTrue(shown[14].startswith("15 "))
+        self.assertEqual(shown[15], f"and {len(found.others)-15} more")
+        self.assertIn("1 chip-specific file", shown[16:])
 
     def test_liquid(self):
         _, found = self.replay(LFM, {
@@ -175,8 +188,8 @@ class Files(unittest.TestCase):
             ("gguf", "8"): LFM + "-GGUF/LFM2.5-1.2B-Instruct-Q8_0.gguf",
             ("mlx", "4"): LFM + "-MLX-4bit/", ("mlx", "8"): LFM + "-MLX-8bit/",
             ("litertlm", "4"): "litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4.litertlm",
-            ("litertlm", "8"): "litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int8.litertlm",
-            ("onnx", "4"): LFM + "-ONNX/onnx/model_q4.onnx", ("onnx", "8"): LFM + "-ONNX/onnx/model_q8.onnx"})
+            ("litertlm", "8"): "litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int8.litertlm"})
+        self.assertFalse(any(f["kind"] == "onnx" for f in found.others))
         self.assertIn("litert-community/LFM2.5-1.2B-Instruct: 2 chip-specific file", found.left_out)
 
     def test_gate(self):
@@ -190,6 +203,7 @@ class Files(unittest.TestCase):
                                          "https://huggingface.co/google/gemma-3-1b-it and set HF_TOKEN."])
         self.assertEqual(len(hub.ranges()), 1)
 
+    @patch.object(ff.mb, "read_onnx", measured)
     def test_relations(self):
         self.assertIn("conversion of " + QWEN, ff.find(QWEN + "-GGUF", Hub(QWEN)).model_entry["note"])
         for tag in ("finetune", "adapter", "merge", ""):
@@ -239,7 +253,7 @@ class Files(unittest.TestCase):
 
     def test_words(self):
         self.assertEqual(ff.extra_word("example-a/GGUF", BASE), "GGUF")
-        for suffix in ("GGUF", "MLX-4bit", "int4", "Q8_0", "LiteRT", "LiteRT-LM", "litertlm", "litert-lm-int8", "ONNX", "example-a-bnb-4bit"):
+        for suffix in ("GGUF", "MLX-4bit", "int4", "Q8_0", "LiteRT", "LiteRT-LM", "litertlm", "litert-lm-int8", "ONNX", "onnx-genai", "example-a-bnb-4bit"):
             self.assertIsNone(ff.extra_word("example-a/example_Example-2B-" + suffix, BASE))
         nemotron = "nvidia/NVIDIA-Nemotron-3.5-Nano-4B-BF16"
         for title, word in (("Nemotron-3.5-Nano-4B-GGUF",) * 2, ("NVIDIA-Nemotron-3.5-Nano-4B-MLX-4bit",) * 2,
@@ -362,6 +376,144 @@ class Files(unittest.TestCase):
         row, _ = ff.describe("hf:" + REPO + "/sub/", self.hub)
         self.assertEqual(row["kind"], "coreai")
         self.assertEqual(row["mark"], "sha256:" + ff.mb.content_key({n: sha(d) for n, d in files.items()}))
+
+    def test_mixed_folder(self):
+        from scripts.test_model_bits_onnx import Model, TINY
+        config = dict(TINY, quantization=dict(bits=4, group_size=64))
+        for doc, kinds in ((b"{}", ["mlx"]), (genai("cuda"), ["mlx", "onnx"])):
+            hub = Hub()
+            hub.add(REPO, {"model.safetensors": tensor(4), "config.json": json.dumps(config).encode(),
+                           "model.onnx": Model({"gate": 8, "o": 8}).bytes(), "genai_config.json": doc})
+            found = ff.find(BASE, hub)
+            self.assertCountEqual(kinds, [f["kind"] for f in found.taken])
+
+    def test_genai_budget(self):
+        self.hub.add(REPO, {f"{i}/genai_config.json": b"{}" for i in range(ff.MOST)}, downloads=10)
+        self.hub.add("other/Example-2B", {"q.gguf": gguf()})
+        self.assertEqual(["gguf"], [f["kind"] for f in ff.find(BASE, self.hub).taken])
+
+    @patch.object(ff.mb, "read_onnx", measured)
+    def test_genai_exclusions(self):
+        files = {}
+        for folder, provider in (("a", "qnn"), ("qnn", "cuda"), ("draft", "cuda"), ("main-int4", "cuda")):
+            files.update({folder + "/genai_config.json": genai(provider), folder + "/model.onnx": b"graph",
+                          folder + "/config.json": b"{}"})
+        self.hub.add(REPO, files)
+        found = ff.find(BASE, self.hub)
+        self.assertEqual(["hf:" + REPO + "/main-int4/"], [f["from"] for f in found.taken + found.others])
+        for reason in ("made for qnn", "chip-specific file", "draft model"):
+            self.assertIn(reason, " ".join(found.left_out))
+
+    @patch.object(ff.mb, "read_onnx", measured)
+    def test_relative_decoder_and_pipeline(self):
+        pipeline = dict(model=dict(decoder=dict(pipeline=[{"a": {"filename": "model.onnx"}}])))
+        self.hub.add(REPO, {"genai_config.json": genai("cuda", "./model.onnx"), "model.onnx": b"x",
+                            "config.json": b"{}", "pipe/genai_config.json": json.dumps(pipeline).encode(),
+                            "pipe/model.onnx": b"x"})
+        found = ff.find(BASE, self.hub)
+        self.assertEqual(1, len(found.taken))
+        self.assertIn("pipeline", " ".join(found.left_out))
+
+    @patch.object(ff.mb, "read_onnx", measured)
+    def test_provider_sets(self):
+        import run
+        files = {}
+        for folder, providers in (("a", ["cuda", "webgpu"]), ("b", ["cuda"]), ("c", ["webgpu"]), ("d", ["webgpu", "cuda"])):
+            decoder = dict(filename="model.onnx", session_options=dict(provider_options=[{p: {}} for p in providers]))
+            files[folder + "/genai_config.json"] = json.dumps(dict(model=dict(decoder=decoder))).encode()
+            files[folder + "/config.json"] = files[folder + "/model.onnx"] = b"{}"
+        self.hub.add(REPO, files)
+        found = ff.find(BASE, self.hub)
+        self.assertEqual(["a", "b", "c"], [Path(f["from"]).name for f in found.taken])
+        for provider in ("cuda", "webgpu"):
+            ids = run.first_of_each(found.taken, "pc", "Windows", "gpu", ff.PROVIDERS[provider])
+            self.assertEqual({found.taken[0]["id"]}, ids)
+
+    @patch.object(ff.mb, "read_onnx", measured)
+    def test_identical_provider_folders(self):
+        files = {"model.onnx": b"x", "genai_config.json": genai(), "config.json": b"{}"}
+        self.hub.add(REPO, {p + "/" + n: v for p in ("cpu", "gpu") for n, v in files.items()})
+        row, = ff.find(BASE, self.hub).taken
+        self.assertEqual({"cpu", "gpu"}, {p["processor"] for p in row["made_for"]})
+        for folder in ("cpu", "gpu"):
+            self.assertIn(f"name:{REPO}/{folder}/model.onnx", row["also"])
+
+    def test_decoder_members(self):
+        from scripts.test_model_bits_onnx import Model, TINY
+        from programs.ortgenai_replies import local_weights
+        model = Model({"gate": 8, "o": 8}, outside=True)
+        graph = model.bytes().replace(b"model.onnx.data", b"weights-001.bin")
+        files = {"genai_config.json": genai("cuda", "sub/model.onnx"), "config.json": json.dumps(TINY).encode(),
+                 "sub/model.onnx": graph, "sub/weights-001.bin": bytes(model.data), "tokenizer.json": b"{}"}
+        unused = {"README.md": b"text", "sub/model.onnx.data": bytes(model.data), "other.onnx": b"x",
+                  "web/genai_config.json": genai("webgpu"), "web/model.onnx": graph}
+        self.hub.add(REPO, {**files, **unused})
+        row, note = ff.describe("hf:" + REPO, self.hub)
+        self.assertEqual({"bits": "4"}, row["facts"], note)
+        self.assertEqual(len(graph) + model.data, row["bytes"])
+        self.assertEqual("sha256:" + ff.mb.content_key({n: sha(v) for n, v in files.items()}), row["mark"])
+        self.assertNotIn("name:" + REPO + "/web/model.onnx", row["also"])
+        for name, data in {**files, **unused}.items():
+            path = self.folder / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+        self.assertEqual(row["mark"], fetch.mark_of(self.folder))
+        self.assertEqual(row["bytes"], fetch.size_of(self.folder))
+        data = self.folder / "sub/weights-001.bin"
+        blob = self.folder.parent / "blob"
+        data.rename(blob)
+        bad, note = ff.describe(self.folder)
+        self.assertFalse(bad["facts"])
+        self.assertIn("weights-001.bin", note)
+        if os.name != "nt":
+            data.symlink_to(blob)
+            with local_weights(self.folder) as stage:
+                self.assertFalse((stage / "sub/weights-001.bin").is_symlink())
+                self.assertEqual(row["mark"], fetch.mark_of(stage))
+
+    def test_named_decoder(self):
+        from scripts.test_model_bits_onnx import Model, TINY
+        model = Model({"gate": 8, "o": 8}, outside=True)
+        graph = model.bytes().replace(b"model.onnx.data", b"other.onnx.data")
+        files = {"genai_config.json": genai("cuda", "other.onnx"), "config.json": json.dumps(TINY).encode(),
+                 "model.onnx": b"unused", "other.onnx": graph, "other.onnx.data": bytes(model.data),
+                 "tokenizer.json": b"{}", "source.safetensors": b"original"}
+        self.hub.add(REPO, files)
+        for name, data in files.items():
+            (self.folder / name).write_bytes(data)
+        found = ff.find(BASE, self.hub)
+        self.assertEqual([REPO + ": 1 ONNX files not named by a genai_config.json"], found.left_out)
+        hub, = found.taken
+        self.assertEqual("hf:" + REPO + "/", hub["from"])
+        self.assertEqual(REV, hub["revision"])
+        self.assertIn(f"rev:{REPO}@{REV}/other.onnx", hub["also"])
+        self.assertIn("name:" + REPO + "/tokenizer.json", hub["also"])
+        local, note = ff.describe(self.folder)
+        self.assertFalse(note)
+        self.assertEqual(len(graph) + model.data, fetch.size_of(self.folder))
+        for row in (hub, local):
+            self.assertEqual({"bits": "4"}, row["facts"])
+            self.assertEqual("4 bit 0.7000, 8 bit 0.3000; 6.183 bits per weight", row["make_up"])
+            self.assertEqual(len(graph) + model.data, row["bytes"])
+            self.assertEqual(fetch.mark_of(self.folder), row["mark"])
+            self.assertIn("sha256:" + sha(graph), row["also"])
+        self.assertFalse(any(n.endswith(".data") for n in self.hub.ranges()))
+
+    def test_provider_and_folder_names(self):
+        for name, provider, target in (("cpu-int4-rtn-block-32-acc-level-4", None, dict(processor="cpu", runtime="onnxruntime-genai")),
+                                       ("gpu-int4-rtn-block-32", None, dict(processor="gpu")),
+                                       ("cpu-int4", "dml", dict(processor="gpu", runtime="onnxruntime-genai-directml")),
+                                       ("plain", None, None)):
+            self.hub.add(REPO, {name + "/genai_config.json": genai(provider), name + "/model.onnx": b"graph"})
+            row, _ = ff.describe(f"hf:{REPO}/{name}", self.hub, known=lambda _: dict(kind="onnx", facts={"bits": "4"}))
+            self.assertEqual([target] if target else None, row.get("made_for"))
+
+    def test_missing_decoder(self):
+        self.hub.add(REPO, {"genai_config.json": genai(), "else.onnx": b"x", "bad/genai_config.json": b"{}"})
+        found = ff.find(BASE, self.hub)
+        self.assertFalse(found.taken + found.others)
+        self.assertIn(REPO + ": 2 genai_config.json without its decoder", found.left_out)
+        self.assertFalse(self.hub.ranges())
 
     def test_split_and_wrong_base(self):
         self.hub.add(REPO, {"a-00001-of-00002.gguf": gguf(2, **{"split.count": 2, "split.tensors.count": 2}),

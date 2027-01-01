@@ -65,7 +65,11 @@ class LocalFile:
         self.size = os.fstat(self.fh.fileno()).st_size
 
     def read(self, pos: int, size: int) -> bytes:
-        data = os.pread(self.fh.fileno(), size, pos)
+        if hasattr(os, "pread"):
+            data = os.pread(self.fh.fileno(), size, pos)
+        else:
+            self.fh.seek(pos)
+            data = self.fh.read(size)
         if len(data) != size:
             raise ValueError(f"short read at {pos}")
         return data
@@ -1625,7 +1629,7 @@ def _text(src, at: tuple) -> str:
     return src.read(at[0], at[1] - at[0]).decode()
 
 
-def _onnx_tensor(src, at: tuple, data_size: int | None) -> dict:
+def _onnx_tensor(src, at: tuple, data_size) -> dict:
     """Name, shape, type and stored place of one TensorProto; its bytes must be as many as shape and type ask for."""
     t, outside = {"name": "", "shape": [], "type": 0, "where": None}, {}
     for field, v in _message(src, *at):
@@ -1651,10 +1655,13 @@ def _onnx_tensor(src, at: tuple, data_size: int | None) -> dict:
     t["label"], t["width"] = ONNX_TYPES[t["type"]]
     t["bytes"] = (numel(t["shape"]) * t["width"] + 7) // 8
     if outside:
-        begin, size = int(outside.get("offset") or 0), int(outside.get("length") or -1)
-        _require(data_size is not None and size == t["bytes"] and begin + size <= data_size,
+        location = outside["location"]
+        limit = data_size(location) if callable(data_size) else data_size
+        begin = int(outside.get("offset") or 0)
+        size = int(outside["length"]) if "length" in outside else (limit or 0) - begin
+        _require(limit is not None and begin >= 0 and size == t["bytes"] and begin + size <= limit,
                  f"ONNX: {t['name']}: {size} bytes at {begin} of the data file do not hold {t['shape']} at {t['width']} bits")
-        t["key"] = ("data", begin, size)
+        t["key"] = ("data", location, begin, size)
     elif t["where"]:
         _require(t["where"][1] - t["where"][0] == t["bytes"],
                  f"ONNX: {t['name']}: {t['where'][1] - t['where'][0]} bytes stored for {t['shape']} at {t['width']} bits")
@@ -1665,7 +1672,7 @@ def _onnx_tensor(src, at: tuple, data_size: int | None) -> dict:
     return t
 
 
-def _onnx_node(src, at: tuple, data_size: int | None) -> dict:
+def _onnx_node(src, at: tuple, data_size) -> dict:
     n = {"in": [], "out": [], "op": "", "name": "", "set": {}, "held": []}
     for field, v in _message(src, *at):
         if field in (1, 2):
@@ -1709,10 +1716,8 @@ def _onnx_blocks(n: dict, table: dict, scales: dict, zeros: dict | None, rows: i
     return width, 8 * (table["bytes"] + scales["bytes"] + (zeros["bytes"] if zeros else 0)), form
 
 
-def read_onnx(src, config: dict, data_size: int | None = None) -> dict:
-    """`config`: the config.json of the file's folder; `data_size`: the size of the .onnx.data beside it, which holds the weights of a
-    large model. Both products and look-ups are counted in blocks of weights with a scale each (MatMulNBits, GatherBlockQuantized), or as
-    floating-point matrices."""
+def read_onnx(src, config: dict | None, data_size=None) -> dict | None:
+    """data_size is a size or a lookup by external location. With no config only inspect the graph's storage."""
     try:
         maker, graph = "", None
         for field, v in _message(src, 0, src.size):
@@ -1723,7 +1728,8 @@ def read_onnx(src, config: dict, data_size: int | None = None) -> dict:
             elif field in (20, 25):
                 raise ValueError("ONNX: functions or a training graph beside the graph: this form is not read")
         _require(graph, "ONNX: no graph in the file")
-        _require(maker in ONNX_MAKERS, f"ONNX: made by {maker or 'an unnamed program'}: only files of {', '.join(ONNX_MAKERS)} are read")
+        if config is not None:
+            _require(maker in ONNX_MAKERS, f"ONNX: made by {maker or 'an unnamed program'}: only files of {', '.join(ONNX_MAKERS)} are read")
         nodes, tensors, outputs = [], {}, []
         for field, v in _message(src, *graph):
             if field == 1:
@@ -1735,6 +1741,8 @@ def read_onnx(src, config: dict, data_size: int | None = None) -> dict:
                 outputs += [_text(src, x) for f, x in _message(src, *v) if f == 1]
             elif field == 15:
                 raise ValueError("ONNX: sparse weights: this form is not read")
+        if config is None:
+            return
         _require("logits" in outputs, "ONNX: no output named logits")
         stored = {t["key"]: tuple(t["shape"]) for t in tensors.values()}
         stored.update({t["key"]: tuple(t["shape"]) for n in nodes for t in n["held"]})

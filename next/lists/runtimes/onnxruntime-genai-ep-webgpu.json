@@ -2,10 +2,12 @@
   "id": "onnxruntime-genai-ep-webgpu",
   "label": "ONNX Runtime WebGPU",
   "runtime": "onnxruntime-genai",
+  "also": {"onnxruntime-genai-webgpu": "gpu"},
   "kinds": ["onnx"],
   "releases": "pypi:onnxruntime-genai",
   "programs": {
-    "mac-arm64": {"python": ["onnxruntime-genai", "onnxruntime", "onnxruntime-ep-webgpu"], "program": "python"}
+    "mac-arm64": {"python": ["onnxruntime-genai", "onnxruntime", "onnxruntime-ep-webgpu"], "program": "python"},
+    "windows-x64": {"python": ["onnxruntime-genai", "onnxruntime", "onnxruntime-ep-webgpu"], "program": "python"}
   },
   "run": ["{program}", "{programs}/ortgenai_replies.py", "{file}", "--prompt-file", "{prompt_file}", "--tokens", "{tokens}"],
   "processors": {

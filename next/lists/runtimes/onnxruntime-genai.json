@@ -2,8 +2,7 @@
   "id": "onnxruntime-genai",
   "label": "ONNX Runtime",
   "also": {
-    "onnxruntime-genai-cpu": "cpu",
-    "onnxruntime-genai-webgpu": "gpu"
+    "onnxruntime-genai-cpu": "cpu"
   },
   "counted_apart": ["onnxruntime-genai", "onnxruntime-genai-ep-webgpu", "onnxruntime-genai-cuda", "onnxruntime-genai-directml"],
   "kinds": ["onnx"],
@@ -16,7 +15,6 @@
     "mac-arm64": {"python": ["onnxruntime-genai", "onnxruntime"], "program": "python"},
     "android-arm64": {
       "releases": {"from": "github:microsoft/onnxruntime-genai", "names": "v([0-9.]+)"},
-      "build": "ort1.32.0",
       "archive": "onnxruntime-genai-android-{release}.aar",
       "program": "ortgenai_run",
       "environment": {

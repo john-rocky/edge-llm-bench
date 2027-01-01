@@ -17,20 +17,22 @@ MOST, SPREAD, VAIN = 200, 400, 4
 Found = namedtuple("Found", "model_entry taken others left_out")
 ERRORS = mb.UNREADABLE + (OSError, ArithmeticError, AttributeError, RuntimeError)
 FORMS = (
-    r"gguf|mlx|litert(?:[-_.]?lm)?|pte|executorch|onnx|coreai|bnb|awq|gptq|autoround|dwq|mnn|mlc|ov|exl[23]|"
+    r"gguf|mlx|litert(?:[-_.]?lm)?|pte|executorch|onnx(?:[-_.]genai)?|coreai|bnb|awq|gptq|autoround|dwq|mnn|mlc|ov|exl[23]|"
     r"quantized|dynamic|[0-9]+bit|(?:u?int|b?fp|f)\d+|w\d+a\d+|i?q\d+(?:[_-](?:0|1|k(?:_[sml])?|xs|nl))?")
 SIGNS = {"gguf": b"GGUF", "litertlm": b"LITERTLM", "pte": b"....ET12",
          "onnx": rb"\x08[\x01-\x7f]\x12", "coreai": b"ML\xefR"}
 SKIP = {"draft model": "draft(?:er)?|mtp|dflash|assistant", "projector": "mmproj|projector", "adapter": "adapter|lora",
         "chip-specific file": r"sm\d{4}|mt\d{4}|tensor[_-]?g\d|google_tensor|qualcomm|snapdragon|mediatek|npu|qnn|intel"}
 
-def bits_of(answer):
+def bits_of(answer, kind=None):
     widths = sorted((int(w), share) for w, share in answer["groups"]["body"]["widths"].items())
     width = next((w for w, share in widths if share >= .1), None)
     if not width:
         raise ValueError("no width holds a tenth of the body")
-    words = ", ".join(f"{w} bit {share:.2f}" for w, share in widths)
-    return str(4 if width <= 4 else 8 if width <= 8 else width), f"{words}; {answer['bpw']:.1f} bits per weight"
+    digits = 4 if kind == "onnx" else 2
+    words = ", ".join(f"{w} bit {share:.{digits}f}" for w, share in widths)
+    bpw = answer["bpw"] if kind == "onnx" else f"{answer['bpw']:.1f}"
+    return str(4 if width <= 4 else 8 if width <= 8 else width), f"{words}; {bpw} bits per weight"
 
 def page(url, look):
     data = fetch.page(url) if look is None else getattr(look, "page", look)(url)
@@ -87,8 +89,8 @@ def extra_word(repo, base):
     ours = re.findall("[^-_.]+", base.lower().replace("/", "-"))
     return next((w for w in words if w.lower() not in ours), title if words or not matched else None)
 
-def config_of(info, names, ask, folder=""):
-    path = folder + "config.json"
+def config_of(info, names, ask, folder="", file="config.json"):
+    path = folder + file
     root = f"{mb.HUB}/{info['id']}/resolve/{info.get('sha') or 'main'}/"
     return ask(quote(path), root) if path in names else {}
 
@@ -107,6 +109,26 @@ def kind_of(name, head=b""):
     fallback = "coreai" if ext in ("aimodel", "aimodelc", "mlirb") else ext or "unknown"
     return next((k for k, pattern in SIGNS.items() if re.match(pattern, head, re.S)), fallback)
 
+GENAI = fetch.GENAI
+PROVIDERS = {"cpu": "onnxruntime-genai", "cuda": "onnxruntime-genai-cuda",
+             "webgpu": "onnxruntime-genai-ep-webgpu", "dml": "onnxruntime-genai-directml"}
+
+def made_for(decoder, folder):
+    options = decoder.get("session_options", {}).get("provider_options", [])
+    if not isinstance(options, list) or not all(isinstance(o, dict) and o for o in options):
+        raise ValueError(f"Invalid provider options {options}")
+    if options:
+        providers = {p for option in options for p in option}
+        if unknown := providers - PROVIDERS.keys():
+            raise Unread(f"{folder} is made for {', '.join(sorted(unknown))}. Only {', '.join(PROVIDERS)} run here.")
+        return [dict(processor="cpu" if p == "cpu" else "gpu", runtime=PROVIDERS[p])
+                for p in sorted(providers)]
+    name = Path(folder).name.lower()
+    if name.startswith("cpu"):
+        return [dict(processor="cpu", runtime=PROVIDERS["cpu"])]
+    if name.startswith("gpu"):
+        return [dict(processor="gpu")]
+
 def entry(what, model, kind, note=""):
     stem = Path(what).name if what.endswith("/") else Path(what).stem
     extra = re.sub(re.escape(model.split("/")[-1]), "", stem, count=1, flags=re.I).strip("-_. ")
@@ -120,7 +142,7 @@ def describe(what, look=None, known=None):
     row = _describe(str(what), look, lambda url: page(url, look), known=known)
     return row, row.pop("note")
 
-def _describe(what, look, get, info=None, known=None, most=Source.most):
+def _describe(what, look, get, info=None, known=None, most=Source.most, form=None):
     """known: mark -> the entry of a list, whose bits are taken instead of reading the file again."""
     repo, rev, prefix, model, notes, root = "", "", "", "", [], None
     kind, fields, config = kind_of(what.rstrip("/")), {}, {}
@@ -172,15 +194,45 @@ def _describe(what, look, get, info=None, known=None, most=Source.most):
                 if side:
                     templates[n] = data.decode("utf-8", "replace")
                 return hashlib.sha256(data).hexdigest()
-        body, beside = fetch.folder_members(files) if folder else (mb.shard_names(name, files), [])
-        weights = [n for n in body if n.endswith(".safetensors")]
-        core = folder and any(n.endswith("main.mlirb") for n in body)
+        weights, core = [], False
+        # A configuration without any graph leaves an MLX folder what it is.
+        genai = folder and GENAI in files and form in (None, "onnx") and (
+            any(n.endswith(".onnx") for n in files) or not any(n.endswith(".safetensors") for n in files))
+        if genai:
+            kind = "onnx"
+            decoder = fetch.genai_decoder(document(GENAI), files)
+            if not decoder:
+                raise ValueError("genai_config.json does not name a decoder file in this folder")
+            graph = decoder["filename"]
+            if places := made_for(decoder, what):
+                fields["made_for"] = places
+            if "config.json" in files:
+                config = document("config.json")
+            elif repo and "config.json" in all_files:
+                config = get(f"{mb.HUB}/{repo}/resolve/{rev or 'main'}/config.json")
+            else:
+                config = None
+            body, beside, result = fetch.genai_members(files, graph, source(graph), size, config)
+        else:
+            body, beside = fetch.folder_members(files, form) if folder else (mb.shard_names(name, files), [])
+            weights = [n for n in body if n.endswith(".safetensors")]
+            core = folder and any(n.endswith("main.mlirb") for n in body)
+            if kind == "onnx" or folder and not (weights or core) and any(n.endswith(".onnx") for n in files):
+                kind = "onnx"
+                raise ValueError("give the folder containing genai_config.json")
         fields["bytes"] = sum(map(size, body))
         aliases = ["name:" + what.removeprefix("hf:")]
         if rev:
             fields["revision"] = rev
             aliases.insert(0, f"rev:{repo}@{rev}" + ("/" + name if name else ""))
         sums = {n: digest(n) for n in body + beside}
+        if genai:
+            if repo:
+                aliases.extend("name:" + what[3:] + n for n in sums)
+                if rev:
+                    aliases.extend(f"rev:{repo}@{rev}/{prefix}" + n for n in ["", *sums])
+            if sums[graph]:
+                aliases.append("sha256:" + sums[graph])
         # Only use bytes already needed for the digest. A Hub checksum costs no template request.
         template = templates.get("chat_template.jinja")
         if not template and "tokenizer_config.json" in templates:
@@ -189,8 +241,10 @@ def _describe(what, look, get, info=None, known=None, most=Source.most):
             except (ValueError, AttributeError):
                 pass
         if all(sums.values()):
+            if genai:
+                aliases.sort()
             aliases.insert(0, "sha256:" + mb.content_key(sums))
-        fields.update(mark=aliases[0], also=aliases[1:] if repo else [], public=bool(repo))
+        fields.update(mark=aliases[0], also=aliases[1:] if repo or genai else [], public=bool(repo))
         listed = known(aliases[0]) if known else None
         if listed and "bits" in listed.get("facts", {}):
             fields.update(facts={"bits": listed["facts"]["bits"]}, make_up=listed.get("make_up", ""))
@@ -224,13 +278,12 @@ def _describe(what, look, get, info=None, known=None, most=Source.most):
         elif kind == "mlx" and "quantization" in config:
             index = document(mb.MLX_INDEX) if folder and mb.MLX_INDEX in files else None
             result = mb.read_mlx(config, [source(n) for n in mb.mlx_shards(files)] if folder else [src], index)
-        elif kind == "onnx" and src:
-            beside = name.rpartition("/")[0] + "/config.json"
-            cfg = beside if beside in files else "config.json"
-            if cfg not in files:
+        elif kind == "onnx":
+            if not genai:
+                fields["public"] = False
+                raise ValueError("give the folder containing genai_config.json")
+            if result is None:
                 raise ValueError(mb.NO_CONFIG)
-            data = name + ".data"
-            result = mb.read_onnx(src, document(cfg), size(data) if data in files else None)
         elif (kind == "pte" and src) or (kind == "coreai" and root and folder):
             if src and mb.pte_recipe(name) not in files:
                 raise ValueError(mb.NO_RECIPE)
@@ -246,7 +299,7 @@ def _describe(what, look, get, info=None, known=None, most=Source.most):
             raise ValueError(f"cannot read {kind} weights")
         if isinstance(template, str) and re.search(r"\benable_thinking\b", template):
             notes.append(SWITCH)
-        width, words = bits_of(result)
+        width, words = bits_of(result, kind)
         fields.update(facts={"bits": width}, make_up=words)
     except ERRORS as error:
         notes.append(str(error) if isinstance(error, Unread) else
@@ -260,10 +313,17 @@ def exclusion(name):
     if (part := re.search(r"-(\d+)-of-\d+\.", name)) and int(part[1]) > 1:
         return "later part of a split file"
 
+UNNAMED = "ONNX files not named by a genai_config.json"
+
+def order(n):
+    return not re.search(r"(?:q|int|wi)[48](?:_0)?\.", n, re.I), len(n), n
+
 def candidates(info, skipped, ask):
     paths, names = {}, {item["rfilename"] for item in info.get("siblings", [])}
     for n in sorted(names):
         kind = kind_of(n)
+        if kind == "onnx":
+            continue
         if (kind not in SIGNS and kind != "safetensors") or re.search("imatrix|tokenizer", n, re.I):
             continue
         if reason := exclusion(n):
@@ -272,16 +332,38 @@ def candidates(info, skipped, ask):
             paths[n.removesuffix(Path(n).name)] = "mlx" if kind == "safetensors" else kind
         else:
             paths[n] = kind
-    def order(n):
-        return not re.search(r"(?:q|int|wi)[48](?:_0)?\.", n, re.I), len(n), n
+    skipped[UNNAMED] = sum(n.lower().endswith(".onnx") for n in names)
     for n in sorted(paths, key=order):
         if paths[n] == "mlx":
             config = config_of(info, names, ask, n)
             if "quantization" not in (config or {}):
-                if config is not None:
+                if config is not None and n + GENAI not in names:
                     skipped["the original weights"] += 1
                 continue
         yield f"hf:{info['id']}/{n}", paths[n]
+
+def genai_candidates(info, skipped, ask):
+    names = {item["rfilename"] for item in info.get("siblings", [])}
+    graphs = {n for n in names if n.lower().endswith(".onnx")}
+    folders = [n.removesuffix(GENAI) for n in names if n == GENAI or n.endswith("/" + GENAI)]
+    for folder in sorted(folders, key=order):
+        config = config_of(info, names, ask, folder, GENAI)
+        try:
+            decoder = fetch.genai_decoder(config, names, folder)
+        except ValueError as error:
+            skipped[str(error)] += 1
+            graphs = {n for n in graphs if not n.startswith(folder)}
+            continue
+        if decoder:
+            graph = folder + decoder["filename"]
+            graphs.discard(graph)
+            if reason := exclusion(graph):
+                skipped[reason] += 1
+            else:
+                yield f"hf:{info['id']}/{folder}", "onnx"
+        elif config is not None:
+            skipped["genai_config.json without its decoder"] += 1
+    skipped[UNNAMED] = len(graphs)
 
 class RequestLimit(Exception):
     pass
@@ -332,7 +414,10 @@ def find(model, look=None, publishers=(), known=None):
         return priority.index(org) if org in priority else len(priority), -repos[repo].get("downloads", 0), repo
     queries = [f"filter=base_model:quantized:{base}"] + [f"author={quote(p)}&search={quote(name)}"
                                                         for p in dict.fromkeys((maker, *publishers))]
-    try:
+    reports = []
+    def searches():
+        # Leave the remaining request budget to GenAI after all other formats have had their turn.
+        later = []
         for query in queries:
             for info in ask(f"?{query}&limit=100&full=true&sort=downloads&direction=-1") or []:
                 repos.setdefault(info["id"], info)
@@ -353,9 +438,17 @@ def find(model, look=None, publishers=(), known=None):
             if info.get("private") or info.get("gated"):
                 left.append(f"{repo}:1: {access(repo)}.")
                 continue
-            for what, kind in candidates(info, skipped, ask):
+            yield info, word, skipped, candidates(info, skipped, ask)
+            reports.append((len(left), repo, skipped))
+            if any(s["rfilename"].endswith(GENAI) for s in info.get("siblings", [])):
+                later.append((info, word, skipped, genai_candidates(info, skipped, ask)))
+        yield from later
+    try:
+        for info, word, skipped, files in searches():
+            repo = info["id"]
+            for what, kind in files:
                 full = all((kind, b) in won for b in ("4", "8"))
-                if word or full or vain[kind] == VAIN:
+                if word or full or (kind != "onnx" and vain[kind] == VAIN):
                     why = ("both widths already taken" if full else f"not read, {VAIN} others of this kind brought no new width"
                            ) if not word else word if word.startswith("its page") else f"unknown word {word}"
                     others.append(entry(what, name.lower(), kind, why))
@@ -363,8 +456,12 @@ def find(model, look=None, publishers=(), known=None):
                 if any("size" not in s for s in info["siblings"]) and not (info := detail(repo)):
                     break
                 count()
-                row = _describe(what, look, get, info, known, SPREAD)
-                key = row["kind"], row["facts"].get("bits")
+                row = _describe(what, look, get, info, known, SPREAD, kind)
+                # Folders of one width for different providers are separate choices.
+                form = row["kind"]
+                if form == "onnx":
+                    form = form, tuple(p.get("runtime", p["processor"]) for p in row.get("made_for", []))
+                key = form, row["facts"].get("bits")
                 if not row["public"]:
                     left.append(row["note"])
                 elif re.search("draft model (beside|of another kind)", row["note"]):
@@ -375,15 +472,24 @@ def find(model, look=None, publishers=(), known=None):
                     row.update(id=name.lower() + row["id"][len(row["model"]):], model=name.lower())
                     if key[1] in ("4", "8") and key not in won:
                         won.add(key)
+                        # Identical exports can carry different processor hints in their folder names.
+                        if kind == "onnx" and (same := next((f for f in taken if f["mark"] == row["mark"]), None)):
+                            if same.get("made_for") and row.get("made_for"):
+                                same["made_for"].extend(row["made_for"])
+                            else:
+                                same.pop("made_for", None)
+                            same["also"] = sorted(set(same["also"] + row["also"]))
+                            continue
                         taken.append(row)
                     else:
                         vain[kind] += 1
                         if width := key[1]:
                             row["note"] += " Same width already taken." if key in won else f" {width} bits is outside 4 and 8."
                         others.append(row)
-            left.extend(f"{repo}: {count} {reason}" for reason, count in skipped.items())
     except RequestLimit:
         left.append(f"{model}:1: Search stopped after {MOST} requests. Try hf:ORG/REPO/PATH for a specific file.")
+    for index, repo, skipped in reversed(reports):
+        left[index:index] = [f"{repo}: {n} {reason}" for reason, n in skipped.items() if n]
     return Found(model_entry, taken, others, left)
 
 def main(arg):

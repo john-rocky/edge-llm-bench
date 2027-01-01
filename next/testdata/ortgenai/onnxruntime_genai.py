@@ -25,13 +25,17 @@ class Config:
     def __init__(self, path):
         folder = Path(path)
         assert not (folder / "model.onnx.data").is_symlink()
-        self.provider = "webgpu" if registered else "cpu"
+        model = json.loads((folder / "genai_config.json").read_bytes())["model"]
+        options = model.get("decoder", {}).get("session_options", {}).get("provider_options", [])
+        self.provider = next((name for p in options for name in p), "cpu")
 
     def clear_providers(self):
+        assert not os.getenv("KEEP_OPTIONS")
         self.provider = None
 
     def append_provider(self, name):
         assert self.provider is None
+        assert name != "webgpu" or registered
         self.provider = name
 
 
@@ -41,7 +45,7 @@ class Model:
         assert disabled and not clock
         clock += 5
         self.device_type = os.getenv("FAKE_DEVICE") or {
-            "cpu": "CPU", "cuda": "CUDA", "dml": "DML", "webgpu": "WebGPU"}[config.provider]
+            "cpu": "CPU", "cuda": "CUDA", "dml": "DirectML", "webgpu": "WebGPU"}[config.provider or "cpu"]
 
 
 class Tokenizer:

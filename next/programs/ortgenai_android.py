@@ -1,16 +1,96 @@
 """Supply the two parts missing from the GenAI release AAR for arm64.
 
-Use the same Maven library and compile the same text driver as
-android/ortgenai/build_android.sh. Both downloads go through releases.py.
+Choose the Maven library at the release cutoff. Both downloads go through
+releases.py, which compiles the driver against this release's headers.
 """
+import hashlib
 import json
 import os
+from datetime import date
+from functools import lru_cache
 from pathlib import Path
 import re
 import subprocess
+from xml.etree import ElementTree
 
 ANDROID = Path(__file__).resolve().parents[2] / "android"
 LIBRARIES = "libonnxruntime-genai.so", "libmat.so", "libonnxruntime.so"
+ENGINE = "onnxruntime-genai"
+ORT = "onnxruntime-android"
+SETS = ENGINE + "-android"       # The same tag can have a different companion on PyPI.
+MAVEN = "https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/"
+FINAL = r"[0-9]+\.[0-9]+\.[0-9]+"
+
+
+@lru_cache(None)
+def pins():
+    # The unqualified key describes records made before the named build.
+    rows = json.loads((ANDROID / "engine-pins.json").read_bytes())[ENGINE]
+    named = {}
+    for key, row in rows.items():
+        tag, _, version = key.partition("-ort")
+        if version: named[tag] = version, row
+    return named
+
+
+def packages(tag, saved):
+    if old := pins().get(tag): return {ENGINE:tag, ORT:old[0]}
+    if line := saved.get((SETS, tag)): return line.get("packages")
+
+
+def digests(tag, pair):
+    if old := pins().get(tag):
+        return [old[1][key]["sha256"] for key in ("source_aar", "onnxruntime_android_aar")]
+    return [pair["sha256"], pair.get("ort_sha256")]
+
+
+def build(versions):
+    if versions: return "ort" + versions[ORT]
+
+
+def valid(line):
+    try:
+        date.fromisoformat(line["day"])
+        if line["state"] == "passed":
+            return (line["runtime"] == SETS and re.fullmatch(FINAL, line["release"])
+                    and "packages" not in line and bool(re.fullmatch("[0-9a-f]{64}", line["sha256"])))
+        versions = line["packages"]
+        return (line["state"] == "android" and line["runtime"] == SETS and versions.keys() == {ENGINE, ORT}
+                and ("ort_sha256" not in line or re.fullmatch("[0-9a-f]{64}", line["ort_sha256"]))
+                and versions[ENGINE] == line["release"] and all(re.fullmatch(FINAL, v) for v in versions.values())
+                and bool(re.fullmatch("[0-9a-f]{64}", line["sha256"])))
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return False
+
+
+def maven(version):
+    return f"{MAVEN}{version}/{ORT}-{version}.aar"
+
+
+def versions(text):
+    try:
+        root = ElementTree.fromstring(text)
+        if (root.tag != "metadata" or root.findtext("groupId") != "com.microsoft.onnxruntime"
+                or root.findtext("artifactId") != ORT):
+            raise ValueError
+        rows = root.findall("./versioning/versions/version")
+        if not rows: raise ValueError
+    except (ElementTree.ParseError, ValueError):
+        raise ValueError(f"Invalid Maven metadata for {ORT}") from None
+    final = {v.text.strip() for v in rows if re.fullmatch(FINAL, (v.text or "").strip())}
+    if not final: raise ValueError(f"No final versions in Maven metadata for {ORT}")
+    return sorted(final, key=lambda v: tuple(map(int, v.split("."))), reverse=True)
+
+
+def check_sha1(path, text, part):
+    expected = text.strip().lower()
+    if not re.fullmatch("[0-9a-f]{40}", expected):
+        raise ValueError(f"Invalid Maven SHA-1 for {part}")
+    digest = hashlib.sha1()
+    with path.open("rb") as data:
+        while chunk := data.read(1024 * 1024): digest.update(chunk)
+    if digest.hexdigest() != expected:
+        raise ValueError(f"Wrong SHA-1 for {part}")
 
 
 def report_start(out, question=""):
@@ -37,35 +117,46 @@ def report_start(out, question=""):
 
 
 def mismatch(parts, build):
-    expected = build.removeprefix("ort")
+    # A console read on its own has no plan and uses the original named build.
+    expected = build.removeprefix("ort") if build else next(iter(pins().values()))[0]
     for _, out, _ in parts:
         header = out.partition(b"[OUTPUT BEGIN]")[0].decode("utf-8", "replace")
-        if version := re.search(r"(?m)^ORTGENAI .*\bort_version=(\S+)", header):
-            if version[1] not in ("-", expected):
-                return f"Loaded ONNX Runtime {version[1]}, expected {expected}."
+        version = re.search(r"(?m)^ORTGENAI .*\bort_version=(\S+)", header)
+        if not version or version[1] == "-":
+            return f"The program did not report its ONNX Runtime version (expected {expected})."
+        if version[1] != expected:
+            return f"Loaded ONNX Runtime {version[1]}, expected {expected}."
 
 
-def archives(found, build):
-    pins = json.loads((ANDROID / "engine-pins.json").read_bytes())["onnxruntime-genai"]
+def archives(found, tag, build=None, pair=None):
     name, url, digest, size = found
-    pin = next((p for key, p in pins.items() if key.endswith("-" + build)
-                and p["source_aar"]["url"].endswith("/" + name)), None)
-    if not pin:
-        raise ValueError(f"No matching ONNX Runtime Android pin for {name} with {build}")
-    aar = pin["source_aar"]
-    if digest and digest.removeprefix("sha256:").lower() != aar["sha256"]:
-        raise ValueError(f"GitHub and android/engine-pins.json disagree on {name}")
-    maven = pin["onnxruntime_android_aar"]
-    return [(name, url, aar["sha256"], size),
-            (maven["url"].split("/")[-1], maven["url"], maven["sha256"], None)]
+    if old := pins().get(tag):
+        version, pin = old
+        aar, other = pin["source_aar"], pin["onnxruntime_android_aar"]
+        if not aar["url"].endswith("/" + name) or digest and digest.removeprefix("sha256:").lower() != aar["sha256"]:
+            raise ValueError(f"GitHub and android/engine-pins.json disagree on {name}")
+        digest, library, check = aar["sha256"], other["url"], other["sha256"]
+    else:
+        if not isinstance(digest, str) or not re.fullmatch("sha256:[0-9a-fA-F]{64}", digest):
+            raise ValueError(f"No matching SHA-256 digest from GitHub for {name}")
+        digest = digest[7:].lower()
+        if not pair: return [(name, url, digest, size)]
+        if digest != pair["sha256"]:
+            raise ValueError(f"{name} changed since its packages were settled")
+        version = pair["packages"][ORT]
+        library, check = maven(version), pair.get("ort_sha256")
+    wanted = "ort" + version
+    if build and build != wanted:
+        raise ValueError(f"{ENGINE} {tag} uses {wanted}, not {build}")
+    return [(name, url, digest, size), (library.split("/")[-1], library, check, None)]
 
 
-def compiler():
+def compiler(tag):
     home = os.environ.get("ANDROID_NDK_HOME")
     exe = "clang++.exe" if os.name == "nt" else "clang++"
     path = home and next(Path(home).glob("toolchains/llvm/prebuilt/*/bin/" + exe), None)
     if not path:
-        raise ValueError("The Android GenAI AAR has no executable. Set ANDROID_NDK_HOME to build ortgenai_run.")
+        raise ValueError(f"The Android GenAI {tag} AAR has no executable, so set ANDROID_NDK_HOME to build ortgenai_run.")
     return path
 
 

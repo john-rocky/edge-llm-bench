@@ -4,12 +4,13 @@
   "runtime": "onnxruntime-genai",
   "kinds": ["onnx"],
   "releases": "pypi:onnxruntime-genai-directml",
+  "no_file": "the published ones keep the word table in a form that DirectML cannot run",
   "programs": {"windows-x64": {"python": ["onnxruntime-genai-directml", "onnxruntime-directml"], "program": "python"}},
   "run": ["{program}", "{programs}/ortgenai_replies.py", "{file}", "--prompt-file", "{prompt_file}", "--tokens", "{tokens}"],
   "processors": {
     "gpu": {
       "add": ["--provider", "dml"],
-      "proof": "^\\[harness\\] model\\.device_type = DML\\r?$",
+      "proof": "^\\[harness\\] model\\.device_type = DirectML\\r?$",
       "environment": {"ORT_DISABLE_TELEMETRY": "1"}
     }
   },

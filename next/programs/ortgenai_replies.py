@@ -4,7 +4,7 @@ The Python API gives us tokens, not benchmark statistics. Time the calls at
 the first pick and each later step. The parent samples process memory.
 """
 import argparse
-from contextlib import contextmanager
+from contextlib import contextmanager, redirect_stdout
 import json
 import os
 from pathlib import Path
@@ -13,7 +13,7 @@ import sys
 import tempfile
 import time
 
-DEVICES = {"cpu": "CPU", "webgpu": "WebGPU", "cuda": "CUDA", "dml": "DML"}
+DEVICES = {"cpu": "CPU", "webgpu": "WebGPU", "cuda": "CUDA", "dml": "DirectML"}
 
 
 def say(text):
@@ -24,17 +24,19 @@ def say(text):
 @contextmanager
 def local_weights(folder):
     """ORT rejects external data linked outside the model folder in Hub snapshots."""
-    data = folder / "model.onnx.data"
-    if not data.exists() or not (data.is_symlink() or (folder / "model.onnx").is_symlink()):
+    files = [p for p in folder.rglob("*") if p.is_file()]
+    weights = [p for p in files if p.suffix not in (".json", ".jinja", ".txt", ".model", ".md")]
+    if len(weights) < 2 or not any(p.is_symlink() for p in weights):
         yield folder
         return
     with tempfile.TemporaryDirectory() as stage:
-        for path in folder.iterdir():
-            if path.is_file():
-                try:
-                    os.link(path.resolve(), Path(stage) / path.name)
-                except OSError:
-                    shutil.copyfile(path, Path(stage) / path.name)
+        for path in files:
+            target = Path(stage) / path.relative_to(folder)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                os.link(path.resolve(), target)
+            except OSError:
+                shutil.copyfile(path, target)
         yield Path(stage)
 
 
@@ -85,6 +87,11 @@ def reply(og, model, tokenizer, messages, eos, context, budget):
 
 def run(folder, args):
     os.environ["ORT_DISABLE_TELEMETRY"] = "1"
+    if args.provider == "cuda":
+        # NVIDIA's libraries lie in packages of their own. What this says is no part of a reply.
+        import onnxruntime
+        with redirect_stdout(sys.stderr):
+            onnxruntime.preload_dlls()
     import onnxruntime_genai as og
 
     if hasattr(og, "disable_telemetry_events"):
@@ -93,16 +100,19 @@ def run(folder, args):
         import onnxruntime_ep_webgpu as ep
         og.register_execution_provider_library(ep.get_ep_name(), ep.get_library_path())
     config = og.Config(str(folder))
-    if args.provider in ("cuda", "dml"):
-        # Keep the published weights. Only the execution provider changes.
+    published = json.loads((folder / "genai_config.json").read_bytes())["model"]
+    options = published.get("decoder", {}).get("session_options", {}).get("provider_options", [])
+    # An empty provider list runs on CPU. Keep the publisher's options when the provider already fits.
+    if [name for p in options for name in p] != [args.provider] and (options or args.provider != "cpu"):
         config.clear_providers()
-        config.append_provider(args.provider)
+        if args.provider != "cpu":
+            config.append_provider(args.provider)
     model = og.Model(config)
     print(f"[harness] model.device_type = {model.device_type}", file=sys.stderr, flush=True)
     if model.device_type != DEVICES[args.provider]:
         raise RuntimeError(f"Expected {DEVICES[args.provider]}, got {model.device_type}")
     tokenizer = og.Tokenizer(model)
-    eos = json.loads((folder / "genai_config.json").read_bytes())["model"]["eos_token_id"]
+    eos = published["eos_token_id"]
     with args.prompt_file.open(encoding="utf-8", newline="") as prompt:
         messages = json.dumps([{"role": "user", "content": prompt.read()}])
     for n in range(1, args.replies + 1):
