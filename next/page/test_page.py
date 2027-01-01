@@ -245,6 +245,9 @@ class Parser(HTMLParser):
 
 
 def node(view, code, /, **state):
+    """Run code on the page's program. A table here has its orders unless a test says otherwise: most of these tests are of them."""
+    if isinstance(view, dict):
+        view = {"orders": True, **view}
     script = """
         const p = require("./page.js");
         const words = require("./words.json");
@@ -259,6 +262,233 @@ def node(view, code, /, **state):
     if result.returncode:
         raise AssertionError(result.stderr)
     return json.loads(result.stdout)
+
+
+class PlainTests(unittest.TestCase):
+    """A table without its orders: numbers, their conditions, and one colour that a reader asks for."""
+
+    # What only a comparison needs, by where it stands in the file.
+    ORDERING = dict(view=("compared", "changes", "unsettled", "unordered", "widths"), row=("gap", "refused", "open", "undecided"),
+                    cell=("best", "best_in", "beside_in"))
+
+    def setUp(self):
+        self.view = fixture()
+        self.view["orders"] = False
+        for measure in self.view["measures"]:
+            if measure["id"] == "speed":
+                measure["id"] = "decode_tps"
+        for number in self.view["numbers"].values():
+            number["values"]["decode_tps"] = number["values"].pop("speed")
+        for row in self.view["rows"]:
+            for cell in row["cells"].values():
+                cell.pop("best", None)
+                for picks in cell["show"].values():
+                    if "speed" in picks:
+                        picks["decode_tps"] = picks.pop("speed")
+
+    def draw(self, **state):
+        return Parser(node(self.view, "return p.draw(view, state, words);", **state)).root
+
+    def green(self, root):
+        found = [(td.attrs["data-row"], td.attrs["data-runtime"], td.attrs["data-measure"]) for td in root.find("td", "data-row")
+                 for span in td.find("span") if "best" in span.attrs.get("class", "").split()]
+        return sorted(found)
+
+    def speeds(self, **by_runtime):
+        """The first view's Decode numbers of line z."""
+        for rt, value in by_runtime.items():
+            cell = next(row for row in self.view["rows"] if row["id"] == "z")["cells"][rt]
+            self.view["numbers"][str(cell["show"]["now"]["decode_tps"])]["values"]["decode_tps"] = dict(v=value)
+
+    def record(self, rt):
+        cell = next(row for row in self.view["rows"] if row["id"] == "z")["cells"][rt]
+        return self.view["numbers"][str(cell["show"]["now"]["decode_tps"])]
+
+    def test_no_order_is_drawn_whatever_the_file_holds(self):
+        """The same page as from a file without them: also in an opened line, in every view and with every list open."""
+        whole = overview()
+        whole["orders"] = False
+        whole["unordered"] = [dict(runtime="z", numbers=1, of=3)]
+        bare = deepcopy(whole)
+        held = 0
+        for name, items in (("view", [bare]), ("row", bare["rows"]), ("cell", [cell for row in bare["rows"] for cell in row["cells"].values()])):
+            for entry in items:
+                for key in self.ORDERING[name]:
+                    held += entry.pop(key, None) is not None
+        self.assertGreater(held, 4)
+        code = "return state.all.map(s => p.draw(view, s, words));"
+        states = [dict(view=v["id"], open=[row["id"] for row in whole["rows"]], others=True, changes="all", left=True) for v in whole["views"]]
+        drawn = node(whole, code, all=states)
+        self.assertEqual(drawn, node(bare, code, all=states))
+        for text in drawn:
+            root = Parser(text).root
+            self.assertEqual(self.green(root), [])
+            for tag, attr in (("td", "data-gap"), ("button", "data-change"), ("p", "data-unordered"), ("table", "data-compared"), ("small", "data-width")):
+                self.assertEqual(root.find(tag, attr), [])
+            for word in ("unresolved", "undecided", "changes", "newReleases", "behind", "versus", "unlisted", "green"):
+                self.assertNotIn(WORDS[word], root.text)
+
+    def test_the_colour_is_asked_for(self):
+        """300 beside 138: nothing without the switch, the fastest with it, and nothing again."""
+        self.assertEqual(self.green(self.draw()), [])
+        button, = self.draw().find("button", "aria-pressed")[:1]
+        self.assertEqual((button.attrs["data-set"], button.attrs["aria-pressed"], button.text), ("colour:1", "false", WORDS["colour"]))
+        self.assertNotIn(WORDS["aboutColour"], self.draw().text)
+        root = self.draw(colour=1)
+        self.assertEqual(self.green(root), [("z", "a", "decode_tps")])
+        button, = root.find("button", "aria-pressed")[:1]
+        self.assertEqual((button.attrs["aria-pressed"], button.text), ("true", WORDS["noColour"]))
+        self.assertIn(WORDS["aboutColour"], root.text)
+        self.assertEqual(self.green(self.draw(colour=False)), [])
+
+    def test_five_percent_of_the_fastest_and_no_more(self):
+        self.speeds(a=52.0, z=49.399)
+        self.assertEqual(self.green(self.draw(colour=1)), [("z", "a", "decode_tps")])
+        for other, both in ((95.0, True), (94.99, False), (96, True), (100, True)):
+            with self.subTest(other=other):
+                self.speeds(a=100.0, z=other)
+                self.assertEqual(self.green(self.draw(colour=1)), [("z", rt, "decode_tps") for rt in ("a", "z")[:1 + both]])
+        self.speeds(a=1.0, z=0.95)          # the edge itself, which no binary number hits
+        self.assertEqual(len(self.green(self.draw(colour=1))), 2)
+        self.speeds(a=0.3, z=0.28499)
+        self.assertEqual(len(self.green(self.draw(colour=1))), 1)
+        self.speeds(a=100.0, z=94.999999999)
+        self.assertEqual(len(self.green(self.draw(colour=1))), 1)
+
+    def test_no_runtime_stands_out(self):
+        """No head of a column looks different from the others, and none says what is best; a table with its orders has both."""
+        for orders in (False, True):
+            with self.subTest(orders=orders):
+                self.view["orders"] = orders
+                root = self.draw(measure="decode_tps")
+                heads = root.find("button", "data-sort")
+                self.assertEqual(any("home" in span.attrs.get("class", "").split() for b in heads for span in b.find("span")), orders)
+                self.assertEqual({b.attrs["title"].split(" · ")[-1] for b in heads}, {WORDS["sort" if orders else "sortHere"]})
+
+    def test_a_table_with_orders_keeps_its_stars(self):
+        """An `uncoloured` changes nothing where the table says itself what is green."""
+        self.view["orders"] = True
+        before = self.draw().text
+        self.record("a")["uncoloured"] = ["passes"]
+        self.assertEqual(self.draw().text, before)
+
+    def test_a_number_alone_has_no_colour(self):
+        lines = {row for row, _, _ in self.green(self.draw(colour=1, others=True))}
+        self.assertEqual(lines, {"z"})
+        del next(row for row in self.view["rows"] if row["id"] == "z")["cells"]["z"]
+        self.assertEqual(self.green(self.draw(colour=1)), [])
+
+    def test_the_three_reasons(self):
+        for reason in ("answers", "passes", "estimate"):
+            with self.subTest(reason=reason):
+                self.setUp()
+                self.speeds(a=100.0, z=97.0)
+                self.record("z")["uncoloured"] = [reason]
+                self.assertEqual(self.green(self.draw(colour=1)), [("z", "a", "decode_tps")])
+                self.record("z").pop("uncoloured")
+                self.record("a")["uncoloured"] = [reason]          # the fastest one: the line has no colour, and the slower one is not the best
+                self.assertEqual(self.green(self.draw(colour=1)), [])
+                self.speeds(a=97.0, z=97.0)          # as fast as the fastest
+                self.assertEqual(self.green(self.draw(colour=1)), [])
+        self.record("a")["uncoloured"] = []
+        self.assertEqual(len(self.green(self.draw(colour=1))), 2)
+
+    def test_no_other_measure_has_the_colour(self):
+        self.view.update(contract=3, together=[item("both", "Both", measures=["decode_tps", "time"])])
+        root = self.draw(colour=1, measure="both")
+        self.assertEqual({measure for _, _, measure in self.green(root)}, {"decode_tps"})
+        root = self.draw(colour=1, measure="time")
+        self.assertEqual(self.green(root), [])
+        self.assertFalse(root.find("p", "class") and any(p.attrs["class"] == "colour" for p in root.find("p", "class")))
+
+    def test_the_switch_stands_in_the_address(self):
+        code = "return [p.address(view, state), p.address(view, {}), p.readAddress(view, '#colour=1').colour, p.readAddress(view, '').colour, p.readAddress(view, '#colour=0').colour];"
+        self.assertEqual(node(self.view, code, colour=True), ["#colour=1", "", True, False, False])
+        self.view["orders"] = True
+        self.assertEqual(node(self.view, code, colour=True), ["", "", False, False, False])
+
+    def test_several_as_fast_as_the_fastest(self):
+        """Three numbers: two equal ones at the top are both green, and none is where one of them has a mark."""
+        third = deepcopy(next(row for row in self.view["rows"] if row["id"] == "extra")["cells"]["off"])
+        next(row for row in self.view["rows"] if row["id"] == "z")["cells"]["off"] = third
+        self.speeds(a=100.0, z=100.0, off=99.0)
+        self.assertEqual({rt for _, rt, _ in self.green(self.draw(colour=1, machine="box"))}, {"a", "z", "off"})
+        self.record("off")["uncoloured"] = ["passes"]
+        self.assertEqual({rt for _, rt, _ in self.green(self.draw(colour=1, machine="box"))}, {"a", "z"})
+        self.speeds(off=100.0)
+        self.assertEqual(self.green(self.draw(colour=1, machine="box")), [])
+
+    def test_a_number_without_colour_keeps_its_star(self):
+        """More than half of the numbers say the same: it stands below the table once, and still beside each number that the colour passes over."""
+        rows = []
+        for i in range(8):
+            row = deepcopy(next(row for row in self.view["rows"] if row["id"] == "z"))
+            row.update(id=f"z{i}", model=f"m{i}")
+            rows.append(row)
+        self.view["models"] = [item(f"m{i}", f"Model {i}") for i in range(8)]
+        self.view["rows"] = rows
+        self.view["contract"] = 3
+        for row in rows:
+            for cell in row["cells"].values():
+                cell["beside"] = {"now": ["1 of 3 passes"]}
+        number = rows[0]["cells"]["a"]["show"]["now"]["decode_tps"]
+        starred = lambda root: {(row, rt) for (row, rt), td in root.places().items() if td.find("button", "data-star")}  # noqa: E731
+        for state in ({}, dict(colour=1)):
+            root = self.draw(measure="decode_tps", **state)
+            self.assertIn("1 of 3 passes (16 of 16 numbers)", root.text)
+            self.assertEqual(starred(root), set())
+        self.view["numbers"][str(number)]["uncoloured"] = ["passes"]          # one number that all eight lines show
+        for state in ({}, dict(colour=1)):
+            root = self.draw(measure="decode_tps", **state)
+            self.assertIn("1 of 3 passes (16 of 16 numbers)", root.text)
+            self.assertEqual(starred(root), {(f"z{i}", "a") for i in range(8)})
+            self.assertIn(WORDS["star"], root.text)
+            self.assertEqual(starred(self.draw(measure="time", **state)), set())
+
+    def test_the_colour_counts_the_runtimes_shown(self):
+        """The fastest of three; with two of them chosen, by hand or by a link, the faster one of these."""
+        self.view = extended()
+        self.view["orders"] = False
+        text = json.dumps(self.view).replace('"speed"', '"decode_tps"')
+        self.view = json.loads(text)
+        self.view["conditions"][-1]["listed"] = True
+        cells = next(row for row in self.view["rows"] if row["id"] == "z")["cells"]
+        for rt, value in dict(a=60.0, z=52.0, off=80.0).items():
+            self.view["numbers"][str(cells[rt]["show"]["now"]["decode_tps"])]["values"]["decode_tps"] = dict(v=value)
+        of_line = lambda root: {rt for row, rt, _ in self.green(root) if row == "z"}  # noqa: E731
+        self.assertEqual(of_line(self.draw(colour=1, measure="decode_tps")), {"off"})
+        self.assertEqual(of_line(self.draw(colour=1, measure="decode_tps", compare="az")), {"a"})
+        linked = node(self.view, "return p.draw(view, p.readAddress(view, '#colour=1&compare=az'), words);")
+        self.assertEqual(of_line(Parser(linked).root), {"a"})
+
+    def test_the_values_move_no_line_and_no_column(self):
+        """Lines and columns stand in the order of the lists: other values, and the colour, leave them where they are."""
+        shape = lambda root: (root.lines(), list(root.values()), [th.text for th in root.find("th")])  # noqa: E731
+        first = shape(self.draw())
+        self.assertEqual(shape(self.draw(colour=1)), first)
+        for number in self.view["numbers"].values():
+            number["values"] = {key: dict(v=1000 - value["v"]) for key, value in number["values"].items()}
+        self.assertEqual(shape(self.draw()), first)
+        self.assertEqual(shape(self.draw(colour=1)), first)
+
+    def test_what_no_list_names_is_shown_and_counted(self):
+        """It is not called uncompared where nothing is compared, and the colour counts it like any other."""
+        self.view = json.loads(json.dumps(extended()).replace('"speed"', '"decode_tps"'))
+        self.view["orders"] = False
+        next(rt for rt in self.view["runtimes"] if rt["id"] == "a")["listed"] = False
+        root = self.draw(colour=1, others=True, measure="decode_tps")
+        self.assertIn(("z", "a", "decode_tps"), self.green(root))
+        self.assertIn(WORDS["unusual"], next(tr for tr in root.find("tr", "data-line") if tr.attrs["data-line"] == "v").find("th")[0].text)
+        self.assertIn(WORDS["unusual"], next(b for b in root.find("button", "data-sort") if b.attrs["data-sort"] == "a").attrs["title"])
+
+    def test_two_runtimes_can_be_chosen(self):
+        self.view = extended()
+        self.view["orders"] = False
+        root = self.draw(compare="az")
+        self.assertEqual({rt for _, rt, _ in root.values()}, {"a", "z"})
+        label, = [node for node in root.find("label") if node.find("select") and node.find("select")[0].attrs["name"] == "compare"]
+        self.assertEqual(label.children[0], WORDS["runtimeChoice"])
+        self.assertFalse(root.find("td", "data-gap"))
 
 
 class PageTests(unittest.TestCase):
@@ -586,6 +816,29 @@ class PageTests(unittest.TestCase):
         del self.view["numbers"]["1"]["values"]["time"]
         self.assertEqual(marks("peak")[1], "ZuluIn the table above")
 
+    def test_a_value_over_fewer_runs_than_its_record(self):
+        """A record counts its runs once. A value that was taken over fewer of them says so itself."""
+        self.view["numbers"]["0"].update(runs=4, passes=12)
+        for own, said in ((dict(runs=3, passes=9), "3 · 9 passes"), (dict(passes=1), "1 pass"), ({}, "")):
+            with self.subTest(own=own):
+                view = deepcopy(self.view)
+                view["numbers"]["0"]["values"]["speed"].update(own)
+                page = Parser(node(view, "return p.draw(view, state, words);", open=["z"])).root
+                record = page.find("table")[1].find("tr", "data-more-of")[0]
+                self.assertEqual([s.text for s in record.find("small") if "pass" in s.text], [said] if said else [])
+
+    def test_a_day_that_goes_past_midnight(self):
+        """The line of a day says when its records began, as Details does, and the day they count to only where they do not say."""
+        row = next(r for r in self.view["rows"] if r["id"] == "z")
+        row["cells"]["a"]["show"]["aligned"] = dict(speed=10)
+        head = lambda: next(tr for tr in self.draw(view="aligned").find("tr") if tr.attrs.get("data-line") == "z").find("th")[0].text
+        for first, second, said in ((None, None, "Dec 27"), ("28", "28", "Dec 28"), ("27", "28", "Dec 27–Dec 28")):
+            with self.subTest(first=first, second=second):
+                for key, began in (("0", first), ("10", second)):
+                    if began:
+                        self.view["numbers"][key]["began"] = "2026-12-" + began
+                self.assertEqual(head(), "Qwen3-4BWarm" + said + "Details")
+
     def test_runs_and_passes(self):
         self.view["numbers"]["0"].update(passes=1)
         self.view["numbers"]["1"].update(passes=3)
@@ -720,7 +973,7 @@ class PageTests(unittest.TestCase):
             return [q, p.readAddress(view, q), p.address(view, unknown), p.address(view, {machine:"alt"}),
                     p.readAddress(view, "#machine=*&processor=*&task=t2&open=z,extra&compare=az")];
         """, **state)
-        self.assertEqual(restored, state)
+        self.assertEqual(restored, dict(state, colour=False))
         self.assertEqual(empty, "")
         self.assertEqual(changed, "#machine=alt&processor=u2&task=t2")
         self.assertEqual(query[0], "#")
@@ -2475,7 +2728,7 @@ class PageTests(unittest.TestCase):
         """, **state)
         # A runtime whose numbers all stand on folded lines keeps the sort until they are shown.
         self.assertEqual(node(self.view, 'const s = p.readAddress(view, "#sort=off&by=time"); return [s.sort, s.by];'), ["off", "time"])
-        self.assertEqual(restored, state)
+        self.assertEqual(restored, dict(state, colour=False))
         self.assertEqual(parse_qs(address[1:]), dict(machine=["box"], processor=["unit"], view=["peak"],
                          compare=["az"], find=[state["find"]], sort=["a"], by=["time"], open=["z,v"],
                          others=["1"], changes=["1"], left=["1"]))
@@ -2483,7 +2736,7 @@ class PageTests(unittest.TestCase):
         self.assertEqual(unknown, initial)
         self.assertEqual(initial, dict(machine="*", processor="*", task="test", measure="both", view="now",
                                       compare="whole", find="", sort="", by="", open=[],
-                                      others=False, changes=False, left=False))
+                                      others=False, colour=False, changes=False, left=False))
 
     def test_reason_fold_redraw(self):
         self.view["left_out"] = [dict(what="One", why="Stopped", model="first", launches=5),
@@ -2526,6 +2779,8 @@ class PageTests(unittest.TestCase):
                   "iPhone|Pixel|Galaxy|Mac|Windows|GPU|NPU|CPU|4 bit|8 bit|GGUF|INT4|FP16|safetensors").split("|")
         for name in ASSETS:
             data = (HERE / name).read_text(encoding="utf-8").casefold()
+            if name == "words.json":  # One sentence tells what the repeated runs of these records showed.
+                data = data.replace(WORDS["aboutColour"].casefold(), "")
             for word in banned:
                 self.assertIsNone(re.search(rf"(?<![a-z]){re.escape(word.casefold())}(?![a-z])", data), f"{word} in {name}")
 

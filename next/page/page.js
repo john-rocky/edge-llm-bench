@@ -1,6 +1,16 @@
 "use strict";
 
 const filters = ["machine", "processor", "task"];
+
+// Without `orders` in the file a table is numbers and their conditions. Then these fields, which only a comparison needs, are not read even where they stand.
+const ordering = {
+  view: ["compared", "changes", "unsettled", "unordered", "widths"],
+  row: ["gap", "refused", "open", "undecided"],
+  cell: ["best", "best_in", "beside_in"]
+};
+
+// The one column that a reader can have coloured, and how far behind the best number of a line a number may be, in percent.
+const colour = { measure: "decode_tps", within: 5 };
 const entities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;", "\r": "&#13;" };
 
 function esc(value) {
@@ -133,7 +143,7 @@ function prepare(view, request = {}) {
   const pair = compare?.runtimes?.length ? compare.runtimes : null;
   const runtimes = view.runtimes.filter(rt => !pair || pair.includes(rt.id));
 
-  Object.assign(defaults, { find: "", sort: "", open: [], others: false, changes: false, left: false });
+  Object.assign(defaults, { find: "", sort: "", open: [], others: false, colour: false, changes: false, left: false });
   state.find = typeof request.find === "string" ? request.find : "";
   const query = fold(state.find);
   const matches = query && new Set(view.models.filter(m => fold(m.label).includes(query)).map(m => m.id));
@@ -149,6 +159,7 @@ function prepare(view, request = {}) {
   state.by = state.sort ? (sorts.find(m => m.id === request.by) ?? sorts[0]).id : "";
   state.open = [...expanded];
   state.others = others;
+  state.colour = !view.orders && [true, 1, "1"].includes(request.colour);
   state.changes = request.changes === "all" ? "all" : [true, 1, "1"].includes(request.changes);
   state.left = [true, 1, "1"].includes(request.left);
 
@@ -208,6 +219,23 @@ function groupRows(rows, { mode, measures, pair, conditions, matches, expanded, 
   return [...parts.values()];
 }
 
+function without(item, keys) {
+  return Object.fromEntries(Object.entries(item).filter(([key]) => !keys.includes(key)));
+}
+
+const simpler = new WeakMap();
+
+function numbersAlone(view) {
+  if (view.orders) return view;
+  if (!simpler.has(view)) {
+    const rows = view.rows.map(row => ({ ...without(row, ordering.row),
+      cells: Object.fromEntries(Object.entries(row.cells).map(([id, cell]) => [id, without(cell, ordering.cell)])) }));
+    const simple = { ...without(view, ordering.view), rows };
+    simpler.set(view, simple).set(simple, simple);
+  }
+  return simpler.get(view);
+}
+
 let opened;
 
 // The choices of the page without an address.
@@ -233,7 +261,7 @@ function fragment({ view, state, defaults, measures }) {
 }
 
 function address(view, state) {
-  return fragment(prepare(view, state));
+  return fragment(prepare(numbersAlone(view), state));
 }
 
 function parseHash(text) {
@@ -241,7 +269,7 @@ function parseHash(text) {
 }
 
 function readAddress(view, text) {
-  return prepare(view, parseHash(text)).state;
+  return prepare(numbersAlone(view), parseHash(text)).state;
 }
 
 function controls({ view, choices, state, words }) {
@@ -255,7 +283,8 @@ function controls({ view, choices, state, words }) {
     });
     const current = choices[key].find(item => item.id === state[key]);
     const tip = current && [current.label ?? words.all, current.about].filter(Boolean).join(" · ");
-    return `<label>${words[key]}<select name="${key}" title="${esc(tip)}">${options.join("")}</select></label>`;
+    const title = key === "compare" && !view.orders ? words.runtimeChoice : words[key];
+    return `<label>${title}<select name="${key}" title="${esc(tip)}">${options.join("")}</select></label>`;
   });
   return `<div class="controls">${selects.join("")}
     <label>${words.find}<input type="search" name="find" size="14" value="${esc(state.find)}"></label>
@@ -423,7 +452,9 @@ function smallType(rows, runtimes, { mode, measures, view, pair, state }) {
   const whole = new Map();          // by word: every text that it stands for
   let stars = false;
   for (const row of rows) for (const m of measures) for (const rt of runtimes) {
-    const place = at.get(row.id + " " + column(m, rt));
+    // A number that the colour passes over says so beside it, also where the word stands below the table once for most of its numbers.
+    const bare = !view.orders && m.id === colour.measure && Boolean(view.numbers[shown(lookup(row.cells, rt.id), mode.id, m.id)]?.uncoloured?.length);
+    const place = bare ? spot(row, m, rt) : at.get(row.id + " " + column(m, rt));
     if (!place) continue;
     const words = [...place.words.keys()];
     for (const word of words) {
@@ -440,7 +471,8 @@ function smallType(rows, runtimes, { mode, measures, view, pair, state }) {
       const known = common.some(c => c.word === word && c.columns.includes(place.column));
       if (known || words.some(other => other.includes(word))) place.rest.delete(word);
     }
-    stars ||= place.rest.size > 0;
+    place.star = place.rest.size > 0 || bare && ![...place.words].length;
+    stars ||= place.star;
   }
   return { letters, values, labels, whole, common, stars, of: (row, m, rt) => at.get(row.id + " " + column(m, rt)) };
 }
@@ -456,14 +488,39 @@ function most(values) {
   return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
 }
 
-// The date that stands beside most numbers of a line.
-function lineDay(row, runtimes, { view, mode, measures }) {
-  return most(measures.flatMap(m => runtimes.map(rt => shown(lookup(row.cells, rt.id), mode.id, m.id))
-    .filter(id => id != null).map(id => dated(view.numbers[id]))));
+// The dates of the numbers that a line shows.
+function lineDays(row, runtimes, { view, mode, measures }) {
+  return measures.flatMap(m => runtimes.map(rt => shown(lookup(row.cells, rt.id), mode.id, m.id))
+    .filter(id => id != null).map(id => dated(view.numbers[id])));
 }
 
 function isBest(cell, measure, { mode, pair, state }) {
   return Boolean(lookup(pair ? lookup(cell?.best_in, state.compare) : cell?.best, mode.id)?.includes(measure.id));
+}
+
+// The runtimes whose number is coloured in this line: with two numbers or more, the fastest one and those close behind it, from the numbers alone.
+// The file names the numbers that never have a colour (its `uncoloured`: a failed answer, too few passes, an estimate). Where one of them is the fastest, the line has none.
+function coloured(row, { view, state, mode, measures, runtimes }) {
+  const measure = state.colour && measures.find(m => m.id === colour.measure);
+  if (!measure) return new Set();
+  const found = runtimes.map(({ id }) => ({ id, record: view.numbers[shown(lookup(row.cells, id), mode.id, measure.id)] })).filter(({ record }) => record)
+    .map(({ id, record }) => ({ id, value: record.values[measure.id].v, bare: Boolean(record.uncoloured?.length) }));
+  const best = Math.max(...found.map(({ value }) => value));
+  if (found.length < 2 || found.some(({ value, bare }) => bare && value === best)) return new Set();
+  // A number exactly at the edge is inside, whatever its last binary digit.
+  const near = ({ value, bare }) => !bare && 100 * (best - value) <= colour.within * best * (1 + 1e-12);
+  return new Set(found.filter(near).map(({ id }) => id));
+}
+
+function colourChoice({ state, measures, words, view }) {
+  if (view.orders || !measures.some(m => m.id === colour.measure)) return "";
+  return `<p class="colour"><button data-set="colour:1" aria-pressed="${state.colour}">${state.colour ? words.noColour : words.colour}</button>` +
+    `${state.colour ? ` <span data-colour>${words.aboutColour}</span>` : ""}</p>`;
+}
+
+// What is said of a runtime or a condition that no list names.
+function unusual({ view, words }) {
+  return view.orders ? words.unlisted : words.unusual;
 }
 
 function inTable({ machine, processor, task }, model, runtime) {
@@ -497,7 +554,7 @@ function place(row, rt, measure, ctx) {
     return `${start} data-why title="${esc(reason)}">${words.dash}</td>`;
   }
   const record = view.numbers[id];
-  const best = isBest(cell, measure, ctx) ? " best" : "";
+  const best = (view.orders ? isBest(cell, measure, ctx) : measure.id === colour.measure && ctx.green.has(rt.id)) ? " best" : "";
   const when = mode.one_day ? "" : " · " + day(dated(record), ctx);
   const small = ctx.small.of(row, measure, rt);
   const texts = besides(cell, ctx).filter(entry => !entry.measure || entry.measure === measure.id).map(entry => entry.whole);
@@ -509,7 +566,7 @@ function place(row, rt, measure, ctx) {
   const below = [];
   if (brief(record) !== ctx.heads.get(column(measure, rt))) below.push(`<span>${esc(brief(record))}</span>`);
   if (!mode.one_day && dated(record) !== ctx.lineDay) below.push(`<span class="date">${day(dated(record), ctx)}</span>`);
-  const star = small?.rest.size ? `<button data-star="${esc(row.id)}" aria-label="${words.star}">*</button>` : "";
+  const star = small?.star ? `<button data-star="${esc(row.id)}" aria-label="${words.star}">*</button>` : "";
   const value = formatValue(record.values[measure.id].v, measure);
   return `${start} data-number="${id}" title="${esc(record.release)}${when}${said.join("")}">` +
     `<div><span class="n${best}"><b class="v">${value}</b></span><span class="m">${codes.length ? `<sup>${codes.join()}</sup>` : ""}${star}</span>` +
@@ -588,7 +645,13 @@ function measurement(value, measure, words) {
   }
   else if (low != null) range = words.from + " " + print(low);
   else if (high != null) range = words.upTo + " " + print(high);
-  return print(value.v) + (range ? `<small>${range}</small>` : "");
+  // A value taken over fewer runs than the record has says so itself.
+  return print(value.v) + [range, counts(value, words)].filter(Boolean).map(text => `<small>${text}</small>`).join("");
+}
+
+function counts({ runs, passes }, words) {
+  return [runs != null && content(runs, words), passes != null && content(passes, words) + " " + (passes === 1 ? words.pass : words.passes)]
+    .filter(Boolean).join(" · ");
 }
 
 const recordKeys = new Set(["runtime", "release", "label", "day", "began", "file", "draft", "context",
@@ -642,10 +705,6 @@ function detailRow(row, runtime, id, measures, ctx) {
   const labels = partial ? " · " + marks.map(m => esc(m.label)).join(", ") : "";
   const mark = marks.length ? `<small>${words.shown}${labels}</small>` : "";
   const notes = [...(record.words ?? []), ...(record.notes ?? [])];
-  const counts = [];
-  if (record.runs != null) counts.push(content(record.runs, words));
-  if (record.passes != null) counts.push(content(record.passes, words) + " " +
-    (record.passes === 1 ? words.pass : words.passes));
   const command = record.command && longText(record.command, text => `<code>${esc(text)}</code>`);
   const values = chosen => measures.filter(m => ctx.measures.includes(m) === chosen).map(m => measurement(lookup(record.values, m.id), m, words));
   const cells = [
@@ -653,7 +712,7 @@ function detailRow(row, runtime, id, measures, ctx) {
     record.label ? `${esc(record.label)}<small>${longText(record.release)}</small>` : longText(record.release),
     day(dated(record), ctx),
     ...values(true),
-    counts.join(" · ") || words.dash, content(record.answers, words),
+    counts(record, words) || words.dash, content(record.answers, words),
     file ? longText(file.name, text => link(file.link, text)) +
       (file.mark ? `<div class="sub" title="${esc(file.mark)}">${esc(cut(file.mark, 24))}</div>` : "") : words.dash,
     content(bitShares(file?.bits), words),
@@ -824,7 +883,7 @@ function gapHead(m, { view, state, words, pair }) {
 // The name of a runtime, whole at every width: it breaks between two words only.
 function tag(rt, view) {
   const words = rt.label.split(" ").map(word => `<span>${esc(word)}</span>`);
-  return `<span class="rt${rt.id === view.runtimes[0].id ? " home" : ""}">${words.join(" ")}</span>`;
+  return `<span class="rt${view.orders && rt.id === view.runtimes[0].id ? " home" : ""}">${words.join(" ")}</span>`;
 }
 
 // Convert the width to a percentage of the larger value for the green threshold label.
@@ -840,7 +899,7 @@ function tableHead(part, runtimes, withGap, ctx) {
   const { state, measures, words } = ctx;
   const name = partName(part.row, ctx);
   if (!runtimes.length) return `<thead><tr><th>${name}</th></tr></thead>`;
-  const green = part.rows.some(row => runtimes.some(rt => measures.some(m => isBest(lookup(row.cells, rt.id), m, ctx))));
+  const green = ctx.view.orders && part.rows.some(row => runtimes.some(rt => measures.some(m => isBest(lookup(row.cells, rt.id), m, ctx))));
   const groups = [];
   const heads = [];
   const place = [part.row.machine, part.row.processor, part.row.task];
@@ -853,7 +912,7 @@ function tableHead(part, runtimes, withGap, ctx) {
     for (const rt of runtimes) {
       const pressed = state.sort === rt.id && state.by === m.id;
       const order = m.better === "low" ? "ascending" : "descending";
-      const tip = [rt.label, rt.about, rt.listed === false && words.unlisted, pressed ? words.reset : words.sort].filter(Boolean).join(" · ");
+      const tip = [rt.label, rt.about, rt.listed === false && unusual(ctx), pressed ? words.reset : ctx.view.orders ? words.sort : words.sortHere].filter(Boolean).join(" · ");
       heads.push(`<th scope="col"${pressed ? ` aria-sort="${order}"` : ""}>` +
         `<button data-sort="${esc(rt.id)}" data-by="${esc(m.id)}" aria-pressed="${pressed}"` +
         ` title="${esc(tip)}">${tag(rt, ctx.view)}</button>` +
@@ -886,13 +945,15 @@ function lineHead(row, first, open, ctx) {
   const name = `<${kind} data-model title="${esc(title)}">${link(model.link, cut(model.label, 40))}</${kind}>`;
   const tip = [condition.label, condition.about].filter(Boolean).join(" · ");
   const sub = `<span title="${esc(tip)}">${esc(cut(condition.label, 40))}</span>` +
-    (condition.listed === false ? `<small>${words.unlisted}</small>` : "");
+    (condition.listed === false ? `<small>${unusual(ctx)}</small>` : "");
   const more = `<button data-open="${esc(row.id)}" aria-expanded="${open}">${open ? words.hide : words.details}</button>`;
   let date = mode.one_day || !ctx.lineDay ? "" : day(ctx.lineDay, ctx);
   if (mode.one_day) {
-    const when = typeof row.day === "string" ? row.day : lookup(row.day, mode.id);
+    // One day of measuring can go past midnight. The line says when its records began, as Details does.
+    const [first, ...later] = [...new Set(ctx.lineDays)].sort();
+    const when = first ?? (typeof row.day === "string" ? row.day : lookup(row.day, mode.id));
     const coverage = lookup(row.coverage, mode.id);
-    if (when) date = day(when, ctx);
+    if (when) date = [when, ...later.slice(-1)].map(d => day(d, ctx)).join("–");
     if (coverage) date += ` · ${coverage[0]} ${words.of} ${coverage[1]} ${words.runtimes}`;
   }
   return `<th scope="row"><div>${name}${sub}${date ? `<small>${date}</small>` : ""}${more}</div></th>`;
@@ -998,7 +1059,9 @@ function table(part, widest, ctx) {
   let previous;
   for (const row of orderedRows(part, ctx)) {
     const open = ctx.expanded.has(row.id);
-    ctx.lineDay = ctx.mode.one_day ? "" : lineDay(row, runtimes, ctx);
+    ctx.lineDays = lineDays(row, runtimes, ctx);
+    ctx.lineDay = ctx.mode.one_day ? "" : most(ctx.lineDays);
+    ctx.green = coloured(row, ctx);
     if (alone && !state.sort && part.compared.has(previous) && !part.compared.has(row.model)) {
       body.push(`<tr data-alone><td colspan="${columns + 1}"><div>${words.alone}</div></td></tr>`);
     }
@@ -1114,7 +1177,7 @@ function tables(ctx) {
   if (apart.length) {
     const count = apart.reduce((sum, t) => sum + t.folded, 0);
     const names = apart.map(t => `<span data-apart="${esc(t.key)}">${partName(t.row, ctx)}</span>`);
-    html += `<p class="apart"><button data-folded="${count}" aria-pressed="false">${ctx.words.noBoth}: ` +
+    html += `<p class="apart"><button data-folded="${count}" aria-pressed="false">${ctx.view.orders ? ctx.words.noBoth : ctx.words.noLine}: ` +
       `${names.join(", ")} (${count} ${count === 1 ? ctx.words.line : ctx.words.lines})</button></p>`;
   }
   return html + notYet(ctx, null, drawn) + (drawn.length ? "" : below);
@@ -1361,11 +1424,11 @@ function markup(ctx, words) {
     `<div>${words.updated} ${day(made.at, ctx)} · ${link(made.link, made.source)}</div>` +
     ways + `<button data-theme-button>${words.dark}</button></header>` +
     (view.differs?.length ? `<p data-differs-count>${differing(ctx)}</p>` : "") +
-    controls(ctx) + results + compared(ctx) + moved.section + footer(ctx, moved.apart);
+    controls(ctx) + colourChoice(ctx) + results + compared(ctx) + moved.section + footer(ctx, moved.apart);
 }
 
 function draw(view, state, words) {
-  return markup(prepare(view, state), words);
+  return markup(prepare(numbersAlone(view), state), words);
 }
 
 async function copyCommand(button, words) {
@@ -1385,7 +1448,7 @@ async function copyCommand(button, words) {
 
 function start() {
   const data = id => JSON.parse(document.getElementById(id).textContent);
-  const view = data("view");
+  const view = numbersAlone(data("view"));
   const words = data("words");
   const main = document.querySelector("main");
   let state, lastHash;

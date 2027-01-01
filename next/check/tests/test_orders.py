@@ -40,7 +40,11 @@ class Orders(Witness):
         self.assertEqual(given, inputs)
         self.assertEqual(pairs, [])
         self.assertEqual(view["widths"], [])
-        self.assertEqual(view["compares"], ordered["compares"])
+        self.assertEqual([c["id"] for c in ordered["compares"]], ["all", "ru2~ru1", "ru2~ru3"])
+        self.assertEqual(view["compares"], [dict(id="all", label="All runtimes"),
+            dict(id="ru2~ru1", label="Runtime 2 and Runtime 1", runtimes=["ru2", "ru1"]),
+            dict(id="ru2~ru3", label="Runtime 2 and Runtime 3", runtimes=["ru2", "ru3"]),
+            dict(id="ru1~ru3", label="Runtime 1 and Runtime 3", runtimes=["ru1", "ru3"])])
         self.assertEqual(len(view["rows"]), 2)
         for row, original in zip(view["rows"], ordered["rows"]):
             self.assertEqual(set(row), {"machine", "processor", "model", "task", "condition",
@@ -54,6 +58,17 @@ class Orders(Witness):
         self.words(["another day", "another unit", "another system build", "context 2,048"])
         self.words(["another day", "another unit", "another system build", "context 1,024"], rt=2)
         self.spoil(lambda d: cell(d[0], 1, 1)["why"].clear(), "shows why")
+
+    def test_any_two_runtimes_with_numbers(self):
+        """The first runtime of the list has no part in it where it has no number, nor has one whose numbers all stand apart."""
+        self.good(launch(1), launch(2, rt=3))
+        self.assertEqual([c["id"] for c in self.view["compares"]], ["all", "ru1~ru3"])
+        self.spoil(lambda d: d[0]["compares"][1].update(runtimes=["ru3", "ru1"]), "shows compares")
+        self.spoil(lambda d: d[0]["compares"].append(dict(id="ru2~ru1", label="Runtime 2 and Runtime 1", runtimes=["ru2", "ru1"])), "shows compares")
+        self.good(launch(1), launch(2, rt=2), launch(3, rt=3, apart="Set aside"))
+        self.assertEqual([c["id"] for c in self.view["compares"]], ["all", "ru2~ru1"])
+        self.good(launch(1))
+        self.assertEqual([c["id"] for c in self.view["compares"]], ["all"])
 
     def test_no_replay_of_comparisons(self):
         self.opt["fastest_by"] = "reply"

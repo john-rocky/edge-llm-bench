@@ -103,7 +103,7 @@ class ForPage(unittest.TestCase):
         given = (a, b, may), or in the place of may the side that is ahead by the values alone, where the ends of an estimate leave the order open: such a pair is compared."""
         values = {1: own, **{int(k[1:]): x for k, x in values.items()}}
         runtime = {1: "a", 2: "b", 3: "c", 4: "b", 5: "c"}
-        data = view()
+        data = view(orders=True)
         data.update(runtimes=[{"id": i, "label": i.upper()} for i in "abc"], measures=[{"id": "m", "label": "M", "better": better, "digits": STEPS}], views=[{"id": "newest"}],
                     numbers={str(i): number(runtime[i], values={"m": {"v": x}}) for i, x in values.items()},
                     rows=[{"id": "r", "cells": {r: {"all": [i for i in values if runtime[i] == r], "show": {"newest": {"m": i}}} for r, i in (("a", 1), ("b", 2), ("c", 3)) if i in values}}])
@@ -462,6 +462,14 @@ class Own(unittest.TestCase):
             return [c["id"] for c in for_page.add(v, [], {})["compares"]]
         self.assertEqual(choices(), ["all", "a~b"])
         self.assertEqual(choices(apart="another build"), ["all"])
+
+    def test_every_pair_in_a_table_of_numbers(self):
+        """Without orders no runtime is the one that the others stand against."""
+        for orders, want in ((True, ["all", "a~b", "a~d"]), (False, ["all", "a~b", "a~d", "b~d"])):
+            v = dict(view(), rows=[], orders=orders, runtimes=[{"id": t, "label": t.upper()} for t in "abcd"], numbers={str(i): dict(runtime=t) for i, t in enumerate("dab")})
+            made = for_page.add(v, [], {})["compares"]
+            self.assertEqual([c["id"] for c in made], want)
+            self.assertEqual(made[-1], {"id": want[-1], "label": " and ".join(want[-1].upper().split("~")), "runtimes": want[-1].split("~")})
 
 
 class Names(unittest.TestCase):

@@ -436,6 +436,8 @@ class _Check:
             for field in ("title", "legend"):
                 if field in root and not isinstance(root[field], str):
                     self.error((field,), "expected text")
+        if not isinstance(root.get("orders", False), bool):
+            self.error(("orders",), "expected true or false")
         made = root.get("made")
         if isinstance(made, dict):
             if not _timestamp(made.get("at")):
@@ -471,11 +473,17 @@ class _Check:
                         if type(count) is not int or not _finite(count):
                             self.error(where + ("launches",), "expected a nonnegative integer")
 
+    def positive(self, entry, field, where):
+        if field in entry and (type(entry[field]) is not int or entry[field] <= 0):
+            self.error(where + (field,), "expected a positive integer")
+
     def value(self, value, where):
         if not isinstance(value, dict):
             self.error(where, "expected an object with a numeric v")
             return
         self.fields(value, where, optional=("how",))
+        for field in ("runs", "passes"):
+            self.positive(value, field, where)
         if ("low" in value) != ("high" in value):
             self.error(where, "a range needs both low and high")
         valid = {}
@@ -532,8 +540,7 @@ class _Check:
             self.strings(number["words"], where + ("words",))
         self.source(number, where)
         for field in ("runs", "context"):
-            if field in number and (type(number[field]) is not int or number[field] <= 0):
-                self.error(where + (field,), "expected a positive integer")
+            self.positive(number, field, where)
         if "file" in number:
             file = number["file"]
             if isinstance(file, dict):
@@ -554,6 +561,14 @@ class _Check:
             path = where + ("values", measure)
             self.reference(measure, "measures", path)
             self.value(value, path)
+        if "uncoloured" in number:
+            self.uncoloured(number["uncoloured"], where + ("uncoloured",))
+
+    def uncoloured(self, reasons, where):
+        """Why the page's colour passes over a number: some of three reasons, each once."""
+        reasons = self.array(reasons, where)
+        if not reasons or any(reason not in ("answers", "passes", "estimate") for reason in reasons) or len(reasons) != len(set(map(str, reasons))):
+            self.error(where, "expected answers, passes or estimate, one at least and each once")
 
     def number_refs(self, refs, where, newest_first=False):
         seen = set()

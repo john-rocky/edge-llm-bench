@@ -87,6 +87,8 @@ select:hover, [name=find]:hover, header button:hover { border-color: var(--muted
 .controls select, [name=find] { min-width: 0; max-width: 100%; height: 28px; font-size: 14px; }
 .controls select { field-sizing: content; color: var(--blue); }
 option { color: var(--ink); background: var(--panel); }
+.colour { margin: 0 0 6px; font-size: 12px; line-height: 17px; color: var(--muted); }
+.colour button { margin-right: 6px; font-size: 13px; }
 .changes { margin-bottom: 4px; }
 .changes h2 { font-size: 13px; line-height: 21px; margin: 0; }
 .changes button { max-width: 100%; }

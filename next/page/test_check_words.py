@@ -29,6 +29,7 @@ class Words(unittest.TestCase):
         }
         self.row = {"id": "row7", "cells": self.cells}
         self.view = {
+            "orders": True,
             "rows": [self.row],
             "runtimes": [{"id": "gold", "label": "Fin"}, {"id": "blue", "label": "Fin.2"},
                          {"id": "red", "label": "Fern"}],
@@ -365,6 +366,7 @@ class Best(unittest.TestCase):
     def setUp(self):
         self.pairs = []
         self.view = {
+            "orders": True,
             "runtimes": [{"id": r, "label": r.title()} for r in "abc"], "views": [{"id": "now"}, {"id": "then"}],
             "measures": [{"id": "rate", "label": "Rate", "better": "high", "digits": STEPS},
                          {"id": "wait", "label": "Wait", "better": "low", "digits": STEPS},
@@ -413,6 +415,14 @@ class Best(unittest.TestCase):
                             (False, [pair(1, 2, row_b="other")])):
             with self.subTest(pairs=pairs):
                 self.assertEqual(any("no mark" in x for x in check_words.faults(self.view, pairs, lines)), not good)
+
+    def test_no_mark_is_missed_without_orders(self):
+        """The best number of a line needs a green or a reason only where the table has its orders."""
+        self.assertEqual(self.missing(), [("a", "rate", "now")])
+        self.view["orders"] = False
+        self.assertEqual(self.missing(), [])
+        del self.view["orders"]
+        self.assertEqual(self.missing(), [])
 
     def test_two_best_numbers_and_one_alone(self):
         self.view["numbers"]["3"]["values"]["rate"]["v"] = 9

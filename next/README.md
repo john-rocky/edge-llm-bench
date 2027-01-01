@@ -36,19 +36,18 @@ To measure a model of your own and see it in the table, read [ADDING.md](ADDING.
 - **A row holds one condition.** A 4-bit file, an 8-bit file, a run with a draft model and the first reply
   after a start each have a row of their own. A file that mixes widths belongs to the smallest width that
   holds at least a tenth of its weights. Widths up to 4 bits count as 4, those from 5 to 8 as 8. **Details** shows the mix.
-- **Newest** shows the newest release of each runtime, a complete measurement before a partial one. **Fastest whole reply** shows, for each runtime, the
-  release and file that finish a reply of the asked length first. The time for a whole reply starts when the program
-  asks the runtime for a reply and ends when the call returns. If no clock says when it returned, we add
-  the engine’s own times for that pass up to the last token.
-  **Same day** shows the newest day on which at least two
+- **Newest** shows the newest release of each runtime, a complete measurement before a partial one. **Fastest decode** shows, for each runtime, the
+  set of runs with the highest Decode speed, among complete sets whose answers were checked and the set that Newest shows. **Same day** shows the newest day on which at least two
   runtimes ran on one device.
-- **Green** means that no other runtime has a clearly better number in this line, older releases and other
-  files included. How far apart is clear depends on the machine, the task and the measure: `lists/widths.jsonl`
-  says it, from repeated measurements. Two numbers that are too close to tell apart can both be green.
-  A number that is compared with no other runtime has no green.
+- **Total time** starts when the program asks the runtime for a reply and ends when the call returns. If no clock says when it returned, we add
+  the engine’s own times for that pass up to the last token. Where our program stopped its clock and the engine wrote on, no whole time is shown,
+  and the table says why.
+- **The page shows numbers and the conditions of each one.** It does not say which runtime is better. **Colour the fastest** is off when the page opens. It marks
+  in green, in the Decode columns alone, the highest number of a row and those within 5% of it. It looks at the numbers only: they can be from different
+  days, files or releases. A number with a broken reply, a failed answer check or too few runs, or an
+  estimate, is never green; if it is the highest, its row has no green. A row that shows only one Decode speed has no green either.
 - **A few words beside a number** say what to know about it: a day that differs, answers that nobody checked,
   other programs that ran beside it. The number stays, for every runtime alike.
-- **Two numbers that are not compared say why**, for example because one of them has too few runs. Memory and total time are never compared between runtimes.
 - **Details** in a row opens the release, the file, the day, the settings, the command and the record of its numbers.
 
 ## When there is a new release
@@ -99,7 +98,7 @@ what became faster or slower from one release to the next.
 |---|---|
 | `lists/` | What the program knows: models, files, runtimes, machines, conditions, words and widths. Your own lines go to `mine/lists`. See [lists/README.md](lists/README.md). |
 | `read/` | The only place that knows what a record means. |
-| `choose.py` | Which number stands where, which two are compared and which one is green. It names no model, runtime or machine. |
+| `choose.py` | Which number stands where. With `orders` in `lists/options.jsonl` also which two are compared and which one is green. It names no model, runtime or machine. |
 | `check/` | Works out every cell a second time and never reads `choose.py`. |
 | `for_page.py`, `page/` | Draw the page from `view.json`. |
 | `add.py`, `run.py` | Add a model, a file, a runtime, a condition or a machine, and measure it. |

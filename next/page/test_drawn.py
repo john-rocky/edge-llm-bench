@@ -51,6 +51,11 @@ def setUpModule():
         raise unittest.SkipTest("Node draws the page: put it on PATH or name it in NODE")
 
 
+def ordered(view):
+    """The original fixtures and sample files describe the page with orders."""
+    return dict(view, orders=True)
+
+
 def fixture(extended=False):
     def choices(*pairs):
         return [dict(id=k, label=v) for k, v in pairs]
@@ -133,6 +138,7 @@ def fixture(extended=False):
                 notes=[dict(title="Method", text="Use <b>literal</b> & </script> here")],
                 left_out=[dict(what="Broken job", why="Too hot", source="https://example.org/one"),
                           dict(what="Earlier job", why="Too cold", source="https://example.org/two")])
+    data = ordered(data)
     data["conditions"][1]["listed"] = False
     data["rows"][-1]["open"] = {"latest": ["Too few runs", "Different days"], "fast": ["Old result"]}
     data["rows"].extend([row("r4", "alpha", "q", {"c": cell(61)}),
@@ -269,6 +275,59 @@ def fixture(extended=False):
     main["refused"] = {"all": {"latest": {"wait": ["Bolt and Arc: another clock", "Bolt and Core: too few"]}},
                        "ab": {"fast": {"rate": ["Bolt and Arc: too few"]}}}
     data["rows"].append(row("r16", "solo", "other", {"a": cell(82), "b": cell(71)}))
+    return data
+
+
+def plain_table():
+    """Same printed speeds on either side of the boundary, with stale order data."""
+    data = fixture()
+    del data["orders"]
+    for k in ("legend", "left_out", "notes", "differs"):
+        data.pop(k)
+    data["views"] = data["views"][:2]
+    data["measures"] = [dict(id="decode_tps", label="Decode", unit="tokens/s", better="high", digits=1),
+                        data["measures"][1]]
+    data["together"][0]["measures"] = ["decode_tps", "wait"]
+    data["rows"], data["numbers"], data["models"] = [], {}, []
+    data["runtimes"][2]["listed"] = False
+
+    def line(name, *speeds, uncoloured=(), machine="desk", processor="cpu", condition="q"):
+        cells = {}
+        data["models"].append(dict(id=name, label=name.title()))
+        row = dict(id=name, machine=machine, processor=processor, task="text",
+                   model=name, condition=condition, cells=cells)
+        data["rows"].append(row)
+        for t, speed in zip("bac", speeds):
+            ref = len(data["numbers"]) + 1
+            num = dict(runtime=t, release="v1", day="2026-12-27",
+                       values=dict(decode_tps=dict(v=speed), wait=dict(v=10)))
+            if t in uncoloured:
+                num["uncoloured"] = ["passes"]
+            data["numbers"][str(ref)] = num
+            cells[t] = dict(all=[ref], show={v["id"]: dict.fromkeys(num["values"], ref)
+                                             for v in data["views"]})
+        return row
+
+    edge = line("edge", 10, 9.5, 9.499)
+    line("single", 10)
+    line("blocked", 9.9, 10, uncoloured=["a"])
+    line("tied", 10, 10, uncoloured=["a"])
+    line("excluded", 10, 9.8, uncoloured=["a"], condition="d")
+    line("pair", 10, 9.7, 12, machine="phone", processor="gpu")
+    # The latest winner is absent in the other view. The runner-up now wins.
+    del edge["cells"]["b"]["show"]["fast"]["decode_tps"]
+    edge["cells"]["b"]["why"] = {"fast": {"decode_tps": "No reading"}}
+    edge["cells"]["b"].update(best={"latest": ["wait"]}, best_in={"ab": {"latest": ["wait"]}},
+                              beside_in={"ab": {"latest": ["Pair only"]}})
+    edge.update(gap={"all": {"latest": {"decode_tps": dict(to=2, pct=5.26)}}},
+                refused={"ab": {"latest": {"wait": ["Different clocks"]}}},
+                open={"latest": ["Different days"]}, undecided={"fast": ["Too close"]})
+    data["widths"] = [dict(machine="desk", processor="cpu", task="text", measure="decode_tps", percent=9)]
+    data["changes"] = [dict(row="edge", runtime="b", measure="decode_tps", way="faster",
+                            percent=5.26, to=1, **{"from": 2})]
+    data["unsettled"] = [dict(data["changes"][0], changed="file")]
+    data["unordered"] = [dict(runtime="b", numbers=1, of=2)]
+    data["compared"] = [dict(runtime="b", release="v1", measures={"decode_tps": {"of": 1}})]
     return data
 
 
@@ -522,10 +581,14 @@ function draw(v,input,w) {
       descriptions[key]=[];
       extrasAt[key]=[];
       (releases[[t.id,m.id]]??=[]).push(shortName(n));
-      (times[r.id]??=[]).push(date(n,v));
+      (times[r.id]??=[]).push(n.began??n.day);
     }
     for(const [k,list] of Object.entries(releases)) usual[k]=commonest(list);
-    for(const [k,list] of Object.entries(times)) daysAt[k]=commonest(list);
+    for(const [k,list] of Object.entries(times)) {
+      if(one) list.sort();
+      const shown=one?new Set([list[0],list[list.length-1]]):[commonest(list)];
+      daysAt[k]=Array.from(shown,day=>date({day},v)).join('–');
+    }
     for(const {key,r,t,m} of items) {
       for(const x of words(r.cells[t.id],m).filter(x=>!x.details)) {
         const name=x.short?trimWord(x.short):x.text;
@@ -783,7 +846,7 @@ function draw(v,input,w) {
       const iso=typeof r.day==='string'?r.day:r.day?.[s.view], cov=r.coverage?.[s.view];
       if(lonely&&!s.sort&&paired.has(last)&&!paired.has(r.model)) out+='<tr data-alone><td colspan="'+width+'">One runtime per line</td></tr>';
       const type=last!==model.id?'strong':'span';
-      const when=one?(iso?date({day:iso},v):''):daysAt[r.id];
+      const when=daysAt[r.id]||(one&&iso?date({day:iso},v):'');
       const coverage=one&&cov?' · '+cov.join(' of ')+' runtimes':'';
       out+='<tr data-line="'+r.id+'"><th scope="row"><'+type+' data-model>'+(model.link?link(model.link,model.label):long40(model.label))+'</'+type+'> '+long40(cond.label)+
         (cond.listed===false?tag('small',w.unlisted):'')+
@@ -952,7 +1015,7 @@ MUTATIONS = {
     "whole release": ("release=n.label||brief(n.release)", "release=n.release", "small release"),
     "release without its title": ("esc(whole)", "''", "place title"),
     "digits cut short": ("x.slice(0,9)", "x.slice(0,7)", "small release"),
-    "wrong one day heading": ("one?(iso?date({day:iso},v):'')", "one?''", "line day"),
+    "wrong one day heading": ("const when=daysAt[r.id]", "const when=one?'':daysAt[r.id]", "line day"),
     "dash before the words": ("w.dash+'</td>'", "w.dash+esc(why(c,m))+'</td>'", "empty place"),
     "missing detail mark": ("on=v.measures.filter(x=>c.show?.[s.view]?.[x.id]===id)", "on=[]", "data-shown"),
     "extra detail mark": ("on=v.measures.filter(x=>c.show?.[s.view]?.[x.id]===id)", "on=v.measures", "data-shown"),
@@ -1311,17 +1374,27 @@ class PrintedTest(unittest.TestCase):
 
 
 class DrawnTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        samples = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(samples.cleanup)
+        cls.samples = Path(samples.name)
+        for file in CHECK.with_name("samples").glob("*.json"):
+            data = ordered(json.loads(file.read_bytes()))
+            (cls.samples / file.name).write_text(json.dumps(data), encoding="utf-8")
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.folder = Path(tmp.name)
         self.view = fixture()
 
-    def run_page(self, source=PAGE, embedded=None, args=(), status=0, env=None, head=POLICY, labels=WORDS):
+    def run_page(self, source=PAGE, embedded=None, args=(), status=0, env=None, head=POLICY, labels=WORDS,
+                 extra_css=""):
         data = self.view if embedded is None else embedded
         inline = json.dumps(data).replace("<", r"\u003c")
         words = json.dumps(labels, separators=(",", ":")).replace("<", r"\u003c")
-        style = CHECK.with_name("page.css").read_text()
+        style = CHECK.with_name("page.css").read_text() + extra_css
         for file, text in {
                 "page.js": source, "words.json": words, "page.css": style,
                 "view.json": json.dumps(self.view),
@@ -1350,6 +1423,172 @@ class DrawnTest(unittest.TestCase):
         result = subprocess.run([sys.executable, "-B", *args], text=True, capture_output=True, timeout=timeout)
         return result.returncode, result.stdout
 
+    def test_plain(self):
+        self.view = plain_table()
+        source = CHECK.with_name("page.js").read_text()
+        words = json.loads(CHECK.with_name("words.json").read_text())
+        output = self.run_page(source, labels=words)
+        self.assertIn("0 faults", output)
+        self.assertIn("colour tables 4/4", output)
+        old_count = len(list(checker.jobs(checker.Catalogue(ordered(self.view)))))
+        self.assertLess(int(output.split()[0]), 1.3 * old_count)
+        cat = checker.Catalogue(self.view)
+        marks = checker.census(cat, words)["marks"]
+        for mode, pair, expected in [
+                ("latest", "all", {("edge", "b"), ("edge", "a"), ("excluded", "b"), ("pair", "c")}),
+                ("fast", "all", {("edge", "a"), ("edge", "c"), ("excluded", "b"), ("pair", "c")}),
+                ("fast", "ab", {("excluded", "b"), ("pair", "b"), ("pair", "a")})]:
+            with self.subTest(view=mode, compare=pair):
+                self.assertEqual({(line, t) for line, t, v, m, c in marks if (v, c) == (mode, pair)}, expected)
+
+    def test_plain_faults(self):
+        """Change only the page in a temporary directory, using states from its normal plan."""
+        view = dict(plain_table(), orders=False)
+        for i, speed in enumerate((100, 95, 94.999999999), 1):
+            view["numbers"][str(i)]["values"]["decode_tps"]["v"] = speed
+        self.plant([
+            ('class="rt"', 'class="rt home"', "runtime tag"),
+            ('Sort by this column', 'Sort best first', "sort title"),
+            ('<b class="v"', '<b title="Winner" class="v"', "unexpected title"),
+            ('<tr data-more-of', '<tr title="Winner" data-more-of', "unexpected title"),
+            ('<select name=', '<select aria-label="Best first" name=', "accessible label"),
+            ('<b class="v"', '<b aria-label="Winner" class="v"', "accessible label"),
+            ('<span class="n', '<span style="background:var(--top)" class="n', "inline style"),
+            ('<span class="n best"', '<span class="n" class="n best"', "duplicate attribute"),
+            ('<button data-set="colour', '<button role="link" data-set="colour', "unexpected role"),
+            ('<p class="colour">', '<p class="colour"><button data-set="rank:1"></button>', "button action"),
+            ('(<span data-colour>.*?</span>)</p>', r'</p>\1', "colour placement"),
+        ], view, colour=True, open=["edge"])
+        # A note shared by the whole desk table moves below it. Only the
+        # uncoloured Decode numbers still need a star, unless they have a letter.
+        for row in view["rows"]:
+            if row["machine"] != "desk":
+                continue
+            for cell in row["cells"].values():
+                cell["beside"] = {"latest": ["Shared note"]}
+            if row["id"] == "tied":
+                row["cells"]["a"]["beside"]["latest"].append(
+                    dict(text="Too few runs", measure="decode_tps", head=True, letter=True))
+        cat = checker.Catalogue(view)
+        words = json.loads(CHECK.with_name("words.json").read_bytes())
+        checker.worker_init(cat, words)
+        source = CHECK.with_name("page.js").read_text()
+        states = [s for s, _ in checker.jobs(cat) if s["view"] == "latest" and s["measure"] == "both"]
+        on = next(s for s in states if s["compare"] == "all" and s["colour"] and s["others"])
+        off = next(s for s in states if s["compare"] == "all" and not s["colour"] and "edge" in s["open"])
+        pair = next(s for s in states if s["compare"] == "ab" and s["colour"] and s["machine"] == "*")
+
+        def inspect(code, state):
+            (self.folder / "page.js").write_text(code, encoding="utf-8")
+            with tempfile.TemporaryFile() as output:
+                checker.run_node(self.folder, view, words, [state], [], output)
+                return checker.inspect_state((state, output.readline()))
+
+        for state in (on, off, pair):
+            with self.subTest(state=state):
+                report = inspect(source, state)
+                self.assertEqual(report.count, 0, report.first)
+
+        unexpected = "green number saw '[True]', expected '[False]'"
+        missing = re.escape("green number saw '[False]', expected '[True]'")
+        missing_star = "id=blocked .*runtime=a measure=decode_tps .*place button saw"
+        mistakes = [
+            ("near miss", "1 + 1e-12", "1 + 1e-9", on, "id=edge .*runtime=c .*" + re.escape(unexpected)),
+            ("missing star on", "small?.star", "small?.rest.size", on, missing_star),
+            ("missing star off", "small?.star", "small?.rest.size", off, missing_star),
+            ("missing star explanation", "if (stars) said.push", "if (false) said.push", on, "data-stars count"),
+            ("condition wording", "${unusual(ctx)}", "${words.unlisted}", on, "id=excluded .*unlisted saw"),
+            ("runtime wording", "rt.listed === false && unusual(ctx)", "rt.listed === false && words.unlisted",
+             on, "runtime=c .*unlisted runtime title saw"),
+            # On the phone, b wins among b and a. The faster c is hidden.
+            ("hidden winner", "const found = runtimes.map", "const found = view.runtimes.map",
+             pair, "id=pair .*runtime=b measure=decode_tps .*compare=ab .*" + missing),
+            ("6 percent", "within: 5", "within: 6", on, "id=edge .*runtime=c measure=decode_tps .*" + re.escape(unexpected)),
+            ("another measure", "measure.id === colour.measure && ctx.green", "ctx.green",
+             on, "measure=wait .*" + re.escape(unexpected)),
+            ("one number", "found.length < 2", "found.length < 1", on, "id=single .*" + re.escape(unexpected)),
+            ("excluded fastest", "bare && value === best", "false", on, "id=blocked .*" + re.escape(unexpected)),
+            ("excluded runner-up", "!bare && 100", "100", on, "id=excluded .*runtime=a .*" + re.escape(unexpected)),
+            ("missing winner", "!bare && 100", "value !== best && !bare && 100",
+             on, "id=edge .*runtime=b .*" + missing),
+            ("switch off", "state.colour && measures.find", "measures.find", off, "green without switch saw"),
+            ("missing sentence", "${words.aboutColour}", "", on, "colour sentence saw"),
+            ("distance", 'row: ["gap", "refused"', 'row: ["refused"', off, "distance column saw"),
+            ("opened line", '"refused", "open", "undecided"', '"refused", "undecided"',
+             off, "id=edge .*open sentences saw")]
+        for name, old, new, state, diagnostic in mistakes:
+            with self.subTest(fault=name):
+                self.assertEqual(source.count(old), 1)
+                report = inspect(source.replace(old, new), state)
+                self.assertRegex("\n".join(report.first), diagnostic)
+
+    def test_plain_switch(self):
+        view = plain_table()
+        words = json.loads(CHECK.with_name("words.json").read_bytes())
+        cat = checker.Catalogue(view)
+        off, on = checker.colour_choices(cat)
+        self.assertEqual(on, dict(off, colour=True))
+        self.assertTrue(cat.pairs[on["compare"]])
+        self.assertEqual(checker.parameters(on, cat), dict(checker.parameters(off, cat), colour="1"))
+        sample = list(checker.address_cases(cat))
+        with tempfile.TemporaryFile() as output:
+            checker.run_node(CHECK.parent, view, words, [], sample, output)
+            answers = json.loads(output.readline())
+        index = next(i for i, case in enumerate(sample) if case["state"] == on)
+        for field, value, diagnostic in (("url", checker.fragment(off, cat), "address parameters"),
+                                         ("got", off, "colour saw"), ("got", dict(on, sort=""), "sort saw")):
+            with self.subTest(field=field):
+                wrong = copy.deepcopy(answers)
+                wrong[index][field] = value
+                report = checker.Report(buffered=True)
+                checker.addresses(report, sample, wrong, cat)
+                self.assertIn(diagnostic, "\n".join(report.first))
+        self.plant([(re.escape(words["colour"]) + "</button>", "</button>", "colour switch"),
+                    (re.escape(words["runtimeChoice"]) + '<select name="compare"', '<select name="compare"',
+                     "page text")], view)
+        self.plant([(re.escape(words["noColour"]) + "</button>", "</button>", "colour switch"),
+                    ('data-set="colour:1" aria-pressed="true"', 'data-set="colour:1" aria-pressed="false"',
+                     "colour switch")], view, colour=True)
+        self.plant([("<footer>", '<button data-set="colour:1"></button><footer>', "colour switch")],
+                   view, measure="wait")
+
+        source = CHECK.with_name("page.js").read_text()
+        self.view = view = dict(view, rows=view["rows"][:1])
+        for old, new, diagnostic in [
+                ("state.colour && measures.find", "state.colour && state.others && measures.find", "green number"),
+                ("view.orders || !measures.some", "view.orders || !state.colour && !measures.some", "colour switch"),
+                ("if (set) {", "if (set) return; if (set) {", "switch address"),
+                ("[key]: !state[key]", "[key]: true", "switch address off"),
+                ("[key]: !state[key]", '[key]: !state[key], sort:""', "switch address"),
+                ('"", hash || "#"', '"", "#"', "switch address on"),
+                ("parseHash(location.hash)", "{...parseHash(location.hash), colour:true}", "colour switch"),
+                ('"1"].includes(request.colour)', '"1", "yes"].includes(request.colour)', "colour saw")]:
+            with self.subTest(change=new):
+                self.assertEqual(source.count(old), 1)
+                output = self.run_page(source.replace(old, new), labels=words, status=1)
+                self.assertIn(diagnostic, output)
+        for key, text in [("runtimeChoice", "Winners"), ("aboutColour", "Green means within 50%.")]:
+            with self.subTest(key=key):
+                output = self.run_page(source, labels={**words, key: text}, status=1)
+                self.assertIn("meaning of " + key, output)
+        for css in [".records td { background:var(--top) }", '.v::after { content: "won" }',
+                    "[data-colour] {display:none}", ".best {background:none}"]:
+            with self.subTest(css=css):
+                self.assertIn("plain style", self.run_page(source, labels=words, extra_css=css, status=1))
+        for field in ("legend", "record", "view", "beside"):
+            self.view = copy.deepcopy(view)
+            if field == "legend":
+                self.view["legend"] = "Bolt beats Arc."
+            elif field == "record":
+                self.view["numbers"]["1"]["values"]["decode_tps"]["how"] = "estimate"
+            elif field == "view":
+                self.view["views"][1].update(label="Fastest whole reply", about="Highest Decode speed.")
+            else:
+                self.view["rows"][0]["cells"]["a"]["beside"] = {
+                    "latest": [dict(measure="decode_tps", text="not compared with a better one: Bolt 42", head=True)]}
+            with self.subTest(field=field):
+                self.assertIn("plain " + field, self.run_page(source, labels=words, status=1))
+
     def test_pair_jobs(self):
         self.view = fixture(True)
         self.view["rows"] = [r for r in self.view["rows"] if r["id"] == "r1"]
@@ -1361,7 +1600,7 @@ class DrawnTest(unittest.TestCase):
 
     def test_halved_jobs(self):
         from unittest.mock import patch
-        view = CHECK.with_name("samples") / "27-links.json"
+        view = self.samples / "27-links.json"
         subprocess.run([sys.executable, "-B", str(CHECK.with_name("build.py")), "--view", str(view),
                         "--out", str(self.folder)], check=True, stdout=subprocess.DEVNULL)
         original = checker.jobs
@@ -1375,7 +1614,7 @@ class DrawnTest(unittest.TestCase):
     def test_a_table_without_a_line(self):
         """Every launch can have been taken out: then nothing is there to compare, and that is no fault. With a line in the table it is one."""
         from unittest.mock import patch
-        view = json.loads((CHECK.with_name("samples") / "01-night.json").read_text(encoding="utf-8"))
+        view = json.loads((self.samples / "01-night.json").read_bytes())
         view.update(rows=[], numbers={})
         for name in ("changes", "best", "groups", "together", "differs", "coverage", "open"):
             view.pop(name, None)
@@ -1592,7 +1831,7 @@ const document = {querySelector: selector => ({click: () => console.log(selector
         ], data, standin=True, find="Zed", compare="ab", open=["r1"], changes=True)
 
     def test_change_sign(self):
-        self.view = json.loads(CHECK.with_name("samples").joinpath("16-changes.json").read_text())
+        self.view = json.loads((self.samples / "16-changes.json").read_bytes())
         self.view["changes"][0]["way"] = "faster"
         self.view["measures"][0].update(worse="slower", improved="slower")
         output = self.run_page(status=1)
@@ -1667,7 +1906,7 @@ const document = {querySelector: selector => ({click: () => console.log(selector
 
     def test_faults_reach_the_program_that_asked(self):
         """Faults and totals go to stdout. With stderr redirected, only --progress should add progress reports to this test run."""
-        view = CHECK.with_name("samples") / "32-variant.json"
+        view = self.samples / "32-variant.json"
         subprocess.run([sys.executable, "-B", str(CHECK.with_name("build.py")), "--view", str(view), "--out", str(self.folder)], check=True, stdout=subprocess.DEVNULL)
         page = self.folder / "index.html"
         page.write_text(page.read_text(encoding="utf-8").replace('"star":"measured with a caveat, see Details"', '"star":"planted"'), encoding="utf-8")
@@ -1681,7 +1920,7 @@ const document = {querySelector: selector => ({click: () => console.log(selector
 
     def test_portion_deadlines(self):
         from unittest.mock import patch
-        view = CHECK.with_name("samples") / "27-links.json"
+        view = self.samples / "27-links.json"
         subprocess.run([sys.executable, "-B", str(CHECK.with_name("build.py")), "--view", str(view),
                         "--out", str(self.folder)], check=True, stdout=subprocess.DEVNULL)
         source = CHECK.with_name("page.js").read_text()
@@ -1755,7 +1994,7 @@ const document = {querySelector: selector => ({click: () => console.log(selector
             self.assertEqual(marker.read_text(), "xxbb")
 
     def test_partial_draw_retry(self):
-        self.view = json.loads(CHECK.with_name("samples").joinpath("27-links.json").read_text())
+        self.view = json.loads((self.samples / "27-links.json").read_bytes())
         crash = """
           const fs=require('fs'), marker=__dirname+'/started';
           if(!fs.existsSync(marker)) {
@@ -1945,7 +2184,7 @@ console.log(JSON.stringify([check(true),check(false),check(true,true),check(fals
         cat = checker.Catalogue(data or fixture(True))
         state = dict(cat.default, **options)
         with tempfile.TemporaryFile() as output:
-            checker.run_node(page, cat.view, words, [state], [], output)
+            checker.run_node(page, cat.source, words, [state], [], output)
             html = json.loads(output.readline())
 
         def verify(text):
@@ -2333,11 +2572,57 @@ console.log(JSON.stringify([check(true),check(false),check(true,true),check(fals
 
     def test_began_same(self):
         self.plant([
-            ('Dec 27 · 1 of 2 runtimes', 'Dec 28 · 1 of 2 runtimes', 'line day'),
+            ('Dec 28 · 1 of 2 runtimes', 'Dec 27 · 1 of 2 runtimes', 'line day'),
             ('title="v1.12"', 'title="v1.12 · Dec 28"', 'place title'),
             ('<span>Bolt stable release long uncut</span>', r'\g<0><span>Dec 28</span>', 'small release'),
             ('<td>Dec 28</td>', '<td>Dec 27</td>', 'detail 12 day'),
         ], self.dated(), view="same", open=["r1"])
+
+    def day_and_counts(self):
+        data = self.dated()
+        numbers = data["numbers"]
+        rows = {r["id"]: r for r in data["rows"]}
+        rows["r7"]["day"] = {"same": "2026-12-26"}  # No number shown.
+        # Only Delay on r9 and Zinc on r13 add Dec 27 to those lines.
+        numbers["87"] = dict(numbers["71"])
+        bolt = rows["r9"]["cells"]["b"]
+        bolt["all"].append(87)
+        bolt["show"]["same"]["wait"] = 87
+        for ref in ("71", "82"):
+            numbers[ref]["began"] = "2026-12-28"
+        numbers["12"]["passes"] = 12
+        numbers["12"]["values"]["rate"].update(runs=3, passes=9)
+        numbers["12"]["values"]["wait"]["passes"] = 1
+        numbers["15"]["values"]["rate"]["passes"] = 9
+        numbers["51"]["values"]["rate"]["runs"] = 2
+        return data
+
+    def test_day_and_counts(self):
+        data = self.day_and_counts()
+        self.plant([], data, view="same", others=True, open=["r1", "r3"])
+        self.plant([], data, view="same", measure="rate", compare="ab", others=True)
+        self.plant([], data, view="latest", measure="wait", open=["r1"])
+
+    def test_day_and_counts_faults(self):
+        data = self.day_and_counts()
+        self.plant([
+            ('Dec 28 · 1 of 2 runtimes', 'Dec 27 · 1 of 2 runtimes', 'line day'),
+            ('Dec 27–Dec 28</small><button data-open="r9"', 'Dec 27</small><button data-open="r9"', 'line day'),
+            ('Dec 27–Dec 28 · 2 of 2', 'Dec 27-Dec 28 · 2 of 2', 'line small'),
+            ('Dec 26</small><button data-open="r7"', 'Dec 27</small><button data-open="r7"', 'line day'),
+            ('3 · 9 passes', '7 · 12 passes', 'detail 12 rate'),
+            ('<small>3 · 9 passes</small>', '', 'detail 12 rate'),
+            ('<small>3 · 9 passes</small>', ' 3 · 9 passes', 'detail 12 rate'),
+            (r'up to 11\.6</small>', 'up to 11.7</small>', 'detail 12 rate'),
+            ('1 pass</small>', '1 passes</small>', 'detail 12 wait'),
+            (r'9\.20–11\.3</small>', r'\g<0><small>7 · 12 passes</small>', 'detail 12 size'),
+            ('<small>9 passes</small>', '<small>9 pass</small>', 'detail 15 rate'),
+            ('<small>2</small>', '', 'detail 51 rate'),
+        ], data, view="same", others=True, open=["r1", "r3"])
+        self.plant([
+            ('Dec 28 · 2 of 2 runtimes', 'Dec 27–Dec 28 · 2 of 2 runtimes', 'line day'),
+            ('Dec 28</small><button data-open="r9"', 'Dec 27–Dec 28</small><button data-open="r9"', 'line day'),
+        ], data, view="same", measure="rate", compare="ab", others=True)
 
     def test_began_gap(self):
         self.plant([
@@ -3336,7 +3621,7 @@ console.log(JSON.stringify([check(),check({pinned:false}),check({sticky:false}),
     def test_distance_inputs(self):
         # The renderer follows the supplied percentage. A checker that trusts
         # the same field would miss this change to the denominator.
-        self.view = json.loads(CHECK.with_name("samples").joinpath("30-distance.json").read_text())
+        self.view = json.loads((self.samples / "30-distance.json").read_bytes())
         self.run_page()
         bad = PAGE.replace("p.get('compare').replace(',','~')", "p.get('compare')")
         self.assertIn("compare saw", self.run_page(bad, status=1))
@@ -3378,7 +3663,7 @@ console.log(JSON.stringify([check(),check({pinned:false}),check({sticky:false}),
     def test_assets(self):
         page = CHECK.parent
         subprocess.run([sys.executable, "-B", str(page / "build.py"), "--view",
-                        str(page / "samples/39-two-compared.json"), "--out", str(self.folder)], check=True)
+                        str(self.samples / "39-two-compared.json"), "--out", str(self.folder)], check=True)
         index = self.folder / "index.html"
         html = index.read_text()
         for before, after, diagnostic in [
@@ -3395,7 +3680,7 @@ console.log(JSON.stringify([check(),check({pinned:false}),check({sticky:false}),
 
     def test_ways_to_other_tasks(self):
         """The tasks stand in the order of the list, whatever the order of the runtimes that have a number there."""
-        view = json.loads(CHECK.with_name("samples").joinpath("30-distance.json").read_text())
+        view = json.loads((self.samples / "30-distance.json").read_bytes())
         first = view["rows"][0]
         view["tasks"] += [dict(id="text-2k", label="Long text"), dict(id="text-4k", label="Longer text")]
         def line(name, task, *own):
@@ -3466,7 +3751,7 @@ module.exports.readAddress=(v,q)=>{let s=readAddress(v,q); s.open=new Set(s.open
         self.assertIn("machine=phone processor=gpu task=image", self.run_page(mistake, status=1))
 
     def test_contract_one_and_two(self):
-        for file in sorted(CHECK.with_name("samples").glob("*.json")):
+        for file in sorted(self.samples.glob("*.json")):
             with self.subTest(sample=file.name):
                 self.view = json.loads(file.read_text())
                 if self.view["contract"] in (1, 2):
@@ -3474,7 +3759,7 @@ module.exports.readAddress=(v,q)=>{let s=readAddress(v,q); s.open=new Set(s.open
 
     def test_the_page_itself(self):
         # Everything above tries the check on a page made for it. Here it reads the real one.
-        for file in sorted(CHECK.with_name("samples").glob("*.json")):
+        for file in sorted(self.samples.glob("*.json")):
             with self.subTest(sample=file.name):
                 subprocess.run([sys.executable, "-B", str(CHECK.with_name("build.py")), "--view", str(file),
                                 "--out", str(self.folder)], check=True, stdout=subprocess.DEVNULL)

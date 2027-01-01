@@ -36,7 +36,7 @@ RULES = {
     "strongest": "directed pair against the strongest eligible opponent",
     "history": "first compatible representative of up to six numbered releases",
     "best_in": "best among these two runtimes in this row",
-    "compares": "first runtime paired with every other runtime",
+    "compares": "first runtime paired with every other runtime, and any two with numbers where the table states no orders",
     "open": "reasons grouped by runtime pair and affected measures",
     "undecided": "reasons why compared pairs have no ranking, grouped by runtime pair and affected measures",
     "listed": "column membership",

@@ -1,5 +1,6 @@
 """Derive the page's additional fields from the replay, never from published marks."""
 import re
+from itertools import combinations
 from collections import defaultdict
 from fractions import Fraction
 from .limits import ahead, exact, label, multiplier, value_text
@@ -442,10 +443,12 @@ class Page:
         first = next(iter(b.lines("runtimes")),None)
         def label(rt):
             return runtimes[rt]["label"]
-        for rt in runtimes:
-            if first is not None and rt != first and rt in active:
-                self.compares.append(dict(id=first+"~"+rt, label=label(first)+" and "+label(rt),
-                                          runtimes=[first,rt]))
+        with_numbers = [rt for rt in runtimes if rt in active]
+        # A table that states orders has the first runtime of the list with each other one. One without them only lines numbers up, for any two.
+        chosen = ([(first,rt) for rt in with_numbers if first not in (None,rt)] if b.orders
+                  else combinations(with_numbers,2))
+        for a,z in chosen:
+            self.compares.append(dict(id=a+"~"+z, label=label(a)+" and "+label(z), runtimes=[a,z]))
         if b.orders:
             self.open, self.undecided = row_reasons(replay)
             self.gap = distances(replay,self.compares)

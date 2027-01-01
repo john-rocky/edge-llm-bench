@@ -345,9 +345,11 @@ def add(view, pairs, lists):
     runtimes = {r["id"]: r["label"] for r in view.get("runtimes", ())}
     measures = {m["id"]: m["label"] for m in view.get("measures", ()) if m.get("between", True)}
     view["compares"] = [{"id": "all", "label": "All runtimes"}]
-    ids = iter(runtimes)
-    a = next(ids, None)
-    for b in (i for i in ids if i in there):
+    pairs_of = combinations([t for t in runtimes if t in there], 2)          # a table of numbers has no side of its own
+    if view.get("orders"):
+        first, *others = [*runtimes] or [None]
+        pairs_of = [(first, b) for b in others if b in there]
+    for a, b in pairs_of:
         view["compares"].append({"id": f"{a}~{b}", "label": f"{runtimes[a]} and {runtimes[b]}",
                                  "runtimes": [a, b]})
 

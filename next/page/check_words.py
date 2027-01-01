@@ -222,5 +222,6 @@ def faults(view, pairs, words):
         covered = _check_entries(row, rules, reasons, errors)
         for reason in reasons:
             _check_reason(row, reason, rules, covered, errors)
-        _check_best(row, view.get("numbers", {}), open_pairs, rules, errors)
+        if view.get("orders"):          # a table without its orders has no mark to miss
+            _check_best(row, view.get("numbers", {}), open_pairs, rules, errors)
     return errors

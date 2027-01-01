@@ -33,6 +33,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit
 
 
 AXES = ("machine", "processor", "task")
+DECODE = "decode_tps"
 CHOICES = AXES + ("measure", "view", "compare")
 KNOWN = set("runtime release label day began runs passes file draft context settings values "
             "answers command source words notes".split())
@@ -113,7 +114,7 @@ class Report:
         ctx["runtime"] = runtime if runtime is not None else "-"
         keys = AXES + ("id", "model", "condition", "runtime", "measure", "view", "compare")
         location = " ".join(f"{k}={clean(ctx[k])}" for k in keys)
-        for k in ("sort", "by", "find", "open", "changes"):
+        for k in ("sort", "by", "find", "open", "changes", "colour"):
             if self.state.get(k):
                 location += f" {k}={short(self.state[k])}"
         observed, expected = short(got), short(want)
@@ -204,6 +205,8 @@ class Document(HTMLParser):
         self.tags = collections.defaultdict(list)
         self.origins = collections.defaultdict(list)
         self.hidden = []
+        self.best = []
+        self.duplicates = []
         self.feed(html)
         self.close()
 
@@ -225,19 +228,27 @@ class Document(HTMLParser):
         e = Element(tag, ((k, v or "") for k, v in attrs), self.current)
         self.tags[tag].append(e)
         a = e.attrs
+        if len(attrs) != len(a):
+            # HTML keeps the first occurrence, unlike dict().
+            a.update((k, v or "") for k, v in reversed(attrs))
+            if any(a[k] != (v or "") for k, v in attrs):
+                self.duplicates.append((tag, attrs))
+        if "class" in a and e.has("best"):
+            self.best.append(e)
         if ("hidden" in a or "inert" in a or a.get("aria-hidden", "").strip().lower() == "true"
                 or "style" in a and conceals(a["style"]) or tag == "template"
                 or tag == "input" and a.get("type", "").lower() == "hidden"):
             self.hidden.append(e)
-        for key in ("data-change", "data-left", "data-differ", "data-set", "data-part",
-                    "data-line", "data-details", "data-folded", "data-row", "data-history",
-                    "data-more-of", "data-about", "data-apart", "data-link", "data-place",
-                    "data-theme-button", "data-note", "data-gap", "data-mark", "data-alone",
-                    "data-on", "data-compared-more", "data-behind", "data-not-yet", "data-yet", "data-way",
-                    "data-said", "data-star", "data-stars", "data-common", "data-compared",
-                    "data-differs", "data-differs-count", "data-width", "data-since",
-                    "data-what", "data-unsettled"):
-            if key in e.attrs:
+        for key in a:
+            if key in {"style", "title", "aria-label", "aria-labelledby", "aria-description", "role",
+                       "data-change", "data-left", "data-differ", "data-set", "data-part",
+                       "data-line", "data-details", "data-folded", "data-row", "data-history",
+                       "data-more-of", "data-about", "data-apart", "data-link", "data-place",
+                       "data-theme-button", "data-note", "data-gap", "data-mark", "data-alone",
+                       "data-on", "data-compared-more", "data-behind", "data-not-yet", "data-yet", "data-way",
+                       "data-said", "data-star", "data-stars", "data-common", "data-compared",
+                       "data-differs", "data-differs-count", "data-width", "data-since",
+                       "data-what", "data-unsettled", "data-colour"}:
                 self.origins[key].append(e)
         self.current.children.append(e)
         if tag not in VOID:
@@ -462,9 +473,32 @@ def selected(row, pair):
     return not pair or any(row["cells"].get(t, {}).get("all") for t in pair)
 
 
+def plain_view(source):
+    """Keep order data out of both the expected text and the coverage plan."""
+    view = source.copy()
+    for field in ("widths", "compared", "changes", "unsettled", "unordered"):
+        view.pop(field, None)
+    view["rows"] = []
+    for original in source["rows"]:
+        row = original.copy()
+        for field in ("gap", "refused", "open", "undecided"):
+            row.pop(field, None)
+        row["cells"] = {t: {k: v for k, v in cell.items() if k not in ("best", "best_in", "beside_in")}
+                        for t, cell in original["cells"].items()}
+        view["rows"].append(row)
+    return view
+
+
 class Catalogue:
     """Index the ordered triples once. Search and Compare never narrow earlier controls."""
-    def __init__(self, view):
+    def __init__(self, view, exact_numbers=None):
+        self.source = view  # The renderer must still receive every field.
+        self.orders = view.get("orders") is True
+        if not self.orders:
+            view = plain_view(view)
+            numbers = view["numbers"] if exact_numbers is None else exact_numbers
+            self.speeds = {ref: Fraction(str(n["values"][DECODE]["v"]))
+                           for ref, n in numbers.items() if DECODE in n["values"]}
         self.view = view
         self.labels = {k: {x["id"]: x["label"] for x in view.get(k + "s", [])}
                        for k in CHOICES + ("model", "condition", "runtime")}
@@ -551,8 +585,11 @@ class Catalogue:
 
     def base(self, axes):
         offered, _ = self.options(axes)
-        return dict({k: (v or [""])[0] for k, v in offered.items()}, **dict(zip(AXES, axes)),
-                    find="", sort="", by="", open=[], changes=False, left=False, others=False)
+        state = dict({k: (v or [""])[0] for k, v in offered.items()}, **dict(zip(AXES, axes)),
+                     find="", sort="", by="", open=[], changes=False, left=False, others=False)
+        if not self.orders:
+            state["colour"] = False
+        return state
 
     def measures_of(self, s):
         return self.options(key(s))[1].get(s["measure"], [])
@@ -776,6 +813,11 @@ def census(cat, words=None):
                 numbers = {}
                 for row in rows:
                     line = row["id"]
+                    if not cat.orders and DECODE in cat.options(axes)[1]:
+                        if not grid.pair:
+                            claims["colour tables"].add(key(row) + (mode,))
+                        for t in green_runtimes(cat, row, mode, grid.runtimes):
+                            claims["marks"].add((line, t, mode, DECODE, cid))
                     for t in grid.runtimes:
                         cell = row["cells"].get(t, {})
                         for m, ref in cell.get("show", {}).get(mode, {}).items():
@@ -825,9 +867,14 @@ def coverage_states(cat):
             for mode in cat.modes:
                 needed = {m for r in rows for t, cell in r["cells"].items() if not pair or t in pair
                           for m, ref in cell.get("show", {}).get(mode, {}).items() if ref is not None}
+                colour = not cat.orders and DECODE in groups
                 for choice, mids in sorted(groups.items(), key=lambda item: -len(item[1])):
-                    if needed.intersection(mids):
-                        yield dict(base, compare=cid, view=mode, measure=choice)
+                    if needed.intersection(mids) or (colour and DECODE in mids):
+                        state = dict(base, compare=cid, view=mode, measure=choice)
+                        if colour and DECODE in mids:
+                            state["colour"] = True
+                            colour = False
+                        yield state
                         needed.difference_update(mids)
         # Limit the size of any one details tree, even on a wide task.
         batch, size = [], 0
@@ -933,12 +980,36 @@ def change_states(cat):
         yield dict(state, changes=True)
 
 
+def colour_choices(cat):
+    """Toggle on a non-default selection, including a pair if one is offered."""
+    if cat.orders:
+        return
+    fallback = None
+    for axes, rows in cat.parts:
+        offered, groups = cat.options(key(axes))
+        if DECODE not in groups:
+            continue
+        cid = (offered["compare"] or [""])[-1]
+        pair = cat.pairs.get(cid)
+        row = next(r for r in rows if selected(r, pair))
+        state = dict(cat.base(key(axes)), compare=cid, measure=DECODE, view=list(cat.modes)[-1],
+                     sort=(pair or runtimes(cat.view, rows))[0], by=DECODE, others=True,
+                     find=cat.labels["model"][row["model"]], open=[row["id"]])
+        fallback = state
+        if pair:
+            break
+    if fallback:
+        yield fallback
+        yield dict(fallback, colour=True)
+
+
 def interaction_states(cat):
     # Require real values under each interaction even on a one-line file.
     if not cat.selections:
         return
     yield cat.default
     yield dict(cat.default, find="__no_such_model__")
+    yield from colour_choices(cat)
     yield from change_states(cat)
     witnesses = {}
     for axes, rows, comparisons in broad_choices(cat):
@@ -977,14 +1048,17 @@ def interaction_states(cat):
 
 
 def signature(s):
-    return tuple(s[k] for k in CHOICES + ("sort", "by", "others", "find", "changes", "left")) + (tuple(s["open"]),)
+    return tuple(s[k] for k in CHOICES + ("sort", "by", "others", "find", "changes", "left")) + (
+        tuple(s["open"]), s.get("colour", False))
 
 
 def coverage(report, required):
     counts = []
     for kind in ("numbers", "marks", "distances", "letters", "opened lines", "interactions",
-                 "release lines", "not-yet sentences", "yet cells", "folds"):
+                 "release lines", "not-yet sentences", "yet cells", "folds", "colour tables"):
         target = required[kind]
+        if kind == "colour tables" and not target:
+            continue
         missing = target - report.asked[kind]
         counts.append(f"{kind} {len(target)-len(missing)}/{len(target)}")
         if missing:
@@ -998,6 +1072,17 @@ def jobs(cat):
     for s, arg in ordinary_jobs(cat):
         seen.add(signature(s))
         yield s, arg
+    if not cat.orders and cat.selections:
+        yield dict(cat.default, colour=True), ["#colour=1"]
+        # A link can retain the preference on a measure without a switch.
+        other = next((dict(cat.base(axes), measure=k, colour=True)
+                      for axes, _, _ in broad_choices(cat)
+                      for k, mids in cat.options(axes)[1].items() if DECODE not in mids), None)
+        if other:
+            yield other, fragment(other, cat)
+        for off in switch_starts(cat):
+            for step in range(4):  # load, press, press again, Back
+                yield dict(off, colour=bool(step % 2)), [fragment(off, cat), step]
     for selections in (interaction_states(cat), coverage_states(cat), representative_states(cat), folded_search(cat)):
         for s in selections:
             if signature(s) not in seen:
@@ -1019,6 +1104,21 @@ def jobs(cat):
             if earlier and any(r["machine"] == newer for r in rows):
                 state = dict(cat.base(axes), open=[earlier["id"]])
                 yield state, fragment(state, cat)
+
+
+def switch_starts(cat):
+    """Keep a search, open line and sort through a round trip, with and without a pair."""
+    for off in colour_choices(cat):
+        yield off
+        break
+    modes = list(cat.modes)
+    for mode in modes[1:] + modes[:1]:
+        for row in cat.rows.values():
+            used = [t for t in row["cells"] if shown(row, t, mode, DECODE) is not None]
+            if len(used) >= 2 and green_runtimes(cat, row, mode, used):
+                yield dict(cat.base(key(row)), measure=DECODE, view=mode, sort=used[0], by=DECODE,
+                           find=cat.labels["model"][row["model"]], open=[row["id"]])
+                return
 
 
 def ordinary_jobs(cat):
@@ -1223,6 +1323,12 @@ def address_cases(cat):
         return dict(state=s, read=fragment(s, cat) if url is None else url)
 
     yield case(default)
+    if not cat.orders:
+        yield case(dict(default, colour=True))
+        for value in ("0", "true", "yes", ""):
+            yield case(default, "#colour=" + value)
+        for state in colour_choices(cat):
+            yield case(state)
     for state in change_states(cat):
         if state["changes"] == "all":
             yield case(state)
@@ -1265,6 +1371,8 @@ def address_cases(cat):
                  changes=rng.choice([True, False]), others=rng.choice([True, False]),
                  left=rng.choice([True, False]), open=[r["id"] for r in rng.sample(rows, count)])
         yield case(s)
+        if not cat.orders and DECODE in cat.measures_of(s):
+            yield case(dict(s, colour=True))
     # A rare group on a wide page might not occur in the random sample.
     for axes in cat.selections:
         options, groups = cat.options(axes)
@@ -1338,8 +1446,43 @@ function addressCheck() {
     return {url, got:read(test.read), round:read(url)};
   });
 }
+// Use the page's startup and delegated click handlers. Layout has no boxes in Node.
+const visits = new Map();
+function visit(hash, loadOnly) {
+  const handlers = {}, location = {hash};
+  const window = {addEventListener(type, fn) { handlers[type] = fn; }};
+  const main = {...window, querySelectorAll: () => [], querySelector: () => ({})};
+  const document = {documentElement: {dataset:{}}, querySelector: () => main,
+    getElementById: id => ({textContent: JSON.stringify(input[id])})};
+  const history = {pushState(state, title, url) { location.hash = url; this.state = state; }};
+  require("vm").runInNewContext(fs.readFileSync(process.argv[1], "utf8"),
+    {document, window, location, history, URL, URLSearchParams});
+  const frames = [];
+  function save(action) { frames.push({action, hash:location.hash, html:main.innerHTML}); }
+  save("load");
+  if (loadOnly) return frames;
+  for (const action of ["on", "off"]) {
+    const tag = main.innerHTML.match(/<button\b[^>]*\bdata-set=["']colour:1["'][^>]*>/i)?.[0] || "";
+    const dataset = {};
+    for (const [,key,value] of tag.matchAll(/\bdata-([\w-]+)(?:=["']([^"']*)["'])?/g))
+      dataset[key.replace(/-(\w)/g, (_, c) => c.toUpperCase())] = value ?? "";
+    const target = {dataset, closest: s => s === "button" ? target : null, querySelector: () => null};
+    if (tag) handlers.click?.({target});
+    save(action);
+  }
+  location.hash = frames[1].hash;
+  handlers.popstate?.({state:null});
+  save("back");
+  return frames;
+}
 for (const s of states) {
   try {
+    if (Array.isArray(s)) {
+      const [hash, step] = s;
+      if (!visits.has(hash)) visits.set(hash, visit(hash, step == null));
+      send(visits.get(hash)[step ?? 0]);
+      continue;
+    }
     const link = typeof s === "string";
     const arg = link ? page.readAddress(view, s) : state(s);
     const got = link && {...arg, open:arg.open instanceof Set ? [...arg.open] : arg.open};
@@ -1452,9 +1595,94 @@ def outcomes(report, words, cat):
             report.fault("outcomes " + m["id"], (loss, gain), "distinct loss and gain")
 
 
+PLAIN_WORDS = dict(
+    colour="Colour the fastest", noColour="Remove the colour", runtimeChoice="Runtimes",
+    unusual="not one of the usual ones", sortHere="Sort by this column", reset="Restore list order",
+    aboutColour="In each row, green marks the highest Decode speed among the runtimes shown, and any within 5% of"
+                " it before rounding, by the numbers alone: days, files, ways of measuring and whether the "
+                "answers have been checked are not weighed, and on a phone the fastest and the slowest of "
+                "repeated runs of one file and release with the same settings differ by less than 2% in half of "
+                "all cases and by more than 13% in one of ten, more on the CPU than on the GPU. A number with a "
+                "broken reply, a failed answer check or too few runs or passes, or an estimate, is never green; "
+                "if it is the highest, its row has no green. A row that shows only one Decode speed has no green "
+                "either. Prompt speed and First token have no colour, because some of those numbers are "
+                "estimates.")
+
+
+def plain_controls(report, doc, words, switches, available, on):
+    for key, text in PLAIN_WORDS.items():
+        report.same("meaning of " + key, words.get(key), text)
+    parts = [e for e in doc.tags["p"] if e.has("colour")]
+    report.same("colour paragraphs", len(parts), int(available))
+    for part in parts:
+        if part.elements() != switches + doc.origins["data-colour"]:
+            report.fault("colour placement", part.text(), "switch followed by its sentence when on")
+        report.same("colour contents", [e.tag for e in part.elements()], ["button", "span"] if on else ["button"])
+        siblings = part.parent.elements()
+        i = siblings.index(part)
+        if not i or not siblings[i-1].has("controls") or part.parent is not doc.root:
+            report.fault("colour placement", part.text(), "immediately after the controls")
+    for button in doc.tags["button"]:
+        a = button.attrs
+        actions = {"data-sort", "data-open", "data-copy", "data-folded", "data-star",
+                   "data-task", "data-theme-button", "data-set", "data-change"}.intersection(a)
+        if (len(actions) != 1 or "data-change" in a or not button.text() or
+                "data-set" in a and a["data-set"] not in ("colour:1", "left:1")):
+            report.fault("button action", a, "one named plain-page action")
+    for e in doc.origins["aria-label"]:
+        if e.tag == "table" and e.parent.has("records"):
+            label = words["details"]
+        elif e.tag == "button" and "data-star" in e.attrs:
+            label = words["star"]
+        elif e.tag in ("select", "input"):
+            name = e.attrs.get("name")
+            label = words.get("runtimeChoice" if name == "compare" else name)
+        else:
+            label = e.text()
+        report.same("accessible label", clean(e.attrs["aria-label"]), label)
+    for e in doc.origins["role"]:
+        if (e.tag, e.attrs["role"]) not in (("p", "status"), ("button", "button")):
+            report.fault("unexpected role", e.attrs, "native role")
+    for e in doc.origins["aria-labelledby"] + doc.origins["aria-description"]:
+        report.fault("accessible label", e.attrs, "visible caption")
+
+
+def plain_attributes(report, doc, words):
+    """Keep extra claims out of tooltips, including in the opened records."""
+    for duplicate in doc.duplicates:
+        report.fault("duplicate attribute", duplicate, "one value per attribute")
+    for e in doc.origins["title"]:
+        a = e.attrs
+        if ("data-row" in a or "data-model" in a or "data-sort" in a or "data-group" in a or
+                "data-mark" in a or "data-not-yet" in a or e.tag in ("option", "select")):
+            continue  # Checked at the corresponding field.
+        if e.tag == "span" and (e.parent.tag == "div" and e.parent.parent.tag == "th" or e.ancestor("tfoot")):
+            continue
+        if e.tag == "div" and e.has("sub") and e.parent.tag == "td":
+            continue
+        report.fault("unexpected title", (e.tag, a["title"]), "no other tooltip")
+    for e in doc.origins["style"]:
+        style = e.attrs["style"]
+        if ("data-part" in e.attrs and re.fullmatch(r"--columns:\d+;--count:\d+;--gaps:0", style) or
+                e.tag in ("th", "table") and re.fullmatch(r"width:\d+px", style) or
+                e.has("detail") and style == f"--hide:'{words['hide']}'"):
+            continue
+        report.fault("inline style", (e.tag, style), "table dimensions or Details caption")
+
+
 def controls(report, doc, cat, words):
     outcomes(report, words, cat)
     s = report.state
+    available = not cat.orders and DECODE in cat.measures_of(s)
+    on = available and s["colour"]
+    switches = [e for e in doc.origins["data-set"] if e.attrs["data-set"].partition(":")[0] == "colour"]
+    actual = [(e.tag, e.attrs["data-set"], e.attrs.get("aria-pressed"), e.text()) for e in switches]
+    wanted = [("button", "colour:1", str(on).lower(), words["noColour" if on else "colour"])] if available else []
+    report.same("colour switch", actual, wanted)
+    report.same("colour sentence", [e.text() for e in doc.origins["data-colour"]],
+                [clean(words["aboutColour"])] if on else [])
+    if not cat.orders:
+        plain_controls(report, doc, words, switches, available, on)
     offered = collections.defaultdict(list)
     pressed = collections.defaultdict(list)
     report.same("find input", [(x.attrs.get("type"), x.attrs.get("name"), x.attrs.get("value", ""))
@@ -1493,7 +1721,7 @@ def controls(report, doc, cat, words):
             report.same(f"{name} {value} label", clean(e.attrs.get("label") or e.text()), caption)
             report.same(f"{name} {value} value", e.attrs.get("value", e.text()), value)
         tip = cat.items[name].get(value, {}).get("about")
-        if tip:
+        if tip or not cat.orders:
             report.same(f"{name} {value} title", e.attrs.get("title"), tip)
         if "aria-label" in e.attrs:
             report.same(f"{name} {value} accessible label", clean(e.attrs["aria-label"]), caption)
@@ -1949,6 +2177,81 @@ def shown(row, t, v, m):
     return row["cells"].get(t, {}).get("show", {}).get(v, {}).get(m)
 
 
+def plain_claims(report, cat):
+    """Check claims supplied by the file itself once, before comparing draws with it."""
+    view = cat.view
+    names = {name: t for t, name in cat.labels["runtime"].items()}
+    runtime = "(?:" + "|".join(map(re.escape, names)) + ")"
+    ranking = re.compile(r"(?<!\w)" + runtime + r"\s+(?:beats?|wins?|is\s+(?:[\d.]+\s*%\s*)?"
+                         r"(?:faster|slower|better|worse|fastest|best))\b", re.I)
+    quoted = re.compile(r"(?:^|: )(" + runtime + r") ([\d,.]+)$")
+    metric = re.compile(r"\b(?:highest|fastest) (decode|whole reply)\b")
+
+    def neutral(field, text, *where):
+        if ranking.search(text):
+            report.fault("plain " + field, text, "numbers and conditions without a runtime ranking", *where)
+
+    def excluded(n):
+        if n.get("checked") is False or n["values"][DECODE].get("how") == "estimate":
+            return True
+        for word in n.get("words", []):
+            if word in ("the reply repeats itself", "the reply does not answer the question",
+                        "answers failed the check", "too few runs"):
+                return True
+            counts = re.fullmatch(r"(\d+) of (\d+) (?:passes|runs)", word)
+            if counts and int(counts[1]) < int(counts[2]):
+                return True
+        return False
+
+    neutral("legend", view.get("legend", ""))
+    for note in view.get("notes", []):
+        neutral("note", note["title"] + " " + note["text"])
+    for mode in cat.modes.values():
+        label = metric.search(mode["label"].lower())
+        about = metric.search(mode.get("about", "").lower())
+        if label and about:
+            report.same("plain view " + mode["id"], label[1], about[1])
+    for ref, n in view["numbers"].items():
+        for text in n.get("notes", []):
+            neutral("record " + ref, text, None, n["runtime"])
+    for row in cat.rows.values():
+        for t, cell in row["cells"].items():
+            for mode, shown_ids in cell.get("show", {}).items():
+                if shown_ids.get(DECODE) is not None:
+                    n = view["numbers"][str(shown_ids[DECODE])]
+                    if not n.get("uncoloured") and excluded(n):
+                        report.fault("plain record " + mode, shown_ids[DECODE], "uncoloured Decode with a mark", row, t)
+                for entry in cell.get("beside", {}).get(mode, []):
+                    word = entry if isinstance(entry, dict) else {"text": entry}
+                    neutral("beside", word["text"], row, t)
+                    claim = quoted.search(word["text"])
+                    mid = word.get("measure")
+                    if claim and mid in shown_ids:
+                        ref = shown(row, names[claim[1]], mode, mid)
+                        if ref is not None:
+                            value = view["numbers"][str(ref)]["values"][mid]["v"]
+                            report.same("plain beside " + mode, claim[2], printed(value, cat.measures[mid])[0], row, t)
+
+
+def green_runtimes(cat, row, mode, runtimes):
+    """Compare exact decimal speeds before rounding or excluding any records."""
+    speeds, excluded = {}, set()
+    for t in runtimes:
+        ref = shown(row, t, mode, DECODE)
+        if ref is not None:
+            record = cat.view["numbers"][str(ref)]
+            speeds[t] = cat.speeds[str(ref)]
+            if record.get("uncoloured"):
+                excluded.add(t)
+    if len(speeds) < 2:
+        return set()
+    fastest = max(speeds.values())
+    if any(speeds[t] == fastest for t in excluded):
+        return set()
+    threshold = fastest * Fraction(19, 20)
+    return {t for t, speed in speeds.items() if t not in excluded and speed >= threshold}
+
+
 def outline(root, blocks):
     """Keep the positions of independently checked subtrees in the text."""
     for child in root.children:
@@ -1968,6 +2271,9 @@ class Grid:
         self.made = self.view["made"]["at"]
         self.made_day = day(self.made, self.made)
         self.mids = cat.measures_of(self.s)
+        self.colour = self.s.get("colour") and DECODE in self.mids and not cat.orders
+        self.listing_key = "unlisted" if cat.orders else "unusual"
+        self.green_boxes = set()
         self.v = self.s["view"]
         self.mode = cat.modes[self.v]
         self.one_day = self.mode.get("one_day", False)
@@ -2030,6 +2336,7 @@ class Grid:
         # Freeze the list order before the body is sorted. Each occurrence
         # counts, including two measures that refer to the same record.
         numbers = {}
+        uncoloured = set()
         releases = collections.defaultdict(list)
         self.dates = {}
         self.green = False
@@ -2042,17 +2349,23 @@ class Grid:
                         continue
                     n = self.view["numbers"][str(ref)]
                     numbers[row["id"], t, m] = row
+                    if not self.cat.orders and m == DECODE and n.get("uncoloured"):
+                        uncoloured.add((row["id"], t, m))
                     releases[t, m].append(release_name(n))
                     dates.append(printed_date(n))
                     self.green |= self.winning(row["cells"][t], m)
+            if self.one_day and dates:
+                ends = sorted({min(dates), max(dates)})
+                self.dates[row["id"]] = "–".join(day(d, self.made) for d in ends)
+                continue
             iso = row.get("day") if self.one_day else frequent(dates)
             if isinstance(iso, dict):
                 iso = iso.get(self.v)
             self.dates[row["id"]] = day(iso, self.made) if iso else ""
         self.releases = {col: frequent(values) for col, values in releases.items()}
-        self.words_at(numbers)
+        self.words_at(numbers, uncoloured)
 
-    def words_at(self, numbers):
+    def words_at(self, numbers, uncoloured=()):
         # A carrier always keeps the unabridged text. Assign display
         # destinations first, then visit recipients in reading order.
         self.titles = {k: {} for k in numbers}
@@ -2075,7 +2388,7 @@ class Grid:
                     dest = key
                 assigned[dest].append((caption, text, whole, own, needs_letter(entry, m)))
 
-        self.codes, self.stars, self.letters = {}, set(), collections.defaultdict(list)
+        self.codes, self.letters = {}, collections.defaultdict(list)
         marks, titles, values = {}, collections.defaultdict(dict), collections.defaultdict(list)
         ordinary = collections.defaultdict(set)
         marked = set()
@@ -2118,6 +2431,9 @@ class Grid:
         for name, code in marks.items():
             caption = name + (": " + ", ".join(values[name]) if values[name] else "")
             self.said.append(("data-mark", code, labelled(caption, word_labels[name]), " · ".join(titles[name])))
+        # A common note can replace an ordinary star, but an uncoloured
+        # Decode number must still carry a mark even with the switch off.
+        self.stars = {key for key in uncoloured if not self.codes[key]}
         common = self.common_words(numbers, ordinary, marked)
         if self.stars:
             self.said.append(("data-stars", "*", self.words["star"], None))
@@ -2220,7 +2536,9 @@ class Grid:
         for k in ("measure", "compare", "view"):
             if self.s[k] in offered[k]:
                 state[k] = self.s[k]
-        for k in ("find", "changes", "left", "others"):
+        for k in ("find", "changes", "left", "others", "colour"):
+            if k not in state:
+                continue
             state[k] = self.s[k]
         rows = self.cat.pools[target]
         state["open"] = [i for i in self.s["open"] if key(self.cat.rows[i]) == target]
@@ -2264,7 +2582,7 @@ class Grid:
         if href.startswith("#"):
             self.report.destinations[href] = state
 
-    def check_cell(self, td, row, rid, m):
+    def check_cell(self, td, row, rid, m, green):
         report = self.report
         report.places += 1
         where = row, rid
@@ -2295,9 +2613,16 @@ class Grid:
         forms = printed(num["values"][m]["v"], self.cat.measures[m])
         values = [e for e in nodes if e.tag == "b" and e.has("v")]
         report.same("b.v", [b.text() for b in values], list(forms), *where)
-        best = self.winning(cell, m)
         boxes = [e for e in nodes if e.tag == "span" and e.has("n")]
-        report.same("best_in" if self.pair else "best", [b.has("best") for b in boxes], [best], *where)
+        if self.cat.orders:
+            best = self.winning(cell, m)
+            field = "best_in" if self.pair else "best"
+        else:
+            best = m == DECODE and rid in green
+            field = "green number" if self.colour else "green without switch"
+            if best:
+                self.green_boxes.update(boxes)
+        report.same(field, [b.has("best") for b in boxes], [best], *where)
         if any(e.has("best") and e not in boxes for e in [td, *nodes]):
             report.fault("best class", "outside span.n", "only on winning span.n", *where)
         letters, star = self.codes[key], key in self.stars
@@ -2402,6 +2727,12 @@ class Grid:
                 tasks = [x for x in e.inside(skip=("table",)) if "data-task" in x.attrs]
                 folded += len(buttons)
                 self.table(e, *expected[name], buttons, tasks)
+        if not self.cat.orders:
+            plain_attributes(report, doc, self.words)
+            for e in doc.best:
+                if e not in self.green_boxes:
+                    report.fault("unexpected green", e.text(), "only eligible Decode numbers")
+            report.same("distance column", len(doc.origins["data-gap"]), 0)
         want = self.sort_available.intersection({(self.s["sort"], self.s["by"])})
         report.same("active sort", self.sort_marks, want)
         for attr in ("data-line", "data-details", "data-alone", "data-row", "data-gap",
@@ -2536,8 +2867,13 @@ class Grid:
             choices[e.attrs["data-set"].partition(":")[0]].append(e.text())
         for k in CHOICES:
             if choices[k] or k != "compare":
-                wanted.extend([self.words.get(k, k.title()), *choices[k]])
+                label = "runtimeChoice" if k == "compare" and not self.cat.orders else k
+                wanted.extend([self.words.get(label, label.title()), *choices[k]])
         wanted.append(self.words.get("find", "Find model"))
+        if not self.cat.orders and DECODE in self.mids:
+            wanted.append(self.words["noColour" if self.colour else "colour"])
+            if self.colour:
+                wanted.append(self.words["aboutColour"])
         self.legend = " · ".join(filter(None, (self.mode.get("about"), self.view.get("legend"))))
         about = [e for e in doc.tags["p"] if e.has("about")]
         self.report.same("legend count", len(about), int(bool(self.legend)))
@@ -2827,7 +3163,8 @@ class Grid:
         self.report.same("lines without both", button.attrs.get("data-folded"), str(count))
         self.report.same("lines without both pressed", button.attrs.get("aria-pressed"), "false")
         names = ", ".join(text for _, text in expected)
-        want = self.words.get("noBoth", "Nothing to compare") + f": {names} ({count} line"
+        caption = self.words.get("noBoth", "Nothing to compare") if self.cat.orders else self.words["noLine"]
+        want = caption + f": {names} ({count} line"
         text = button.text().replace(" ,", ",")
         self.report.same("lines without both caption", text, want + (")" if count == 1 else "s)"))
         return button.text()
@@ -2989,6 +3326,8 @@ class Grid:
     def table(self, table, rows, eligible, buttons, tasks):
         report, s = self.report, self.s
         first = rows[0]
+        if self.colour and not self.pair:
+            report.asked["colour tables"].add(key(first) + (self.v,))
         matched = [r for r in eligible if r["model"] in self.found]
         hidden, paired = self.visibility(eligible)
         folded_ids = hidden.intersection(r["id"] for r in matched)
@@ -3047,7 +3386,7 @@ class Grid:
     def runtime_tag(self, parent, t, row=None):
         tags = [e for e in parent.inside() if e.has("rt")]
         name = self.labels["runtime"][t]
-        home = t == next(iter(self.labels["runtime"]))
+        home = self.cat.orders and t == next(iter(self.labels["runtime"]))
         actual = [(e.tag, e.parent is parent, e.has("home"), e.text(),
                    [(p.tag, p.text()) for p in e.elements()]) for e in tags]
         self.report.same("runtime tag", actual, [("span", True, home, clean(name),
@@ -3113,8 +3452,8 @@ class Grid:
             for field in ("label", "unit"):
                 if not contains(group.text(), measure.get(field, "")):
                     report.fault("group " + field, group.text(), measure[field], row)
-            if measure.get("about"):
-                report.same("group title", group.attrs.get("title"), measure["about"], row)
+            if measure.get("about") or not self.cat.orders:
+                report.same("group title", group.attrs.get("title"), measure.get("about"), row)
             self.measure_heading(group, row, mid, measure)
         report.same("runtime headings data-by data-sort and gaps", actual, self.places(used), row)
         widths = [len(used) + int(mid in self.gaps) for mid in self.mids]
@@ -3142,9 +3481,19 @@ class Grid:
                 if th.elements() != [e, *small]:
                     report.fault("runtime heading order", [x.tag for x in th.elements()], "button then small", row, t)
                 report.wording("runtime heading text", th.text(), name + " " + release, row, t)
-            if t in self.cat.unrated and not any(contains(c.attrs.get("title", "").lower(), "not compared")
-                                                 for c in [th, *th.inside()]):
-                report.fault("unlisted runtime title", th.attrs, "not compared", row, t)
+                tip = e.attrs.get("title", "").split(" · ")
+                labels = (self.words.get("unlisted"), self.words.get("unusual"))
+                report.same("unlisted runtime title", [part for part in tip if part in labels],
+                            [self.words[self.listing_key]] if t in self.cat.unrated else [], row, t)
+                # Older ordered tables without scroll boxes only title unlisted runtimes.
+                if not self.cat.orders or table.parent.has("scroll"):
+                    action = "sort" if self.cat.orders else "sortHere"
+                    pressed = (t, mid) == (self.s["sort"], self.s["by"])
+                    parts = [name, self.cat.items["runtime"][t].get("about"),
+                             t in self.cat.unrated and self.words[self.listing_key],
+                             self.words["reset" if pressed else action]]
+                    report.same("sort title", e.attrs.get("title"), " · ".join(filter(None, parts)), row, t)
+                    report.same("sort pressed", e.attrs.get("aria-pressed"), str(pressed).lower(), row, t)
             direction = e.attrs.get("aria-sort", th.attrs.get("aria-sort", "none"))
             want = "ascending" if t == "*" or self.cat.measures[mid]["better"] == "low" else "descending"
             if table.parent.has("scroll") and (t, mid) == (self.s["sort"], self.s["by"]):
@@ -3215,13 +3564,14 @@ class Grid:
             report.same("places in line", len(actual_cells), len(places), row)
             if len(actual_cells) != len(places):
                 continue
+            green = green_runtimes(self.cat, row, self.v, used) if self.colour else set()
             for td, (m, t) in zip(actual_cells, places):
                 report.measure = m
                 report.same("place", td.tag, "td", row, t)
                 if t == "*":
                     self.check_gap(td, row, m)
                 else:
-                    self.check_cell(td, row, t, m)
+                    self.check_cell(td, row, t, m, green)
                 report.measure = None
 
     def head(self, th, row, last):
@@ -3231,6 +3581,12 @@ class Grid:
         report.same("details button", buttons, [(row["id"], str(row["id"] in self.opened).lower())], row)
         name = self.labels["model"][row["model"]]
         label = self.labels["condition"][row["condition"]]
+        if not self.cat.orders:
+            expected = []
+            for kind in ("model", "condition"):
+                item = self.cat.items[kind][row[kind]]
+                expected.append(" · ".join(filter(None, (item["label"], item.get("about")))))
+            report.same("line titles", [e.attrs["title"] for e in th.inside() if "title" in e.attrs], expected, row)
         for whole in (label, name):
             if len(whole) > 40 and not contains(head, whole) and not any(
                     contains(clean(e.attrs.get("title", "")), whole) for e in th.inside()):
@@ -3248,11 +3604,11 @@ class Grid:
         if not contains(rest, condition):
             report.fault("condition heading", rest, cut, row)
         rest = rest.replace(condition, "", 1)
-        unlisted = self.words.get("unlisted", "not compared")
-        report.same("unlisted", contains(rest.lower(), unlisted.lower()),
-                    row["condition"] in self.cat.unlisted, row)
+        unlisted = self.words[self.listing_key]
+        show_unlisted = row["condition"] in self.cat.unlisted
+        report.same("unlisted", contains(rest.lower(), unlisted.lower()), show_unlisted, row)
         date = self.dates[row["id"]]
-        dates = [date] if date else []
+        dates = date.split("–") if date else []
         report.same("line day", days(rest), dates, row)
         coverage = row.get("coverage", {}).get(self.v) if self.one_day else None
         pairs = [[int(a), int(b)] for a, b in re.findall(r"\b(\d+)\s*(?:out of|of|/)\s*(\d+)\b", rest, re.I)]
@@ -3260,7 +3616,7 @@ class Grid:
             counted = [c for t, c in row["cells"].items() if t not in self.cat.unrated and c.get("all")]
             coverage = [sum(bool(c.get("show", {}).get(self.v)) for c in counted), len(counted)]
         report.same("coverage", pairs, [coverage] if coverage else [], row)
-        extra = [unlisted] if row["condition"] in self.cat.unlisted else []
+        extra = [unlisted] if show_unlisted else []
         tally = [f"{coverage[0]} of {coverage[1]} runtimes"] if coverage else []
         stamp = clean(date + (" · " + tally[0] if tally else ""))
         report.same("line small", [e.text() for e in th.inside("small")],
@@ -3469,6 +3825,14 @@ class Grid:
             label = {"more": "More", "source": self.words.get("record", "Record")}.get(k, k)
             yield k, self.words.get(k, label)
 
+    def counts(self, entry):
+        parts = [str(entry["runs"])] if entry.get("runs") is not None else []
+        count = entry.get("passes")
+        if count is not None:
+            word = "pass" if count == 1 else "passes"
+            parts.append(f"{count} {self.words.get(word, word)}")
+        return " · ".join(parts)
+
     def detail(self, tr, row, rid, ref, measures, schema):
         n = self.view["numbers"][ref]
         cells = columns(tr)
@@ -3494,6 +3858,15 @@ class Grid:
                 m = next(measures)
                 value = n["values"].get(m["id"])
                 if value:
+                    count = self.counts(value)
+                    if count:
+                        lines = cell.elements()
+                        if (not lines or lines[-1].tag != "small" or lines[-1].text() != count
+                                or not text.endswith(" " + count)):
+                            missing(m["id"] + " count", count)
+                            continue
+                        text = text.removesuffix(" " + count)
+
                     def number(field):
                         return number_pattern(printed(value[field], m))
                     pattern = number("v")
@@ -3542,12 +3915,13 @@ class Grid:
                 date = day(printed_date(n), self.made)
                 if date != text:
                     missing(k, date)
-            elif k == "runs" and n.get("passes") is not None:
-                count = n["passes"]
-                word = "pass" if count == 1 else "passes"
-                expected = (f"{n['runs']} · " if "runs" in n else "") + f"{count} {self.words.get(word, word)}"
+            elif k == "runs":
+                expected = self.counts(n)
             elif k == "file":
                 mark = file.get("mark") or ""
+                if not self.cat.orders:
+                    self.report.same("file mark title", [e.attrs["title"] for e in cell.inside() if "title" in e.attrs],
+                                     [mark] if mark else [], row, rid)
                 if len(mark) > 24:
                     if not any(e.attrs.get("title") == mark for e in cell.inside()):
                         missing("whole mark", mark)
@@ -3990,6 +4364,7 @@ def browser_states(cat):
     marked = marked_state(cat)
     if marked:
         yield marked
+    yield from (s for s in colour_choices(cat) if s["colour"])
     for state in interaction_states(cat):
         pair = cat.pairs.get(state["compare"])
         if pair and state["sort"] == pair[1]:
@@ -4716,9 +5091,19 @@ def scroll_cues(report, css):
         report.fault("scroll cue endpoints", "missing fade", "transparent at the end and visible inside")
 
 
-def sort_cues(report, css):
-    rules = {clean(selector): clean(body) for selector, body in
-             re.findall(r"([^{}]+)\{([^{}]+)\}", re.sub(r"/\*.*?\*/", "", css, flags=re.S))}
+def sort_cues(report, css, plain=False):
+    rules = {}
+    for selector, body in re.findall(r"([^{}]+)\{([^{}]+)\}", re.sub(r"/\*.*?\*/", "", css, flags=re.S)):
+        selector, body = clean(selector), clean(body)
+        rules[selector] = body
+        if plain:
+            # Check declarations, not computed colours or geometry.
+            if (selector != ".best" and re.search(r"var\(\s*--top\s*\)", body) or
+                    "colour" in selector and conceals(body) or
+                    re.search(r"""(?:^|;)\s*content\s*:\s*["'][^"'↕↑↓]+""", body)):
+                report.fault("plain style", (selector, body), "no extra marks, claims or hidden switch")
+    if plain and not re.search(r"background(?:-color)?\s*:\s*var\(\s*--top\s*\)", rules.get(".best", "")):
+        report.fault("plain style", rules.get(".best"), "green background for .best")
     for order, arrow in (("", "↕"), ("ascending", "↑"), ("descending", "↓")):
         selector = (f"[aria-sort={order}] " if order else "") + ".rt::after"
         body = rules.get(selector, "")
@@ -4738,12 +5123,12 @@ def sort_cues(report, css):
         report.fault("tight runtime size", rules.get(".tight .rt"), "smaller than .rt")
 
 
-def assets(report, doc, page, words):
+def assets(report, doc, page, words, plain=False):
     """Compare raw script/style contents, including build's JSON escaping."""
     scripts = doc.tags["script"]
     css = (page / "page.css").read_text(encoding="utf-8")
     scroll_cues(report, css)
-    sort_cues(report, css)
+    sort_cues(report, css, plain)
     report.same("index.html main", len(doc.tags["main"]), 1)
     report.same("index.html extra text", doc.root.text(skip=("head",)), "")
     data = [e for e in scripts if e.attrs.get("id") == "view"]
@@ -4782,6 +5167,11 @@ def inspect_state(job):
     gc.disable()
     try:
         html = json.loads(data)
+        if isinstance(html, dict):
+            href = html["hash"]
+            if not same_address(href or "#", state, worker_catalogue):
+                report.fault("switch address " + html["action"], href, fragment(state, worker_catalogue))
+            html = html["html"]
         if isinstance(html, list):
             href, got, html = html
             check_reader(report, worker_catalogue, href, got)
@@ -4870,7 +5260,7 @@ def deadline(seconds, label):
 
 def execute(args, report, cat, words, work, sample, browser):
     # Serialise the large, immutable input only once for all Node processes.
-    prefix = json.dumps(dict(view=cat.view, words=words), separators=(",", ":")).encode()[:-1]
+    prefix = json.dumps(dict(view=cat.source, words=words), separators=(",", ":")).encode()[:-1]
     worker_init(cat, words)
     pool = (multiprocessing.Pool(args.jobs, initializer=worker_init, initargs=(cat, words))
             if args.jobs > 1 else contextlib.nullcontext())
@@ -4888,7 +5278,7 @@ def execute(args, report, cat, words, work, sample, browser):
             cases = sample if end == len(plan) else []
             def draw():
                 with tempfile.TemporaryFile() as output:
-                    run_node(args.page, cat.view, words, [arg for _, arg in plan[start:end]],
+                    run_node(args.page, cat.source, words, [arg for _, arg in plan[start:end]],
                              cases, output, prefix)
                     lines = output.readlines()
                 if len(lines) != end-start+1:
@@ -4921,10 +5311,11 @@ def execute(args, report, cat, words, work, sample, browser):
 def check(args, report):
     index = args.dist / "index.html"
     doc = Document(index.read_text(encoding="utf-8"))
-    view = json.loads((args.dist / "view.json").read_bytes())
+    raw = (args.dist / "view.json").read_bytes()
+    view = json.loads(raw)
     words = json.loads((args.page / "words.json").read_bytes())
     policy(report, doc)
-    assets(report, doc, args.page, words)
+    assets(report, doc, args.page, words, not view.get("orders"))
     data = list(embedded(doc))
     if not data:
         report.fault("index.html data", "missing or unreadable", "embedded view.json")
@@ -4932,7 +5323,11 @@ def check(args, report):
         diff = difference(obj, view)
         if diff:
             report.fault(*diff)
-    cat = Catalogue(view)
+    # Keep the digits written in the file even when two speeds map to one JS number.
+    cat = Catalogue(view, None if view.get("orders") else json.loads(raw, parse_float=Decimal)["numbers"])
+    del raw
+    if not cat.orders:
+        plain_claims(report, cat)
     report.lines = len(view["rows"])
     required = census(cat, words)
     required["interactions"].update(map(signature, interaction_states(cat)))
