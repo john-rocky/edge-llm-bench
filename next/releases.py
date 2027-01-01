@@ -158,7 +158,9 @@ def request(url, target=None, part=None, fresh=False, text=False, head=False):
 def github(rows, published=False):
     if not isinstance(rows, list): raise ValueError("Invalid GitHub release list")
     for r in rows:
-        if not isinstance(r, dict) or not engines.string(r.get("tag_name")) or not isinstance(r.get("assets", []), list):
+        if not isinstance(r, dict): raise ValueError("Invalid GitHub release")
+        if r.get("draft"): continue
+        if not engines.string(r.get("tag_name")) or not isinstance(r.get("assets", []), list):
             raise ValueError("Invalid GitHub release or missing tag_name")
         day = r.get("published_at")
         if published:
@@ -175,7 +177,7 @@ def github(rows, published=False):
                 raise ValueError(f"Invalid GitHub asset for {r['tag_name']}")
         assets = [(a["name"], a.get("browser_download_url", ""), a.get("digest"), a.get("size"))
                   for a in r.get("assets", []) if a.get("state", "uploaded") == "uploaded"]
-        yield r["tag_name"], day, r.get("draft") or r.get("prerelease"), assets
+        yield r["tag_name"], day, r.get("prerelease"), assets
 
 def uploaded(files):
     """A later withdrawal cannot change the time of the first file."""
@@ -915,10 +917,22 @@ def drop(folder):
     if marked(folder, ".installing"):
         shutil.rmtree(set_aside(folder).parent)
 
+def move_into(source, target):
+    """Under the installation lock or in a private folder. A rename can replace even an empty directory."""
+    if unlinked(target).exists():
+        raise ValueError(f"{target} is occupied. Move it away and retry.")
+    source.rename(target)
+
 def reserve(folder):
-    unlinked(folder).mkdir()
-    with (folder / ".installing").open("xb") as out:
-        out.write(str(folder.stat().st_ino).encode())
+    with tempfile.TemporaryDirectory(dir=unlinked(folder.parent)) as temp:
+        fresh = Path(temp) / folder.name        # a folder of tempfile itself opens to nobody else
+        fresh.mkdir()
+        with (fresh / ".installing").open("xb") as out:
+            out.write(str(fresh.stat().st_ino).encode())
+        move_into(fresh, folder)
+
+def finish(folder):
+    move_into(folder / ".installing", folder / ".ready")
 
 def versions(folder):
     paths = [folder / "Lib/site-packages", *folder.glob("lib/python*/site-packages")]
@@ -1204,22 +1218,22 @@ def take(entry, platform, path, digest, book):
         unlinked(home).mkdir(parents=True, exist_ok=True)
         with locked(home / "tries") as tries:
             folder = unlinked(home / "program")
+            if tries.read(4) not in (b"", b".", b"..", b"..."):
+                raise ValueError(f"{home / 'tries'} is not a retry count.")
             if is_here(entry, name, platform):
-                print(f"MLX Swift {name} is already here.")
-                return
-            if folder.exists() and not (marked(folder, ".ready") or marked(folder, ".installing")):
-                raise ValueError(f"{folder} is occupied and was left in place.")
-            count = tries.read(4)
-            if count not in (b"", b".", b"..", b"..."): raise ValueError(f"{home / 'tries'} is not a retry count.")
-            replace_note(fresh / ".said", checked_version(entry, spec, fresh, name))
-            (fresh / ".installing").rename(fresh / ".ready")
-            if folder.exists(): report(f"Kept the previous folder at {set_aside(folder)}.")
-            fresh.rename(folder)
-            if count:
-                tries.truncate(0)
-                (home / "told").unlink(missing_ok=True)
+                result = f"MLX Swift {name} is already here."
+            else:
+                if folder.exists() and not (marked(folder, ".ready") or marked(folder, ".installing")):
+                    raise ValueError(f"{folder} is occupied and was left in place.")
+                replace_note(fresh / ".said", checked_version(entry, spec, fresh, name))
+                finish(fresh)
+                if folder.exists(): report(f"Kept the previous folder at {set_aside(folder)}.")
+                move_into(fresh, folder)
+                result = program(spec, folder)
+            tries.truncate(0)
+            single(home / "told").unlink(missing_ok=True)
             NOT_BUILT.pop(home, None)
-            print(program(spec, folder))
+            print(result)
 
 BUILD_TIME = 45 * 60
 NOT_BUILT = {}      # why, by folder: one start tries each release once, however many rows ask for it
@@ -1344,8 +1358,8 @@ def install(entry, spec, name, home, files, stage, day=None, pair=None):
         reserve(fresh)
         built(entry, spec, pair, home, fresh)
         if "archive" in spec and not pin.exists(): replace_note(pin, actual)
-        (fresh / ".installing").rename(fresh / ".ready")
-        fresh.rename(folder)
+        finish(fresh)
+        move_into(fresh, folder)
         return
     try:
         if "python" in spec:
@@ -1353,9 +1367,10 @@ def install(entry, spec, name, home, files, stage, day=None, pair=None):
             package = "==".join(next(iter(wanted.items())))
             packaged(wanted, folder, home, end_of(day) if len(wanted) > 1 else None, pip, spec.get("extras", {}))
         else:
+            for note in (".ready", ".installing", ".said"):
+                if os.path.lexists(fresh / note): raise BadRelease(f"{package} holds {note}")
             reserve(folder)
             for item in fresh.iterdir():
-                if item.name in (".ready", ".installing"): raise BadRelease(f"{package} holds {item.name}")
                 item.rename(folder / item.name)
         several = "python" in spec and len(wanted) > 1
         if "python" in spec and not has_python(folder):
@@ -1369,7 +1384,7 @@ def install(entry, spec, name, home, files, stage, day=None, pair=None):
             replace_note(home / "requirements.txt", versions(folder))
         if "python" not in spec and not pin.exists():
             replace_note(pin, actual)
-        publish(folder / ".installing", folder / ".ready")
+        finish(folder)
     finally:
         drop(folder)
 
@@ -1602,8 +1617,7 @@ def program_of(entry, folder, platform):
     asked = folder / ".said"
     if asked.is_file() and path.is_file(): return path
     with attempt(entry, folder.parent, name):
-        said = checked_version(entry, spec, folder, name)
-    asked.write_text(said, encoding="utf-8")
+        replace_note(asked, checked_version(entry, spec, folder, name))
     return path
 
 def mark(path, folder, own=False):

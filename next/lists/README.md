@@ -234,7 +234,7 @@ between the two. `"public":false` keeps a machine off the page until you take it
 
 ## Nightly rows
 
-With `next/tools/night.py --until 06:00 --send --send-task 'native-benchmark-*'`, every task in a finished sitting must match the pattern.
+With `python3 next/tools/night.py --until 06:00 --send --send-task 'native-benchmark-*'`, every task in a finished sitting must match the pattern.
 Give several names or quoted shell patterns to allow any of them. The log names each sitting kept here and the task that excluded it, and a later `--send` without the filter can send it.
 
 Each line of `nights.jsonl` needs an `id`, a `machine` (a name or `kind:Mac`, for example), a positive whole number of `days` and a `when` naming `model`, `processor`, `task` and `bits`.

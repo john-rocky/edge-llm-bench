@@ -353,6 +353,10 @@ class Transfer(Source):
         inode = self.here.stat().st_ino
         self.assertIn("already", self.take())
         self.assertEqual(inode, self.here.stat().st_ino)
+        tries = self.here.parent / "tries"
+        tries.write_bytes(b"mine")
+        self.assertIn("not a retry count", self.take(error=True))
+        self.assertEqual(b"mine", tries.read_bytes())
 
     def test_with_tools(self):
         self.send()
@@ -430,6 +434,28 @@ class Transfer(Source):
         self.assertFalse(self.here.exists())
         self.take()
         self.assertTrue(r.marked(self.here, ".ready"))
+
+    def test_take_after_rename(self):
+        digest = self.send()
+        home = self.here.parent
+        home.mkdir(parents=True)
+        (home / "tries").write_bytes(b"...")
+        (home / "told").touch()
+        r.NOT_BUILT[home] = r.BadRelease("Could not build")
+        rename = Path.rename
+        def stop(path, target):
+            moved = rename(path, target)
+            if target == self.here: raise KeyboardInterrupt
+            return moved
+        with patch.object(Path, "rename", stop), self.assertRaises(KeyboardInterrupt):
+            self.take(digest)
+        self.assertTrue(r.marked(self.here, ".ready"))
+        self.assertEqual(b"...", (home / "tries").read_bytes())
+        self.assertIn("already here", self.take(digest))
+        self.assertEqual(b"", (home / "tries").read_bytes())
+        self.assertFalse((home / "told").exists())
+        self.assertNotIn(home, r.NOT_BUILT)
+        self.assertEqual(self.here, r.fetch(self.entry, self.tag, MAC))
 
     def test_occupied(self):
         self.send()
@@ -866,6 +892,61 @@ class Weeks(Source):
         self.answer = json.loads(self.said.splitlines()[-1])
         self.assertEqual([], self.answer["errors"], self.said)
         self.orders = [o["cause"] for o in map(week.read, (root / "orders").glob("*.json")) if o["made"] == self.clock().isoformat()]
+
+    def test_lost_push_reply(self):
+        from tools import night
+        self.week("12-04")
+        self.stack.callback(os.chdir, Path.cwd())
+        os.chdir(self.root)
+        plan, = Path("results").glob("*/plan.json")
+        order, = Path("results/orders").glob("*.json")
+        ready = [(plan.parent, week.read(order))]
+        book = Path("mine/sent.txt")
+        book.parent.mkdir()
+        git, pushed = night.git, []
+        def lose(*args, **kw):
+            if args[0] == "push":
+                pushed.append(args[-1].partition(":")[0])
+                raise ValueError("No reply")
+            return git(*args, **kw)
+        with patch.dict(os.environ, HOME=str(self.root), GIT_CONFIG_NOSYSTEM="1", GIT_ALLOW_PROTOCOL="file"), \
+                patch.object(night, "ROOT", self.root), patch.object(night, "git", lose), \
+                patch.object(night, "fetch", lambda *args: pushed[-1]):
+            git("init", "-q")
+            git("config", "user.name", "Bench")
+            git("config", "user.email", "bench@example.invalid")
+            git("commit", "-qm", "Start", "--allow-empty")
+            start = git("rev-parse", "HEAD")
+            def send(tip): return night.publish(ready, ("local", "main", "track"), tip, self.fail)
+            sent = send(start)
+            self.assertTrue(book.is_file())
+            self.assertEqual([night.RAW + name for name in sent],
+                             git("ls-tree", "--name-only", pushed[0], "--", night.RAW).splitlines())
+            self.assertEqual([], send(pushed[0]))
+            self.assertEqual([], send(start))   # withdrawn
+            self.assertEqual(1, len(pushed))
+            self.assertEqual([plan.parent.name], book.read_text().splitlines())
+
+    def test_night_guides(self):
+        from tools import night
+        self.stack.callback(os.chdir, Path.cwd())
+        os.chdir(self.root)
+        self.book["nights"] = {"mac-trial": self.book["nights"]["mac-trial"]}
+        for guide, start, end in (("README.md", "04 23:30", "05 07:00"), ("lists/README.md", "05 02:30", "05 06:00")):
+            with self.subTest(guide), patch.object(night, "datetime", wraps=datetime) as clock, \
+                    patch.object(night, "busy", return_value=None), patch.object(night, "upstream", side_effect=ValueError("offline")), \
+                    contextlib.redirect_stdout(io.StringIO()) as out:
+                now = datetime.fromisoformat("2026-12-" + start)
+                self.now = now.astimezone().isoformat()
+                clock.now.return_value = now
+                example, = (s for s in (HERE / guide).read_text(encoding="utf-8").split("`") if "next/tools/night.py --" in s)
+                command = shlex.split(example)
+                self.assertEqual(["python3", "next/tools/night.py"], command[:2])
+                self.assertEqual(0, night.main([*command[2:], "--dry-run"]), out.getvalue())
+                log = Path(f"mine/logs/{now.date()}.log").read_text(encoding="utf-8")
+                self.assertIn("until 2026-12-" + end, log)
+                self.assertIn("First: qwen3-0.6b", log)
+                self.assertFalse(self.commands)
 
     def test_time_left(self):
         self.week("12-24", until="11:59")

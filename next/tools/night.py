@@ -182,7 +182,13 @@ def publish(ready,branch,tip,hold,send_tasks=(),log=print):
         index,msg = Path(temp)/"index",Path(temp)/"message"
         msg.write_text(MESSAGE+"\n",encoding="utf-8")
         batch,book = {},Path("mine/sent.txt")
-        before = book.read_text(encoding="utf-8").split("\n") if book.exists() else []
+        before = set(book.read_text(encoding="utf-8").splitlines()) if book.exists() else set()
+        sent = []
+        def remember(path,local):
+            if local in before: return
+            with book.open("a",encoding="utf-8") as f: print(local,file=f)
+            before.add(local)
+            sent.append(path[len(RAW):])
         for folder,order in sorted(ready):
             try:
                 batch[snapshot(folder,order,patterns,tables,index,send_tasks)] = folder.name
@@ -195,10 +201,13 @@ def publish(ready,branch,tip,hold,send_tasks=(),log=print):
             # Build on the fetched commit alone, even if HEAD holds somebody's unfinished work.
             rows = git("ls-tree","-z",tip,"--",RAW).split("\0")
             taken = {s.split("\t",1)[1]:s.split("\t",1)[0].split()[-1] for s in rows if s}
-            tree,sent = tip,[]
+            remote = {oid:path for path,oid in taken.items()}
+            tree,pending = tip,[]
             plan = lambda oid: git("rev-parse",oid+":plan.json")
             for (base,oid),local in batch.items():
-                if oid in taken.values(): continue
+                if oid in remote:
+                    remember(remote[oid],local)
+                    continue
                 if any(p.startswith(base) and plan(there)==plan(oid) for p,there in taken.items()):
                     hold(f"{local} changed after it was sent. The public copy stays")
                     continue
@@ -218,18 +227,18 @@ def publish(ready,branch,tip,hold,send_tasks=(),log=print):
                 if why: hold(f"{local} held. {why}")
                 else:
                     tree,taken[path] = after,oid
-                    sent.append((path[len(RAW):],local))
-            if not sent: return []
+                    pending.append((path,local))
+            if not pending: return sent
             hook("commit-msg","--",msg,index=index)
             commit = git("-c","user.useConfigOnly=true","commit-tree",tree,"-p",tip,"-F",msg)
             try: git("push","--no-follow-tags",branch[0],commit+":"+branch[1])
             except ValueError:
                 if attempt==4: raise
                 continue
-            with book.open("a",encoding="utf-8") as f: f.writelines(local+"\n" for _,local in sent)
+            for path,local in pending: remember(path,local)
             try: advance(commit,branch)
             except (OSError,ValueError,sp.TimeoutExpired): hold("Sent. Check git status before updating this copy")
-            return [path for path,_ in sent]
+            return sent
 
 def options(argv,clock=False):
     parser = argparse.ArgumentParser(description=__doc__,allow_abbrev=False)

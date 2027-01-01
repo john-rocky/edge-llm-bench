@@ -1,5 +1,6 @@
 """Offline checks with the example engine and in-memory web responses."""
 import contextlib
+import errno
 import hashlib
 import io
 import json
@@ -391,6 +392,16 @@ class Releases(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "No release named v3"):
             self.fetch("v3")
 
+    def test_draft_with_the_same_release(self):
+        public = dict(self.publish()[0], tag_name="computer-v1-13")
+        draft = dict(public, tag_name="computer-v1-12", draft=True, published_at=None)
+        self.entry["releases"] = {"from": self.index.as_uri(), "names": r"computer-(v\d+)-\d+", "early": True}
+        for rows in ([draft, public], [public, draft], [draft]):
+            with self.subTest(first=rows[0]["tag_name"], count=len(rows)):
+                self.write(rows)
+                self.assertEqual([("v1", True, False)] if public in rows else [],
+                                 [(x.name, x.there, x.early) for x in r.known(self.entry, platform=HERE)])
+
     def test_release_inside_a_tag_on_a_later_page(self):
         self.entry["releases"] = {"from": "github:ORG/example-engine", "names": "example-(v[0-9]+)"}
         pages = [[dict(tag_name=f"other-{n}") for n in range(100)], [dict(tag_name="example-v1")]]
@@ -687,6 +698,40 @@ class Releases(unittest.TestCase):
         self.assertFalse(list(self.cache.rglob("engine.py")))
         self.assertTrue(self.fetch().is_dir())
 
+    def test_full_disk_at_install_mark(self):
+        self.publish()
+        folder = r.slot(self.entry, "v1", HERE) / "program"
+        opened = Path.open
+        def full(path, mode="r", *args, **kw):
+            if path.name == ".installing" and "x" in mode:
+                raise OSError(errno.ENOSPC, "Disk full")
+            return opened(path, mode, *args, **kw)
+        with patch.object(Path, "open", full), self.assertRaisesRegex(OSError, "Disk full"):
+            self.fetch()
+        self.assertFalse(folder.exists())
+        self.assertEqual(folder, self.fetch())
+        self.assertTrue(r.marked(folder, ".ready"))
+        plain = self.root / "plain"
+        plain.mkdir()
+        self.assertEqual(plain.stat().st_mode, folder.stat().st_mode)
+        self.assertFalse([p for p in folder.parent.iterdir() if p.is_dir() and p != folder])
+
+    def test_stop_at_ready_mark(self):
+        self.publish()
+        folder = r.slot(self.entry, "v1", HERE) / "program"
+        def stop_after(move):
+            def move_then_stop(src, dest):
+                result = move(src, dest)
+                if Path(dest) == folder / ".ready": raise KeyboardInterrupt
+                return result
+            return move_then_stop
+        with patch.object(os, "link", stop_after(os.link)), patch.object(Path, "rename", stop_after(Path.rename)), \
+                self.assertRaises(KeyboardInterrupt):
+            self.fetch()
+        self.assertFalse((folder / ".installing").exists())
+        self.assertTrue(r.marked(folder, ".ready"))
+        self.assertEqual(folder, r.fetch(self.entry, "v1", HERE, again=True))
+
     def test_together(self):
         self.publish()
         with patch.object(r, "unpack", wraps=r.unpack) as unpack, ThreadPoolExecutor(1) as pool:
@@ -745,6 +790,17 @@ class Releases(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "No version.*Check version.read"):
             r.program_of(self.entry, folder, HERE)
         self.assertFalse(folder.exists())
+
+    def test_version_receipt_in_archive(self):
+        path = self.root / f"example-engine-v2-{HERE}.zip"
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr("wrapper/engine.py", "print('example-engine v1')")
+            archive.writestr("wrapper/.said", "v2")
+        asset = dict(name=path.name, browser_download_url=path.as_uri(), digest=r.file_hash(path).hexdigest())
+        self.write([dict(tag_name="v2", assets=[asset])])
+        with self.assertRaisesRegex(r.BadRelease, r"\.said"):
+            r.program_of(self.entry, self.fetch("v2"), HERE)
+        self.assertFalse((r.slot(self.entry, "v2", HERE) / "program").exists())
 
     def test_wrong(self):
         rows = self.publish("v2")

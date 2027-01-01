@@ -131,7 +131,7 @@ including earlier nights, to the branch this clone follows. Check `git branch -v
 and the contents of the records first. The checks can miss private information. Git must be able to push unattended.
 If a file fails the checks, the log names the sitting to review. After a failed push the next night tries again.
 `mine/sent.txt` names what was sent. It is not sent again, also after you take it off the branch.
-To run once without changing the clock, use `python3 next/tools/night.py --until 07:00` with the same options.
+To run once without changing the clock, start `python3 next/tools/night.py --at 23:30 --until 07:00` at 23:30 with the same options.
 
 ## When something is wrong
 
