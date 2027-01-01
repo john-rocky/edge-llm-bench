@@ -1,0 +1,7 @@
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
+mac litert-lm litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int8_v0200 long-context-1024-gen256 runs=4 context-tokens=2048
+mac llama.cpp LiquidAI/LFM2.5-1.2B-Thinking-GGUF/LFM2.5-1.2B-Thinking-Q8_0 long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift LiquidAI/LFM2.5-1.2B-Thinking-MLX-8bit long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int8_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp LiquidAI/LFM2.5-1.2B-Thinking-GGUF/LFM2.5-1.2B-Thinking-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac mlx-swift LiquidAI/LFM2.5-1.2B-Thinking-MLX-8bit native-benchmark-1024x256 runs=4 context-tokens=2048
