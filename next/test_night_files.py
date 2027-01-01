@@ -207,7 +207,7 @@ class NightFiles(unittest.TestCase):
             for key,row in late:
                 if by_task[key].keys() - {28}: self.assertTrue(row.shared)
             self.assertEqual([set(tags)]*2,[set(row.trials) for row in rows.values() if row.trials])      # a short and a long question
-            for model,task,names in (("qwen3-0.6b",CHAT,set(tags)),("qwen3-1.7b",LONG,set(tags)),("gemma-4-e2b-it",NATIVE,{"mlx-swift"})):
+            for model,task,names in (("qwen3-0.6b",CHAT,set(tags)),("qwen3-1.7b",LONG,set(tags)),("gemma-4-e2b-it",NATIVE,set(tags))):
                 with self.subTest(machine=machine,model=model): self.assertEqual(names,by_task[model,"4",task][7])
 
     def test_unknown_file(self):
