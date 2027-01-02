@@ -1215,20 +1215,28 @@ class Weeks(Source):
         self.now = "2026-12-24T12:00:00Z"
         pairs = {x.name: x.pair for x in r.known(self.entry, None, MAC) if x.name in ("0.33.0", "0.33.1")}
         self.assertEqual({"settled"}, {p["state"] for p in pairs.values()})
-        usual, asked = self.request, []
+        usual, asked, back = self.request, [], []
         def slow(url, **kw):
             asked.append(url)
-            if f"/{LM}/commits/" in url: time.sleep(1)
-            return usual(url, **kw)
-        with patch.object(r, "request", slow), patch.object(week, "NET", 0.3):
+            if f"/{LM}/commits/" not in url: return usual(url, **kw)
+            late = getattr(threading.current_thread(), "late", None)
+            if late: late.wait(60)      # the answer comes when nobody waits for it any more
+            try: return usual(url, **kw)
+            finally: back.append(url)
+        with patch.object(r, "request", slow):
             self.book["packages"] = {}
-            self.assertRaisesRegex(AssertionError, "discovery timed out", self.week, "12-24")
-            self.assertFalse(list(self.root.rglob("build.log")))
-            time.sleep(1.5)     # the five that were under way come back, and nobody asks or decides any more
+            for seconds in (.3, 3, 30):     # a busy computer begins to ask late
+                asked.clear(); back.clear()
+                with patch.object(week, "NET", seconds):
+                    self.assertRaisesRegex(AssertionError, "discovery timed out", self.week, "12-24")
+                self.assertFalse(list(self.root.rglob("build.log")))
+                while len(back) < sum(f"/{LM}/commits/" in url for url in asked): time.sleep(.01)
+                if len(back) == 5: break
+            time.sleep(.5)      # the five have their answers, and nobody asks or decides any more
             self.assertEqual([5, 0], [sum(part in url for url in asked) for part in ("/commits/", "/Package.swift")])
             self.assertFalse(list(self.root.rglob("packages.jsonl")))
             self.book["packages"] = {(SWIFT, k): v for k, v in pairs.items()}
-            self.week("12-24")
+            with patch.object(week, "NET", .3): self.week("12-24")
         self.assertIn("GitHub answers slowly", self.said)
         self.assertEqual("0.33.1", self.orders[0]["new"])
 
