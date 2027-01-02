@@ -1,6 +1,6 @@
 """Measure the programs described in the lists."""
 import argparse, contextlib, difflib, functools, itertools, json, math, os, re, shlex, signal, stat, sys, threading, time
-from datetime import datetime
+from datetime import datetime, timedelta
 from hashlib import sha256
 from pathlib import Path
 from statistics import median
@@ -569,8 +569,10 @@ def order(rows, launches):
 
 def fresh(into, name, stamp):
     """Two machines can begin a saved plan on the same day, and their records meet on one page. Without a name of its own such a run always carries its time."""
-    folder = into / f"{stamp[:10]}-{name}"
-    return folder.with_name(folder.name + "-" + stamp[11:26].replace(":", "")) if name == "plan" or folder.exists() else folder
+    folder, at = into / f"{stamp[:10]}-{name}", datetime.fromisoformat(stamp)
+    if name != "plan" and not folder.exists(): return folder
+    while (timed := folder.with_name(f"{folder.name}-{at:%H%M%S.%f}")).exists(): at += timedelta(microseconds=1)
+    return timed
 
 def sets_since(into, when):
     """The sets of this program in a folder that are as new as that. Other programs keep plans beside them."""

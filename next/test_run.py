@@ -382,6 +382,8 @@ class Runner(unittest.TestCase):
         stamp = "2027-01-02T08:09:10.123456+09:00"
         self.assertEqual("2027-01-02-plan-080910.123456", run.fresh(self.root / "none", "plan", stamp).name)
         self.assertEqual("2027-01-02-week", run.fresh(self.root / "none", "week", stamp).name)
+        for n in range(3): run.fresh(self.root, "plan", "2027-01-02T08:09:10+09:00").mkdir()
+        self.assertEqual([f"2027-01-02-plan-080910.00000{n}" for n in range(3)], sorted(p.name for p in self.root.glob("2027-01-02-plan*")))
 
     def test_named_platform(self):
         self.book["runtimes"]["example-other"] = dict(self.engine, id="example-other", programs={"android-arm64": dict(program="other")})
