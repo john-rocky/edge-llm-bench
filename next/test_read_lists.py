@@ -1335,5 +1335,15 @@ class Times(unittest.TestCase):
                 self.assertIn("times", fault)
 
 
+class SharedPlatforms(unittest.TestCase):
+    def test_what_every_mac_does(self):
+        """Without these lines the nights of a Mac go on, but their first replies give no time again."""
+        book = bench.read(HERE / "lists")
+        asked = bench.platform_settings(book, "a Mac that no list names", "Mac")
+        self.assertEqual({k: asked.get(k) for k in ("start_before", "keep_litert", "reply_wait")}, dict(start_before="same", keep_litert=True, reply_wait=None))
+        for kind in ("Linux", "Windows", "Android", "iPhone"):
+            self.assertNotIn("start_before", bench.platform_settings(book, "another", kind))
+
+
 if __name__ == "__main__":
     unittest.main()

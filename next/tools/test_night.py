@@ -278,9 +278,10 @@ class Nights(unittest.TestCase):
         self.assertEqual("2",self.public("rev-list","--count",REF))
 
     def test_half_a_sitting(self):
-        # The second launch reaches the runner's time limit. Its finally block closes as stopped.
+        # After the first record the next start reaches the runner's time limit, also one that is not counted.
+        # Its finally block closes as stopped.
         def cut(*args):
-            if self.lab.commands: raise RuntimeError("stopped at the time limit")
+            if any(Path("mine/results").glob("*/0001.json")): raise RuntimeError("stopped at the time limit")
             return self.lab.launch(*args)
         with patch.object(places.Here,"start",side_effect=cut): self.fire()
         first, = self.seats()

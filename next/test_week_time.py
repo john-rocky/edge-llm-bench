@@ -21,6 +21,7 @@ class Estimates(unittest.TestCase):
                      tasks={task:self.book["tasks"][task]})
         doc = dict(machine="desk", platform=platform, lines=lines, rest=7, limit=40,
                    **read_lists.platform_settings(self.book, "desk", kind))
+        doc.pop("start_before", None)          # a test that wants the short start asks for it
         return doc, row
 
     def test_window_after_a_discarded_attempt(self):

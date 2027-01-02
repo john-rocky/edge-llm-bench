@@ -338,7 +338,7 @@ Runs from a saved plan use its settings even if the rules have changed.
 
 ## Platform defaults
 
-Add any of these lines to `mine/lists/platforms.jsonl` or to the shared `next/lists/platforms.jsonl`. The shared list turns on two settings for a Mac, `first_text` and `keep_litert`.
+Add any of these lines to `mine/lists/platforms.jsonl` or to the shared `next/lists/platforms.jsonl`. The shared list turns on three settings for a Mac, `first_text`, `keep_litert` and `start_before`.
 Use a machine id in place of `kind:Mac` to override one setting for one machine.
 
 `{"machine":"kind:Mac","setting":"reply_wait","value":0.2}`

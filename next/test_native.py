@@ -330,6 +330,8 @@ class LiteRT(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.home = Path(tmp.name)
         self.book = run.read_lists.read(HERE/"lists")
+        # A test that wants the short start before each launch asks for it.
+        self.book["platforms"] = {k:r for k,r in self.book["platforms"].items() if r["setting"]!="start_before"}
         self.book["files"] = {}
         for key in ("one","two"):
             path = self.home / key

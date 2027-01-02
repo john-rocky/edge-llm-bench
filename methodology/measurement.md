@@ -114,6 +114,8 @@ The number of an iPhone or Mac row is `phys_footprint` (`task_info(TASK_VM_INFO)
   38% for llama.cpp and 33% for MLX, that of a long text 3 to 5%.
   A number with the pause says so. On the M5 Max and on an iPhone it is not ranked against one without. An iPhone's record gives `reply_wait: 0` where there was none.
   The first reply of a launch has no such pause before it. On a Mac its prompt speed, time to first token and total time also depend on which programs ran before it.
+  So on a Mac the same program is now started once before every launch, with the same file and question, for one token and without counting it. The usual rest
+  lies between the two. Such a first reply is not the wait of someone who opens the program for the first time that day.
 - `after_unload` — only reported when the runtime exposes an unload API
 
 We **do not** use `os_proc_available_memory()` because it reports a different number on different iOS versions and is not directly comparable to historical data.

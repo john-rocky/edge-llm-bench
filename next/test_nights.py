@@ -352,6 +352,8 @@ class Night(unittest.TestCase):
         self.addCleanup(lab.doCleanups)
         lab.setUp()
         self.book, self.root = lab.book, lab.root / "results"
+        # A test that wants the short start before each launch asks for it.
+        self.book["platforms"] = {k:r for k,r in self.book["platforms"].items() if r["setting"]!="start_before"}
         self.book._folders = (*self.book._folders,lab.root)
         self.book["nights"] = {"test":rule()}
         self.tags = lambda plan: [(r["asked"]["runtime"],r["asked"]["release"]) for r in plan["rows"]]
