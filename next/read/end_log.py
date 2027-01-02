@@ -55,6 +55,17 @@ def only(pattern, text):
     return hits[0] if len(hits) == 1 else None
 
 
+def only_line(pattern, head, text):
+    """only() for a pattern that fits within one line and begins with ^ and then the text head. A log is long, and to find that text is much
+    faster than to try the pattern at every place of it."""
+    pattern, hits, at = re.compile(pattern, re.M), [], text.find(head)
+    while at >= 0:
+        if found := pattern.match(text, at):
+            hits.append(found[1] if pattern.groups else found[0])
+        at = text.find(head, at + 1)
+    return hits[0] if len(hits) == 1 else None
+
+
 def fields(line):
     tokens = [part.split('=', 1) for part in line.split() if '=' in part]
     if len(dict(tokens)) != len(tokens):
@@ -84,7 +95,7 @@ def block(text, tag, at):
 
 
 def observer(text, p):
-    line = only(r'^PyTorchObserver (.*)$', text)
+    line = only_line(r'^PyTorchObserver (.*)$', 'PyTorchObserver ', text)
     if not line:
         return
     stats = mapping(json.loads(line))
@@ -119,7 +130,7 @@ def executorch(text, at, c, p):
     if not part:
         return
     _, body = part
-    line = only(r'^ET_PASS_END (.*)$', body)
+    line = only_line(r'^ET_PASS_END (.*)$', 'ET_PASS_END ', body)
     if not line:
         return
     times = fields(line)
@@ -141,7 +152,7 @@ def onnx(text, at, c, p):
     if not part:
         return
     times, body = part
-    line = only(r'^ORTGENAI (.*)$', body)
+    line = only_line(r'^ORTGENAI (.*)$', 'ORTGENAI ', body)
     _, opened, output = body.partition('[OUTPUT BEGIN]')
     if not line or (opened and '[OUTPUT END]' not in output):
         return
@@ -181,9 +192,9 @@ def client(text, at, p, windows):
         return
     heading = rf'^===TWO_PASS pass {at} '
     suffix = r'(?: ceilings)?' if windows else ''
-    start = only(heading + r'start (\d+\.\d+)' + suffix + '===$', text)
-    end = only(heading + r'end (\d+\.\d+)===$', text)
-    answer = only(rf'^===TWO_PASS answer {at}===$', text)
+    start = only_line(heading + r'start (\d+\.\d+)' + suffix + '===$', '===TWO_PASS pass ', text)
+    end = only_line(heading + r'end (\d+\.\d+)===$', '===TWO_PASS pass ', text)
+    answer = only_line(rf'^===TWO_PASS answer {at}===$', '===TWO_PASS answer ', text)
     if not (start and end and answer and exact(end) > exact(start) > 0):
         return
     before, _, after = text.partition(answer)
