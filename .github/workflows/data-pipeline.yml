@@ -1499,6 +1499,9 @@ jobs:
       - name: A file added to a listed model is measured beside the one that goes first, whatever its runtime is.
         if: ${{ !cancelled() }}
         run: python next/tools/test_beside_on.py
+      - name: The faster of two files that were measured in turns gets the place, and nothing else changes.
+        if: ${{ !cancelled() }}
+        run: python next/tools/test_settle.py
       - name: The allowed speed variation for each machine agrees with the benchmark digest.
         if: ${{ !cancelled() }}
         run: python next/tools/test_first_swings.py

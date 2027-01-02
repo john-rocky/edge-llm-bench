@@ -70,8 +70,9 @@ Where another file goes first on some machines only, its line names them: `"firs
 Either may be left out, and `machine` may be an id. Every file that names the place is measured there, and none of the others of its
 kind and width. `add.py file ... --first-on kind:Mac/gpu` writes it, `next/tools/first_on.py` for all the tracked models at once.
 A new file that may be faster is measured in turns with the file that goes first: `"beside_on":[{"machine":"kind:Mac","processor":"gpu"}]` in its line,
-or `add.py file ... --beside-on kind:Mac/gpu`. It is for the files of every runtime alike and takes no place from another file. When both have numbers, give the
-faster one the place and take `beside_on` out of the line.
+or `add.py file ... --beside-on kind:Mac/gpu`. It is for the files of every runtime alike and takes no place from another file. When both have numbers of
+one sitting, `python3 next/tools/settle.py PAGE` (the folder of a built page) gives the faster one the place and takes `beside_on` out of the line.
+It has to be ahead by the width of a row in `widths.jsonl` and behind on none; ahead on one row and behind on another, or answers that are not checked, leave both lines as they are.
 `python3 next/tools/beside_on.py FILE_ID` writes it at the places that the file is made for, with `--before` also for a file that no longer goes first.
 That list tracks Macs, iPhones and Android phones. Linux and Windows take the file that all of these take on the same processor.
 Where the page of a file names it for some places only, its line says so in the same form: `"made_for":[{"processor":"gpu"}]`, or
