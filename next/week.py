@@ -147,14 +147,23 @@ def page(folder,whole=True):
     except (AttributeError,KeyError,TypeError,ValueError):
         raise ValueError(f"{folder} is not a whole page") from None
     return view,watch
-def aside(folder,say):
-    """make.py changes no page that is not as it left it. One that was cut, by a full disk for example, is kept beside the new one."""
-    if not (folder/".next-make.outputs").is_file(): return
-    try: page(folder)
-    except (OSError,ValueError,AttributeError):
-        old = folder.with_name(f"{folder.name}-damaged-{now():%Y-%m-%d-%H%M%S}")
-        if old.exists() or old.is_symlink(): old = old.with_name(old.name+"-"+uuid.uuid4().hex)
-        folder.rename(old); say.append(f"The page was damaged. It lies in {old} now, and a new one is made.")
+def aside(folder,say,why="was damaged"):
+    old = folder.with_name(f"{folder.name}-damaged-{now():%Y-%m-%d-%H%M%S}")
+    if old.exists() or old.is_symlink(): old = old.with_name(old.name+"-"+uuid.uuid4().hex)
+    folder.rename(old); say.append(f"The page {why}. It lies in {old} now, and a new one is made.")
+def rebuild(root,folder,say):
+    """make.py changes no page that is not as it left it. One that was cut, by a full disk for example, or that was copied here from
+    another place or changed by hand, is kept beside the new one. A folder that holds anything else stays as it is."""
+    listed = folder/".next-make.outputs"
+    if listed.is_file():
+        try: page(folder)
+        except (OSError,ValueError,AttributeError): aside(folder,say)
+    command = HERE/"make.py","--records",root,"--out",folder
+    try: call(*command)
+    except ValueError as exc:
+        if f"changed since {listed.name} was written" not in str(exc) or not listed.is_file(): raise
+        aside(folder,say,"is not as the bench left it, perhaps a copy")
+        call(*command)
 def now(): return datetime.now().astimezone()
 def stamp(t): return datetime.fromisoformat(t.replace("Z","+00:00")).timestamp()
 def read(path): return json.loads(path.read_bytes())
@@ -1066,8 +1075,7 @@ def tick(a,ans,say,idle,moved,stack,night=None):
                   for d in o["debt"].values()}
         if not dry and trials and (not view and listed or view and trials-{n["session"] for n in view["numbers"].values()}):
             try:
-                aside(a.page,say)
-                call(HERE/"make.py","--records",root,"--out",a.page)
+                rebuild(root,a.page,say)
                 view,watch = page(a.page)
                 rebuilt = True
             except Exception as exc: errors.append(str(exc)); return 1
@@ -1191,8 +1199,7 @@ def tick(a,ans,say,idle,moved,stack,night=None):
     try:
         if not dry and (not rebuilt or fresh):
             try:
-                aside(a.page,say)
-                call(HERE/"make.py","--records",root,"--out",a.page)
+                rebuild(root,a.page,say)
                 built = True
             except (OSError,ValueError) as exc:
                 if not a.private: raise

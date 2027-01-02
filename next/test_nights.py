@@ -2854,6 +2854,31 @@ class Night(unittest.TestCase):
         self.assertTrue(week.read(page/"watch.json"))
         self.assertIn("damaged",self.said)
 
+    def test_a_copied_page_is_kept_beside_the_new_one(self):
+        """make.py knows its files by more than their content, so it refuses a copy of them. The night then makes the page anew and measures.
+        Any other folder that make.py refuses is somebody's own, and stays."""
+        refused = "output: folders.json changed since .next-make.outputs was written. --out must be a folder of its own"
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        self.night(1)
+        page = self.lab.root/"page"
+        (page/".next-make.outputs").write_text("x")
+        (page/"note").write_text("old")
+        said = refused
+        def once(file,*args,**kw):
+            if file.name=="make.py" and (page/"note").exists(): raise ValueError(said)
+            return self.lab.call(file,*args,**kw)
+        with patch.object(week,"call",once):
+            said = "output: unexpected 'note'. --out must be a folder of its own"
+            self.night(2,error=True)
+            self.assertFalse(list(page.parent.glob("page-damaged-*")))
+            self.assertTrue((page/"note").exists())
+            said = refused
+            self.night(9)
+        old, = page.parent.glob("page-damaged-*")
+        self.assertEqual((old/"note").read_text(),"old")
+        self.assertTrue(week.read(page/"watch.json"))
+        self.assertIn("perhaps a copy",self.said)
+
     def test_a_log_that_is_a_link(self):
         self.book["nights"]["test"] = rule(runtime="mlx")
         self.night(1)
