@@ -71,8 +71,14 @@ def prepare(work, folder):
     """Each counter reads the files of the preceding step, including at import time."""
     for component in ("scripts", "methodology", "devices"):
         shutil.copytree(ROOT / component, work / component, ignore=shutil.ignore_patterns("__pycache__", "*.local.json"))
-    for name in ("android", "windows", "matrices", "ops", "prompts", "environment.lock.json", "schema"):
+    for name in ("android", "windows", "matrices", "ops", "prompts", "environment.lock.json", "schema", "evaldata"):
         (work / name).symlink_to(ROOT / name, target_is_directory=(ROOT / name).is_dir())
+    # right_answers.py takes a count only of a file that these lists or the models name. The swings are counted again here.
+    lists = (work / SWINGS).parent
+    lists.mkdir(parents=True)
+    for path in (ROOT / SWINGS).parent.glob("*"):
+        if path.name != Path(SWINGS).name:
+            (lists / path.name).symlink_to(path, target_is_directory=path.is_dir())
     (work / "models").mkdir()
     for path in (ROOT / "models").iterdir():
         if path.name == Path(ADDRESSES).name:
@@ -279,11 +285,9 @@ def renew(work, check, morning=False, folder=None):
         remember(run(work, script, "--sources", *args))
     if not folder:
         # first_swings keeps a person's lines and replaces only its own.
-        lists = (work / SWINGS).parent
-        lists.mkdir(parents=True)
         if (ROOT / SWINGS).exists():
             shutil.copyfile(ROOT / SWINGS, work / SWINGS)
-        run(work, ROOT / "next/tools/first_swings.py", "--moves", work / MOVES, "--lists", lists)
+        run(work, ROOT / "next/tools/first_swings.py", "--moves", work / MOVES, "--lists", (work / SWINGS).parent)
     files = [(ROOT / f, work / f) for f in (LINES if folder else TABLES)]
     if folder:
         # Read the new files through the same selection as the page, keeping the shared ones intact.

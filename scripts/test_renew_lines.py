@@ -5,6 +5,7 @@ import datetime
 import http.server
 import io
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -226,6 +227,26 @@ class Renew(unittest.TestCase):
         self.assertTrue(path.read_text().startswith(hand))
         self.assertEqual({r["id"]: r["percent"] for r in map(json.loads, path.read_text().splitlines())},
                          {"mine": 9, "* gpu decode_tps": 17, "kind:Mac gpu decode_tps": 17})
+
+    def test_the_counts_of_right_answers_stand_where_the_orders_are_read(self):
+        # A count that is not taken there also takes its order away, and a lead is named that nothing moved.
+        for name in ("results/school-maths", "evaldata"):
+            (self.root / name).symlink_to(lines.ROOT / name)
+        code = "from pathlib import Path; import right_answers; " \
+               "print(sorted(c['record']['path'] for found in right_answers.counted(Path.cwd(), refresh=True).values() for c in found))"
+
+        def counts(root):
+            return subprocess.run([sys.executable, "-c", code], cwd=root, env=dict(os.environ, PYTHONPATH=str(Path(root) / "scripts")),
+                                  text=True, capture_output=True, check=True).stdout
+        with tempfile.TemporaryDirectory() as work:
+            subprocess.run([sys.executable, "-c", "import sys, renew_lines; renew_lines.prepare(renew_lines.Path(sys.argv[1]), None)", work],
+                           cwd=self.root / "scripts", check=True)
+            there = counts(work)
+            lists = {path.name for path in Path(work, "next/lists").iterdir()}
+        self.assertNotEqual(there, "[]\n")
+        self.assertEqual(there, counts(self.root))
+        # A file that has left the model list is still named by a count, so every list but the swings has to be there.
+        self.assertEqual(lists, {path.name for path in (self.root / "next/lists").iterdir()} - {"swings.jsonl"})
 
     def test_swings_failure_leaves_all_tables_alone(self):
         before = self.tables()
