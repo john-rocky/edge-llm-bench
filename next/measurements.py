@@ -34,6 +34,12 @@ def exact(value):
     return value if isinstance(value, Fraction) else Fraction(str(value))
 
 
+def near(value):
+    """Two known ends at most 5 percent apart, as far as the page calls two speeds the same: such an estimate can be compared."""
+    low, high = value.get("low"), value.get("high")
+    return valid(low) and valid(high) and 0 < low <= value["v"] <= high <= low * 1.05
+
+
 def lower_time(value):
     """The earliest time consistent with one reading."""
     if value:
@@ -315,12 +321,16 @@ def told(launches, w):
 def engine_speeds(group, w):
     """Use one clock throughout an estimated number, even for fully timed launches."""
     m = F.PROMPT_SPEED
+    beside = [run["values"].pop(m, None) for run in w["launches"]]
     for run, (_, values, passes, _) in zip(w["launches"], group):
-        run["values"].pop(m, None)
         speeds = [v.get("engine") for how in CLOCKS for v in values.get((m, how), ())]
         if speeds and len(speeds) == len(passes) and all(map(valid, speeds)):
             run["values"][m] = middle(speeds)
             w["own"] = [m]
+    estimates = (v for _, values, _, _ in group for v in values.get((m, "estimate"), ()))
+    if "own" not in w and None not in beside and all(map(near, estimates)):        # no engine clock, and every pass was timed or nearly so
+        for run, v in zip(w["launches"], beside):
+            run["values"][m] = v
 
 
 def watch(launches, counted, medians, result, need):
@@ -371,6 +381,13 @@ def first_text(passes):
     return clocks == {True}
 
 
+def votes(values):
+    """What a launch says for the comparison of two releases: the middle of its timed passes, or of its estimates of a speed where each lies between two near ends."""
+    close = {m: found for (m, how), found in values.items() if how == "estimate" and m.endswith("_tps") and all(map(near, found))}
+    timed = {m: found for (m, how), found in values.items() if how == "timed"}
+    return {m: middle(p["v"] for p in found) for m, found in {**close, **timed}.items()}
+
+
 def aggregate(group, ident, machine, answers, measures):
     launches = [x for x, *_ in group]
     first = launches[0]
@@ -385,12 +402,9 @@ def aggregate(group, ident, machine, answers, measures):
     for i, (x, values, passes, invalid) in enumerate(group):
         counted.extend(passes)
         faults.update(invalid)
-        timed = {}
         for pair, observations in values.items():
             samples[pair][i] = observations
-            if pair[1] == "timed":
-                timed[pair[0]] = middle(p["v"] for p in observations)
-        runs.append(dict(id=x["id"], start=x.get("start"), values=timed))
+        runs.append(dict(id=x["id"], start=x.get("start"), values=votes(values)))
         origins(known, x)
     result = combined(samples)
     if first_text(counted): n["first_text"] = True

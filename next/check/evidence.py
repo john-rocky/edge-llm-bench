@@ -104,6 +104,11 @@ def instant(x):
     return (d if d.tzinfo else d.replace(tzinfo=timezone.utc)) - EPOCH
 
 
+def narrow(v):
+    """An estimate whose two known ends lie at most 5 percent apart stands for its launch."""
+    return positive(v.get("low")) and positive(v.get("high")) and v["low"] <= v["v"] <= v["high"] <= v["low"] * 1.05
+
+
 def aggregate(xs, samples):
     pools, tokens = defaultdict(list), defaultdict(list)
     kinds = defaultdict(set)
@@ -124,6 +129,8 @@ def aggregate(xs, samples):
             times = [v["v"] for v in vs if v.get("how", "timed") == "timed"]
             if times:
                 timed[m] = median(times)
+            elif m.endswith("_tps") and not outside and all(narrow(v) for v in vs):
+                timed[m] = median(v["v"] for v in vs)
         launches.append(dict(id=x["id"], start=x.get("start"), values=timed))
     values, ranges = {}, {}
     for m, methods in kinds.items():
@@ -139,15 +146,18 @@ def aggregate(xs, samples):
 def watch_of(xs, samples, values, launches, tokens):
     watch = dict(launches=launches, order=xs[0].get("order"), way={}, out={})
     if values.get("prefill_tps", {}).get("how") == "estimate":
-        for launch, sample in zip(launches, samples):
-            vote = launch["values"]
-            engines = [data.get("prefill_tps", {}).get("engine") for _, data in sample]
-            if engines and all(positive(speed) for speed in engines):
-                vote["prefill_tps"] = median(engines)
-            else:
-                vote.pop("prefill_tps", None)
-        if any("prefill_tps" in launch["values"] for launch in launches):
+        votes = [launch["values"] for launch in launches]
+        clocks = [[data.get("prefill_tps", {}).get("engine") for _, data in sample] for sample in samples]
+        engines = [median(speeds) if speeds and all(positive(speed) for speed in speeds) else None for speeds in clocks]
+        if any(engines):
             watch["own"] = ["prefill_tps"]
+        # Without an engine clock the speeds up to the first token stand together or not at all, and each pass must be timed or nearly so.
+        told = [data["prefill_tps"] for sample in samples for _, data in sample if "prefill_tps" in data]
+        if any(engines) or not all("prefill_tps" in vote for vote in votes) or not all(v.get("how", "timed") == "timed" or narrow(v) for v in told):
+            for vote, speed in zip(votes, engines):
+                vote.pop("prefill_tps", None)
+                if speed:
+                    vote["prefill_tps"] = speed
     for k in ("prompt_tokens","reply_tokens"):
         watch[k] = median(tokens[k]) if tokens[k] else None
     if all(x.get("builds") for x in xs):

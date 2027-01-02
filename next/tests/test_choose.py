@@ -19,6 +19,7 @@ NEXT = Path(__file__).resolve().parents[1]
 LISTS = NEXT / "tests" / "fixtures"
 sys.path.insert(0, str(NEXT.parent))
 from next import output
+from next.check.evidence import Evidence
 from next.choose import choose, read_lists
 
 REPLY, FIRST, TOTAL, PROMPT = "decode_tps", "ttft_ms", "total_ms", "prefill_tps"
@@ -532,6 +533,20 @@ class Placement(Table):
         self.assertEqual(n["records"], 4)
         self.assertNotIn("sources", n)
         self.assertEqual([n["source"], n["command"], n["notes"]], ["c.json", "first", ["warm", "hot"]])
+
+    def test_the_second_check_reads_the_same_launches(self):
+        # An estimate between two near ends gives its launch a speed. Where the chooser and the check do not agree on it, the page leaves the number out.
+        timed, near, far, endless = dict(v=100, how="timed"), estimate(101, 100, 105), estimate(101, 100, 105.01), estimate(101, None, 101)
+        for middle, more, prompts in ((near, (), [100, 101, 100]), (far, (), [None]*3), (endless, (), [None]*3), (dict(near, engine=105), (), [None, 105, None]),
+                                      (near, [timed], [100]*3), (far, [timed], [None]*3)):
+            with self.subTest(middle=middle, more=more):
+                launches = [run(i, hour=h, passes=[sample(v, None, **{PROMPT: v}) for v in vs]) for h, (i, vs) in enumerate((("a", [timed]), ("b", [middle, *more]), ("c", [timed])), 1)]
+                self.table(*launches)
+                mine, = (n["watch"] for n in self.nums.values())
+                other, = (n.data["watch"] for n in Evidence(launches, self.lists).numbers)
+                self.assertEqual((mine["launches"], mine.get("own")), (other["launches"], other.get("own")))
+                self.assertEqual([r["values"].get(PROMPT) for r in mine["launches"]], prompts)
+                self.assertEqual([r["values"].get(REPLY) for r in mine["launches"]], [100, 100 if more else 101 if middle["low"] and middle["high"] <= 105 else None, 100])
 
     def test_estimate_aggregation(self):
         # Launch medians 8 and 14 give 11, and in the same way 7 and 12 the lower end, 10 and 17 the upper one.

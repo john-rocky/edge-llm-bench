@@ -307,6 +307,10 @@ def outcome(lists,machines,row,p,a,b,changes,again):
     if not p.get("in_turns") or a["day"]!=b["day"]: return "not in turns"
     if not x or not y: return "missing numbers"
     if slow: return "slower"
+    if m in SPEEDS:
+        # An estimate hides what lies between its ends: read the older one at its best and the newer one at its worst.
+        x,y = (n["values"][m].get(k) if n["values"][m].get("how")=="estimate" else n["values"][m]["v"] for n,k in ((a,"high"),(b,"low")))
+        if not x or not y or Fraction(str(x))-Fraction(str(y))>margin(lists,machines,row,m,Fraction(str(y))): return "missing numbers, an estimate can hide a loss"
     # The page also asks for another run after a fall from one day to the next. Runs in turns on that day already answered that.
     # On a busy machine the launches lie far apart, and the page wants another run. A newer release that came out faster needs none for this.
     if p["new"] in again and p["call"]=="open" and not (m in SPEEDS and y>x): return "watch asks again"

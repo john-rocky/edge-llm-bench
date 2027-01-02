@@ -2605,6 +2605,37 @@ class Night(unittest.TestCase):
         tags.append("0.32.6")
         with self.estimates(**kw): return [self.night(day,error=None) and self.said for day in (2,3)]
 
+    def test_an_estimate_between_two_near_ends_is_compared(self):
+        """Where one launch in three is such an estimate, a night would otherwise hold too few timed launches of each release."""
+        for said in self.two_nights_of_estimates(room=1.04,every=3): self.assertNotIn("missing numbers",said)
+        self.assertIn("0.32.6 is the standard",said)
+
+    def test_an_estimate_cannot_hide_a_loss(self):
+        """Both releases look alike. The older one can be 4 percent faster than that and the newer one 4 percent slower."""
+        launch,measure,now = run.launch,run.measure,[None]
+        def begin(place,doc,q,*args):
+            now[0] = q["release"]
+            return launch(place,doc,q,*args)
+        def estimate(*args,**kw):
+            result = measure(*args,**kw)
+            for p in result["passes"]:
+                p["values"]["memory_mb"] = dict(v=100,how="timed")
+                for v in (p["values"][m] for m in ("decode_tps","prefill_tps")):
+                    v.update(how="estimate",**(dict(low=v["v"]/1.04,high=v["v"]) if now[0]=="0.32.6" else dict(low=v["v"],high=v["v"]*1.04)))
+            return result
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        tags = self.publish()
+        self.night(1)
+        tags.append("0.32.6")
+        with patch.object(run,"launch",begin),patch.object(run,"measure",estimate):
+            for day in (2,3): self.night(day,error=None)
+        self.assertNotIn("is the standard",self.said)
+        self.assertIn("an estimate can hide a loss",self.said)
+
+    def test_an_estimate_between_two_far_ends_is_not(self):
+        for said in self.two_nights_of_estimates(room=1.06): self.assertIn("missing numbers",said)
+        self.assertNotIn("is the standard",said)
+
     def test_missing_numbers_name_the_release_that_was_not_timed(self):
         said,_ = self.two_nights_of_estimates()
         self.assertRegex(said,"missing numbers on .*, only an estimate of a speed from 0.32.5 and 0.32.6")
