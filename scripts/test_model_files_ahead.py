@@ -46,6 +46,7 @@ print(hashlib.sha256(data).hexdigest())
 """
 USERS = (("phone", "matrices/a.cells", "litert-lm-gpu", REPO), ("mac", "matrices/b.cells", "litert-lm", REPO))
 SMALL_FILE = b'{"words": 1}'
+HANGS_S = 30        # seconds: what a test has to cut off lasts longer than a busy computer can need for the cut
 
 
 def git_id(data):
@@ -270,7 +271,7 @@ class Pause(Ahead):
         self.assertIn("fetched 1", self.fire()[1])
 
     def test_a_download_ends_when_a_measurement_begins_and_goes_on_after_it(self):
-        os.environ["FAKE_SECONDS"] = "1.0"
+        os.environ["FAKE_SECONDS"] = str(HANGS_S)
 
         def measurement():
             while not self.asked():
@@ -776,16 +777,25 @@ class Safety(Ahead):
         self.assertFalse(self.asked())
 
     def test_no_start_in_gap_after_short_measurement(self):
-        def pulse():
-            time.sleep(0.07)
-            self.timing.write_text("measuring")
-            self.timing.write_text("")
-        other = threading.Thread(target=pulse)
-        other.start()
-        with mock.patch.multiple(ahead, FREE_FOR_S=0.25, POLL_S=0.1):
-            with self.assertRaises(ahead.Paused):
-                ahead.wait_quiet(time.time() + 0.37)
-        other.join()
+        """Two looks at the file find it empty, and a measurement began and ended between them. The quiet time starts over. The clock here moves with each
+        sleep alone, however busy the computer is."""
+        def waited(until, measured):
+            now = [1000.0]
+            def sleep(seconds):
+                if now[0] <= 1000 + measured < now[0] + seconds:
+                    before = self.timing.stat().st_mtime_ns
+                    self.timing.write_text("measuring")
+                    self.timing.write_text("")
+                    os.utime(self.timing, ns=(before + 10**9, before + 10**9))      # a file system can give two quick writes one time
+                now[0] += seconds
+            clock = types.SimpleNamespace(time=lambda: now[0], monotonic=lambda: now[0], sleep=sleep)
+            with mock.patch.multiple(ahead, FREE_FOR_S=25, POLL_S=10, time=clock):
+                ahead.wait_quiet(1000 + until)
+            return now[0] - 1000
+        self.assertEqual(waited(37, measured=99), 30)
+        with self.assertRaises(ahead.Paused):
+            waited(37, measured=7)
+        self.assertEqual(waited(99, measured=7), 40)
 
     def test_no_small_download_during_measurement(self):
         self.needed = [ahead.Need(REPO, ("config.json",), "config.json", None, USERS)]
@@ -806,22 +816,22 @@ class Safety(Ahead):
         api = self.api()
         original = api.model_info
         def slow(*args, **kwargs):
-            time.sleep(1.5)
+            time.sleep(HANGS_S)
             return original(*args, **kwargs)
         api.model_info = slow
         start = time.time()
         with mock.patch.object(self, "api", return_value=api), mock.patch.object(
                 ahead, "deadline", return_value=start + 0.2):
             self.assertEqual(self.fire("--until", "17:30")[0], ahead.BUSY)
-        self.assertLess(time.time() - start, 1)
+        self.assertLess(time.time() - start, HANGS_S)
         self.assertEqual(self.fire()[0], ahead.OK)
 
     def test_retry_sleep_cannot_outlast_window(self):
         self.offer(R1, NEW)
         start = time.time()
-        with mock.patch.object(ahead, "deadline", return_value=start + 0.3), mock.patch.object(ahead, "RETRY_S", 1.5):
+        with mock.patch.object(ahead, "deadline", return_value=start + 0.3), mock.patch.object(ahead, "RETRY_S", HANGS_S):
             self.fire("--until", "17:30")
-        self.assertLess(time.time() - start, 1)
+        self.assertLess(time.time() - start, HANGS_S)
 
     def test_hung_child_without_until(self):
         with mock.patch.object(ahead.prefetch_models, "GRACE", 0.1), mock.patch.dict(
@@ -926,14 +936,24 @@ def hf_hub_download(repo, name, revision, cache_dir, force_download):
         self.assertEqual(Path(mf.find(REPO, NAME).path).read_bytes(), OLD)
 
 
+    def gone(self):
+        """Whether the process of the download that began has ended."""
+        try:
+            os.kill(int((self.far / "started").read_text()), 0)
+        except ProcessLookupError:
+            return True
+        return False
+
     def test_termination_reaps_download_and_releases_lock(self):
         module = self.top / "huggingface_hub.py"
         module.write_text("""import os, time
 from pathlib import Path
+os.getppid = lambda: int(os.environ["BENCH_DOWNLOAD_PARENT"])      # it never sees by itself that nobody waits for it
 def hf_hub_download(*a, **k):
     far = Path(os.environ["FAKE_HUB"])
-    (far / "started").write_text(str(os.getpid()))
-    time.sleep(1.0)
+    (far / "begins").write_text(str(os.getpid()))
+    (far / "begins").rename(far / "started")
+    time.sleep(60)
     (far / "escaped").touch()
     raise OSError()
 """)
@@ -952,14 +972,14 @@ finally:
         with subprocess.Popen([sys.executable, "-c", script, str(self.logs), str(self.far)], env=env,
                               stdout=subprocess.DEVNULL) as p:
             try:
-                end = time.monotonic() + 10
+                end = time.monotonic() + 60
                 while not (self.far / "started").exists() and time.monotonic() < end and p.poll() is None:
                     time.sleep(0.01)
                 self.assertTrue((self.far / "started").exists())
             finally:
                 p.terminate()
-                p.wait(timeout=5)
-        time.sleep(1.1)
+                p.wait(timeout=60)
+        self.assertTrue(self.gone())
         self.assertFalse((self.far / "escaped").exists())
         self.assertEqual(self.fire()[0], ahead.OK)
 
@@ -970,8 +990,9 @@ finally:
 from pathlib import Path
 def hf_hub_download(*a, **k):
     far = Path(os.environ["FAKE_HUB"])
-    (far / "started").touch()
-    time.sleep(1.0)
+    (far / "begins").write_text(str(os.getpid()))
+    (far / "begins").rename(far / "started")
+    time.sleep(60)
     (far / "escaped").touch()
     raise OSError()
 """)
@@ -987,14 +1008,16 @@ ahead.main(case.args, api=case.api())
         with subprocess.Popen([sys.executable, "-c", script, str(self.logs), str(self.far)], env=env,
                               stdout=subprocess.DEVNULL) as p:
             try:
-                end = time.monotonic() + 15
+                end = time.monotonic() + 60
                 while not (self.far / "started").exists() and time.monotonic() < end and p.poll() is None:
                     time.sleep(0.01)
                 self.assertTrue((self.far / "started").exists())
             finally:
                 p.kill()
-                p.wait(timeout=5)
-        time.sleep(1.2)
+                p.wait(timeout=60)
+        end = time.monotonic() + 60
+        while not self.gone() and time.monotonic() < end:       # the download sees by itself that nobody waits for it
+            time.sleep(0.01)
         self.assertFalse((self.far / "escaped").exists())
         self.assertFalse(list(self.top.rglob(".ahead-*")))
         self.assertEqual(self.fire()[0], ahead.OK)
@@ -1067,10 +1090,10 @@ ahead.main(case.args, api=case.api())
 
     def test_child_window_shorter_than_a_poll(self):
         start = time.time()
-        with mock.patch.multiple(ahead, POLL_S=2, deadline=lambda *args: start + 0.3), mock.patch.dict(
-                os.environ, {"FAKE_SECONDS": "1.5"}):
+        with mock.patch.multiple(ahead, POLL_S=HANGS_S, deadline=lambda *args: start + 0.3), mock.patch.dict(
+                os.environ, {"FAKE_SECONDS": str(HANGS_S)}):
             self.assertEqual(self.fire("--until", "17:30")[0], ahead.BUSY)
-        self.assertLess(time.time() - start, 1)
+        self.assertLess(time.time() - start, HANGS_S)
         self.assertIsNone(mf.find(REPO, NAME).path)
 
     def test_missing_sha_diagnosed_before_lookup(self):
