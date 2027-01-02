@@ -6,7 +6,7 @@ import json
 import os
 import re
 import sys
-from collections import Counter
+from collections import Counter, defaultdict
 from functools import cache
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -664,21 +664,43 @@ def new_nights(lists, rows, listed=None):
             cpu = processors[0]
             bits = [b for b in ("4", "8") if (kind, b) not in skipped or b in cpus[cpu]]
             when = dict(model=model, processor=cpu, task=tasks, bits=bits)
+            # A program that no rule tries there would keep its first release.
+            rules = nights.values()
+            alone, apart = {cpu: sorted(p for p in programs[kind, cpu] if not tried(lists, rules, p, kind, cpu))}, []
             if kind == "Android":
+                # One release of a program is the standard on all processors of a phone. On a further processor only a program whose releases are compared there is asked for.
+                known = [k for k, m in lists.get("machines", {}).items() if m.get("kind") == kind]
+                for other in processors[1:]:
+                    wanted = defaultdict(list)
+                    for program in sorted(programs[kind, other]):
+                        if tried(lists, rules, program, kind, other): places = [None]
+                        elif program not in sum(alone.values(), []) and not any(tried(lists, rules, program, kind, p) for p in processors):
+                            places = [None]
+                            alone.setdefault(other, []).append(program)
+                        else:
+                            places = [k for k in known if tried(lists, rules, program, kind, other, k)]
+                            print(f"{key}: {program} is " + (f"asked for on the {other} of {', '.join(places)} only" if places else f"not asked for on the {other}") +
+                                  f". No rule compares its releases on the {other} of {'the other phones' if places else 'a phone'}.", file=sys.stderr)
+                        for place in places: wanted[place].append(program)
+                    if wanted == {None: sorted(programs[kind, other])}: continue
+                    processors.remove(other)
+                    apart += [(other, place, dict(when, processor=other, bits=sorted(cpus[other]), runtime=some)) for place, some in wanted.items()]
                 if len(processors) > 1: when["processor"] = processors
                 when["bits"] = sorted({b for p in processors for b in cpus[p]})
             yield "nights", dict(id=key, machine="kind:" + kind, when=when, days=28)
-            # A program that no rule tries there would keep its first release.
-            if alone := sorted(p for p in programs[kind, cpu] if not tried(lists, nights.values(), p, kind, cpu)):
-                trial = dict(when, processor=cpu, bits=bits, runtime=alone)
-                yield "nights", dict(id=key + "-trial", machine="kind:" + kind, when=trial, days=28, trial=True)
+            for other, place, some in apart:
+                yield "nights", dict(id="-".join([key, other, *re.findall(r"[\w.]+", place or "")]), machine=place or "kind:" + kind, when=some, days=28)
+            for p, some in alone.items():
+                if some:
+                    trial = dict(when, processor=p, bits=bits if p == cpu else sorted(cpus[p]), runtime=some)
+                    yield "nights", dict(id=key + ("-trial" if p == cpu else f"-{p}-trial"), machine="kind:" + kind, when=trial, days=28, trial=True)
 
-def tried(lists, rules, program, kind, cpu):
-    """Whether a rule for these machines already tries new releases of this program with a file that it can read."""
+def tried(lists, rules, program, kind, cpu, machine=None):
+    """Whether a rule for these machines already tries new releases of this program with a file that it can read. machine: one of them by its name."""
     import engines
     there = [dict(runtime=program, processor=cpu, model=f["model"], bits=f.get("facts", {}).get("bits"))
              for f in lists.files_for(program) if not read_lists.left_out(f, "", kind, cpu, program)]
-    return any(r.get("trial") and "kind:" + kind in engines.choices(r["machine"]) and any(engines.matches(r["when"], f) for f in there) for r in rules)
+    return any(r.get("trial") and {"kind:" + kind, machine} & {*engines.choices(r["machine"])} and any(engines.matches(r["when"], f) for f in there) for r in rules)
 
 def main(a):
     folder = SHARED if getattr(a, "shared", False) else read_lists._mine()

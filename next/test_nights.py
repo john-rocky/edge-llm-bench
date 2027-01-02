@@ -4141,11 +4141,11 @@ class Plans(unittest.TestCase):
         lite["made_for"] = [dict(processor="gpu")]
         book["files"] = {f["id"]:f for f in (gguf, lite)}
         book["nights"] = {}
-        main, trial = [r for _,r in add.new_nights(book, [], MODEL) if r["machine"]=="kind:Android"]
-        self.assertEqual("cpu", trial["when"]["processor"])
-        self.assertEqual(["llama.cpp"], trial["when"]["runtime"])
+        rules = [r for _,r in add.new_nights(book, [], MODEL) if r["machine"]=="kind:Android"]
+        # No rule compares the releases of these two here, so each gets one, on the first processor that it can use.
+        self.assertEqual([("cpu",["llama.cpp"]),("gpu",["litert-lm"])], [(r["when"]["processor"],r["when"]["runtime"]) for r in rules if r.get("trial")])
         tags = {name:{...:None} for name in ("llama.cpp","litert-lm")}
-        rows = nights.plans(book, dict(machine="phone",chip="Exynos 2600"), "android-arm64", [main], tags, [])
+        rows = nights.plans(book, dict(machine="phone",chip="Exynos 2600"), "android-arm64", [r for r in rules if not r.get("trial")], tags, [])
         self.assertEqual({("cpu","llama.cpp"),("gpu","litert-lm")},
                          {(r["asked"]["processor"],r["asked"]["runtime"]) for _,_,r in rows})
 
@@ -4159,6 +4159,19 @@ class Plans(unittest.TestCase):
         self.assertEqual((["cpu","gpu"],["4","8"]),choices(gpu,cpu,dict(gpu,bytes=5_000_000_000)))
         self.assertEqual(("gpu",["8"]),choices(gpu))
         self.assertEqual(("cpu",["4"]),choices(cpu))
+
+    def test_a_new_model_keeps_no_standard(self):
+        """A phone has one standard for all its processors. A new model asks a program for a processor only where a rule compares its releases on it."""
+        book = read_lists.read()
+        one = dict(model="tiny",facts=dict(bits="4"),bytes=100)
+        files = [("files",dict(one,kind="gguf",id="g")),("files",dict(one,kind="litertlm",id="l"))]
+        with redirect_stderr(io.StringIO()) as said:
+            rows = {r["id"]:r for _,r in add.new_nights(book,files) if r["id"].startswith("new-tiny-android")}
+        self.assertEqual({"new-tiny-android":("kind:Android","cpu",None),"new-tiny-android-gpu":("kind:Android","gpu",["litert-lm"]),
+                          "new-tiny-android-gpu-SM-S942Q":("SM-S942Q","gpu",["llama.cpp"])},
+                         {k:(r["machine"],r["when"]["processor"],r["when"].get("runtime")) for k,r in rows.items()})
+        self.assertIn("llama.cpp is asked for on the gpu of SM-S942Q only",said.getvalue())
+        self.assertNotIn("litert-lm",said.getvalue())
 
     def test_android_npu_only(self):
         self.book["nights"] = {}

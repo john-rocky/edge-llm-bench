@@ -3,6 +3,7 @@ import itertools, json, re, sys, unittest
 from collections import defaultdict
 from datetime import date, timedelta
 from pathlib import Path
+from unittest.mock import patch
 import engines, nights, read_lists, week
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -206,6 +207,29 @@ class NightFiles(unittest.TestCase):
             self.assertEqual([set(tags)]*2,[set(row.trials) for row in rows.values() if row.trials])      # a short and a long question
             for model,task,names in (("qwen3-0.6b",CHAT,set(tags)),("qwen3-1.7b",LONG,set(tags)),("gemma-4-e2b-it",NATIVE,set(tags))):
                 with self.subTest(machine=machine,model=model): self.assertEqual(names,by_task[model,"4",task][7])
+
+    def test_every_processor_has_its_trial(self):
+        """A machine has one standard for all processors that it measures a program on. One that no trial compares would keep every new release from becoming it."""
+        systems = {"Mac":"mac-arm64","Android":"android-arm64","Windows":"windows-x64","Linux":"linux-x64","iPhone":"ios-arm64"}
+        def missing(book, *names):
+            out = []
+            for name in names or [k for k in book["machines"] if "DDP" not in k]:
+                host, facts = systems[book["machines"][name]["kind"]], dict(machine=name,cores=8,memory_mb=65536)
+                # Programs without a trial anywhere here keep their release: the night says so.
+                tags = {k:{"1.0.0":None} for k,e in book["runtimes"].items() if host in e.get("programs",{}) and not e.get("runner") and not e.get("optional")
+                        and "onnx" not in e["kinds"]}
+                asked, compared = defaultdict(set), set()
+                for rule,_,r in nights.plans(book,facts,host,nights.here(book,facts,host)[1],tags,[]):
+                    place = r["asked"]["runtime"],r["asked"]["processor"]
+                    asked[place].add(rule["id"])
+                    if rule.get("trial"): compared.add(place)
+                out += [(name,*place,sorted(rules)) for place,rules in sorted(asked.items()) if place not in compared]
+            return out
+        self.assertEqual([],missing(self.book))
+        slip = dict(id="slip",machine="kind:Android",when=dict(model="qwen3-0.6b",processor=["cpu","gpu"],task=CHAT,bits="4"),days=28)
+        with patch.dict(self.book["nights"],slip=slip):
+            other = next(k for k,m in self.book["machines"].items() if m["kind"]=="Android" and k!="SM-S942Q" and "DDP" not in k)
+            self.assertEqual([(other,"llama.cpp","gpu",["slip"])],missing(self.book,other,"SM-S942Q"))
 
     def test_unknown_file(self):
         folder = ROOT / "next/lists"
