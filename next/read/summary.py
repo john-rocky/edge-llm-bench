@@ -64,7 +64,8 @@ def reading():
     import stored_reply
     import cpu_library
     import fastest_forms
-    from . import elapsed, wrong
+    from .. import measurements
+    from . import elapsed, measure, wrong
     with _lock:
         # The ledger and launches live until the end of the read. Repeatedly
         # tracing them as old garbage costs a full walk of a growing raw tree.
@@ -88,6 +89,9 @@ def reading():
                 (fastest_forms, 'one_model', 1024),
                 (fastest_forms, 'engine', 1024),
                 (wrong, 'at_path', 8192),
+                (measure, 'amount_field', 512),
+                (measurements, 'fraction', 4096),
+                (fastest_forms, 'lines_at', 256),   # or the table's file is looked at for every number
                 (elapsed, 'consoles', 8),           # the records of one launch share its log
             ):
                 fn = saved[module, name] = getattr(module, name)

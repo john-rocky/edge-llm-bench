@@ -30,8 +30,11 @@ def end(x):
     return x is None or (type(x) in (float, int) and x >= 0 and isfinite(x))
 
 
+fraction = Fraction       # a read keeps its answers, for one reading is taken apart several times (read/summary.py)
+
+
 def exact(value):
-    return value if isinstance(value, Fraction) else Fraction(str(value))
+    return value if isinstance(value, Fraction) else fraction(str(value))
 
 
 def near(value):

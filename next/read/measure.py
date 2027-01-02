@@ -39,6 +39,11 @@ NAMES = { TOTAL: (TOTAL,), PREFILL: (PREFILL, 'promptTokensPerSecond', 'prefillT
 
 }
 
+def amount_field(key):
+    """Does a column of a summary row hold a number? A read asks once for each column (summary.reading)."""
+    return AMOUNT.search(key) is not None
+
+
 def outside_clock(m):
     """Keep valid inputs for the wall clock calculation. Treat invalid values as missing."""
     fine = {k:m[k] for k in SECOND_CLOCK if k in m and (word(m[k]) if k==STAMP else number(m[k]) is not None and (k==BEFORE or m[k]>0))}
@@ -270,7 +275,7 @@ class Public:
                 table=self.extra
             rows=b.launch_pass_rows(b.with_record(x,meta['entry'][RECORD]),f,d)
             for r in rows:      # Clear nonnumeric readings to avoid conversion errors in the legacy scripts.
-                r.update({k:None for k,v in r.items() if AMOUNT.search(k) and v not in (None,'') and number(v) is None})
+                r.update({k:None for k,v in r.items() if amount_field(k) and v not in (None,'') and number(v) is None})
                 if (number(r.get('decode_tps_wall')) or 0) < 0: r['decode_tps_wall'] = None      # Ignore negative wall clock speeds so the remaining clock can be used.
             if len(rows)>len(row[PASSES]): return without_summary(row, d)
             if told and not b.raw_log_of(f,d): row[NOTES].append(NO_LOG)
