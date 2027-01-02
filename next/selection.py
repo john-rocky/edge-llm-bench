@@ -208,7 +208,12 @@ class Choice:
 
     def newest(self, v, by=None, m=None):
         """The best of the last release, of program by alone if it is given. Where m is given, only what has that measure takes part."""
-        pool, _, time = self.pool(v)
+        time = self.pool(v)[2]
+        return min((n for n in self.latest(v, by, m)[0] if by in (None, n["counted_by"])), key=time, default=None)
+
+    def latest(self, v, by=None, m=None):
+        """What newest() chooses from, and the sets that stepped aside for a later measurement."""
+        pool = self.pool(v)[0]
         latest = [n for n in pool if not any(later_release(o, n) for o in pool)]
         sound = {n["counted_by"] for n in latest if n["checked"] is True}
         # All programs stand beside each other before one is asked for its own. What nobody checked puts nothing behind that was checked.
@@ -218,18 +223,26 @@ class Choice:
             front += foremost(alike, lambda n: self.held(n, v))
             if by is None and front:
                 break
-        front = [n for n in front if not any(measured_again(n, o) for o in front)]
-        return min((n for n in front if by in (None, n["counted_by"])), key=time, default=None)
+        last = [n for n in front if not any(measured_again(n, o) for o in front)]
+        return last, [n for n in front if n not in last]
+
+    def guests(self, m=None):
+        """What stands in Fastest without a check, and whatever its words are: the number that Newest shows, and the earlier sets that stepped aside for it there.
+        Without them, a faster number would leave both views on the day that its file is measured again."""
+        newest = self.newest("newest") if m is None else self.select(NEWEST).get(m)
+        if newest is None:
+            return []
+        by = newest["counted_by"]
+        aside = [n for n in self.latest("newest", by, m)[1] if n["counted_by"] == by and n != newest]
+        return [n for n in [newest] + aside if n["checked"] is not False]
 
     def candidates(self, v, by=None, m=None):
         """Return candidates for the whole cell or, where m is given, for that measure. Of program by: those of it that are left once all programs stood beside each other."""
-        newest = self.newest("newest") if m is None else self.select(NEWEST).get(m)
-        shown = [newest] if newest else []
-        # What the newest view shows alone may stand here without a check, and it takes part whatever its words are.
+        guests = self.guests(m)
         pool = [n for n in self.pool(v)[0] if n["checked"] is True and (m is None or m in n["values"])]
-        pool = newest_first(pool + [n for n in shown if n["checked"] is not False and n not in pool])
+        pool = newest_first(pool + [n for n in guests if n not in pool])
         front = foremost(pool, lambda n: self.held(n, v))
-        found = front + [n for n in shown if n["checked"] is not False and n not in front]
+        found = front + [n for n in guests if n not in front]
         return newest_first([n for n in found if by in (None, n["counted_by"])])
 
     def strongest(self, v, pool=None, last=None):
@@ -361,8 +374,8 @@ class Choice:
             if picks:           # of two alike the newer one
                 alike = [n for n in picks if n["checked"] is True] or picks
                 front = foremost(alike, lambda n: self.held(n, v))
-                if fast:        # what the newest view shows takes part here too
-                    front += [n for n in alike if n is self.select(NEWEST).get(m) and n not in front]
+                if fast:
+                    front += [n for n in alike if n in self.guests(m) and n not in front]
                 shown[m] = min(newest_first(front), key=lambda n: (self.wrong(n, m), score(n, m)))
         return {m: shown[m] for m in self.measures if m in shown}
 

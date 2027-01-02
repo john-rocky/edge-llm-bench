@@ -434,6 +434,25 @@ class Choices(Table):
         self.assertEqual(self.words("fastest"), ["answers not checked"])
         self.assertEqual(self.shown("fastest")["source"], "a.json")
 
+    def test_fastest_keeps_a_set_that_stepped_aside_in_newest(self):
+        """A later measurement, by another program, takes the place in Newest. The faster one before it stays in Fastest, with its words, also if nobody checked its answers."""
+        held = "clock ceiling fell"
+        self.lists.setdefault("asides", {})[held] = dict(id=held, label=held, views=["*"])
+        def picks(*launches):
+            self.table(*launches, run("z", "ash"))
+            return [(self.shown(v) or {}).get("source") for v in ("newest", "fastest")]
+        for more, words in ((dict(mark="moss"), ["answers not checked"]), (dict(asides=[held]), [held])):
+            again = lambda i, day, total, program="read": run(i, day=day, total=total, program=program, **more)
+            with self.subTest(more=more):
+                self.assertEqual(picks(again("a", D1, 1), again("b", D2, 10, "write")), ["b.json", "a.json"])
+                self.assertEqual(self.words("fastest"), words)
+                self.assertEqual(picks(again("a", D1, 1), again("b", D2, 10, "write"), again("c", D3, 5, "write")), ["c.json", "a.json"])
+                self.assertEqual(picks(again("a", D1, 10), again("b", D2, 1, "write")), ["b.json", "b.json"])
+        # What was not in Newest's choice before is no guest now: a failed check, an older release or a warning more.
+        slow = run("b", mark="moss", day=D2, total=10, program="write")
+        for other in (run("a", mark="bark", total=1), run("a", mark="moss", release=0, total=1), run("a", mark="moss", asides=[held], total=1)):
+            self.assertEqual(picks(other, slow), ["b.json", "b.json"], other)
+
     def test_public_class(self):
         # A public file with no check precedes a newer checked file that only its maker has.
         x = run("a", release=2, total=1)
