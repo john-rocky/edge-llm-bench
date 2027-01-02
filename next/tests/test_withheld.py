@@ -133,6 +133,26 @@ class Withheld(unittest.TestCase):
                     self.assertFalse(any(x['notes'] for x in rows))
                     self.assertTrue({'prefill_tps', 'memory_mb'} <= counted(rows[1])['values'].keys())
 
+    def test_a_start_that_only_read_its_files(self):
+        """The record says that they were made, as the Mac gave them a new time. The log beside it says of each part that it came from the saved one."""
+        d = question(runtime='litert-lm', asked_replies=2, kept_files='made', reply_wait=.2, start_before='same', start='2027-01-02T12:09:16+09:00')
+        read_one = 'INFO: OpenCL-based API from serialized data\nINFO: Initialized InferenceContext from serialized data\n'
+        made_one = 'INFO: external tensors are used for delegate inputs and outputs\n'
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)/'0001.json'
+            def memory(d, log):
+                path.with_suffix('.err.txt').unlink(missing_ok=True)
+                if log is not None: path.with_suffix('.err.txt').write_text(log)
+                before = copy.deepcopy(d)
+                later, first = new.launches([('x', str(path), d)], self.book)
+                self.assertEqual(before, d)
+                self.assertEqual('memory_mb' in counted(later)['values'], 'memory_mb' in counted(first)['values'])
+                return 'memory_mb' in counted(later)['values']
+            self.assertTrue(memory(d, read_one*3))
+            for log in (None, '', made_one*2, read_one+made_one*2): self.assertFalse(memory(d, log), log)
+            for change in (dict(kept_files='unknown'), dict(kind='Linux'), dict(start='2027-01-02T12:09:16'), dict(start='2027-01-02T18:00:00+09:00')):
+                self.assertFalse(memory(dict(d, **change), read_one), change)
+
     def test_first_total_includes_time_spent_making_files(self):
         for kind in ('Mac', 'Linux', 'Windows'):
             for clock in ('end', 'stated', 'sum', 'prompt rate', 'one token'):

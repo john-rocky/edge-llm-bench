@@ -1313,19 +1313,13 @@ def inside(folder):
     return files
 
 
-def all_from_saved(log):
-    """LiteRT-LM looks for a saved file for each part of a model that goes to the GPU, and says of each whether the part came from it."""
-    parts = max(map(log.count, ("external tensors are used for delegate inputs and outputs", "-based API from serialized data")))
-    return 0 < parts == log.count("Initialized InferenceContext from serialized data")
-
-
 def kept_files(before, after, log):
     if before is None or after is None or before.keys() - after.keys() or not all(after.values()):
         return "unknown"
     if before != after:
         # On a Mac each start gives LiteRT-LM's saved GPU program a new change time, the last of the five, also when it only reads the file.
         # The time of writing is no proof either: it can stay the same when a file is written through a map. So the log has to say it.
-        if before.keys() != after.keys() or any(before[p][:4] != after[p][:4] for p in after) or not all_from_saved(log):
+        if before.keys() != after.keys() or any(before[p][:4] != after[p][:4] for p in after) or not engines.all_from_saved(log):
             return "made"
     # XNNPack names the file it loaded. Other caches have no such message.
     if "xnnpack weight cache" in log.lower() or any(p.suffix.lower() == ".xnnpack_cache" for p in after):

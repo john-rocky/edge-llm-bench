@@ -2,8 +2,9 @@
 import json, math, re
 from copy import deepcopy
 from functools import lru_cache
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from fnmatch import fnmatchcase
+from pathlib import Path
 from .elapsed import clock_count, current_total, finish_totals
 from .fields import ORDER, UNUSABLE, SHORT_REPLY, AFTER_ITS_OWN, FIRST_ON_A_MAC, NOT_OPENED_THAT_DAY
 from .identity import quantization
@@ -194,9 +195,24 @@ def use_first_text(a, lists):
     return read_lists.first_text(lists, *place(a, lists), a.get('task'))
 
 
-def withhold(a, record, lists):
+LOG_READ = datetime(2027, 1, 2, 9, tzinfo=timezone.utc)       # records from this time on were written by a bench that had read the log
+
+
+def saved_after_all(a, record, lists, root):
+    """A Mac gives a saved file a new time when a program only reads it, and a start like that was written down as one that made the file until the bench was mended.
+    Its log is beside the record and says whether every part came from the saved files. In a later record "made" stands, as the bench has read the log itself."""
+    if record.get('kept_files') != 'made' or a.get('runtime') != 'litert-lm' or place(a, lists)[1] != 'Mac': return record
+    began = parse(record.get('start'))
+    if not began or not began.tzinfo or began >= LOG_READ: return record
+    try: log = Path(root, a['source'][0]).with_suffix('.err.txt').read_text('utf-8', errors='replace')
+    except (OSError, ValueError, TypeError, LookupError): return record
+    return dict(record, kept_files='read') if read_lists.engines.all_from_saved(log) else record
+
+
+def withhold(a, record, lists, root=''):
     """Apply the record's exceptions after checking and splitting its passes."""
     if not a.get('passes') or not isinstance(a.get('task'), str): return
+    record = saved_after_all(a, record, lists, root)
     machine, kind = place(a, lists)
     for line in rows(lists, 'withheld'):
         if (line['machine'] not in (machine, f'kind:{kind}')

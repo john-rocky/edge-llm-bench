@@ -1026,6 +1026,12 @@ def split_adds_up(split, prompt):
     return isinstance(split, str) and bool(re.fullmatch(r"[1-9][0-9]{0,8}(\+[1-9][0-9]{0,8})*", split)) and sum(map(int, split.split("+"))) == prompt
 
 
+def all_from_saved(log):
+    """LiteRT-LM looks for a saved file for each part of a model that goes to the GPU, and says of each whether the part came from it."""
+    parts = max(map(log.count, ("external tensors are used for delegate inputs and outputs", "-based API from serialized data")))
+    return 0 < parts == log.count("Initialized InferenceContext from serialized data")
+
+
 def native_error(p, prompt, tokens, console=False):
     end = (p.get("outside") or {}).get("end_ms")
     if p.get("prompt_tokens") != prompt or p.get("reply_tokens") != tokens:

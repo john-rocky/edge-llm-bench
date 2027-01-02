@@ -667,7 +667,7 @@ def _read(root, lists, public, originals, copies, made_at):
     launches.extend(recent)
     current = [(x, originals[x[ID] if x[ID] in originals else x[ID].removesuffix('#first')][1]) for x in recent]
     for x, record in current:
-        new.withhold(x, record, tables)
+        new.withhold(x, record, tables, root)
         if new.alone((root/x[SOURCE][0]).parent, record, tables['engines']): x['alone']=True
     public.check_numbers(launches)
     odd_clocks = set()
