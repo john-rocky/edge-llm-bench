@@ -1,0 +1,55 @@
+<<< reply 1 >>>
+Okay, the user wants me to list 25 distinct things on-device AI can do that a cloud model can't, with explanations. Let me start by recalling what on-device AI does.
+
+On-device AI typically refers to applications that run locally on a device without needing to connect to the internet, like in apps. So, tasks like image recognition, sentiment analysis, NLP, etc. For cloud models, they can't do these unless they're in the cloud, maybe with APIs. But the user says "on-device AI" so I need to list things that can be done on devices, not just cloud models.
+
+First, I need to think of common things that on-device AI can handle. Maybe things like voice recognition, NLP, image processing, etc. Each of these can be explained with two sentences. Let me check each example.
+
+For example, on-device AI can process images in real-time, which cloud models can't because they have to load models. So, two sentences. Then, NLP for chatbots, which cloud models can't because they need APIs. Wait, but cloud models can use APIs, so maybe the examples are different.
+
+Wait, the user said "on-device AI", which might mean local processing. So,
+{"prompt_tokens": 1355, "reply_tokens": 256, "prefill_tps": 353.0200691841593, "decode_tps": 44.39039008148226, "first_s": 3.8637214268092066, "ended_s": 9.60873926593922, "outside": {"first_text_ms": 3928.4395868889987, "last_text_ms": 9607.981317909434, "texts": 254, "end_ms": 9608.73926593922}}
+<<< reply 2 >>>
+Okay, the user wants me to list 25 distinct things on-device AI can do that a cloud model can't, with explanations. Let me start by recalling what on-device AI does.
+
+On-device AI typically refers to applications that run locally on a device without needing to connect to the internet, like in apps. So, tasks like image recognition, sentiment analysis, NLP, etc. For cloud models, they can't do these unless they're in the cloud, maybe with APIs. But the user says "on-device AI" so I need to list things that can be done on devices, not just cloud models.
+
+First, I need to think of common things that on-device AI can handle. Maybe things like voice recognition, NLP, image processing, etc. Each of these can be explained with two sentences. Let me check each example.
+
+For example, on-device AI can process images in real-time, which cloud models can't because they have to load models. So, two sentences. Then, NLP for chatbots, which cloud models can't because they need APIs. Wait, but cloud models can use APIs, so maybe the examples are different.
+
+Wait, the user said "on-device AI", which might mean local processing. So,
+{"prompt_tokens": 1355, "reply_tokens": 256, "prefill_tps": 355.1713713517966, "decode_tps": 44.29011805783733, "first_s": 3.8381269469391555, "ended_s": 9.597240079194307, "outside": {"first_text_ms": 3902.8105011675507, "last_text_ms": 9596.652602078393, "texts": 254, "end_ms": 9597.240079194307}}
+<<< reply 3 >>>
+Okay, the user wants me to list 25 distinct things on-device AI can do that a cloud model can't, with explanations. Let me start by recalling what on-device AI does.
+
+On-device AI typically refers to applications that run locally on a device without needing to connect to the internet, like in apps. So, tasks like image recognition, sentiment analysis, NLP, etc. For cloud models, they can't do these unless they're in the cloud, maybe with APIs. But the user says "on-device AI" so I need to list things that can be done on devices, not just cloud models.
+
+First, I need to think of common things that on-device AI can handle. Maybe things like voice recognition, NLP, image processing, etc. Each of these can be explained with two sentences. Let me check each example.
+
+For example, on-device AI can process images in real-time, which cloud models can't because they have to load models. So, two sentences. Then, NLP for chatbots, which cloud models can't because they need APIs. Wait, but cloud models can use APIs, so maybe the examples are different.
+
+Wait, the user said "on-device AI", which might mean local processing. So,
+{"prompt_tokens": 1355, "reply_tokens": 256, "prefill_tps": 356.5973474161821, "decode_tps": 44.419008223273984, "first_s": 3.8226931439712644, "ended_s": 9.565053853206336, "outside": {"first_text_ms": 3887.067224131897, "last_text_ms": 9564.524646149948, "texts": 254, "end_ms": 9565.053853206336}}
+<<< reply 4 >>>
+Okay, the user wants me to list 25 distinct things on-device AI can do that a cloud model can't, with explanations. Let me start by recalling what on-device AI does.
+
+On-device AI typically refers to applications that run locally on a device without needing to connect to the internet, like in apps. So, tasks like image recognition, sentiment analysis, NLP, etc. For cloud models, they can't do these unless they're in the cloud, maybe with APIs. But the user says "on-device AI" so I need to list things that can be done on devices, not just cloud models.
+
+First, I need to think of common things that on-device AI can handle. Maybe things like voice recognition, NLP, image processing, etc. Each of these can be explained with two sentences. Let me check each example.
+
+For example, on-device AI can process images in real-time, which cloud models can't because they have to load models. So, two sentences. Then, NLP for chatbots, which cloud models can't because they need APIs. Wait, but cloud models can use APIs, so maybe the examples are different.
+
+Wait, the user said "on-device AI", which might mean local processing. So,
+{"prompt_tokens": 1355, "reply_tokens": 256, "prefill_tps": 353.4979004136996, "decode_tps": 44.398397078565495, "first_s": 3.8563390718773007, "ended_s": 9.60103092994541, "outside": {"first_text_ms": 3920.6609930843115, "last_text_ms": 9600.515288067982, "texts": 254, "end_ms": 9601.03092994541}}
+<<< reply 5 >>>
+Okay, the user wants me to list 25 distinct things on-device AI can do that a cloud model can't, with explanations. Let me start by recalling what on-device AI does.
+
+On-device AI typically refers to applications that run locally on a device without needing to connect to the internet, like in apps. So, tasks like image recognition, sentiment analysis, NLP, etc. For cloud models, they can't do these unless they're in the cloud, maybe with APIs. But the user says "on-device AI" so I need to list things that can be done on devices, not just cloud models.
+
+First, I need to think of common things that on-device AI can handle. Maybe things like voice recognition, NLP, image processing, etc. Each of these can be explained with two sentences. Let me check each example.
+
+For example, on-device AI can process images in real-time, which cloud models can't because they have to load models. So, two sentences. Then, NLP for chatbots, which cloud models can't because they need APIs. Wait, but cloud models can use APIs, so maybe the examples are different.
+
+Wait, the user said "on-device AI", which might mean local processing. So,
+{"prompt_tokens": 1355, "reply_tokens": 256, "prefill_tps": 355.57591888546295, "decode_tps": 44.39000751397633, "first_s": 3.8336810388136655, "ended_s": 9.579802938038483, "outside": {"first_text_ms": 3898.347618058324, "last_text_ms": 9579.302916070446, "texts": 254, "end_ms": 9579.802938038483}}
