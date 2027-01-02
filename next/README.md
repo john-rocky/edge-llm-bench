@@ -113,6 +113,17 @@ Other rows come back in order of age once 70% of their days have passed.
 Leave off the selectors after `--` in the clock example to follow this list.
 Explicit model, task, processor, fact or runtime options keep the usual selection from the full lists.
 
+New models can find their own way into the list:
+
+```sh
+python3 next/tools/new_models.py --dry-run # network
+python3 next/tools/new_models.py           # network
+```
+
+It reads which models Artificial Analysis shows for phones and desktops, and adds those that have a LiteRT-LM file, a plain licence and files of a fitting size.
+It writes their files and nightly rows to your own `mine/lists`, or with `--shared` to `next/lists`. On a computer that has measured before, the next night takes them first. Every other model of those pages that has such a file is named with the reason.
+Once the shared lists have a model that you added this way, take your own lines of it out of `mine/lists`, or its files stand there twice.
+
 When disk space runs short, the nightly list can remove old model downloads, least recently used first, if the publisher still offers them.
 It keeps programs, paths you named, linked or changed files, unfinished downloads, anything it cannot verify as its own, files that a measurement is using, and files that a pending row or open order needs.
 The list also fetches a model file again when the file changed after its download and no longer has the listed content. The changed file stays beside it as `NAME.changed`.

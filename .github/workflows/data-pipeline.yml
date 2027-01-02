@@ -1730,6 +1730,9 @@ jobs:
       - name: The tool that lays the cautions for other sets of runs beside the public tables names each line that differs.
         if: ${{ !cancelled() }}
         run: python next/tools/test_set_lines.py
+      - name: A new model of the pages goes into the lists once, and one with a licence, size or maker in doubt stays out with the reason.
+        if: ${{ !cancelled() }}
+        run: python next/tools/test_new_models.py
       - name: "After a new page: its new sets are whole, it shows what their records give, and numbers far from the last one of the same file and release are named."
         if: ${{ !cancelled() }}
         run: python next/tools/test_after_page.py
