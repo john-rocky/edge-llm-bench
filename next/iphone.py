@@ -103,21 +103,39 @@ def phone(name, planning):
     return place
 
 
-def held(path):
-    """A hold is ours only when it names a process above this one. A file that cannot be read belongs to somebody else."""
+class NoList(RuntimeError): pass
+
+
+def processes(columns, problem):
+    try: return sp.check_output(["ps", "-ax", "-o", columns], text=True, errors="replace", timeout=10)
+    except (OSError, sp.SubprocessError) as error: raise NoList(f"{problem} ps failed: {type(error).__name__}.") from None
+
+
+def holder(path):
+    """The process that a hold names, or None without a hold. A file that cannot be read belongs to somebody else: -1."""
     try: owner = json.loads(path.read_bytes())["pid"]
-    except FileNotFoundError: return False
-    except (OSError, ValueError, KeyError, TypeError, RecursionError): return True
-    if type(owner) not in (int, str) or not re.fullmatch("[0-9]{1,10}", str(owner)): return True
-    owner = int(owner)
-    try:
-        table = sp.check_output(["ps", "-ax", "-o", "pid=,ppid="], text=True, timeout=10)
-        parents = {int(a): int(b) for a, b in (line.split() for line in table.splitlines())}
-    except (OSError, ValueError, sp.SubprocessError):
-        raise RuntimeError("Cannot check who holds the iPhone.") from None
+    except FileNotFoundError: return None
+    except (OSError, ValueError, KeyError, TypeError, RecursionError): return -1
+    return int(owner) if type(owner) in (int, str) and re.fullmatch("[0-9]{1,10}", str(owner)) else -1
+
+
+def strangers(owners):
+    """Whether one of these holders is no process above this one."""
+    owners = {x for x in owners if x is not None}
+    if not owners or -1 in owners: return bool(owners)
+    problem = "Cannot check who holds the iPhone."
+    table = processes("pid=,ppid=", problem)
+    try: parents = {int(a): int(b) for a, b in (line.split() for line in table.splitlines())}
+    except ValueError: raise RuntimeError(problem) from None
     pid = os.getpid()
-    while pid > 1 and pid != owner: pid = parents.get(pid, 0)
-    return pid <= 1
+    while pid > 1:
+        owners.discard(pid)
+        pid = parents.get(pid, 0)
+    return bool(owners)
+
+
+def held(path):
+    return strangers([holder(path)])
 
 
 def unit(udid):
@@ -256,10 +274,23 @@ class IPhone:
         self.system, self.version = system, props["osVersionNumber"]
         if "passcodeRequired: false" not in call("device", "info", "lockState", *self.device):
             raise RuntimeError("Unlock the iPhone and turn off Auto-Lock.")
-        try:
-            jobs = sp.check_output(["ps", "-ax", "-o", "command="], text=True, errors="replace", timeout=10)
-        except (OSError, sp.SubprocessError):
-            raise RuntimeError("Cannot check for another benchmark.") from None
+        if self.busy(): raise RuntimeError(BUSY)
+        return hw["productType"]
+
+    def busy(self):
+        """One ps that fails ends no night: all is asked again, and a holder seen before the wait still counts after it."""
+        owners = set()
+        for wait in (0, 1, 3):
+            time.sleep(wait)
+            try:
+                if self.launched(): return True
+                owners.update(map(holder, self.holds))
+                return strangers(owners)
+            except NoList as error: last = error
+        raise last
+
+    def launched(self):
+        jobs = processes("command=", "Cannot check for another benchmark.")
         # iOS starts apps by itself, ours too after it ended, so an app on the phone says nothing. Its launch runs on the Mac.
         # Words after -- are the app's own. Every Xcode's devicectl becomes the one below /Library, whose path has no space.
         launches = re.findall(r"(?m)^(?:\S*/)?(?:xcrun )?(?:\S*/)?devicectl (?:-.*? )?device process launch (.*)", jobs)
@@ -269,9 +300,7 @@ class IPhone:
         # The bench's older scripts, where one runs. Their names inside another command, a search or a note, are no run.
         scripts = any(running_script.runs(job, name) for job in jobs.splitlines()
                       for name in ("bench_matrix_iphone.sh", "iphone_beside.py", "iphone_app.py"))
-        if any(map(held, self.holds)) or others or scripts:
-            raise RuntimeError(BUSY)
-        return hw["productType"]
+        return bool(others) or scripts
 
     def facts(self):
         machine = self.check()
@@ -285,7 +314,7 @@ class IPhone:
             except ValueError: raise RuntimeError(BUSY) from None
             self.holds.extend(Path(p).expanduser() for p in [d.get("hold"), *d.get("hold_also_check", [])] if p)
             self.holds.append(Path(os.getenv("BENCH_IOS_APPS", ROOT / ".build/ios-apps")) / (key + ".open"))
-        if any(map(held, self.holds)): raise RuntimeError(BUSY)
+        if self.busy(): raise RuntimeError(BUSY)
         self.identity = dict(machine=machine, unit=unit(self.device[1]), system=self.system)
         return self.identity
 

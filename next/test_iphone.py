@@ -591,6 +591,38 @@ runpy.run_path({str(week.HERE/'run.py')!r},run_name="__main__")
         self.assertTrue(old.exists())
         self.assertNotIn("removed",self.report)
 
+    def test_process_list(self):
+        place, file = iphone.IPhone("UDID-1"), self.home/"hold"
+        detail = dict(connectionProperties=dict(transportType="wired"),hardwareProperties=dict(udid="UDID-1",productType="iPhone18,1"),
+                      deviceProperties=dict(osVersionNumber="27.0",osBuildUpdate="24B1"))
+        place.holds = [file]
+        other = "/usr/bin/devicectl device process launch --device UDID-1 a.b"
+        jobs, fails = [], []
+        def ps(command, **_):
+            kind = "parents" if "ppid=" in command[-1] else "jobs"
+            if kind in fails:
+                fails.remove(kind)
+                raise subprocess.TimeoutExpired("ps",10)
+            return f"{os.getpid()} 1\n1 0\n" if kind == "parents" else "\n".join(jobs)
+        def check(failing, during=lambda: None, running=(), owner=None, question=place.check):
+            """The named lists fail; DURING is what happens while it waits."""
+            fails[:], jobs[:] = failing, running
+            file.write_text(json.dumps(dict(pid=owner or os.getpid())))
+            with patch.object(place,"info",return_value=detail), patch.object(iphone,"call",return_value="passcodeRequired: false"), \
+                 patch.object(iphone.time,"sleep",lambda s: s and during()), patch.object(iphone.sp,"check_output",side_effect=ps):
+                return question()
+        taken, started = lambda: file.write_text('{"pid": 99999999}'), lambda: jobs.append(other)
+        for failing in (["jobs"],["parents"]):
+            self.assertEqual("iPhone18,1",check(failing))
+            for during in (taken,started):
+                with self.assertRaisesRegex(RuntimeError,"Another benchmark"): check(failing,during)
+        with self.assertRaisesRegex(RuntimeError,"Another benchmark"): check(["parents"],jobs.clear,[other])      # it was seen, and then it ended
+        with self.assertRaisesRegex(RuntimeError,"Another benchmark"): check(["parents"],file.unlink,owner=99999999)
+        with self.assertRaisesRegex(RuntimeError,"ps failed: TimeoutExpired"): check(["jobs"]*3)
+        def facts():
+            with patch.object(place,"check",return_value="iPhone18,1"): return place.facts()
+        with self.assertRaisesRegex(RuntimeError,"Another benchmark"): check(["parents"],started,question=facts)
+
     def test_unlisted_app(self):
         self.phone(unlisted=1)
         self.measure("--release","b123","--launches","2")
