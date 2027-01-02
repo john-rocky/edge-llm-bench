@@ -301,8 +301,9 @@ def resident(process):
 @contextmanager
 def monitor(process):
     readings, stop = [], threading.Event()
+    # A short reply can be over in a quarter of a second. One reading takes 3 microseconds on Windows and 150 on an old Linux server.
     def sample():
-        while not stop.wait(.5):
+        while not stop.wait(.1):
             if values := resident(process):
                 readings.append((time.monotonic(), *values))
     thread = threading.Thread(target=sample, daemon=True)

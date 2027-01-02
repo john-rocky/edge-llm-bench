@@ -213,6 +213,8 @@ def measure(entry, cpu, done, tokens, notes, trial, changed=False, question="", 
         if tests and parts:
             one, why = parts[n-1], None
             if done.peak_mb: one["values"]["memory_mb"] = dict(v=done.peak_mb, how="timed")
+            if n == replies and (steady := llama_bench.steady(tests[1], tokens, one["values"]["decode_tps"]["v"])):
+                one["values"]["memory_steady_mb"] = dict(v=steady, how="timed")
         elif n <= len(parts) and not tests:
             one = read_pass(entry, done, parts[n - 1], texts, n, replies, notes, trial)
             count = one.get("reply_tokens")

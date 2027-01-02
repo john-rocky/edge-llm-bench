@@ -1,11 +1,13 @@
 """One fixed-length run starts twice. Each decode needs a full prompt before its timer."""
+import bisect
+import itertools
 import json
 import math
 import re
 if __package__:
-    from .places import cores_of
+    from .places import cores_of, window
 else:
-    from places import cores_of
+    from places import cores_of, window
 
 
 def prefill(base, prompt, repetitions):
@@ -89,6 +91,16 @@ def passes(entry, cpu, tests, prompt, tokens, replies, threads=None, rests=0):
         if i: values["prefill_tps"] = dict(v=pre[i-1], how="timed")
         result.append(dict(values=values, prompt_tokens=prompt if i else None, reply_tokens=tokens, reply=None))
     return result[-replies:]
+
+
+def steady(done, tokens, speed):
+    """The memory during the last decode, or None. llama-bench tells no times, but it prints a test as soon as that is over, and how fast it was."""
+    last = done.out.rfind(b"}")
+    if last < 0 or not done.samples: return None
+    ends = list(itertools.accumulate(length for length, _ in done.pieces))
+    numbers = {"decode_tps": speed}
+    window(done._replace(windows=None), numbers, tokens + 1, None, done.pieces[bisect.bisect_right(ends, last)][1])
+    return numbers.get("memory_steady_mb")
 
 
 def together(first, last):

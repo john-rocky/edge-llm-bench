@@ -264,6 +264,21 @@ class Native(unittest.TestCase):
             self.assertIsNone(measure(entry,decode,repeats,tests=[prompt,decode],threads="4")["broken"])
             self.assertTrue(measure(entry,decode,repeats,tests=[prompt,decode],threads=12)["broken"])
 
+    def test_steady_memory_of_a_bench(self):
+        """It is the memory during the last decode. What the program held before it and while it ended does not count."""
+        entry = mode("llama.cpp", "windows-x64", "cpu")
+        row = dict(n_prompt=0, n_gen=256, n_depth=1024, n_threads=4, devices="auto", n_gpu_layers=-1, backends="CPU")
+        prompt = done(json.dumps([dict(row, n_prompt=1024, n_gen=0, n_depth=0, samples_ts=[900]*4)]).encode())._replace(samples=[(1, 7)])
+        out = b"warning: {}\n" + json.dumps([dict(row, samples_ts=[64, 64, 64, 256])]).encode()
+        # The last decode took one second, from 19 to 20. The program ended at 22.
+        decode = done(out[:-1] + b"\n]\n")._replace(ended=22, pieces=[(12, 1), (len(out) - 13, 20), (3, 22)],
+                                                   samples=[(n / 4, 500 if n < 76 else 900 + n if n <= 80 else 30) for n in range(88)])
+        record = measure(entry, llama_bench.together(prompt, decode), 4, tests=[prompt, decode])
+        self.assertIsNone(record["broken"])
+        self.assertEqual([None]*3 + [978], [p["values"].get("memory_steady_mb", {}).get("v") for p in record["passes"]])
+        few = measure(entry, decode, 4, tests=[prompt, decode._replace(samples=decode.samples[::4])])
+        self.assertEqual((None, set()), (few["broken"], {k for p in few["passes"] for k in p["values"]} & {"memory_steady_mb"}))
+
     def test_delayed_samples(self):
         entry = mode("llama.cpp", "android-arm64", "snapdragon")
         row = dict(n_prompt=0, n_gen=256, n_depth=1024, n_threads=4, samples_ts=[9], devices="none", n_gpu_layers=0)

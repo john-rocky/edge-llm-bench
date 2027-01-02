@@ -3034,6 +3034,15 @@ class Runner(unittest.TestCase):
         self.assertIn(str(path), start.call_args.args[0])
         self.assertFalse(self.results.exists())
 
+    def test_memory_of_a_short_reply(self):
+        """Three readings have to fall into the replies. Five replies of a quarter of a second are enough for that."""
+        stop = Mock()
+        stop.wait.side_effect = [False] * 12 + [True]
+        with patch.object(places, "resident", return_value=(7, 7)), \
+                patch.object(places, "threading", SimpleNamespace(Event=lambda: stop, Thread=threading.Thread)), places.monitor(None) as readings: pass
+        self.assertEqual({call.args for call in stop.wait.call_args_list}, {(.1,)})
+        self.assertEqual(len(readings), 12)
+
     def test_trial_missing(self):
         for key, f in self.files.items():
             f.update({"from": "hf:example/model/" + key, "bytes": 100-int(key)})
