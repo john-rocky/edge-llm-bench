@@ -341,7 +341,8 @@ class Pool:
             return self.latest.picks
 
         newest = self.for_view("newest").latest
-        guests = {m:self.guests([newest.picks.get(m)], m) for m in self.book.measures}
+        # Where Newest shows no number for a measure, the sets that stepped aside for the cell's own are its guests.
+        guests = {m:self.guests([newest.picks.get(m) or newest.own], m if m in newest.picks else None) for m in self.book.measures}
         if not self.split and self.by_measure:
             return self.fastest_by_measure(guests)
         programs = lambda m: self.fastest_programs(m, newest.picks)

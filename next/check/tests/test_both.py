@@ -261,12 +261,11 @@ class BothPrograms(unittest.TestCase):
         b = self.stepping("b", 40, 2, program="other", prefill=800)
         only = self.stepping("b", 40, 2, program="other")
         slow = self.stepping("a", 30, program="read", prefill=700)
-        for by, both in (("reply", ("a", "a")), ("measure", ("a", "b")), ("other", ("a", "a"))):
+        for by, both, late in (("reply", ("a", "a"), None), ("measure", ("a", "b"), "a"), ("other", ("a", "a"), None)):
             with self.subTest(by=by), patch.dict(OPTIONS, fastest_by=by):
                 self.assertEqual(self.fastest([a, b]), both)
-                if by != "measure":     # where one set gives the cell, with the speeds that only it has
-                    self.assertEqual(self.fastest([a, only]), ("a", "a"))
-                    self.assertEqual(self.fastest([slow, self.stepping("b", 60, 2, program="other")]), ("b", None))
+                self.assertEqual(self.fastest([a, only]), ("a", "a"))
+                self.assertEqual(self.fastest([slow, self.stepping("b", 60, 2, program="other")]), ("b", late))
 
     def past(self, xs):
         self.shown(xs)
