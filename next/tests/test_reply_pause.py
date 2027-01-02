@@ -14,7 +14,7 @@ from next.read import new
 from next.tests import support
 from next.tests.test_choose import LISTS, run, sample, D1, D2
 from next.tests.test_read import record as old
-from next.tests.test_withheld import question
+from next.tests.test_withheld import counted, question
 from next.watch import watch
 
 MAC, OTHER, PHONE = 'Mac17,14', 'Mac16,9', 'iPhone19,2'
@@ -47,6 +47,14 @@ class Records(unittest.TestCase):
                         yes = task != 'native-benchmark-1024x256' and type(said) in (float, int) and said > 0
                         self.assertEqual(pauses(later), [f'{said} s pause between replies'] if yes else [])
 
+    def test_a_first_reply_of_a_fixed_length(self):
+        for kind, before, yes in (('Mac', None, True), ('Mac', 'same', False), ('Linux', None, False)):
+            d = dict(question(), kind=kind, task='native-benchmark-1024x256')
+            if before: d['start_before'] = before
+            later, first = new.launches([('x', 'x.json', d)], self.book)
+            self.assertEqual([new.FIRST_ON_A_MAC in x['asides'] for x in (first, later)], [yes, False])
+            self.assertIn('ttft_ms', counted(first)['values'])
+
     def test_older_replies(self):
         # The app, MLX-LM, ONNX Runtime GenAI and ExecuTorch each wrote one record per reply.
         app = dict(runtime='litert-lm', parameters=dict(temperature=0, maxTokens=128, topP=1))
@@ -69,6 +77,7 @@ class Records(unittest.TestCase):
                 first = [x for x in launches if x['conditions']['reply'] == 'first']
                 later = [x for x in launches if x['conditions']['reply'] == 'later']
                 self.assertEqual([pauses(x) for x in first], [[]])
+                self.assertEqual([new.FIRST_ON_A_MAC in x['asides'] for x in first + later], [True, False])
                 self.assertEqual([pauses(x) for x in later], [expected])
 
     def test_older_replies_of_an_iphone(self):
@@ -134,6 +143,17 @@ class Comparisons(unittest.TestCase):
                         n = page['numbers'][str(cell['show'][view]['decode_tps'])]
                         self.assertEqual(n['session'], 'two' if machine == OTHER else 'one')
                         self.assertEqual(PAUSE in cell.get('beside', {}).get(view, []), machine == OTHER)
+
+    def test_word_on_a_first_reply_changes_no_order(self):
+        xs = [self.launch(name, speed=speed, runtime=name) for name, speed in (('ash', 100), ('reed', 200))]
+        xs = [dict(x, conditions=dict(x['conditions'], reply='first')) for x in xs]
+        orders = []
+        for words in ([], [new.FIRST_ON_A_MAC]):
+            _, page, pairs = self.build(*(dict(x, asides=words) for x in xs))
+            orders.append({(p['view'], p['measure']): p['order'] for p in pairs})
+            self.assertEqual([n['asides'] if 'asides' in n else [] for n in page['numbers'].values()], [words] * 2)
+        self.assertEqual(*orders)
+        self.assertIn(orders[0]['newest', 'ttft_ms'], ('a', 'b'))
 
     def test_same_day_without_the_pause(self):
         xs = [self.launch(name+day, wait, speed, MAC, runtime=name, day=day, hour=hour)

@@ -68,6 +68,8 @@
 {"text": "* s pause between replies", "place": "head"}
 {"text": "only one run paused between replies", "place": "head"}
 {"text": "{runtime}: only one run paused between replies", "place": "head"}
+{"text": "on a Mac this also depends on which programs ran before it", "place": "head"}
+{"text": "{runtime}: on a Mac this also depends on which programs ran before it", "place": "head"}
 {"text": "it is not known where this runtime's prompt clock stops", "place": "head"}
 {"text": "{runtime} is not in the list", "place": "head"}
 {"text": "the number of the prompt's tokens was not recorded", "place": "head"}

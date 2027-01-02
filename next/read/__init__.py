@@ -13,7 +13,7 @@ from .identity import (Files, label_facts, tables as lists_api, engine, hardware
 from .records import command, flat, details, records, time_of, moment, date_of, put_away, HELPED, HELPER, SPEED_TASK, NOT_TAKEN
 from .records import PRIVATE, PRIVATE_WORD, safe
 from .group import comparisons, join, selected, repeated
-from .new import mark_pause, reply_pause
+from .new import mark_first, mark_pause, reply_pause
 from .checks import check
 from . import wrong
 from .measure import Public, measurements, integer, total, keep_named, named_by, UNUSABLE, BUILT_MARK
@@ -381,6 +381,7 @@ def finish(group,tables,asides,way):
                 x['details'].update(readings)
         attach(x, list(dict.fromkeys(counted)), asides, way)
         mark_pause(x, next((pauses[k] for k in counted or keys if k in pauses), None))
+        mark_first(x, tables)
         validate(x)
         keep_named(x)
     return launches

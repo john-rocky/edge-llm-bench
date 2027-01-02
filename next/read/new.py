@@ -180,6 +180,17 @@ def mark_pause(a, seconds):
         a['asides'] = sorted({*a['asides'], f'{seconds} s pause between replies'})
 
 
+FIRST_ON_A_MAC = 'on a Mac this also depends on which programs ran before it'
+
+
+def mark_first(a, lists):
+    """Nobody watched which programs ran before this first reply. Its time up to the first token and its total keep their place, with a word."""
+    task = a.get('task')
+    if (isinstance(task, str) and (task == 'chat' or task.startswith(('short-chat', 'long-context', 'endurance-chat-', 'native-benchmark-')))
+            and place(a, lists)[1] == 'Mac' and a['conditions'].get('reply') in ('first', 'after start-up')):
+        a['asides'] = sorted({*a['asides'], FIRST_ON_A_MAC})
+
+
 def use_first_text(a, lists):
     return read_lists.first_text(lists, *place(a, lists), a.get('task'))
 
@@ -361,6 +372,9 @@ def converted(prepared, times, kinds, lists):
             whole_native(a, lists)
             made = list(split(a, use_first_text(a, lists)))
             mark_pause(a, reply_pause(a, d, lists))
+            # Those of a text question are withheld (`mac-first-order`).
+            if str(a.get('task')).startswith('native-benchmark-') and d.get('start_before') != 'same':
+                for x in made: mark_first(x, lists)
             # The full reader validates the launches once more before adding their totals.
             if not full_reader:
                 for x in made: withhold(x, d, lists)
