@@ -3,6 +3,7 @@
 - A sitting is one measurement session stored in its own folder. A timestamp without an offset means UTC. For each group `done` wins, then `busy`, `given-up` and `owed`. Within one state the latest sitting wins, and for equal instants the last folder in path order. With no matching sitting, `by` is null.
 - Wanted number names form a set. IDs and requested replies must be nonblank text. Pass `n` must be a positive integer.
 - A sitting in which only other programs stood in the way (`crowded` launches, and no launch short for another reason) uses up no try. The night has its own limit of sittings.
+- A program that says it cannot load the model (`cannot_load`) ends every launch of that file with that release in the run. The row is no gap of its group, unless two releases of the program are compared. Nights ask again with its next release.
 - The first closing wins. A readable final event needs no trailing newline. Whitespace-only event lines are empty.
 - Record paths must resolve inside the sitting. A `.json` file holds one launch object and a `.jsonl` file holds one per line. Aliases of the same path count once.
 - Numbering starts over in each record. If two matching, unbroken records claim the same counted position, neither gets that position. Other positions are judged separately.

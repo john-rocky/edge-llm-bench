@@ -274,10 +274,10 @@ def _score(folder, answers=False):
         elif e["what"] == "prepared":
             if "why" in e: began.discard(e["launch"])          # left out: the launch is still to come
         elif e["what"] in ("ended", "left-out"): ends.setdefault(e["launch"], e)
-    readings = {lid: e["why"] for lid, e in ends.items() if e["what"] == "ended" and _name(e.get("why"))}
+    readings = {lid: e["why"] for lid, e in ends.items() if e["what"] == "ended" and e["how"] != "cannot_load" and _name(e.get("why"))}
     notes.extend(readings.values())
     records, ids = _records(root, ends, doc["sitting"], notes)
-    rows, groups, tried, never, chip, faults = {}, {}, set(), {}, {}, set()
+    rows, groups, tried, never, chip, faults, unread = {}, {}, set(), {}, {}, set(), {}
     for row in doc["rows"]:
         task = doc.get("lines", {}).get("tasks", {}).get(row["asked"]["task"], {})
         says = answers and task.get("answer",True) and task.get("says")
@@ -288,9 +288,10 @@ def _score(folder, answers=False):
             asked += limit
             end = ends.get(lid, {})
             if lid in began: tried.add(rid)
+            if "cannot_load" in (end.get("how"), end.get("code")) and _name(end.get("why")): unread[rid] = end["why"]
             if end.get("what") == "left-out":
                 reasons.append(end["why"])
-                if end["never"]: (chip if end["code"] == "chip" else never)[rid] = end["why"]
+                if end["never"] and rid not in unread: (chip if end["code"] == "chip" else never)[rid] = end["why"]
                 if status == "not-reached": status = "left-out"
             elif end or lid in began:
                 status = "short"
@@ -308,9 +309,15 @@ def _score(folder, answers=False):
         if missed: rows[rid]["missed"] = True
     base = next((rows[i]["why"] for i in doc["base"] if rows[i]["state"] != "whole"), None)
     never.update((r, why) for r, why in chip.items() if r in tried or r in doc["base"])
+    asked = {r["id"]: r["asked"] for r in doc["rows"]}
+    for r, why in unread.items():
+        # Two releases that are held against each other need both.
+        pair = any(r in ids and asked[r]["runtime"] == asked[x]["runtime"] and asked[r]["release"] != asked[x]["release"]
+                   for ids in ([m["id"] for m in group] for group in members.values()) for x in ids)
+        (never if pair or r in doc["base"] else chip)[r] = why
     for g, group in members.items():
         ids = [r["id"] for r in group]
-        out = [r for r in ids if r in chip and r not in never]      # this machine's chip cannot run it: no gap of its group
+        out = [r for r in ids if r in chip and r not in never]      # this machine's chip or this release cannot run it: no gap of its group
         if out == ids: never.update((r, chip[r]) for r in out); out = []
         why = next((rows[r]["why"] for r in ids if r not in out and rows[r]["state"] != "whole"), base)
         reading = next((readings[x["id"]] for r in group for x in r["launches"] if x["id"] in readings), None)
@@ -322,6 +329,7 @@ def _score(folder, answers=False):
             groups[g]["crowded"] = True     # other programs alone stood in its way
     result = dict(rows=rows, groups=groups, base="open" if base else "whole", closed=closed, notes=notes)
     if space: result["space"] = space
+    if unread: result["unread"] = unread
     return result, doc, members, tried, never
 
 @_answer

@@ -1324,6 +1324,19 @@ def kept_files(before, after, log):
     return "read" if after else "none"
 
 
+def cannot_load(entry, spec, folder, tag, done, log, record):
+    """In one sentence what the program says of a model that it cannot load, with the version of the package that loads it. None for every other end.
+    log: what it wrote to stderr, without replies. A program that gave a reply or a number has loaded the model, whatever it says then."""
+    if "cannot_load" not in entry or not done.exit or done.killed or record["reply"]: return None
+    if any(p.get("reply") or p["values"].keys() & {"prefill_tps", "decode_tps", "ttft_ms"} for p in record["passes"]): return None
+    said = re.search(entry["cannot_load"], log.decode("utf-8", "replace"))
+    if not said: return None
+    name, version = entry["id"], tag
+    with contextlib.suppress(OSError, ValueError):
+        if len(packages := engines.packages(spec)) > 1: name, version = packages[-1], releases.installed(spec, folder)[packages[-1]] or tag
+    return f"{' '.join(filter(None, (name, version)))} cannot load this model: {' '.join(said[0].split()).rstrip('.')}."
+
+
 def complete(record, task):
     """A single good reply can leave the launch unbroken even when another reply failed."""
     needed = required_numbers(task)
@@ -1722,6 +1735,8 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready, left_out=Non
     elif len(packages) > 1:
         record["packages"] = releases.installed(spec, folder)
     if here and not record["broken"]: releases.worked(folder)
+    if why := cannot_load(entry, spec, folder, tag, done, engines.messages(entry, done.out, done.err, [], task["text"], chat)[1], record):
+        record["cannot_load"] = why     # for the run alone: it is no field of a record
     return record, done
 
 def column_message(column, book):
@@ -1958,7 +1973,7 @@ def execute(a, place, installed=None):
             if not (a.dry_run or a.trial):
                 told(plan.make(folder, for_others(doc)))
                 persistent = True
-        ready, a.last_start = {}, None
+        ready, a.last_start, loaded = {}, None, set()
         with TemporaryDirectory() as tmp:
             fetch.sitting.set(Path(tmp))
             # Downloads are finished. Check all folders together before even the first program starts.
@@ -2057,6 +2072,17 @@ def execute(a, place, installed=None):
                     continue
                 record, done = result
                 a.pause, state, crowd = pause, record["state"], record.pop("crowded", False)
+                of = lambda asked: (asked["runtime"], asked["release"], asked["file"])
+                cannot = record.pop("cannot_load", None)
+                if any(p["counts"] for p in record["passes"]): loaded.add(of(q))
+                if of(q) in loaded: cannot = None       # it did load the model before: this is another fault
+                if cannot:
+                    # Nothing else of this file can run with this release, whatever the question is. What is left of it is not started.
+                    record["broken"] = cannot
+                    for p in record["passes"]: p["why"] = cannot
+                    alike = [row for row in doc["rows"] if of(row["asked"]) == of(q)]
+                    off.update({l["id"]: (row["id"], "cannot_load", cannot, True) for row in alike for l in row["launches"]})
+                    if "week" not in doc: a.omitted = True      # a night goes on and names it. A person is told by the exit code too
                 busy += any(state[k].get("others") for k in ("before", "after"))
                 places.forget(place, a.waited, state["after"])
                 if done.samples and (steady := next((p["values"]["memory_steady_mb"] for p in reversed(record["passes"]) if "memory_steady_mb" in p["values"]), None)):
@@ -2085,8 +2111,9 @@ def execute(a, place, installed=None):
                 record["way"]["system"] = record["system"]
                 path = folder / (stem + ".json")
                 save_record(path, record, done, a.on, paths)
-                event("ended", at=a.ended, launch=key, exit=done.exit, how="crowded" if crowd else "broken" if record["broken"] else "ok",
-                      records=[path.name], **(dict(why=a.reading) if a.reading else {}))
+                event("ended", at=a.ended, launch=key, exit=done.exit,
+                      how="cannot_load" if cannot else "crowded" if crowd else "broken" if record["broken"] else "ok",
+                      records=[path.name], **(dict(why=cannot or a.reading) if cannot or a.reading else {}))
                 finished += 1
                 if a.stopped:
                     raise a.stopped

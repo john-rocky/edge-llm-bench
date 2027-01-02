@@ -45,6 +45,7 @@
   "processors": {
     "gpu": []
   },
+  "cannot_load": "Model type \\S+ not supported|requires importing and running a custom module \\('[^']+'\\)",
   "settings": {
     "draft": [
       "--draft-model",

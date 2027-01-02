@@ -320,6 +320,7 @@
     "-m",
     "{file}"
   ],
+  "cannot_load": "unknown model architecture: '[^']*'",
   "replies": {
     "add": [
       "--replies",

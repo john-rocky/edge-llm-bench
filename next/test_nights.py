@@ -1369,6 +1369,132 @@ class Night(unittest.TestCase):
                 return launch(place,doc,q,*args)
         return patch.object(run,"launch",fail)
 
+    def cannot_load(self, *releases_):
+        """mlx-lm of these releases ends before a reply, in its own words."""
+        launch = run.launch
+        def fail(place,doc,q,*args):
+            if q["runtime"]!="mlx" or q["release"] not in releases_: return launch(place,doc,q,*args)
+            self.starts.append(q["release"])
+            words = b"ValueError: Model type qwen9 not supported.\n"
+            with patch.object(place,"start",lambda *cmd: self.lab.launch(*cmd)._replace(exit=1,out=b"",err=words,pieces=[])):
+                return launch(place,doc,q,*args)
+        self.starts = []
+        self.book["runtimes"]["mlx"]["cannot_load"] = "Model type .+ not supported"
+        return patch.object(run,"launch",fail)
+
+    def test_a_file_that_the_program_cannot_load(self):
+        """One start tells it. The other program of the row is measured, the night has not failed, and each night names the file until it is asked again."""
+        why = "mlx-lm 0.32.2 cannot load this model: Model type qwen9 not supported. Asked again with the next release, or on 2026-12-"
+        programs = lambda plans: [{t for t,_ in self.tags(w)} for w in plans]
+        both = [{"mlx",SWIFT}]
+        with self.cannot_load("0.32.5"):
+            for day,asked,again in ((1,both,"06"),(2,[],"06"),(5,[],"06"),(6,both,"11"),(7,[],"11")):
+                with self.subTest(day=day):
+                    self.starts.clear()
+                    self.assertEqual(asked,programs(self.night(day)))
+                    self.assertEqual(["0.32.5"]*bool(asked),self.starts)
+                    self.assertEqual([dict(what="qwen3-0.6b in mlx",why=("measured nothing, " if asked else "not asked, ")+why+again,deferred=True)],self.answer["waiting"])
+                    self.assertEqual([],self.answer["given_up"]+self.answer["errors"])
+        # By its day the program can load it: it is measured with its row again, and nothing is said.
+        plans = self.night(11)
+        self.assertIn(("mlx","0.32.5"),{t for w in plans for t in self.tags(w)})
+        self.assertEqual([],self.answer["waiting"])
+
+    def test_a_file_that_the_same_release_loaded_before(self):
+        """Its last word counts. The night names the file, and so do the next ones, until it is asked again."""
+        why = "mlx-lm 0.32.2 cannot load this model: Model type qwen9 not supported. Asked again with the next release, or on 2026-12-11"
+        self.night(1)
+        with self.cannot_load("0.32.5"):
+            for day,said in ((6,"measured nothing, "),(7,"not asked, "),(10,"not asked, ")):
+                with self.subTest(day=day):
+                    self.starts.clear()
+                    self.night(day)
+                    self.assertEqual(["0.32.5"]*(day==6),self.starts)
+                    self.assertEqual([dict(what="qwen3-0.6b in mlx",why=said+why,deferred=True)],self.answer["waiting"])
+        self.assertIn(("mlx","0.32.5"),{t for w in self.night(11) for t in self.tags(w)})
+        self.assertEqual([],self.answer["waiting"])
+
+    def test_another_program_of_the_row_is_refused_for_good(self):
+        """The night that learns that a file cannot be loaded still says that the other program failed."""
+        with self.cannot_load("0.32.5"):
+            launch = run.launch
+            def refuse(place,doc,q,*args):
+                if q["runtime"]==SWIFT: raise run.phone.Refused("This phone refuses the program.")
+                return launch(place,doc,q,*args)
+            with patch.object(run,"launch",refuse): self.night(1,error=True)
+        self.assertEqual(["This phone refuses the program."],[x["why"] for x in self.answer["given_up"]])
+        self.assertEqual(["qwen3-0.6b in mlx"],[x["what"] for x in self.answer["waiting"]])
+
+    def test_another_program_of_the_row_died(self):
+        """It has its second try of the day with its whole group. The file that cannot be loaded is a part of that, and the night names it once."""
+        died = []
+        with self.cannot_load("0.32.5"):
+            launch = run.launch
+            def fail(place,doc,q,*args):
+                if q["runtime"]!=SWIFT or died: return launch(place,doc,q,*args)
+                died.append(doc["sitting"])
+                with patch.object(place,"start",lambda *cmd: self.lab.launch(*cmd)._replace(exit=1)): return launch(place,doc,q,*args)
+            with patch.object(run,"launch",fail): plans = self.night(1)
+        self.assertEqual(1,len(died))
+        self.assertEqual([2,2],[len(plans),len(self.starts)])
+        self.assertEqual(["qwen3-0.6b in mlx"],[x["what"] for x in self.answer["waiting"]])
+        self.assertEqual([],self.answer["given_up"]+self.answer["errors"])
+
+    def test_the_next_release_can_load_the_file(self):
+        """It is asked with the release that becomes the standard, long before the turn of its row. Until then no release is held against the one that cannot."""
+        line = lambda tag: dict(runtime="mlx",machine="kind:Mac",program="mlx-lm",release=tag)
+        self.standards(line("0.32.4"))
+        with self.cannot_load("0.32.4"):
+            for day,asked in ((1,1),(2,0),(6,1)):
+                with self.subTest(day=day):
+                    self.starts.clear()
+                    plans = self.night(day)
+                    self.assertEqual([["0.32.4"]]*asked,[[tag for t,tag in self.tags(w) if t=="mlx"] for w in plans])
+                    self.assertEqual(["0.32.4"]*asked,self.starts)
+            self.standards(line("0.32.5"))
+            plan, = self.night(7)
+            self.assertEqual([("mlx","0.32.5")],self.tags(plan))      # the rest of the row was measured the night before
+            self.assertEqual(3,sum(len(r["launches"]) for r in plan["rows"]))
+            self.assertEqual([],self.answer["waiting"])
+
+    def test_a_night_that_asks_the_file_again(self):
+        """It asks the row, and compares no release with the one that did not load the file the last time."""
+        today, cell, pair = date(2026,12,6), ("mlx",None,"gpu"), ("mlx","1","2")
+        for night,rows_left,trials_left,said in ((1,1,0,0),(2,0,0,1),(None,1,1,0)):
+            with self.subTest(night=night):
+                asked = dict(model=MODEL,runtime="mlx",release="1",file="f",processor="gpu",task=CHAT,conditions={})
+                row = SimpleNamespace(days=7,guests=set(),cells={cell:(None,dict(asked=asked))},trials={pair:{(cell,"1"):1,(cell,"2"):2}},pair=lambda trial: trial)
+                rows, waiting = {"k":row}, []
+                nights.without_unread(rows,{("mlx","1","f"):(date(2026,12,night),"no.")} if night else {},today,nights.defaultdict(set),waiting)
+                self.assertEqual((rows_left,trials_left,said),(len(rows),len(row.trials),len(waiting)))
+
+    def test_the_only_program_of_a_row_cannot_load_the_file(self):
+        """Its comparison with the new release is not brought forward for it, as it is for a row that failed."""
+        self.trial()
+        with self.cannot_load("0.32.4"):
+            for day,asked in ((1,1),(2,0),(5,0),(6,1),(7,0)):
+                with self.subTest(day=day):
+                    self.starts.clear()
+                    self.assertEqual([[("mlx","0.32.4")]]*asked,[self.tags(w) for w in self.night(day)])
+                    self.assertEqual(["0.32.4"]*asked,self.starts)
+                    self.assertEqual((1,[]),(len(self.answer["waiting"]),self.answer["given_up"]))
+        # The program can load it by its day. From then on its releases are compared on it as on every other row.
+        self.assertEqual([[("mlx","0.32.4")]],[self.tags(w) for w in self.night(11)])
+        self.assertEqual([[("mlx","0.32.4"),("mlx","0.32.5")]],[self.tags(w) for w in self.night(12)])
+
+    def test_a_new_release_that_cannot_load_the_file(self):
+        """That is a loss of the new release. Its comparison fails as before, and the standard is measured as before."""
+        self.standards(dict(runtime="mlx",machine="kind:Mac",program="mlx-lm",release="0.32.4"))
+        with self.cannot_load("0.32.5"):
+            self.night(1)
+            plans = self.night(2,error=None)
+            self.assertIn([("mlx","0.32.4"),("mlx","0.32.5")],[self.tags(w) for w in plans])
+            self.assertEqual(1,self.code)
+            self.assertEqual(["0.32.5"],self.starts)
+            self.assertIn("mlx-lm 0.32.2 cannot load",str(self.answer["given_up"]))
+            self.night(3,error=None)
+            self.assertNotIn("not asked",str(self.answer["waiting"]))
+
     def test_failed_trial_leaves_refresh_due(self):
         self.night(6)
         with self.broken("0.33.1",CHAT):

@@ -719,6 +719,31 @@ sys.stdin.readline()
         f = sitting("ran", *ours, lambda f: self.finish(f, "b1"), out[1])
         self.assertEqual((plan.state(f)["groups"]["ab"]["state"], ask(f)["state"]), ("open", "given-up"))
 
+    def test_a_row_whose_program_cannot_load_the_file(self):
+        """The rows beside it are whole without it. Alone, or as one of two releases that are held against each other, it is given up at once."""
+        why = "mlx-lm 0.32.2 cannot load this model: Model type new not supported."
+        def sitting(name, *ours, both=False, changed=None):
+            doc = spec("abab", "ab", sid=name)
+            if changed: doc["rows"][1]["asked"].update(changed)
+            f = self.start(doc)
+            for lid in ours: self.finish(f, lid)
+            for row in "ab" if both else "b":
+                self.send(f, event("began", row + "1"), event("ended", row + "1", exit=1, how="cannot_load", why=why, records=[]),
+                          event("left-out", row + "2", code="cannot_load", why=why, never=True))
+            self.send(f, event("closed", how="done"))
+            return f
+        ask = lambda f, **changed: plan.owed(dict(plan._read(Path(f))[0], sitting="wanted"), [f])["ab"]
+        f = sitting("beside", "a1", "a2")
+        state = plan.state(f)
+        self.assertEqual((state["groups"]["ab"], state["rows"]["b"]["state"], state["unread"], state["notes"]), (dict(state="whole", why=why), "short", {"b": why}, []))
+        self.assertEqual(ask(f)["state"], "done")
+        self.assertEqual(ask(sitting("short", "a1"))["state"], "owed")      # the other row still misses a launch
+        f = sitting("alone", both=True)
+        self.assertEqual((plan.state(f)["groups"]["ab"]["state"], ask(f)["state"], ask(f)["why"]), ("open", "given-up", why))
+        other = dict(release="another release")
+        f = sitting("releases", "a1", "a2", changed=other)
+        self.assertEqual((plan.state(f)["groups"]["ab"]["state"], ask(f)["state"], ask(f)["why"]), ("open", "given-up", why))
+
     def test_what_is_owed_beside_a_row_that_the_chip_cannot_run(self):
         wanted = spec("abab", "ab", sid="wanted")
         def sitting(doc, cpu):

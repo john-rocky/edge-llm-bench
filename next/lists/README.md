@@ -149,6 +149,10 @@ that names the processor. Use `--fact build=cuda` to take one. The record has th
 `"processors":{"gpu":{"add":["--gpu"],"prepare":true}}` is for a program whose first start with a file builds something
 that later starts find. The runner then starts it once for each file, asking for one reply of one token before it measures.
 
+`"cannot_load":"Model type \\S+ not supported"` holds the words with which a program refuses a model that it does not know. When it ends with them on stderr,
+before any reply, the run leaves out its other launches of this file with this release. A night that the lists planned then leaves the file out until the program's next
+release, or until 70% of the days of its rule have passed, and its log names the file each time. The words belong in the line only after a real start showed them.
+
 ### The first token
 
 `prefill_tps` counts the question up to the first token of the reply, and `decode_tps` the tokens after that one over their own time.

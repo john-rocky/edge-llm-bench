@@ -16,7 +16,7 @@ from urllib.parse import unquote, urlsplit
 
 HERE = Path(__file__).resolve().parent
 PLATFORMS = "mac-arm64 mac-x64 linux-x64 linux-arm64 windows-x64 windows-arm64 android-arm64 ios-arm64".split()
-OVERRIDES = "native run processors settings fixed reads replies version releases warm_up defaults".split()
+OVERRIDES = "native run processors settings fixed reads replies version releases warm_up defaults cannot_load".split()
 FIELDS = "id every runtime label kinds file_names by_file programs runner also release_texts counted_apart system_release no_file optional".split() + OVERRIDES    # also, release_texts: what old records write
 COMES = {"archive", "python", "built_from"}
 PROGRAM = ["archive", "python", "extras", "built_from", "program", "beside", "environment"]
@@ -546,6 +546,8 @@ def faults_of(entry, place, source=""):
             else:
                 names(line, ["names", "build"], path + ".")
                 regex(path + ".names", line.get("names"), capture=True)
+        if "cannot_load" in row:
+            regex(prefix + "cannot_load", row["cannot_load"], tip='Give what the program says of a model that it cannot load, like "Model type .+ not supported".')
         if type(row.get("warm_up", False)) is not bool:
             fault(prefix + "warm_up", "use true or false.")
         if "replies" in row:

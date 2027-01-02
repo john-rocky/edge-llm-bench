@@ -275,6 +275,39 @@ def table(book, facts, host, rules, tags, say, places=None, needed=None, catalog
     return {k:v for k,v in rows.items() if v.cells}
 
 
+def not_asked(q, night, days, why, tonight=False):
+    """What the log says of a file that this release of a program cannot load, with the day from which it is asked again."""
+    again = night+timedelta(days=-(-days*7//10))     # a row has its turn from 70% of its days on
+    return dict(what=f"{q['model']} in {q['runtime']}",why=f"{'measured nothing' if tonight else 'not asked'}, {why} Asked again with the next release, or on {again.isoformat()}",deferred=True)
+
+
+def without_unread(rows, unread, today, omitted, waiting):
+    """Leave out the files that a program could not load, until its next release or until the turn of their row comes again. Each is named every night.
+    unread: {(program, release, file): (night, the sentence)}"""
+    said = {}
+    for k,row in list(rows.items()):
+        for cell,(w,r) in list(row.cells.items()):
+            q = r["asked"]
+            night,why = unread.get((q["runtime"],q["release"],q["file"]),(None,None))
+            if not night: continue
+            # No release can be held against one that does not load the file, also on the night that asks it again.
+            for trial,items in list(row.trials.items()):
+                name,old,new = row.pair(trial)
+                if name!=cell[0]: continue
+                items.pop((cell,old),None); items.pop((cell,new),None)
+                if not items:
+                    del row.trials[trial]
+                    omitted[name,new,q["processor"]].add(label_of(q))
+            if (today-night).days*10 >= row.days*7: continue
+            del row.cells[cell]
+            row.guests = {c for c in row.guests if any(o[:2]==c[:2] and o not in row.guests for o in row.cells)}
+            key = q["model"],q["runtime"],q["release"],why
+            said[key] = min(said.get(key,(row.days,q,night)),(row.days,q,night),key=lambda one: one[0])
+        if not row.cells: del rows[k]
+    for (*_,why),(days,q,night) in said.items():
+        if (note := not_asked(q,night,days,why)) not in waiting: waiting.append(note)
+
+
 def unavailable(gaps,name,tags,cpus):
     return {why for (n,t,p,_),reasons in gaps.items() if n==name and t in tags and (not cpus or p in cpus)
             for why in reasons}
@@ -623,6 +656,12 @@ def current(row,o):
     return saved<=cells(row.cells.values())
 
 
+def refused(o, scores):
+    """Whether an order was given up for nothing but files that their program cannot load. Each of them waits for its own day, see without_unread."""
+    left = [(r["id"],d["by"]) for r in o["wanted"]["rows"] if (d := o["debt"][r["group"]])["state"]!="done"]
+    return not o["cause"]["old"] and bool(left) and all(k in scores.get(sid,{}).get("unread",()) for k,sid in left)
+
+
 ADDED = 2      # so many models that add.py wrote share the half of a night that new rows have. The next ones follow when no row of these can run
 
 
@@ -640,7 +679,7 @@ def due(rows, orders, status, dates, latest, today, saved, failed, waiting, scop
             busy.add(job)
         elif k in rows:
             if state=="given_up":
-                if (today-dates.get(o["id"],evening(o))).days < rows[k].days: stopped[job] = o
+                if not (scores and refused(o,scores)) and (today-dates.get(o["id"],evening(o))).days < rows[k].days: stopped[job] = o
             elif c["old"]:
                 trials[job].append(o)
     new, tests, rest, expected = [], [], [], defaultdict(dict)
@@ -917,7 +956,7 @@ def recent(book,host,rules,name,cpus,today,measured):
     return required
 
 
-def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, times, saved, start, ans, say, retire=None, scores=None, view=None, watch=None):
+def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, times, saved, start, ans, say, retire=None, scores=None, view=None, watch=None, unread=None):
     """Plan all the releases together, then judge each standard on its own trial rows."""
     import releases, week
     today = standard.night(a.start)
@@ -997,6 +1036,7 @@ def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, tim
     ans["given_up"].extend(gone.values())
     omitted,gaps = defaultdict(set),defaultdict(set)
     rows = table(book,facts,host,rules,tags,say,places,needed,catalogs,omitted,gaps,view)
+    if unread: without_unread(rows,unread,today,omitted,ans["waiting"])
     without_idle(rows,made,status,dates,scores or {},today,say)
     whole = turns(made,status,latest,dates)
     # A row whose programs were only ever timed in separate sittings is due now.
@@ -1129,6 +1169,7 @@ def failures(o,scores,ans):
         if sid not in ans["measured"]: continue
         result = scores[sid]["rows"][r["id"]]
         cell = q["runtime"],build_of(w,q),q["file"]
+        if not c["old"] and r["id"] in scores[sid].get("unread",()): continue     # a start of another release tells nothing more of this one
         if result.get("state")=="short" and (not c["old"] or q["release"]==c["old"]): broken[cell] = q
         if result.get("state")=="whole" and not result.get("missed") and q["release"]==c["new"]: good.add(cell)
     if not c["old"]: return set(broken)
@@ -1336,7 +1377,7 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
                 o = week.order(cause,title,w,[]) if not a.dry_run else None
             if len(first)<3: first.append(title)
             # A download can take the time that a row had. Then it waits for the next night, and the rows behind it have their turn.
-            if o: o["timing"] = timing
+            if o: o.update(timing=timing,days=days)
             ran = week.now()
             finished = a.dry_run or start(o,reason=="open")
             if o and o.get("space"): continue

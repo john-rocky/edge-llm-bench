@@ -739,6 +739,7 @@ def tick(a,ans,say,idle,moved,stack,night=None):
     rules = ()      # the nightly list alone has some
     dates,scores,latest,report,evenings,past = {},{},{},[],defaultdict(list),defaultdict(set)
     measured = defaultdict(dict)
+    unread,loaded = {},{}      # files that a release of a program could not load: {(program, release, file): (sitting, night, why)}, and the last sitting in which it did
     def tries(o):      # several starts in one night are one try, and a second try of one start is none, also when it is noon by then
         return TRIES+len(evenings[o["id"]])-len(set(evenings[o["id"]])-{None})
     try:
@@ -815,7 +816,13 @@ def tick(a,ans,say,idle,moved,stack,night=None):
                         say.append(phone.ANSWERED)
                 evening = (plan._made(doc).astimezone()-timedelta(hours=12)).date()
                 if "nights" in lists:
+                    made = plan._made(doc)
                     for r in doc["rows"]:
+                        place = tuple(r["asked"][k] for k in ("runtime","release","file"))
+                        if scores[sid]["rows"][r["id"]]["good"]: loaded[place] = max(loaded.get(place,made),made)
+                        if why := scores[sid].get("unread",{}).get(r["id"]):
+                            unread[place] = max(unread.get(place,(made,evening,why)),(made,evening,why))
+                            continue
                         if waited(doc,r): continue
                         # A build that was measured counts on its processor, even when another build of its row failed.
                         whole = scores[sid]["groups"][r["group"]]["state"]=="whole"
@@ -865,9 +872,11 @@ def tick(a,ans,say,idle,moved,stack,night=None):
         return "open" if states & {"owed","busy"} and not o.get("stop") else "given_up"
     unlucky = []
     def died(o,folders):
-        """A launch ended badly in a run that went to its end. Other programs that kept the machine busy are no such reason."""
+        """A launch ended badly in a run that went to its end. Other programs that kept the machine busy are no such reason, and neither is a file that the
+        program cannot load: it would say the same again."""
         found = [scores[read(f/"plan.json")["sitting"]] for f in folders]
         return any(s["closed"]=="done" and s["rows"].get(r["id"],{}).get("state")=="short" and not s["groups"][r["group"]].get("crowded")
+                   and r["id"] not in s.get("unread",())
                    for s in found for r in o["wanted"]["rows"])
     def measure(o):
         if a.gone or a.stopped or status(o)!="open": return
@@ -1028,7 +1037,7 @@ def tick(a,ans,say,idle,moved,stack,night=None):
         if not opened:
             if not dry:
                 paths[o["id"]] = p = store/(o["made"].replace(":","")+"-"+o["id"]+".json")
-                replace_note(p,json.dumps({k:v for k,v in o.items() if k!="timing"}))
+                replace_note(p,json.dumps({k:v for k,v in o.items() if k not in ("timing","days")}))
                 if not listed: say.append(o["why"])
                 if night is not None: night["new"].append(o["why"])
                 orders[o["cause"]["runtime"]].append(o)
@@ -1064,10 +1073,13 @@ def tick(a,ans,say,idle,moved,stack,night=None):
                 rebuilt = True
             except Exception as exc: errors.append(str(exc)); return 1
     if view: record(view,watch)
+    def refusals():      # the last word of each release on each file: one that loaded it before can refuse it today
+        return {k:(night_,why) for k,(made,night_,why) in unread.items() if k not in loaded or loaded[k]<made}
     if listed:
         saved = store/("next-"+uuid.uuid5(uuid.NAMESPACE_OID,str((local["id"],facts.get("unit")))).hex)
         try:
-            jobs = nights.follow(a,lists,facts,host,rules,jobs,orders,status,dates,latest,times,saved,start,ans,say,retire,scores,view,watch)
+            jobs = nights.follow(a,lists,facts,host,rules,jobs,orders,status,dates,latest,times,saved,start,ans,say,retire,scores,view,watch,
+                                 refusals())
         except ValueError as exc: errors.append(str(exc)); return 2
     else:
         for o in sorted((g[-1] for _,g,_,_ in jobs if g),key=lambda o:stamp(o["made"])): measure(o)
@@ -1142,8 +1154,16 @@ def tick(a,ans,say,idle,moved,stack,night=None):
         if o.get("space"):
             ans["waiting"].append(dict(what=name,why=o["space"]))
             continue
+        new = {}
+        if listed and not o["cause"]["old"]:
+            for r in o["wanted"]["rows"]:
+                q = r["asked"]
+                when,why = refusals().get(tuple(q[k] for k in ("runtime","release","file")),(None,None))
+                if when and when.isoformat()==evening:
+                    new.setdefault(r["group"],[]).append(why)
+                    if (note := nights.not_asked(q,when,o.get("days") or 7,why,True)) not in ans["waiting"]: ans["waiting"].append(note)
         for g,d in o["debt"].items():
-            if d["state"]=="done": continue
+            if d["state"]=="done" or d["state"]=="given-up" and d["why"] in new.get(g,()): continue
             w,c = o["wanted"],o.get("cannot",{})
             why = next((c[r["id"]] for r in w["rows"] if r["id"] in c and
                         (r["group"]==g or r["id"] in w["base"])),None)

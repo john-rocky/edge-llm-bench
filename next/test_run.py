@@ -1421,6 +1421,48 @@ class Runner(unittest.TestCase):
                         told = dict(told, reply=wanted)
                     self.assertEqual(dict(row["conditions"], reply=wanted), {k: told.get(k) for k in {*row["conditions"], "reply"}})
 
+    def test_a_model_that_the_program_cannot_load(self):
+        """The program says so at the first start: nothing else of this file is started, whatever the question is. Every other failure is tried as often as before."""
+        self.engine["cannot_load"] = "Model type .+ not supported"
+        self.book["tasks"]["long"] = dict(self.book["tasks"]["chat"], id="long")
+        words = b"Traceback:\n  loading\nValueError: Model type  new_one not supported.\n"
+        gone = places.Done(1, b"", words, 1, [], 5, False, None)
+        why = RID + " cannot load this model: Model type new_one not supported."
+        def starts(*answers, args=(), code=1, file="4"):
+            """How often each file was started. answers: of file 4, one after the other, the last one again and again."""
+            seen, answers = [], list(answers)
+            def start(place, command, *_, **kw):
+                seen.append("4" if str(self.models["4"]) in map(str, command) else "8")
+                if seen[-1] == "8": return output()
+                return answers.pop(0) if len(answers) > 1 else answers[0]
+            with patch.object(places.Here, "start", start):
+                self.call(*(args or ("--file", *file.split(), "--processor", "cpu", "--launches", "3")), code=code)
+            return [seen.count(k) for k in "48"]
+        self.assertEqual([1, 6], starts(gone, file="4 8"))
+        self.assertEqual(1, self.err.count(why), self.err)
+        events = self.events()
+        self.assertEqual([("cannot_load", why)], [(e["how"], e.get("why")) for e in events if e["what"] == "ended" and e["how"] != "ok"])
+        self.assertEqual([("cannot_load", why, True)] * 5, [(e["code"], e["why"], e["never"]) for e in events if e["what"] == "left-out"])
+        record, = (x for x in self.records() if x["broken"])
+        self.assertEqual((why, [why], False), (record["broken"], [p["why"] for p in record["passes"]], "cannot_load" in record))
+        # A night goes on: what it asked of this file is given up, nothing is owed, and the run has not failed.
+        order = dict(load(self.folder() / "plan.json"), week="1" * 32, sitting="2" * 32)
+        saved = self.root / "order.json"
+        saved.write_text(json.dumps(order), encoding="utf-8")
+        self.assertEqual([1, 6], starts(gone, args=("--plan", str(saved)), code=0))
+        self.assertEqual({"4": "given-up", "8": "done"}, {next(r["asked"]["file"] for r in order["rows"] if r["group"] == g): d["state"]
+                                                          for g, d in run.plan.owed(order, [self.folder()]).items()})
+        # Its words in a reply, a second start that fails, another failure, a program that was stopped: all of them are no such case.
+        quoted = output(reply="The program said: Model type new_one not supported.")._replace(exit=1)
+        unfinished = output()._replace(exit=1, err=words)       # a reply, and no number after it
+        for answers in ((quoted,), (unfinished,), (output(), gone), (gone._replace(err=b"ValueError: no memory\n"),), (gone._replace(killed=True),), (gone._replace(exit=0),)):
+            with self.subTest(answers=answers):
+                self.assertEqual([6, 0], starts(*answers))
+                self.assertNotIn("cannot_load", str(self.events()))
+        del self.engine["cannot_load"]
+        self.assertEqual([6, 0], starts(gone))
+        self.assertEqual({"The program exited with code 1."}, {r["broken"] for r in self.records()})
+
     def test_which_file_goes_first_where(self):
         """Without --file: every file whose line names the place, else the first that names none, else the first of all."""
         self.files["4"]["bytes"] = self.models["4"].stat().st_size
