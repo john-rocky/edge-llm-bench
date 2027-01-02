@@ -109,6 +109,28 @@ class Space(unittest.TestCase):
         nights.room(self.doc,self.args,lambda missing: None)
         self.assertEqual((1,b"cut"),(len(self.args.summary),path.with_name("a.bin.changed").read_bytes()))
 
+    def test_an_order_of_a_line_with_a_digest(self):
+        """Its copy lies under its digest, and there it goes aside."""
+        line = {"from":"https://example.org/a.bin","mark":"sha256:"+"0"*64,"bytes":7}
+        path = fetch._slot(line["from"],"main",line["mark"]) / "a.bin"
+        path.parent.mkdir(parents=True)
+        path.write_bytes(b"weights")
+        fetch._remember(path,fetch._stamp(path))
+        self.doc["lines"]["files"] = {"model":dict(line,mark="name:a.bin")}
+        for r in self.doc["rows"]: r["asked"]["file_mark"] = line["mark"]
+        path.write_bytes(b"cut")
+        self.disk.free = 10**11
+        self.args.summary,self.args.named = [],[]
+        nights.room(self.doc,self.args,lambda missing: None)
+        self.assertEqual((1,b"cut"),(len(self.args.summary),path.with_name("a.bin.changed").read_bytes()))
+
+    def test_a_night_hands_over_what_people_name(self):
+        """A model of somebody's own list that lies in the cache is no download to put aside."""
+        a = SimpleNamespace(on=None,dry_run=True,start=week.now(),end=week.now()+timedelta(hours=1))
+        book = dict(files={"mine":{"from":str(self.root/"a.bin")}},runtimes={},tasks={})
+        nights.schedule(a,book,MAC,{},[],0,{},None,None,dict(waiting=[],given_up=[]))
+        self.assertEqual([str(self.root/"a.bin")],[str(p) for p in a.named])
+
     def test_other_disk(self):
         before = inventory(self.root)
         self.downloads[self.cache/"program"] = None, 10
@@ -153,6 +175,7 @@ class OldDownloads(unittest.TestCase):
             old = slots["old"]/"old"
             if case=="stranger": (old.parent/"other").write_bytes(b"letter")
             if case=="changed": old.write_bytes(b"changed")
+            if case=="put aside": (old.parent/"old.changed").write_bytes(b"somebody's")
             if case=="replaced":
                 copy = root/"new"
                 copy.write_bytes(old.read_bytes())
@@ -171,7 +194,7 @@ class OldDownloads(unittest.TestCase):
             before = inventory(root)
             def disk(path):
                 if case=="other order" and not starts: return SimpleNamespace(free=10**12)
-                return SimpleNamespace(free=5*10**9+6*sum(not p.exists() and not (k=="old" and case=="empty") for k,p in slots.items()))
+                return SimpleNamespace(free=5*10**9+6*sum((not p.exists() or [x.suffix for x in p.iterdir()]==[".changed"]) and not (k=="old" and case=="empty") for k,p in slots.items()))
             def answer(url,**kw):
                 if "/tree/" in url:
                     self.assertFalse(kw.get("head"))
@@ -217,7 +240,7 @@ class OldDownloads(unittest.TestCase):
                 return True
             nights.schedule(a,book,MAC,rows,jobs,0,{},None,start,ans,opened=opened)
             gone = [slots[k].relative_to(root) for k in remove]
-            self.assertEqual([x for x in before if not any(p in x[0].parents for p in gone)],inventory(root))
+            self.assertEqual([x for x in before if x[0].suffix==".changed" or not any(p in x[0].parents for p in gone)],inventory(root))
             self.assertEqual(len(starts),len(jobs) if remove or not short else 0,ans)
             if remove:
                 line, = [s for s in a.summary if slots[remove[0]].name in s]
@@ -234,6 +257,7 @@ class OldDownloads(unittest.TestCase):
         self.exercise("two",7,("old","next"))
         self.exercise("folder",6,("old",))
         self.exercise("root",6,("old",))
+        self.exercise("put aside",6,("old",))
 
     def test_nothing_if_too_small(self):
         self.exercise("too small",19)

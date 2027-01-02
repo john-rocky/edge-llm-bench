@@ -519,7 +519,8 @@ class FetchTests(unittest.TestCase):
                 file.write_bytes(DATA)      # touched, and the same content
                 self.assertEqual([], fetch.renew(entry))
                 file.write_bytes(data)
-                self.assertEqual([], fetch.renew(entry, [str(file)]))       # somebody's own line names it
+                for mine in (file, file.parent, fetch._place(file)[0]):       # somebody's own line names it, or its folder
+                    self.assertEqual([], fetch.renew(entry, [str(mine)]))
                 said = fetch.renew(entry)
                 self.assertEqual(1, len(said))
                 self.assertRegex(said[0], r'^a\.bin changed after its download and is fetched again\. The changed file stays as .*a\.bin\.changed\.$')

@@ -580,7 +580,7 @@ def renew(entry, named=()):
             continue
         slot = _slot(src, item.get('revision') or 'main', wanted)       # a copy under the name alone serves others too, and fetch passes it by when it is another content
         path = slot / _leaf(src)
-        if not slot.is_dir() or path.resolve() != path or any(slot in p.parents for p in named):
+        if not slot.is_dir() or path.resolve() != path or any(slot == p or slot in p.parents for p in named):
             continue
         with _lock(slot):
             told, came = _told(slot), _arrived(path)
@@ -800,7 +800,7 @@ def units(n):
     return f'{n / 1e9:.1f} GB' if n >= 1e8 else f'{n / 1e6:f}'.rstrip('0').rstrip('.') + ' MB'
 
 def _complete(slot):
-    """Reject the entire slot on a link, an unreadable directory or an unfinished or unmarked file."""
+    """Reject the entire slot on a link, an unreadable directory or an unfinished or unmarked file. What renew() put aside stays where it is and is no reason."""
     if slot.resolve() != slot or not slot.is_dir(): return
     own = _own(slot)
     if not any(own.values()): return
@@ -809,7 +809,7 @@ def _complete(slot):
             if path.is_symlink() or path.resolve() != path: raise ValueError
             if path.is_dir(): yield from contents(path)
             elif path != slot / FETCHED: yield single(path)
-    if set(contents(slot)) != own.keys() or any(p.name.endswith('.part') for p in own): return
+    if {p for p in contents(slot) if p.parent != slot or p.suffix != '.changed'} != own.keys() or any(p.name.endswith('.part') for p in own): return
     return own
 
 def _offered(item, slot, own):
