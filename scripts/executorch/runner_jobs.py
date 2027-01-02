@@ -5,7 +5,7 @@ import hashlib, io, json, os
 from pathlib import Path
 from types import SimpleNamespace
 import re, shutil, stat, struct, subprocess, sys, tarfile, time, zipfile
-from tempfile import mkdtemp, TemporaryDirectory
+from tempfile import mkdtemp, NamedTemporaryFile, TemporaryDirectory
 import xml.etree.ElementTree as xml
 
 sys.dont_write_bytecode = True
@@ -607,8 +607,12 @@ def release(label, tag, rev, head, assets, notes, data):
     for p in assets:
         verified = wait(read, "Draft changed or missing an upload")
         rr.check_tag(label, repo)
-        write(gh, [f"https://uploads.github.com/{api}{path}/assets?name={p.name}",
-              "--method", "POST", "-H", "Content-Type: application/octet-stream", "--input", "-"], input=data[p])
+        # gh sends no length for standard input, and GitHub refuses such an upload.
+        with NamedTemporaryFile(dir=env["RUNNER_TEMP"]) as file:
+            file.write(data[p])
+            file.flush()
+            write(gh, [f"https://uploads.github.com/{api}{path}/assets?name={p.name}",
+                  "--method", "POST", "-H", "Content-Type: application/octet-stream", "--input", file.name])
         sent.append((p.name, "uploaded", len(data[p]), "sha256:"+hashlib.sha256(data[p]).hexdigest(), bot))
     verified = wait(read, "Draft changed or missing an upload")
     check_source(tag, rev, head)

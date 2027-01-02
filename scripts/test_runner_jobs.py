@@ -1430,9 +1430,12 @@ class Publishing(unittest.TestCase):
             if method == "POST":
                 if self.lag:
                     self.previous = deepcopy(draft)
-                self.assertEqual(args[args.index("--input")+1], "-")
+                sent = args[args.index("--input")+1]
+                if sent == "-":
+                    raise subprocess.CalledProcessError(1, args, output="Bad Content-Length (HTTP 400)")
                 p = self.folder/url.split("?name=")[1]
-                self.assertEqual(opts["input"], p.read_bytes())
+                self.assertNotEqual(Path(sent), p)
+                self.assertEqual(Path(sent).read_bytes(), p.read_bytes())
                 self.assertEqual(url, "https://uploads.github.com/"+path+"/assets?name="+p.name)
                 self.assertNotIn(p.name, [a["name"] for a in draft["assets"]])
                 draft["assets"].append(dict(id=len(self.writes)+100, name=p.name, state="uploaded", uploader=bot,
@@ -1628,7 +1631,8 @@ class Publishing(unittest.TestCase):
                         def flaky(argv, **opts):
                             if calls.call_count != index:
                                 return self.command(argv, **opts)
-                            self.assertEqual(argv, args)
+                            # The file of an upload has another name each time.
+                            self.assertEqual(*([t for t in call if not t.startswith(env["RUNNER_TEMP"])] for call in (argv, args)))
                             if after:
                                 self.command(argv, **opts)
                             raise subprocess.CalledProcessError(1, argv, stderr="HTTP 502")
