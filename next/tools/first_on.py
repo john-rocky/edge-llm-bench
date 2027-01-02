@@ -85,11 +85,17 @@ def arranged(rows, bits, wanted):
         general[place[:2]].update(ids)
     wanted = general
     # Where the tracked kinds of machine take different files, their list says nothing of Linux and Windows: these keep what they take today.
-    alike = [{k: v for k, v in r.items() if k != "beside_on"} for r in rows if r.get("facts", {}).get("bits") == bits and not r.get("with")]
-    for kind, cpu in itertools.product(OTHERS, PROCESSORS):
-        there = [ids for (_, c), ids in general.items() if c == cpu]
-        if any(ids != there[0] for ids in there) and (today := run.first_of_each(alike, "", kind, cpu, None)):
-            wanted[kind, cpu] = today
+    alike = [r for r in rows if r.get("facts", {}).get("bits") == bits and not r.get("with")]
+    def first(kind, cpu):       # a file that only stands beside another one takes no place
+        taken = [r for r in alike if r["id"] in run.first_of_each(alike, "", kind, cpu, None)]
+        return {r["id"] for r in taken if not read_lists.stands_beside(r, "", kind, cpu)} or {r["id"] for r in taken}
+    again = set()       # processors where the tracked kinds take one file again: the words that kept the others apart go
+    for cpu in PROCESSORS:
+        kinds = [kind for kind, c in general if c == cpu]
+        if any(general[kind, cpu] != general[kinds[0], cpu] for kind in kinds):
+            wanted = {**wanted, **{(kind, cpu): today for kind in OTHERS if (today := first(kind, cpu))}}
+        elif any(first(kind, cpu) != first(kinds[0], cpu) for kind in kinds):
+            again.add(cpu)
     at = {key: {place for place, ids in wanted.items() if key in ids} for key in set().union(*wanted.values())}
     def by_hand(row):       # places that the list of tracked models knows nothing of
         kept = []
@@ -98,7 +104,7 @@ def arranged(rows, bits, wanted):
             if "runtime" in p or machine not in ("*", *(f"kind:{kind}" for kind in (*PLATFORMS, *OTHERS))) or cpu not in ("*", *PROCESSORS):
                 kept.append(p)
             elif machine[5:] in OTHERS:
-                left = [c for c in PROCESSORS if cpu in ("*", c) and (machine[5:], c) not in wanted]
+                left = [c for c in PROCESSORS if cpu in ("*", c) and (machine[5:], c) not in wanted and c not in again]
                 kept += [p] if len(left) == len(PROCESSORS) else [{"machine": machine, "processor": c} for c in left]
         return kept
     alone = collections.Counter(min(ids) for ids in wanted.values() if len(ids) == 1)

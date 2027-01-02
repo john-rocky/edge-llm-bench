@@ -67,6 +67,22 @@ class FirstOn(unittest.TestCase):
         self.assertIn({"processor": "npu"}, next(r for r in after if r["id"] == "n")["first_on"])
         self.assertEqual(after, tool.arranged(after, "4", wanted))
 
+    def test_the_others_follow_when_all_take_one_file_again(self):
+        """One kind of machine turns first, the rest later. Linux and Windows wait for the rest and then follow, a new file beside them takes nothing."""
+        rows = [line("a"), line("b"), line("new", made_for=[{"processor": "gpu"}], beside_on=[{"processor": "gpu"}])]
+        for one in EVERY:
+            with self.subTest(one):
+                after = tool.arranged(rows, "4", {place: {"b"} if place == one else {"a"} for place in EVERY})
+                for kind, cpu in itertools.product(tool.OTHERS, tool.PROCESSORS):
+                    self.assertEqual({"a"}, tool.run.first_of_each(after, "", kind, cpu) - {"new"}, (kind, cpu))
+                self.assertNotIn("first_on", next(r for r in after if r["id"] == "new"))
+                for all_take in "ab":
+                    wanted = {place: {all_take} if place[1] == one[1] else {"a"} for place in EVERY}
+                    last = tool.arranged(after, "4", wanted)
+                    for kind in tool.OTHERS:
+                        self.assertEqual({all_take}, tool.run.first_of_each(last, "", kind, one[1]) - {"new"}, (kind, all_take))
+                    self.assertEqual(last, tool.arranged(last, "4", wanted))
+
     def test_machines_that_nobody_tracks(self):
         """Include files shared by all tracked machines on that processor and retain manual Linux and Windows selections."""
         for wants, other in (({"b"}, "a"), ({"b", "c"}, "a"), ({"a"}, "b")):
