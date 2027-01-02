@@ -119,8 +119,8 @@ class History:
     def failed(self, file, engine, exc):
         causes = self.attempts(file, engine)
         # On a busy computer one slow reply can end a count. While its replies grow, the file is not given up.
-        progress, seen = maths.progress_path(file, self.path.parent), self.failures[self.key(file)]
-        replies = progress.read_bytes().count(b"\n") if progress.exists() else 0
+        seen = self.failures[self.key(file)]
+        replies = sum(p.read_bytes().count(b"\n") for p in (maths.progress_path(file, self.path.parent, n) for n in (1, maths.TOGETHER)) if p.exists())
         if seen.get("replies") != replies:
             causes.clear()
             seen["replies"] = replies
