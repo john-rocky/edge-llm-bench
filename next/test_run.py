@@ -3339,6 +3339,22 @@ class Reading(unittest.TestCase):
         self.assertNotIn("outside", record["passes"][0])
         self.assertEqual(sum("outside: " in s for s in record["notes"]), 1)
 
+    def test_qwen_start_of_one_token(self):
+        cpu = engines.on(load(ENGINE.parents[1] / "lists/runtimes/executorch.json"), "mac-arm64")
+        chat = "<|im_start|>user\nWhat is on-device AI?<|im_end|>\n<|im_start|>assistant\n"
+        # What the released v1.6.0 for Linux printed with --max_new_tokens 1. With --passes 1 it prints the same. Its clock can move on by 1 ms at the end.
+        out = (chat + '<think>\nPyTorchObserver {"prefill_token_per_sec":14.2276,"prompt_tokens":14,"generated_tokens":0,'
+               '"inference_start_ms":1798874244251,"inference_end_ms":1798874245235,"first_token_ms":1798874245235}\n').encode()
+        for tag in ("v1.6.0", "v1.7.0"):
+            entry = engines.for_file(cpu, {"from":"Qwen3.pte"}, tag)
+            zero = out.replace(b'"prompt_tokens"', b'"decode_token_per_sec":0,"prompt_tokens"').replace(b'end_ms":1798874245235', b'end_ms":1798874245236')
+            more = [s.replace(b'"generated_tokens":0', b'"generated_tokens":1') for s in (out, zero)]
+            for said, counts in ((out, True), (zero, True), (more[0], False), (more[1], False)):
+                with self.subTest(tag=tag, counts=counts):
+                    done = places.Done(0, said, b"", 0, [(len(said),1)], 60, False, None)
+                    p, = run.measure(entry,"cpu",done,1,[],False,chat=chat,answer=False)["passes"]
+                    self.assertEqual((counts, 1 if counts else None), (p["counts"], p.get("reply_tokens")))
+
     def test_one_gemma_report_within_budget(self):
         cpu = engines.on(load(ENGINE.parents[1] / "lists/runtimes/executorch.json"), "mac-arm64")
         entry = engines.for_file(cpu, {"from":"gemma4.pte"}, "v1.6.0")

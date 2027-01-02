@@ -841,6 +841,8 @@ def llama_stats(line):
         return
     if not isinstance(stats, dict): return
     for key in ("prefill_token_per_sec", "decode_token_per_sec"):
+        # A start of a single token writes nothing after the first one. The program leaves this speed out or, when its clock moved on, says 0.
+        if key == "decode_token_per_sec" and stats.get("generated_tokens") == 0 == stats.get(key, 0): continue
         speed = stats.get(key)
         if type(speed) not in (int, float) or not 0 < speed <= sys.float_info.max: return
     for key in ("prompt_tokens", "generated_tokens", "inference_start_ms", "first_token_ms", "inference_end_ms"):
@@ -903,6 +905,8 @@ def parts(entry, out, err, question="", chat=None):
     if "replies" not in entry:
         if llama_main(entry) and chat: return llama_parts(out, err, None, chat)
         return [(0, out, err)]
+    # Asked for one reply, et_llama_passes marks nothing and prints what llama_main does.
+    if llama_passes(entry) and not re.search(rb"(?m)^ET_PASS", out + b"\n" + err): return llama_parts(out, err, None, chat)
     marker = re.compile(entry["replies"]["each"], re.M)
 
     if entry.get("benchmark_info"):
@@ -1104,8 +1108,8 @@ def reads(entry, out, err, question="", chat=None, log=b""):
     if llama_passes(entry) or llama_main(entry) and chat:
         reports = re.findall(rb"(?m)^PyTorchObserver [^\r\n]*", out + b"\n" + err)
         if len(reports) == 1 and (stats := llama_stats(reports[0])):
-            measures = dict(prefill_tps=float(stats["prefill_token_per_sec"]), decode_tps=float(stats["decode_token_per_sec"]),
-                            ttft_ms=float(stats["first_token_ms"] - stats["inference_start_ms"]))
+            measures = dict(prefill_tps=float(stats["prefill_token_per_sec"]), ttft_ms=float(stats["first_token_ms"] - stats["inference_start_ms"]))
+            if stats.get("decode_token_per_sec"): measures["decode_tps"] = float(stats["decode_token_per_sec"])
             fields = dict(prompt_tokens=stats["prompt_tokens"], reply_tokens=stats["generated_tokens"] + 1)
         return measures, fields, reply, notes
     if gemma4(entry):
