@@ -1,0 +1,50 @@
+{
+ "ref": "mlx-community/SmolLM3-3B-8bit",
+ "runtime": "mlx-swift",
+ "sha256": "07930cbffb0e552a4d6ec56b4dc878da8e15b1354528e38c08373fa732b50a85",
+ "on": "Linux x86_64",
+ "backend": "cpu",
+ "date": "2027-01-02",
+ "time": "152200.639580",
+ "token_limit": 1024,
+ "engine": "mlx-lm 0.32.2",
+ "answers": [
+  {
+   "question": "What is the capital of France? Answer in one short sentence.",
+   "expects": "\\bparis\\b",
+   "text": "The capital of France is Paris.",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What is 12 plus 30? Answer with the number only.",
+   "expects": "42",
+   "text": "42",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What day comes after Monday? Answer with one word.",
+   "expects": "\\btuesday\\b",
+   "text": "Tuesday",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What is the chemical formula of water? Answer with the formula only.",
+   "expects": "\\bh(2|₂)o\\b",
+   "text": "H₂O",
+   "hit_the_limit": false,
+   "right": true
+  }
+ ],
+ "conditions": {
+  "engineSettings": {
+   "trust_remote_code": false,
+   "add_generation_prompt": true,
+   "enable_thinking": false,
+   "max_tokens": 1024
+  }
+ },
+ "result": "pass"
+}

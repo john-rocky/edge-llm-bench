@@ -182,6 +182,14 @@ ios mlx-swift mlx-community/granite-4.0-350m-8bit native-benchmark-1024x256 runs
 ios llama.cpp ibm-granite/granite-4.0-350m-GGUF/granite-4.0-350m-Q8_0 short-chat runs=4 context-tokens=2048 turns=granite-4.0-350m
 ios llama.cpp ibm-granite/granite-4.0-350m-GGUF/granite-4.0-350m-Q8_0 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=granite-4.0-350m
 
+# --- SmolLM3-3B w8
+ios litert-lm litert-community/SmolLM3-3B/SmolLM3-3B short-chat runs=4 context-tokens=2048 turns=smollm3-3b
+ios litert-lm litert-community/SmolLM3-3B/SmolLM3-3B native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=smollm3-3b
+ios mlx-swift mlx-community/SmolLM3-3B-8bit short-chat runs=4 context-tokens=2048 turns=smollm3-3b
+ios mlx-swift mlx-community/SmolLM3-3B-8bit native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=smollm3-3b
+ios llama.cpp unsloth/SmolLM3-3B-GGUF/SmolLM3-3B-Q8_0 short-chat runs=4 context-tokens=2048 turns=smollm3-3b
+ios llama.cpp unsloth/SmolLM3-3B-GGUF/SmolLM3-3B-Q8_0 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=smollm3-3b
+
 # --- Qwen3-4B w4
 ios litert-lm litert-community/Qwen3-4B short-chat runs=4 context-tokens=2048 turns=qwen3-4b
 ios litert-lm litert-community/Qwen3-4B native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=qwen3-4b
@@ -235,4 +243,3 @@ ios llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf
 #   NVIDIA Nemotron Nano 9B V2: its files with the same bits are 6.1 GB; this run takes files of up to 3.6 GB
 #   Qwen3-4B-Thinking-2507: the answer check of its LiteRT-LM files has not run yet
 #   LFM2-700M: not chosen for the weekly run yet; give it a place with `week`
-#   SmolLM3-3B: the answer check of its LiteRT-LM files has not run yet

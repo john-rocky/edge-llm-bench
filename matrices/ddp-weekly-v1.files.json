@@ -378,6 +378,20 @@
    "revision": "e9eb7109c8415b16669bb0a2207c151babc4d18a"
   }
  },
+ "litert-community/SmolLM3-3B": {
+  "SmolLM3-3B.litertlm": {
+   "bytes": 3125231616,
+   "sha256": "f3c9cee57342b8d7e9507126c754f74263ce8394afc5658cd79585ba89453244",
+   "revision": "be256c0e93b57a24e72eb2852693f23bcf01b2cc"
+  }
+ },
+ "unsloth/SmolLM3-3B-GGUF": {
+  "SmolLM3-3B-Q8_0.gguf": {
+   "bytes": 3275575840,
+   "sha256": "5bd828e684d883459a03ce1eec9dc9044345c6da64075d9ae7e890dedc68de28",
+   "revision": "a7bc17204c8a326d6bd6e466e076959eddae2025"
+  }
+ },
  "litert-community/Qwen3-4B": {
   "qwen3_4b_mixed_int4.litertlm": {
    "bytes": 2272935936,

@@ -8519,7 +8519,17 @@
      "shards": 1,
      "bytes": 3125231616,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "thoughts": 4,
+       "on": "Linux x86_64",
+       "date": "2027-01-02",
+       "record": "results/answer-check/2027-01-02/litert-lm__litert-community_SmolLM3-3B_SmolLM3-3B.litertlm__cpu__2027-01-02T145223.001826.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -8574,7 +8584,16 @@
      "shards": 1,
      "bytes": 3275575840,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "on": "Linux x86_64",
+       "date": "2027-01-02",
+       "record": "results/answer-check/2027-01-02/llama.cpp__unsloth_SmolLM3-3B-GGUF_SmolLM3-3B-Q8_0.gguf__cpu__2027-01-02T151350.658777.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -8631,7 +8650,16 @@
      "bytes": 3267527051,
      "set": "w8",
      "model_type": "smollm3",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "on": "Linux x86_64",
+       "date": "2027-01-02",
+       "record": "results/answer-check/2027-01-02/mlx-swift__mlx-community_SmolLM3-3B-8bit__cpu__2027-01-02T152200.639580.json"
+      }
+     }
     }
    ],
    "sets": {

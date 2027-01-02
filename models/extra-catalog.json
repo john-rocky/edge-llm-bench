@@ -268,6 +268,18 @@
    "parameterCountB": 2.99
   },
   {
+   "id": "litert-community/SmolLM3-3B/SmolLM3-3B",
+   "displayName": "SmolLM3-3B (w8)",
+   "quantization": "body INT8 per channel; embedding INT8 per channel",
+   "hfRepoId": "litert-community/SmolLM3-3B",
+   "hfFilePatterns": [
+    "SmolLM3-3B.litertlm"
+   ],
+   "primaryFile": "SmolLM3-3B.litertlm",
+   "onDiskSizeMB": 3125,
+   "parameterCountB": 3.08
+  },
+  {
    "id": "litert-community/granite-4.0-micro/granite-4.0-micro_int8",
    "displayName": "granite-4.0-micro (w8)",
    "quantization": "body INT8 per channel; embedding INT8 per channel; head INT8 per channel",
@@ -1244,6 +1256,18 @@
    "parameterCountB": 2.99
   },
   {
+   "id": "unsloth/SmolLM3-3B-GGUF/SmolLM3-3B-Q8_0",
+   "displayName": "SmolLM3-3B (w8)",
+   "quantization": "body Q8_0; embedding Q8_0",
+   "hfRepoId": "unsloth/SmolLM3-3B-GGUF",
+   "hfFilePatterns": [
+    "SmolLM3-3B-Q8_0.gguf"
+   ],
+   "primaryFile": "SmolLM3-3B-Q8_0.gguf",
+   "onDiskSizeMB": 3276,
+   "parameterCountB": 3.08
+  },
+  {
    "id": "ibm-granite/granite-4.0-micro-GGUF/granite-4.0-micro-Q8_0",
    "displayName": "granite-4.0-micro (w8)",
    "quantization": "body Q8_0; embedding Q8_0",
@@ -1992,6 +2016,18 @@
    "primaryFile": "",
    "onDiskSizeMB": 2136,
    "parameterCountB": 2.99
+  },
+  {
+   "id": "mlx-community/SmolLM3-3B-8bit",
+   "displayName": "SmolLM3-3B (w8)",
+   "quantization": "body 8-bit group 64; embedding 8-bit group 64",
+   "hfRepoId": "mlx-community/SmolLM3-3B-8bit",
+   "hfFilePatterns": [
+    "*"
+   ],
+   "primaryFile": "",
+   "onDiskSizeMB": 3268,
+   "parameterCountB": 3.08
   },
   {
    "id": "mlx-community/granite-4.0-micro-8bit",

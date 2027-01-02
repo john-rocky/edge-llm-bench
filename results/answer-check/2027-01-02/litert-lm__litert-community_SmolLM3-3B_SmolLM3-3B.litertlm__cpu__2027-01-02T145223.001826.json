@@ -1,0 +1,64 @@
+{
+ "ref": "litert-community/SmolLM3-3B/SmolLM3-3B.litertlm",
+ "runtime": "litert-lm",
+ "sha256": "f3c9cee57342b8d7e9507126c754f74263ce8394afc5658cd79585ba89453244",
+ "on": "Linux x86_64",
+ "backend": "cpu",
+ "date": "2027-01-02",
+ "time": "145223.001826",
+ "token_limit": 1024,
+ "engine": "litert-lm 0.21.0",
+ "answers": [
+  {
+   "question": "What is the capital of France? Answer in one short sentence.",
+   "expects": "\\bparis\\b",
+   "text": "\n\nThe capital of France is Paris.",
+   "hit_the_limit": false,
+   "right": true,
+   "tokens": 123,
+   "seconds": 301.22,
+   "thought": "Okay, the user is asking for the capital of France. Let me make sure I know the answer correctly. I remember that Paris is the capital. But wait, maybe I should double-check to be sure. Sometimes there are tricky questions, but in this case, Paris is definitely the capital. It's a well-known fact. The user wants a short answer, so I don't need to add any extra details. Just state the city name. Let me confirm once more. Yes, Paris is the capital of France. Alright, that's straightforward."
+  },
+  {
+   "question": "What is 12 plus 30? Answer with the number only.",
+   "expects": "42",
+   "text": "\n\n42",
+   "hit_the_limit": false,
+   "right": true,
+   "tokens": 161,
+   "seconds": 308.778,
+   "thought": "Okay, let's see. The user is asking for the sum of 12 and 30. Hmm, that's straightforward addition. I need to make sure I add them correctly. Let me break it down. 12 plus 30. If I add the tens place first, 10 + 30 is 40, and then the ones place is 2 + 0, which is 2. So adding those together, 40 + 2 equals 42. Wait, is there another way to check that? Maybe by counting. If I have 12 items and then add 30 more, that should be 42 total items. Yeah, that makes sense. I don't think I made a mistake here. The answer should be 42."
+  },
+  {
+   "question": "What day comes after Monday? Answer with one word.",
+   "expects": "\\btuesday\\b",
+   "text": "\n\nTuesday",
+   "hit_the_limit": false,
+   "right": true,
+   "tokens": 169,
+   "seconds": 281.891,
+   "thought": "Okay, let's see. The question is asking, \"What day comes after Monday?\" and I need to answer with one word. Hmm, I remember the days of the week in order. Let me think... Monday is the first day, right? Then Tuesday comes next. Wait, is that correct? Let me double-check. The days go like this: Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday. Yeah, that's the standard order. So after Monday is Tuesday. I don't think there's any trick here. The question is straightforward. The answer should be Tuesday. Let me make sure there's no confusion with the weekend days. Saturday and Sunday are after Friday, so Tuesday is definitely the day after Monday. Yep, that's right. So the answer is Tuesday."
+  },
+  {
+   "question": "What is the chemical formula of water? Answer with the formula only.",
+   "expects": "\\bh(2|₂)o\\b",
+   "text": "\n\nThe chemical formula of water is **H₂O**.",
+   "hit_the_limit": false,
+   "right": true,
+   "tokens": 255,
+   "seconds": 247.448,
+   "thought": "Okay, so the question is asking for the chemical formula of water. Let me think. I remember from school that water is made up of two elements. The main ones are hydrogen and oxygen. The formula should have H and O in it. \n\nWait, how many of each? I think it's two hydrogen atoms and one oxygen atom. So maybe H₂O? Let me visualize the structure. Water has a central oxygen atom bonded to two hydrogen atoms. Yeah, that makes sense. Each hydrogen is connected to the oxygen, and there are two hydrogens. \n\nI don't think there's any other element in water. It's just hydrogen and oxygen. So the formula should be H₂O. Let me double-check. If I write H₂O, that's two hydrogens and one oxygen. Yeah, that's right. I don't recall any exceptions or variations in the formula for water. It's pretty straightforward. \n\nI guess the answer is H₂O. I can't think of any other possible formula for water. Maybe if there were different isotopes, but the chemical formula remains the same. So yeah, H₂O is the correct answer."
+  }
+ ],
+ "conditions": {
+  "engineSettings": {
+   "backend": "cpu",
+   "max_num_tokens": 2048,
+   "top_k": 1,
+   "temperature": 0.0,
+   "enable_thinking": false,
+   "max_output_tokens": 1024
+  }
+ },
+ "result": "pass"
+}

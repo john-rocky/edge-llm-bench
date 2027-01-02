@@ -270,7 +270,16 @@ mac litert-lm litert-community/G9v3-3B native-benchmark-1024x256 runs=4 cooldown
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/G9v3-3B/G9v3-3B-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlboydaisuke/G9v3-3B-MLX-w4h8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 
-# --- SmolLM3-3B w8: no rows, the answer check has not run yet: litert-lm, llama.cpp, mlx-swift
+# --- SmolLM3-3B w8 ---
+#   litert-community/SmolLM3-3B/SmolLM3-3B.litertlm revision be256c0e93b5 content f3c9cee57342
+#   unsloth/SmolLM3-3B-GGUF/SmolLM3-3B-Q8_0.gguf revision a7bc17204c8a content 5bd828e684d8
+#   mlx-community/SmolLM3-3B-8bit revision 316f091e3498 content 07930cbffb0e
+mac litert-lm litert-community/SmolLM3-3B/SmolLM3-3B long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp unsloth/SmolLM3-3B-GGUF/SmolLM3-3B-Q8_0 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/SmolLM3-3B-8bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/SmolLM3-3B/SmolLM3-3B native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp unsloth/SmolLM3-3B-GGUF/SmolLM3-3B-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/SmolLM3-3B-8bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 
 # --- granite-4.0-micro w8 ---
 #   litert-community/granite-4.0-micro/granite-4.0-micro_int8.litertlm revision 1a1befc78c22 content ba910ba51552

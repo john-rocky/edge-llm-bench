@@ -1,0 +1,62 @@
+{
+ "ref": "unsloth/SmolLM3-3B-GGUF/SmolLM3-3B-Q8_0.gguf",
+ "runtime": "llama.cpp",
+ "sha256": "5bd828e684d883459a03ce1eec9dc9044345c6da64075d9ae7e890dedc68de28",
+ "on": "Linux x86_64",
+ "backend": "cpu",
+ "date": "2027-01-02",
+ "time": "151350.658777",
+ "token_limit": 1024,
+ "engine": "llama.cpp version: 1.2.0-dev (build 13368, commit 7b923e60a)",
+ "answers": [
+  {
+   "question": "What is the capital of France? Answer in one short sentence.",
+   "expects": "\\bparis\\b",
+   "text": "\nThe capital of France is Paris.",
+   "hit_the_limit": false,
+   "right": true,
+   "tokens": 8,
+   "seconds": 7.761
+  },
+  {
+   "question": "What is 12 plus 30? Answer with the number only.",
+   "expects": "42",
+   "text": "\n42",
+   "hit_the_limit": false,
+   "right": true,
+   "tokens": 2,
+   "seconds": 2.27
+  },
+  {
+   "question": "What day comes after Monday? Answer with one word.",
+   "expects": "\\btuesday\\b",
+   "text": "\nTuesday",
+   "hit_the_limit": false,
+   "right": true,
+   "tokens": 2,
+   "seconds": 1.977
+  },
+  {
+   "question": "What is the chemical formula of water? Answer with the formula only.",
+   "expects": "\\bh(2|₂)o\\b",
+   "text": "\nH₂O",
+   "hit_the_limit": false,
+   "right": true,
+   "tokens": 4,
+   "seconds": 3.056
+  }
+ ],
+ "conditions": {
+  "engineSettings": {
+   "-c": "2048",
+   "-np": "1",
+   "-t": "8",
+   "--jinja": true,
+   "-ngl": "0",
+   "temperature": 0,
+   "max_tokens": 1024,
+   "enable_thinking": false
+  }
+ },
+ "result": "pass"
+}

@@ -951,6 +951,62 @@
    "revision": "eb6deff30cdaa82dfa4214e6ffb62788d491854a"
   }
  },
+ "litert-community/SmolLM3-3B": {
+  "SmolLM3-3B.litertlm": {
+   "bytes": 3125231616,
+   "sha256": "f3c9cee57342b8d7e9507126c754f74263ce8394afc5658cd79585ba89453244",
+   "revision": "be256c0e93b57a24e72eb2852693f23bcf01b2cc"
+  }
+ },
+ "unsloth/SmolLM3-3B-GGUF": {
+  "SmolLM3-3B-Q8_0.gguf": {
+   "bytes": 3275575840,
+   "sha256": "5bd828e684d883459a03ce1eec9dc9044345c6da64075d9ae7e890dedc68de28",
+   "revision": "a7bc17204c8a326d6bd6e466e076959eddae2025"
+  }
+ },
+ "mlx-community/SmolLM3-3B-8bit": {
+  "chat_template.jinja": {
+   "bytes": 5499,
+   "sha256": "0dab472abbdc499c8d82acae3ad6e8404f672d2d50d9df582181daf062f66eb7",
+   "revision": "316f091e34982bc6eaf7f6cc1db82bdb77ac2103"
+  },
+  "config.json": {
+   "bytes": 2394,
+   "sha256": "2d6c68f408ca0fade61bf8cf5f2e83e46a40ed2b69e7325cfa919d95f18a429c",
+   "revision": "316f091e34982bc6eaf7f6cc1db82bdb77ac2103"
+  },
+  "generation_config.json": {
+   "bytes": 182,
+   "sha256": "3458d62b3f9654f4bbe285223b0f4e5a1e67cae61c92bb6aeaadf04468bf9e01",
+   "revision": "316f091e34982bc6eaf7f6cc1db82bdb77ac2103"
+  },
+  "model.safetensors": {
+   "bytes": 3267527051,
+   "sha256": "d4a1125c813f131aed2e1ac640581aab10502e42cb6554a2e1bac26021ccea1d",
+   "revision": "316f091e34982bc6eaf7f6cc1db82bdb77ac2103"
+  },
+  "model.safetensors.index.json": {
+   "bytes": 58800,
+   "sha256": "aed423cb7bab04e0cd9a8f0a73b380f6b2316819e8c20dbfb36ae3f8bfa5d759",
+   "revision": "316f091e34982bc6eaf7f6cc1db82bdb77ac2103"
+  },
+  "special_tokens_map.json": {
+   "bytes": 289,
+   "sha256": "12403efb970f069ba62ddf3b66166a27254be4a198166b61ad1ee604bd3a4515",
+   "revision": "316f091e34982bc6eaf7f6cc1db82bdb77ac2103"
+  },
+  "tokenizer.json": {
+   "bytes": 17208819,
+   "sha256": "7b6a500b662a34eb3f0374db856ba4ad7de4c81040571d78dc0d357238930005",
+   "revision": "316f091e34982bc6eaf7f6cc1db82bdb77ac2103"
+  },
+  "tokenizer_config.json": {
+   "bytes": 50387,
+   "sha256": "59a64b39f05ee0acf7479bbccf99a44d9e481c1a4a494eb03838ae3c35eb29be",
+   "revision": "316f091e34982bc6eaf7f6cc1db82bdb77ac2103"
+  }
+ },
  "litert-community/Qwen3-4B": {
   "qwen3_4b_mixed_int4.litertlm": {
    "bytes": 2272935936,
