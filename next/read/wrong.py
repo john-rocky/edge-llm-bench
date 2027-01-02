@@ -3,6 +3,7 @@ import json
 import math
 import re
 from datetime import datetime, timedelta, timezone
+from operator import is_not
 from pathlib import Path
 
 from .measure import named_by
@@ -133,18 +134,20 @@ def mended(record):
         return 0 if not new and named_by(at[-1]) else None
 
     def clean(x, at, part=False):
-        if at and (needs := fault(x, at, new, part)):
+        # Of most paths nothing can be wrong but what lies under them, so their values are not asked about.
+        needs, _, counted, read = at_path(at, new) if at else (None, False, False, False)
+        if (needs or counted) and (needs := fault(x, at, new, part)):
             said.setdefault('.'.join(at), (at, f"A field in the record is not {needs}."))
             return nothing(at)
         if isinstance(x, dict):
             found = {k: clean(v, (*at, str(k))) for k, v in x.items()}
-            return found if any(found[k] is not v for k, v in x.items()) else x
+            return found if any(map(is_not, found.values(), x.values())) else x
         if isinstance(x, list):
             if x and type(x[0]) in (int, float, str) and at and not AMOUNT.search(at[-1]) and at not in LISTS: return x      # a list of plain values that nobody counts with
             found = [clean(v, at, True) for v in x]
             if all(a is b for a, b in zip(found, x)): return x
             return [v for v in found if v is not None] if at in LISTS and at != ('passes',) or at and AMOUNT.search(at[-1]) else found
-        if at and at_path(at, new)[3]:
+        if read:
             v = amount(x)
             if v is not None and v < 0 and MEASURED.search(at[-1]): return nothing(at)
             return v if isinstance(x, str) and v is not None else x
