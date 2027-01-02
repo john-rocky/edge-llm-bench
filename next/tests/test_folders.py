@@ -66,7 +66,7 @@ class Folders(unittest.TestCase):
         self.assertEqual(status, code, err.getvalue())
         self.stages = out.getvalue().splitlines()
         known = ("reading records", "choosing numbers from", "checking the table", "page: ")
-        self.assertEqual([line for line in self.stages if not line.startswith(known)], [])
+        self.assertEqual([line for line in self.stages if not line.startswith(known) and "values compared with" not in line], [])
         return err.getvalue().splitlines()
 
     def with_orders(self, *bounds):
@@ -83,6 +83,28 @@ class Folders(unittest.TestCase):
 
     def sources(self):
         return {n["source"] for n in self.data(make.VIEW)["numbers"].values()}
+
+    def test_the_build_says_how_many_values_it_compared(self):
+        """Also when no row is left out, so that a build without this check can be told from one with it."""
+        said = lambda: [line for line in self.stages if "values compared with" in line]
+        shutil.copytree(PUBLIC / "results/raw/2027-01-02-week-Mac17,14-executorch-v1.7.0", self.root / "c/results/one")
+        records = [json.loads(p.read_bytes()) for p in (self.root / "c/results/one").glob("[0-9]*.json")]
+        self.assertEqual(self.cli("c/results"), ["0 rows left out."])
+        one = said()
+        self.assertRegex(one[0], rf"\A[1-9][\d,]* values compared with {len(records)} of {len(records)} records\.\Z")
+        self.assertEqual(len(one), 1)
+        # A record of the older form has no passes to compare.
+        self.cli("a/results", "c/results")
+        self.assertEqual(said(), [one[0].replace(f"of {len(records)}", f"of {len(records) + 1}")])
+        # Here a first reply and the later ones are two launches. Each holds every value of the record, and a value counts once.
+        shutil.copytree(PUBLIC / "results/raw/2027-01-02-week-Mac17,14-executorch-mlx-v1.7.0", self.root / "d/results/two")
+        two = [json.loads(p.read_bytes()) for p in (self.root / "d/results/two").glob("[0-9]*.json")]
+        self.cli("d/results")
+        # Four values of each pass go on: the Decode speed, two readings of the memory and one time.
+        self.assertEqual(said(), [f"{4 * sum(len(r['passes']) for r in two)} values compared with {len(two)} of {len(two)} records."])
+        with patch.object(make.module("check.table"), "check_records", return_value=[]):
+            self.cli("c/results")
+        self.assertEqual(said(), [f"0 values compared with 0 of {len(records)} records."])
 
     def test_compare(self):
         checked = Mock(wraps=make.checker())

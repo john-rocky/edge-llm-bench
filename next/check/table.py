@@ -904,9 +904,11 @@ def folder_kinds(book, originals, sources, errors):
 
 def check_records(originals, sources, lists, errors, groups, kinds, scope=""):
     memory, rows = prepare(originals, sources, lists, errors, groups, kinds, scope)
+    compared = []
     for key in rows:
         with errors.record(key):
-            check_passes({key:originals[key]}, sources, lists, errors, memory, rows)
+            compared.append(check_passes({key:originals[key]}, sources, lists, errors, memory, rows))
+    return compared
 
 
 def faults(launches,lists,view,pairs,inputs,options=None,*,where=None,records=None,today=None,omitted=None):
@@ -916,7 +918,7 @@ def faults(launches,lists,view,pairs,inputs,options=None,*,where=None,records=No
     """
     errors, structure, notes = Findings(), Findings(), Findings()
     record_errors = errors if diagnostics.STOP_ON_RECORD_CHECKS else notes
-    audit = None
+    audit, compared = None, []
     try:
         xs = list(launches)
         records = None if records is None else list(records)
@@ -935,7 +937,7 @@ def faults(launches,lists,view,pairs,inputs,options=None,*,where=None,records=No
                         if key in sources or key in private and plain.named_before_omission(raw[key]):
                             originals[key] = raw[key]
                 kinds = folder_kinds(book, originals, sources, record_errors)
-                check_records(originals, sources, book.lists, record_errors, groups, kinds, scope)
+                compared.extend(check_records(originals, sources, book.lists, record_errors, groups, kinds, scope))
         b = Evidence(xs,lists,options,made_at=view.get("made",{}).get("at"),verify=verify)
         check_began(xs,errors,b.start_reason)
         check_bits(xs,b.files,errors)
@@ -1012,6 +1014,7 @@ def faults(launches,lists,view,pairs,inputs,options=None,*,where=None,records=No
                     entry["identity"] = True
                 entry["views"] = [v for v in b.views if key in audit.by_view[v]]
             answer.append(entry)
+    answer.compared = sum(compared), len(compared)
     answer.counts = audit.counts if audit else {}
     answer.inventory = audit.inventory if audit else {}
     if audit:

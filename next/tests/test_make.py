@@ -30,7 +30,7 @@ NO_FIELDS = "next/for_page.py is absent."
 NO_WATCH = "next/watch.py is absent."
 MISSING = [NO_FIELDS, NO_WATCH, NO_PAGE]
 EPOCH = "1970-01-01T00:00:00Z"
-STAGES = r"\A(reading records …\n(choosing numbers from \d+ records? …\n(checking the table …\n(page: .+\n)?)?)?)?\Z"
+STAGES = r"\A(reading records …\n(choosing numbers from \d+ records? …\n(checking the table …\n([\d,]+ values compared with [\d,]+ of [\d,]+ records\.\npage: .+\n)?)?)?)?\Z"
 
 # All variants, including failing ones, use these same heads.
 HEADS = {

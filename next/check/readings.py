@@ -633,7 +633,8 @@ def prepare(originals, sources, lists, errors, groups, kinds, scope=""):
 
 
 def check_passes(originals, sources, lists, errors, memory, rows):
-    """Both launches of a split reply belong to the same record."""
+    """Both launches of a split reply belong to the same record. Returns how many of its values were compared. Each counts once, also where both launches hold it."""
+    compared = 0
     for key in originals:
         group = sources[key]
         d,machine,text,main,passes,kind,name,files,asides,warnings = rows[key]
@@ -664,6 +665,7 @@ def check_passes(originals, sources, lists, errors, memory, rows):
                 cold, opener = i, reply
             raw = p.get("values")
             measured = isinstance(raw,dict) and any(isinstance(v,dict) and positive(v.get("v")) for v in raw.values())
+            seen = set()
             for x in group:
                 if len(x.get("passes") or []) < i:
                     continue
@@ -690,7 +692,9 @@ def check_passes(originals, sources, lists, errors, memory, rows):
                     shown = {m:v for m,v in got["values"].items() if positive(v.get("v"))}
                     if shown.get("prefill_tps", {}).get("no_engine") is not expected.get("prefill_tps", {}).get("no_engine"):
                         wrong.add("no_engine")
-                    wrong.update(m for m in shown.keys() | expected.keys() if shown.get(m) != expected.get(m))
+                    both = shown.keys() | expected.keys()
+                    seen |= both
+                    wrong.update(m for m in both if shown.get(m) != expected.get(m))
                     wrong.update(k for k in ("prompt_tokens","reply_tokens") if clock_number(p.get(k)) != clock_number(got.get(k)))
                     if got.get("total_unavailable", False) is not (unavailable or "total_ms" in hidden):
                         wrong.add("total_unavailable")
@@ -700,6 +704,7 @@ def check_passes(originals, sources, lists, errors, memory, rows):
                     errors.locate(launch=x["id"])
                     fields = ", ".join(sorted(wrong)) or "pass number"
                     errors.add("passes", f"{here}, launch {x['id']}, pass {p.get('n') or i} differs in {fields}")
+            compared += len(seen)
         for x in group:
             check_asides(d, x, visible[x["id"]], asides, warnings, errors)
             reply = opener if len(group) > 1 and x["id"] == first_id else main or "later"
@@ -726,6 +731,7 @@ def check_passes(originals, sources, lists, errors, memory, rows):
             if wrong := [k for k,v in facts.items() if got.get(k) != v]:
                 errors.locate(launch=x["id"])
                 errors.add("watch", f"{here}, launch {x['id']} differs in {', '.join(wrong)}")
+    return compared
 
 
 def middle(values):

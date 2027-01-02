@@ -1739,6 +1739,7 @@ def build(args, out, before, began):
                 for message in missing_releases:
                     report(message)
                 if INDEX in files:
+                    progress("{:,} values compared with {:,} of {:,} records.".format(*getattr(result, "compared", (0, 0)), len(records)))
                     report(f"{len(journal.rows)} rows left out.")
                     hidden = sum(not journal.homes[i] for i in journal.numbers)
                     if hidden:

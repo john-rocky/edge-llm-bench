@@ -81,7 +81,7 @@ def run_checked(test, code=0):
     with redirect_stdout(StringIO()) as stdout:
         message = test.run_local(code=code)
     stages = ("reading records", "choosing numbers from", "checking the table", "page: ")
-    test.assertEqual([line for line in stdout.getvalue().splitlines() if not line.startswith(stages)], [])
+    test.assertEqual([line for line in stdout.getvalue().splitlines() if not line.startswith(stages) and "values compared with" not in line], [])
     test.assertEqual(base.snapshot(test.root, test.out), before)
     return message
 
