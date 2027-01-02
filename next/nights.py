@@ -779,7 +779,7 @@ def build_here(doc, a):
                 raise Unavailable(name, build, why, failed=not releases.mlx_swift(e["programs"][host])) from why
 
 
-def without_absent(row, w, a, waiting):
+def without_absent(row, w, a, waiting, clean=None):
     """Fetch the files that stand beside others first. One that cannot be had leaves the row for tonight, before anything waits for it."""
     import fetch, week
     lost = False
@@ -792,9 +792,14 @@ def without_absent(row, w, a, waiting):
         try:
             with week.ExitStack() as hold:
                 week.machine(hold,a.on)
-                room(dict(w,rows=[],lines=dict(w["lines"],files={k:v for k,v in w["lines"]["files"].items() if k in own or k==q["file"]})),a)
+                # With all that the sitting keeps on the disk, or this file would take the room of the others.
+                some = own|{q["file"]}
+                room(dict(w,rows=[x for x in w["rows"] if x["asked"]["file"] in some],
+                          lines=dict(w["lines"],files={k:v for k,v in w["lines"]["files"].items() if k in some})),a,clean)
                 fetch.fetch(fetch.planned(f,mark) if mark.startswith("sha256:") else f)
+                own.add(q["file"])
         except week.Busy: raise
+        except Unavailable: return lost      # a program is missing, not this file: the check of the whole sitting deals with it
         except (OSError,ValueError,RuntimeError) as why:
             del row.cells[cell]
             waiting.append(dict(what=q["file"],why=f"cannot be had, the other files are measured without it: {why}"))
@@ -937,9 +942,10 @@ def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, tim
     ans["given_up"].extend(gone.values())
     omitted,gaps = defaultdict(set),defaultdict(set)
     rows = table(book,facts,host,rules,tags,say,places,needed,catalogs,omitted,gaps,view)
-    without_idle(rows,previous,status,dates,scores or {},today,say)
-    # Also the sittings with an earlier standard: a row keeps its turn when a program moves to another release.
-    whole = turns({o["id"]:o for group in (*orders.values(),previous) for o in group}.values(),status,latest,dates)
+    # Also the sittings with an earlier standard: a row keeps its turn, and a file its rest, when a program moves to another release.
+    made = {o["id"]:o for group in (*orders.values(),previous) for o in group}.values()
+    without_idle(rows,made,status,dates,scores or {},today,say)
+    whole = turns(made,status,latest,dates)
     # A row whose programs were only ever timed in separate sittings is due now.
     oldest = {k:whole.get(k) or min(today-timedelta(days=row.days),*(latest[k,n,b] for n,b,_ in row.cells)) for k,row in rows.items()
               if all((k,n,b) in latest for n,b,_ in row.cells) and not came(k,row,latest)}
@@ -1228,7 +1234,8 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
             elif reason=="open": waiting.append(dict(what=title,why="too late today"))
             continue
         try:
-            if retry and not a.dry_run and without_absent(rows[k],w,a,waiting):
+            doc = w
+            if retry and not a.dry_run and without_absent(rows[k],w,a,waiting,clean):
                 if retire: retire(prior,"a file beside the others cannot be had")
                 after_retry(k)
                 continue
@@ -1236,7 +1243,7 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
                 doc = json.loads(json.dumps(w))
                 run.find_again(doc,book)
             else:
-                if not name and not a.dry_run and without_absent(rows[k],w,a,waiting):
+                if not name and not a.dry_run and without_absent(rows[k],w,a,waiting,clean):
                     skip |= recent()
                     w = row.plan(skip=skip)
                     if not w: continue

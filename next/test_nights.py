@@ -1764,6 +1764,40 @@ class Night(unittest.TestCase):
         self.assertLessEqual(2,len({day for day,file,tag in ran if file!="new" and tag=="0.32.6"}))
         self.assertTrue(any(day>8 for day,file,_ in ran if file!="new"))
 
+    def test_a_file_rests_on_when_the_standard_moves(self):
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        self.standards(dict(runtime="mlx",machine="kind:Mac",program="mlx-lm",release="0.32.5"))
+        tags = self.publish()
+        self.night(1)
+        self.beside()
+        launch, ran = run.launch, []
+        def fail(place,doc,q,*args):
+            ran.append((int(self.lab.now[8:10]),q["file"],q["release"]))
+            if q["file"]!="new": return launch(place,doc,q,*args)
+            with patch.object(place,"start",lambda *cmd: self.lab.launch(*cmd)._replace(exit=1)): return launch(place,doc,q,*args)
+        with patch.object(run,"launch",fail):
+            for day in range(2,12):
+                if day==3: tags.append("0.32.6")
+                self.nights_([day])
+                self.reload()
+        self.assertIn("0.32.6",(self.lab.root/"standards.jsonl").read_text())
+        self.assertIn("0.32.6",{tag for day,_,tag in ran if day>5})
+        self.assertEqual({2,3},{day for day,file,_ in ran if file=="new"})
+
+    def test_room_is_made_for_a_file_beside_another_one(self):
+        self.book["nights"]["test"] = rule(runtime="mlx",trial=False)
+        self.beside()
+        real, kept = nights.room, []
+        def room(doc,a,clean=None):
+            if clean: clean(1)
+            return real(doc,a,clean)
+        def make_room(missing,files,needed,named,answers):
+            kept.append({f["id"] for f in needed})
+            return []
+        with patch.object(nights,"room",room), patch.object(fetch,"make_room",make_room): self.nights_([1])
+        self.assertEqual(2,len(kept))       # for that file first, then for the sitting
+        self.assertTrue(all(ids=={"new",self.lab.file["id"]} for ids in kept),kept)
+
     def test_a_new_file_that_cannot_be_had_holds_up_nothing(self):
         self.book["nights"]["test"] = rule(runtime="mlx")
         tags = self.publish()
@@ -1933,11 +1967,13 @@ class Night(unittest.TestCase):
         w = dict(rows=[dict(asked=dict(runtime="mlx",file=name,file_mark=None,settings={})) for name in ("new","old")],
                  lines=dict(files={name:dict(id=name) for name in ("new","old")}))
         row, waiting, got = nights.Row(7,{new:0,old:0},guests={new}), [], []
-        def room(doc,a):
+        def room(doc,a,clean):
+            # What the programs keep on the disk counts too, and files that no row needs may go for it.
+            self.assertEqual((["new","old"],"clean"),(sorted(r["asked"]["file"] for r in doc["rows"]),clean))
             if len(doc["lines"]["files"])>1: raise ValueError("no room")
         with patch.object(nights,"room",room), patch.object(week,"machine"), patch.object(nights,"build_of",return_value=None), \
                 patch.object(fetch,"fetch",got.append):
-            self.assertTrue(nights.without_absent(row,w,SimpleNamespace(on=None),waiting))
+            self.assertTrue(nights.without_absent(row,w,SimpleNamespace(on=None),waiting,"clean"))
         self.assertEqual(([old],[],"new"),(list(row.cells),got,waiting[0]["what"]))
 
     def test_two_files_that_both_go_first(self):
