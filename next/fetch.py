@@ -533,6 +533,10 @@ def _address(repo, rev, name, tree=False):
         return f'{HUB}/api/models/{repo}/tree/{rev}/{quote(name.rstrip("/"))}?recursive=true'
     return f'{HUB}/{repo}/resolve/{rev}/{quote(name)}'
 
+def _leaf(src):
+    name = src[3:].split('/', 2)[2] if src.startswith('hf:') else unquote(urlsplit(src).path)
+    return Path(name).name or 'model'
+
 def _locate(entry, info):
     src, rev, mark = entry['from'], entry.get('revision') or 'main', whole_pin(entry)
     if not src.startswith(('https:', 'hf:')):
@@ -551,9 +555,8 @@ def _locate(entry, info):
         url = _address(f'{org}/{model}', quote(rev, safe=""), name)
     else:
         url, name = src, unquote(urlsplit(src).path)
-    leaf = Path(name).name or 'model'
     for key in dict.fromkeys((None, mark)):
-        path = _slot(src, rev, key) / leaf
+        path = _slot(src, rev, key) / _leaf(src)
         if path.resolve() != path:
             raise ValueError('Unsafe cache path. Check BENCH_CACHE and the file name.')
         if key != mark and path.exists() and _whole(path) and mark_of(path, mark, kind=entry.get("kind")) == mark:
@@ -565,6 +568,41 @@ def _untouched(path):
     for file, size in _arrived(path).items():
         if file.is_file() and file.stat().st_size != size:
             raise ValueError(f'{file} has {file.stat().st_size} bytes, {size} arrived. It was changed since. Move it away and try again.')
+
+def renew(entry, named=()):
+    """For a night, which has nobody to ask. A download that changed on this computer goes aside when it is not the listed content any more, and the
+    next fetch brings it again. What changed stays as NAME.changed, which no cleaning takes. While such a file lies there, the next change is only reported.
+    A path that somebody's own list names stays as it is."""
+    said, named = [], [Path(n).expanduser().resolve() for n in named]
+    for item in _entries(entry).values():
+        src, wanted = item['from'], whole_pin(item)
+        if not src.startswith(('https:', 'hf:')):
+            continue
+        slot = _slot(src, item.get('revision') or 'main', wanted)       # a copy under the name alone serves others too, and fetch passes it by when it is another content
+        path = slot / _leaf(src)
+        if not slot.is_dir() or path.resolve() != path or any(slot in p.parents for p in named):
+            continue
+        with _lock(slot):
+            told, came = _told(slot), _arrived(path)
+            changed = [p for p in came if p.is_file() and not p.is_symlink() and not _ours(p, told)]
+            if not changed or all(p.stat().st_size == came[p] for p in changed) and (not wanted or _holds(path, wanted, item.get('kind'))):
+                continue
+            aside = {p: slot / f"{p.relative_to(slot).as_posix().replace('/', '-')}.changed" for p in changed}
+            if any(map(os.path.lexists, aside.values())):
+                continue
+            if path.is_dir():
+                _remember(path, GONE)       # without all its files the folder is not the model
+            for p, other in aside.items():
+                publish(p, other)
+                _remember(p, GONE)
+                said.append(f'{p.name} changed after its download and is fetched again. The changed file stays as {slot.name}/{other.name}.')
+    return said
+
+def _holds(path, wanted, kind):
+    try:
+        return mark_of(path, wanted, kind=kind) == wanted
+    except ValueError:      # a file that describes the others cannot be read any more
+        return False
 
 def _downloads(entry, root, url, info):
     src = entry['from']

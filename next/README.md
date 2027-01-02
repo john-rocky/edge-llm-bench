@@ -111,7 +111,8 @@ Explicit model, task, processor, fact or runtime options keep the usual selectio
 
 When disk space runs short, the nightly list can remove old model downloads, least recently used first, if the publisher still offers them.
 It keeps programs, paths you named, linked or changed files, unfinished downloads, anything it cannot verify as its own, files that a measurement is using, and files that a pending row or open order needs.
-Set `BENCH_KEEP_FILES=1` before running the list or setting the clock to keep all downloads.
+The list also fetches a model file again when the file changed after its download and no longer has the listed content. The changed file stays beside it as `NAME.changed`.
+Set `BENCH_KEEP_FILES=1` before running the list or setting the clock to keep all downloads as they are.
 
 ```sh
 python3 next/tools/clock.py on --at 02:30 --until 07:00 -- --model qwen3-0.6b --runtime llama.cpp --processor cpu --task short-chat

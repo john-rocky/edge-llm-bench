@@ -716,6 +716,11 @@ def room(doc, a, clean=None):
     import fetch, releases, week
     dry = a.dry_run
     files, sizes, details = {}, {}, {}
+    if clean and not dry and os.getenv("BENCH_KEEP_FILES")!="1":
+        for key,mark in dict.fromkeys((r["asked"]["file"],r["asked"].get("file_mark") or "") for r in doc["rows"]):
+            f = doc["lines"]["files"][key]
+            a.summary += fetch.renew(f,a.named)     # the copy under the name alone, which an order of a line without a digest uses too
+            if mark.startswith("sha256:"): a.summary += fetch.renew(fetch.planned(f,mark),a.named)
     if dry:
         for f in doc["lines"]["files"].values():
             for item in fetch._entries(f).values():
@@ -1181,6 +1186,7 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
         return row.plan(skip=skip)
     cost = lambda w,minimum=False: sum(week.cost(w,r,times,minimum) for r in w["rows"])
     need = sum(cost(row.plan())/row.days for row in rows.values()) / max(1,total)
+    a.named = run.handed_over(book)
     summary = a.summary = [f"{len(rows)} rows need {need:.0%} of the night" + (". The list is long" if need>.6 else ""),
                f"Due: {count['open']} open, {count['held']} held, {count['new']} new, {count['trial']} trial, {count['age']} by age ({late} late)"]
     pending, returned, first_turn = turns(), [], week.now()

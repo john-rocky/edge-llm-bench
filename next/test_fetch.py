@@ -501,6 +501,62 @@ class FetchTests(unittest.TestCase):
                 self.assertEqual(DATA, self.get(source).with_name(path.name).read_bytes())
         self.assertEqual(6, len(self.calls))
 
+    def test_a_night_fetches_a_changed_copy_again(self):
+        """One file and a file of a folder, with the same size and with another. What changed is kept beside, once."""
+        folders = {'hf:example/model/weights/': 'weights/', 'hf:example/apple/': ''}      # a part of a repository, and all of one
+        for source, data in itertools.product((SOURCE, 'https://example.org/a.bin', *folders), (b'mines!', b'mine')):
+            listing = lambda: Reply(json.dumps([{'type': 'file', 'path': folders[source] + n, 'size': 6} for n in ('a.bin', 'b.bin')]).encode())
+            with self.subTest(source=source, data=data):
+                shutil.rmtree(self.cache, ignore_errors=True)
+                whole = lambda: [listing(), Reply(), Reply()] if source in folders else [Reply()]
+                self.answers = whole()
+                entry = {'from': source, 'mark': fetch.mark_of(self.get(source))}
+                shutil.rmtree(self.cache)
+                self.answers = whole()
+                path = fetch.fetch(entry, self.notes.append)['file']
+                file = path / 'a.bin' if source in folders else path
+                self.assertEqual([], fetch.renew(entry))
+                file.write_bytes(DATA)      # touched, and the same content
+                self.assertEqual([], fetch.renew(entry))
+                file.write_bytes(data)
+                self.assertEqual([], fetch.renew(entry, [str(file)]))       # somebody's own line names it
+                said = fetch.renew(entry)
+                self.assertEqual(1, len(said))
+                self.assertRegex(said[0], r'^a\.bin changed after its download and is fetched again\. The changed file stays as .*a\.bin\.changed\.$')
+                self.assertEqual([data], [p.read_bytes() for p in self.cache.rglob('*.changed')])
+                self.assertFalse(file.exists())
+                self.answers = whole()[:2] if source in folders else whole()
+                fetch.fetch(entry, self.notes.append)
+                self.assertEqual((DATA, []), (file.read_bytes(), self.answers))
+                self.assertEqual([], fetch.renew(entry))
+                self.cli('clean', '--keep-gb', '0')
+                self.assertEqual([data], [p.read_bytes() for p in self.cache.rglob('*.changed')])
+
+    def test_a_night_leaves_what_it_cannot_judge(self):
+        """Without a digest the same size says nothing. A file that came with other content than listed has not changed, and a second change stays where it is."""
+        self.answers = [Reply()]
+        path = self.get()
+        path.write_bytes(b'mines!')
+        self.assertEqual([], fetch.renew({'from': SOURCE}))
+        path.write_bytes(b'mine')
+        self.assertEqual(1, len(fetch.renew({'from': SOURCE})))
+        self.answers = [Reply()]
+        self.get()
+        path.write_bytes(b'more')
+        self.assertEqual(([], b'more'), (fetch.renew({'from': SOURCE}), path.read_bytes()))
+        wrong = 'sha256:' + '0' * 64
+        self.answers = [Reply()]
+        with self.assertRaisesRegex(ValueError, 'expected'):
+            self.get('https://example.org/b.bin', mark=wrong)
+        self.assertEqual([], fetch.renew({'from': 'https://example.org/b.bin', 'mark': wrong}))
+        self.answers = [Reply(json.dumps([{'type': 'file', 'path': 'weights/a.bin', 'size': 6}]).encode()), Reply()]
+        linked = self.get('hf:example/model/weights/') / 'a.bin'
+        linked.rename(self.root / 'mine')
+        (self.root / 'mine').write_bytes(b'mine')
+        linked.symlink_to(self.root / 'mine')
+        self.assertEqual([], fetch.renew({'from': 'hf:example/model/weights/'}))
+        self.assertTrue(linked.is_symlink())
+
     def test_replaced_by_its_publisher(self):
         """The old file of a folder goes out of it: what lies in the folder is the model."""
         slot = fetch._slot('hf:example/model/weights/', 'main')

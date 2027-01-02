@@ -79,6 +79,36 @@ class Space(unittest.TestCase):
         nights.room(self.doc,self.args)
         self.assertEqual(before,inventory(self.root))
 
+    def test_a_changed_copy_goes_aside_first(self):
+        """It is fetched again, so its bytes count. A preview, a room without the night's cleaning and BENCH_KEEP_FILES leave it where it is."""
+        calls = []
+        needed = fetch.needed
+        with patch.object(fetch,"renew",side_effect=lambda f,named: calls.append(("aside",*named)) or ["It comes again."]), \
+                patch.object(fetch,"needed",side_effect=lambda *a: calls.append("count") or needed(*a)):
+            self.args.summary,self.args.named = [],["mine"]
+            nights.room(self.doc,self.args)
+            with patch.dict(os.environ,BENCH_KEEP_FILES="1"): nights.room(self.doc,self.args,lambda missing: None)
+            with patch.object(self.args,"dry_run",True): nights.room(self.doc,self.args,lambda missing: None)
+            self.assertNotIn(("aside","mine"),calls)
+            calls.clear()
+            nights.room(self.doc,self.args,lambda missing: None)
+        self.assertEqual((("aside","mine"),["It comes again."]),(calls[0],list(dict.fromkeys(self.args.summary))))
+
+    def test_an_order_of_a_line_without_a_digest(self):
+        """It knows the content of its file since the night that made it. The copy lies under the name alone, and there it goes aside."""
+        line = {"from":"https://example.org/a.bin","bytes":7}
+        path = fetch._slot(line["from"],"main") / "a.bin"
+        path.parent.mkdir(parents=True)
+        path.write_bytes(b"weights")
+        fetch._remember(path,fetch._stamp(path))
+        self.doc["lines"]["files"] = {"model":line}
+        for r in self.doc["rows"]: r["asked"]["file_mark"] = fetch.mark_of(path)
+        path.write_bytes(b"cut")
+        self.disk.free = 10**11
+        self.args.summary,self.args.named = [],[]
+        nights.room(self.doc,self.args,lambda missing: None)
+        self.assertEqual((1,b"cut"),(len(self.args.summary),path.with_name("a.bin.changed").read_bytes()))
+
     def test_other_disk(self):
         before = inventory(self.root)
         self.downloads[self.cache/"program"] = None, 10
