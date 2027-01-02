@@ -365,21 +365,21 @@ def same_day(b, groups, aside, view):
 
 
 def day_group(groups, known, held):
-    """The group of a view of one day: first the days with two runtimes that this view puts behind nothing, then those that not only runs alone made."""
+    """Prefer a recent shared day, trying first without numbers put behind by a warning."""
     def pairs(fits):
         return {k for k,g in groups.items() if sum(any(map(fits, ns)) for rt,ns in g.items() if rt in known) >= 2}
-    if pairs(lambda n: not held(n)):
-        fits = lambda n: not held(n)
-    else:
-        fits = lambda n: True
-    met, made = pairs(fits), pairs(lambda n: fits(n) and not n.alone)
+    met = pairs(lambda n: not held(n)) or pairs(lambda n: True)
     if not met:
         return None
     day = max(d for d,_ in met)
-    if made:
+    for fits in (lambda n: not n.alone and not held(n), lambda n: not n.alone):
+        made = pairs(fits)
+        if not made:
+            continue
         last = max(d for d,_ in made)
         if (date.fromisoformat(day) - date.fromisoformat(last)).days <= 35:
             day, met = last, made
+            break
 
     def rank(k):
         # Every number of the day counts when choosing between its groups.

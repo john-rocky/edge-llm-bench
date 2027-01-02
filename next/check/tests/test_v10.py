@@ -285,6 +285,17 @@ class TimedAlone(Witness):
                 self.good(launch(1),launch(2,rt=2),launch(3) | later,launch(4,rt=2,alone=True) | later)
                 self.assertEqual(self.view["rows"][0]["day"],want)
 
+    def test_a_shared_day_with_a_machine_warning_holds_for_35_days(self):
+        self.data["asides"] = [dict(aside("heat","Heat"),machine="ma1")]
+        shared = [launch(rt,rt=rt,asides=["heat"]) for rt in (1,2,3)]
+        for day,want,wrong in (("2026-04-05",1,4),("2026-04-06",4,1)):
+            with self.subTest(day=day):
+                later = dict(day=day,start=day+"T01:00:00Z")
+                self.good(*shared,launch(4,alone=True,set="a") | later,launch(5,rt=2,alone=True,set="b") | later)
+                self.assertEqual(self.view["rows"][0]["day"],obj(self.docs,want)["day"])
+                self.spoil(lambda d:d[0]["rows"][0].update(day=obj(d,wrong)["day"]),"newest shared day")
+                self.chose(want,wrong,"day")
+
     def test_without_a_shared_day_the_newest_pair_still_counts(self):
         self.good(launch(1),launch(2,rt=2,alone=True),launch(3,day=2,alone=True),
                   launch(4,rt=2,day=2,alone=True))

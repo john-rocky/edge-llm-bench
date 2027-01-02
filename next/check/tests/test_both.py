@@ -1,5 +1,6 @@
 """The two programs beside each other: small tables drawn by lot, and the cases that such tables brought up."""
 from copy import deepcopy
+from datetime import date, timedelta
 from pathlib import Path
 import random
 import sys
@@ -11,6 +12,10 @@ from next.tests.test_choose import LISTS, choose, read_lists, run, sample
 
 WORDS = ["heat", "trial", "odd", "calm"]
 OPTIONS = dict(fastest_by="reply", orders=False)
+
+
+def days_ago(n):
+    return str(date(2026, 3, 1) - timedelta(days=n))
 
 
 class BothPrograms(unittest.TestCase):
@@ -87,6 +92,35 @@ class BothPrograms(unittest.TestCase):
                               settings=lot.choice([{}, dict(threads=2), dict(threads=2, switch="off")]), program=lot.choice(["read", "other"])))
             with self.subTest(seed=seed):
                 self.shown(xs)
+
+    def test_shared_days_with_and_without_a_machine_warning(self):
+        self.lists["asides"]["heat"]["machine"] = "tulip"
+        def shared(age, *words):
+            return [run(f"{rt}{age}", rt, day=days_ago(age), asides=list(words)) for rt in ("reed", "ash", "birch")]
+        alone = [run(rt, rt, day=days_ago(0), alone=True) for rt in ("reed", "ash")]
+        warned = shared(20, "heat")
+        for xs, want in ((shared(35, "heat"), 35), (shared(36, "heat"), 0),
+                         (shared(35) + warned, 35), (shared(36) + warned, 20),
+                         (shared(35, "trial") + warned, 35)):
+            with self.subTest(day=xs[0]["day"], words=xs[0]["asides"]):
+                self.shown(xs + alone, "day")
+                self.assertEqual(self.made["rows"][0]["day"], days_ago(want))
+
+    def test_days_drawn_by_lot(self):
+        self.lists["asides"]["heat"]["machine"] = "tulip"
+        runtimes = self.lists["runtimes"]
+        runtimes["elm"] = dict(runtimes["reed"], id="elm", label="Elm")
+        for seed in range(1000):
+            lot = random.Random(seed)
+            names = lot.sample(list(runtimes), lot.randint(2, 4))
+            xs = []
+            for age in lot.sample(range(1, 61), lot.randint(1, 3)) + [0]:
+                group = lot.sample(names, lot.randint(1, len(names))) if xs else names
+                for rt in group:
+                    xs.append(run(f"x{len(xs)}", rt, day=days_ago(age), alone=lot.choice([True, False]),
+                                  asides=lot.choice([[], ["heat"], ["trial"]])))
+            with self.subTest(seed=seed):
+                self.shown(xs, "day")
 
     def test_ground_counts_only_passes_with_the_faster_reply_speed(self):
         xs = [run("a", mark="stem", passes=[sample(80, tokens=128), sample(tokens=128, prefill_tps=800)]),
