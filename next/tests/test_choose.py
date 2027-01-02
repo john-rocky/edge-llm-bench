@@ -713,6 +713,14 @@ class Days(Table):
         self.assertEqual(self.shown("day")["release"], "r3")
         # A number is such a one only if all its launches are.
         self.assertEqual(day(*met, run("c", "ash", day=D2), run("d", day=D2, alone=True), run("e", day=D2, hour=2)), (D2, [2, 2]))
+        # A word that counts on this machine puts the numbers of the day that several made behind others. The day still goes before one of runs alone.
+        self.lists.setdefault("asides", {})["paused"] = dict(id="paused", label="paused", views=["*"], machine=[met[0]["machine"]])
+        paused = lambda n: [run(f"p{r}", r, day=on(n), asides=["paused"]) for r in ("reed", "ash", "birch")]
+        for last, shown, runtimes in ((1, D1, 3), (35, D1, 3), (36, on(36), 2)):
+            self.assertEqual(day(*paused(0), *own(last, "reed", "ash")), (shown, [runtimes, 3]), last)
+        # An older day without the word is too old. Within the days it comes first.
+        self.assertEqual(day(*met, *paused(40), *own(50, "reed", "ash"))[0], on(40))
+        self.assertEqual(day(*met, *paused(5), *own(10, "reed", "ash"))[0], D1)
 
     def test_a_day_leaves_out_what_was_timed_again(self):
         # Reed ran in the older way with two others, and later alone in the way of today.

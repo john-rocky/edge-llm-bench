@@ -419,9 +419,12 @@ def shared_day(ns, apart, listed, left=None, behind=None):
         return [at for at, g in groups.items() if len({n["runtime"] for n in g if not any(out(n) for out in but)} & listed.keys()) >= 2]
 
     free = (behind,) if behind and met(behind) else ()
-    candidates, made = met(*free), met(*free, lambda n: n["alone"])
-    if made and date.fromisoformat(max(candidates)[0]) - date.fromisoformat(max(made)[0]) <= COMPANY:
-        candidates = made
+    alone, candidates = lambda n: n["alone"], met(*free)
+    # A day that several made together goes before one of runs alone, also where this view puts its numbers behind others.
+    for made in (met(*free, alone), met(alone)):
+        if made and date.fromisoformat(max(candidates)[0]) - date.fromisoformat(max(made)[0]) <= COMPANY:
+            candidates = made
+            break
     at = max(candidates, key=lambda at: priority(groups[at]), default=None)
     if not at:
         return None, [], {}
