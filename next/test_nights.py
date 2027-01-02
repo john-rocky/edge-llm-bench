@@ -2868,10 +2868,13 @@ class Night(unittest.TestCase):
             if file.name=="make.py" and (page/"note").exists(): raise ValueError(said)
             return self.lab.call(file,*args,**kw)
         with patch.object(week,"call",once):
-            said = "output: unexpected 'note'. --out must be a folder of its own"
-            self.night(2,error=True)
-            self.assertFalse(list(page.parent.glob("page-damaged-*")))
-            self.assertTrue((page/"note").exists())
+            beside = page.with_name(".next-make-page.before")
+            for day,said in ((2,"output: unexpected 'note'. --out must be a folder of its own"),
+                             (3,f"output: cannot recover {page} because {beside} is incomplete because folders.json changed since .next-make.outputs was written.")):
+                with self.subTest(said=said):
+                    self.night(day,error=True)
+                    self.assertFalse(list(page.parent.glob("page-damaged-*")))
+                    self.assertTrue((page/"note").exists())
             said = refused
             self.night(9)
         old, = page.parent.glob("page-damaged-*")

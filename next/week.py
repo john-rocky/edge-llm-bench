@@ -161,7 +161,8 @@ def rebuild(root,folder,say):
     command = HERE/"make.py","--records",root,"--out",folder
     try: call(*command)
     except ValueError as exc:
-        if f"changed since {listed.name} was written" not in str(exc) or not listed.is_file(): raise
+        # " is incomplete because ": what a stopped build left beside the page is at fault, not the page.
+        if f"changed since {listed.name} was written" not in str(exc) or " is incomplete because " in str(exc) or not listed.is_file(): raise
         aside(folder,say,"is not as the bench left it, perhaps a copy")
         call(*command)
 def now(): return datetime.now().astimezone()
