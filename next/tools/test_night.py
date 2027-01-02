@@ -469,6 +469,10 @@ llama-server --host=127.0.0.1, loading model.local.gguf on Windows 10.0.26200.43
     def test_sent_records_that_were_left_out_stay_in_mine(self):
         self.fire()
         sent, = self.names()
+        self.assertEqual(night.MESSAGE,self.public("log","-1","--format=%B",REF))
+        # An older copy of this program on Windows ended the title with CR LF.
+        Path("mine/title").write_bytes(night.MESSAGE.encode()+b"\r\n")
+        git("commit","-q","--amend","--cleanup=verbatim","-F","mine/title")
         self.again(sent)
         self.assertNotIn("Local commits",self.fire("12-05"))
         self.assertEqual(self.public("rev-parse",REF),git("rev-parse","HEAD"))

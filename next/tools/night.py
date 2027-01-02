@@ -45,7 +45,7 @@ def fetch(remote,ref,track):
 def records(commit):
     """Made by this program: new files of finished sittings and nothing else."""
     lines = git("diff-tree","-r","--no-commit-id","--name-status",commit).splitlines()
-    return bool(lines) and git("log","-1","--format=%s",commit)==MESSAGE and all(s.startswith("A\t"+RAW) for s in lines)
+    return bool(lines) and git("log","-1","--format=%s",commit).strip()==MESSAGE and all(s.startswith("A\t"+RAW) for s in lines)
 
 def advance(tip,branch):
     if git("-c","core.fileMode=false","status","--porcelain","--untracked-files=normal") or upstream()!=branch:      # a copy from a Windows disk can be marked as a program
@@ -237,7 +237,7 @@ def publish(ready,branch,tip,hold,send_tasks=(),log=print):
     patterns,tables = checks({o["wanted"]["machine"] for _,o in ready}),tables_of(read_lists.read())
     with tempfile.TemporaryDirectory() as temp:
         index,msg = Path(temp)/"index",Path(temp)/"message"
-        msg.write_text(MESSAGE+"\n",encoding="utf-8")
+        msg.write_bytes(MESSAGE.encode()+b"\n")      # Windows would end the title with CR LF
         batch,book = {},Path("mine/sent.txt")
         before = set(book.read_text(encoding="utf-8").splitlines()) if book.exists() else set()
         sent = []
