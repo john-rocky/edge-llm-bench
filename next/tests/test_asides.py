@@ -66,7 +66,7 @@ class Examples(unittest.TestCase):
         mlx = dict(r, runtime="mlx-swift", task="native-benchmark-20x128")
         self.pair(name, mlx, harness_stamp="app" + board.MLX_STEP)
         model, option = next(iter(board.MLX_VARIABLE.items()))
-        self.pair(name, dict(r, runtime="mlx-lm", model_id=model), harness_stamp="app" + option)
+        self.pair(name + " the reply", dict(r, runtime="mlx-lm", model_id=model), harness_stamp="app" + option)
 
     def test_comparison(self):
         self.pair("comparison set", row(campaign="day-dashboard-v1-test-repeat-android"),

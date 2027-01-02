@@ -1,5 +1,6 @@
 """Selection pools. All scores and tie breakers use the original measurements."""
 from collections import defaultdict, namedtuple
+from copy import copy
 from datetime import date
 from functools import cached_property
 from statistics import median_low
@@ -12,6 +13,7 @@ from .words import head_notes
 
 REPLY = "decode_tps"
 FAILED = "The only file failed the check of its answers"
+OLDER = "Timed in an older way that day"
 PROGRAM_MEASURES = {"decode_tps", "prefill_tps", "ttft_ms"}
 Selection = namedtuple("Selection", "own picks")
 
@@ -84,8 +86,9 @@ def not_outdone(b, ns, mode):
 
 class Pool:
     """Representatives, one common reply length, and the eligible class of a cell or group."""
-    def __init__(self, b, ns, mode="newest", cache=None):
+    def __init__(self, b, ns, mode="newest", cache=None, aside=None):
         self.book, self.ns, self.mode = b, ns, mode
+        self.aside = aside
         self.cache = {} if cache is None else cache
         self.cache[mode] = self
         # Failed files drop out before selection and the common reply length.
@@ -278,7 +281,22 @@ class Pool:
         # A guest from another program may own a single measure but not the cell.
         return self.writer(self.eligible([self.for_view("newest").latest.own]))
 
+    def kept_picks(self, view):
+        """Rank only the values left, then use the whole numbers for words and pairs."""
+        originals = {}
+        for n,changed in self.aside.items():
+            values = {m:v for m,v in n.values.items() if m not in changed}
+            if values:
+                part = copy(n)
+                part.values = values
+                part.data = dict(n.data, values={m:n.data["values"][m] for m in values})
+                originals[part] = n
+        picks = Pool(self.book, list(originals), self.mode).choose(view)
+        return {m:originals[n] for m,n in picks.items()}
+
     def choose(self, view):
+        if self.aside:
+            return self.kept_picks(view)
         if view.get("pick") != "fastest":
             return self.latest.picks
 
@@ -319,15 +337,35 @@ class Pool:
 
 def older_timings(pool, newest):
     """Keep the whole cell if Newest shows an older timing for any measure."""
-    older = {n for n in pool.ns if "older way of measuring" in n.asides}
-    if not older or (newest and not older.isdisjoint(newest.latest.picks.values())):
-        return set()
+    older = {}
+    for n in pool.ns:
+        for word in n.asides:
+            line = pool.book.aside(word)
+            if (line.get("label") if line else word) == "older way of measuring":
+                older.setdefault(n,set()).update(n.values.keys() & line.get("alters",n.values))
+    if not older or (newest and not older.keys().isdisjoint(newest.latest.picks.values())):
+        return {}
     current = {(n.mark,n.series) for n in pool.ns if n not in older}
-    return {n for n in older if (n.mark,n.series) in current}
+    return {n:ms for n,ms in older.items() if (n.mark,n.series) in current}
+
+
+def same_day(b, groups, aside, view):
+    """Only when a group wins can its older numbers fill an empty cell."""
+    emptied = defaultdict(dict)
+    for key,group in groups.items():
+        for rt,ns in group.items():
+            older = {n:aside[n] for n in ns if n in aside}
+            if older:
+                group[rt] = [n for n in ns if n not in older and n.ok is not False]
+                if not group[rt]:
+                    emptied[key][rt] = older
+    held = lambda n: holding(b, n, view["id"], scoped=True)
+    at = day_group(groups, b.lines("runtimes"), held)
+    return (at[0], groups[at], emptied.get(at,{})) if at else (None, {}, {})
 
 
 def day_group(groups, known, held):
-    """The day of a view of one day and its numbers: first the days with two runtimes that this view puts behind nothing, then those that not only runs alone made."""
+    """The group of a view of one day: first the days with two runtimes that this view puts behind nothing, then those that not only runs alone made."""
     def pairs(fits):
         return {k for k,g in groups.items() if sum(any(map(fits, ns)) for rt,ns in g.items() if rt in known) >= 2}
     if pairs(lambda n: not held(n)):
@@ -336,25 +374,25 @@ def day_group(groups, known, held):
         fits = lambda n: True
     met, made = pairs(fits), pairs(lambda n: fits(n) and not n.alone)
     if not met:
-        return None, {}
+        return None
     day = max(d for d,_ in met)
     if made:
         last = max(d for d,_ in made)
         if (date.fromisoformat(day) - date.fromisoformat(last)).days <= 35:
             day, met = last, made
 
-    def rank(group):
+    def rank(k):
         # Every number of the day counts when choosing between its groups.
-        listed = [ns for rt,ns in group.items() if rt in known and ns]
+        listed = [ns for rt,ns in groups[k].items() if rt in known and ns]
         return -len(listed), min(n.tie for ns in listed for n in usable_files(ns))
-    return day, min((groups[k] for k in met if k[0] == day), key=rank)
+    return min((k for k in met if k[0] == day), key=rank)
 
 
 def pools_for(b, full, view):
     fields = view.get("apart", [])
     daily = view.get("one_day")
     if not daily and "unit" not in fields:
-        return None, {rt:p.for_view(view["id"]) for rt,p in full.items()}, set()
+        return None, {rt:p.for_view(view["id"]) for rt,p in full.items()}, {}
     groups = defaultdict(lambda:defaultdict(list))
     for rt,pool in full.items():
         for n in pool.ns:
@@ -364,20 +402,14 @@ def pools_for(b, full, view):
             key = (n.day, tuple(n.field(f) for f in fields)) if daily else (None, ())
             groups[key][rt].append(n)
     if not daily:
-        day, leader = None, groups[None, ()]
+        day, leader, emptied = None, groups[None, ()], {}
     else:
         first = next((v for v in b.views.values() if v.get("pick") == "newest" and not v.get("one_day")), None)
         pools = pools_for(b, full, first)[1] if first else {}
-        aside = {n for rt,pool in full.items() for n in older_timings(pool, pools.get(rt))}
-        for group in groups.values():
-            for rt,ns in group.items():
-                if not aside.isdisjoint(ns):
-                    # Keep an empty list to explain the absence if this group wins.
-                    group[rt] = [n for n in ns if n not in aside and n.ok is not False]
-        held = lambda n: holding(b, n, view["id"], scoped=True)
-        day, leader = day_group(groups, b.lines("runtimes"), held)
-    emptied = {rt for rt,ns in leader.items() if not ns}
-    return day, {rt:Pool(b, leader.get(rt, []), view["id"]) for rt in full}, emptied
+        aside = {n:ms for rt,pool in full.items() for n,ms in older_timings(pool, pools.get(rt)).items()}
+        day, leader, emptied = same_day(b, groups, aside, view)
+    pools = {rt:Pool(b, leader.get(rt, []), view["id"], aside=emptied.get(rt)) for rt in full}
+    return day, pools, emptied
 
 
 def reason(b,row,rt):
@@ -425,7 +457,7 @@ def absence(row, rt, ns, pool, day, picks, emptied):
         if day is None:
             return "No day on which two runtimes were measured together"
         if rt in emptied:
-            return "Timed in an older way that day"
+            return OLDER
         if any(n.day == day for n in ns):
             return "Measured that day on another unit or system build"
         return "Not measured that day"
@@ -434,5 +466,8 @@ def absence(row, rt, ns, pool, day, picks, emptied):
         running = [n.unfinished for n in picks.values() if n.unfinished]
         if running and "total_ms" in missing:
             missing["total_ms"] = running[0][:1].upper() + running[0][1:]
+        for changed in emptied.get(rt,{}).values():
+            for m in missing.keys() & changed:
+                missing[m] = OLDER
         reasons = list(missing.values())
         return missing if len(set(reasons)) > 1 else reasons[0]

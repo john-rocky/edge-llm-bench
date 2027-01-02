@@ -250,11 +250,11 @@ class Table:
         newest = next((s for s in self.view["views"] if s["pick"] == "newest" and not s.get("one_day")), None)
         stands = {r: choice.select(newest).values() for r, choice in within(newest)[1].items()} if newest else {}
         for spec in self.view["views"]:
-            v, late, against = spec["id"], (), spec.get("against", "row")
+            v, late, against = spec["id"], {}, spec.get("against", "row")
             permitted, choices = within(spec)
             scope = choices
             if spec.get("one_day"):
-                days[v], group, late = selection.shared_day(permitted, spec["apart"], listed, selection.outdated(ns, stands), lambda n: self.held(n, v, scoped=True))
+                days[v], group, late = selection.shared_day(permitted, spec["apart"], listed, selection.outdated(ns, stands, self), lambda n: self.held(n, v, scoped=True))
                 choices = {r: Choice(pool, self) for r, pool in by_runtime(group).items()}
                 if against == "group" and self.orders:
                     ids = {n["id"] for n in group}
@@ -273,7 +273,7 @@ class Table:
         for r, c in row["cells"].items():
             picks[r] = chosen = choices[r].select(spec) if r in choices else {}
             c["show"][v] = {m: n["id"] for m, n in chosen.items()}
-            self.explain(row, fields, r, spec, chosen, pools.get(r, []), r in choices, day, ns, r in late)
+            self.explain(row, fields, r, spec, chosen, pools.get(r, []), r in choices, day, ns, late.get(r))
             for m, n in chosen.items():
                 if self.catalog["measure"][m].get("between") is not False:
                     self.shown[fields[:4], v, m].append((row, n))
@@ -290,11 +290,11 @@ class Table:
         if not pool:
             why[v] = self.missing(fields, r, next((self.view["numbers"][str(i)]["apart"] for i in row["cells"][r]["all"]), None))
         elif not chosen:
-            that_day = F.OLDER_DAY if late else F.OTHER_GROUP if any(n["day"] == day for n in pool) else "Not measured that day"
+            that_day = F.OLDER_DAY if late is not None else F.OTHER_GROUP if any(n["day"] == day for n in pool) else "Not measured that day"
             several = self.catalog["machine"][row["machine"]].get("several")
             why[v] = F.FAILED if present else that_day if day else selection.no_day(ns, spec["apart"], self.ranks["runtime"], several)
         elif len(chosen) < len(self.catalog["measure"]):
-            why[v] = output.absent(chosen, self.catalog["measure"])
+            why[v] = output.absent(chosen, self.catalog["measure"], late or ())
 
     def rules(self, name, machine, processor, measure):
         kind = self.catalog["machine"].get(machine, {}).get("kind")

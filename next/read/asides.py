@@ -106,8 +106,10 @@ def _record_words(r, mixed):
     if board._counts(r, True) and not board._counts(r):
         yield "phone held back from the start"
     way = board._mlx_way(r)[0]
-    if board._ran_older_way([r]) or way in (1, 2):
+    if board._ran_older_way([r]) or way == 2:
         yield "older way of measuring"
+    elif way == 1:          # MLX without its model's variable. That one names the path of the steps with one token, so the prompt went as today.
+        yield "older way of measuring the reply"
     if board._of_two_versions([r]):
         yield "comparison set"
     # methodology/engine-settings.tsv calls it a trial where somebody chose LiteRT-LM's library for the CPU: by default the engine does, by the model file.

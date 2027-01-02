@@ -200,6 +200,7 @@
 {"text": "file not public", "place": "head"}
 {"text": "older release", "place": "details"}
 {"text": "older way of measuring", "place": "head"}
+{"text": "older way of measuring the reply", "place": "head"}
 {"text": "not a release", "place": "head"}
 {"text": "own build", "place": "head"}
 {"text": "not the published package", "place": "head"}
@@ -227,6 +228,7 @@
 {"text": "{runtime}: a run started with less than 20 % of the battery", "place": "head"}
 {"text": "{runtime}: older release", "place": "details"}
 {"text": "{runtime}: older way of measuring", "place": "head"}
+{"text": "{runtime}: older way of measuring the reply", "place": "head"}
 {"text": "{runtime}: not a release", "place": "head"}
 {"text": "{runtime}: estimate", "place": "head", "holds": ["an estimate that does not decide it"]}
 {"text": "{runtime}: estimate, or less", "place": "head", "holds": ["an estimate that does not decide it"]}

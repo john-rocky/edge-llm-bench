@@ -54,7 +54,7 @@ To measure a model of your own and see it in the table, read [ADDING.md](ADDING.
   better placed does. Where no release has a complete set, one with too few runs stands and says so. **Same day** shows the newest day
   on which at least two runtimes ran on one device. A run that only compares releases of one runtime counts towards the two only where no day in the 35
   days up to it has two runtimes without such runs. There a speed timed in an older way counts only if the same file and program has none timed as now,
-  or if Newest shows such a speed of that runtime too.
+  or if Newest shows such a speed of that runtime too. Otherwise only what that way did not change is shown, such as the prompt speed.
 - **Total time** starts when the program asks the runtime for a reply and ends when the call returns. If no clock says when it returned, we add
   the engine’s own times for that pass up to the last token. Where our program stopped its clock and the engine wrote on, no whole time is shown,
   and the table says why.

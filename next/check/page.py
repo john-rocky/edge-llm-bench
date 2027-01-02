@@ -188,8 +188,9 @@ def stronger_text(replay, key, m, n, outside=False):
     high = b.measures[m].get("better") == "high"
     # A challenger can take someone else's mark while slower than its own
     # runtime's pick. Only the losing runtime should name it in that case.
+    ref = n or next(iter(replay.places[key].picks.values()),None)
     for i,z in enumerate(candidates):
-        if not z or (n and not ahead(high,z.values[m]["v"],n.values[m]["v"],1)):
+        if not z or (ref and m in ref.values and not ahead(high,z.values[m]["v"],ref.values[m]["v"],1)):
             break
         if not outside and (mode,m,z) in replay.taken:
             return faster_words(replay,key,m,n,z)
@@ -224,6 +225,20 @@ def faster_words(replay, key, m, n, z, outside=False):
     return f"{what} faster{where}: {value_text(b,z,m)}" + "".join(f" ({', '.join(told)})" for told in [burden(z,m)] if told)
 
 
+def collect_details(b, n, view, ref, mixed, asides, ms, details):
+    # Give a shared label one place, even when two programs use different words for it.
+    words = aside_texts(b, n, asides, ms, details)
+    labels = {text:text for text in words if text}
+    draft = n.x.get("draft")
+    collect(details, [
+        view.get("one_day") and elsewhere(b,n,view),
+        *(labels.pop(b.aside_text(w),None) if "measures" not in b.aside(w) else None for w in asides),
+        draft and helper(draft),
+        n.day != ref.day and "another day", n.field("unit") != ref.field("unit") and "another unit",
+        n.field("system") != ref.field("system") and "another system build",
+        "context not recorded" if n.ctx is None else mixed and f"context {n.ctx:,}"], ms)
+
+
 def sections(replay, key, ref, mixed):
     b = replay.book
     row,mode,rt = key
@@ -238,7 +253,6 @@ def sections(replay, key, ref, mixed):
         highest = max((x.release for x in ns if x.tier[0]),default=None)
         complete = any(x.release == highest and x.tier[1] for x in ns)
         newer = highest is not None and highest > n.release
-        draft = n.x.get("draft")
         failed = newer and all(x.ok is False for x in ns if x.release > n.release)
         collect(warnings, [
             not n.tier[0] and "not a release", n.short, not n.tier[2] and "file not public",
@@ -251,14 +265,7 @@ def sections(replay, key, ref, mixed):
             newer and not complete and "a newer release has no complete set yet"], ms)
         for i, word in enumerate(n.companions, 1):
             releases[i / (len(n.companions) + 1),word].extend(ms)
-        aside_words = aside_texts(b, n, asides, ms, details)
-        collect(details, [
-            view.get("one_day") and elsewhere(b,n,view),
-            *aside_words,
-            draft and helper(draft),
-            n.day != ref.day and "another day", n.field("unit") != ref.field("unit") and "another unit",
-            n.field("system") != ref.field("system") and "another system build",
-            "context not recorded" if n.ctx is None else mixed and f"context {n.ctx:,}"], ms)
+        collect_details(b,n,view,ref,mixed,asides,ms,details)
         if not b.orders:
             continue
         gaps = replay.gaps.get((mode,n), ())

@@ -150,7 +150,9 @@ class Table(unittest.TestCase):
                     v = spec["id"]
                     shown = cell.get("show", {}).get(v, {})
                     if not shown or shown.keys() != measures.keys():
-                        self.assertTrue(cell["why"].get(v, cell["why"].get("*")).strip())
+                        why = cell["why"].get(v, cell["why"].get("*"))
+                        if isinstance(why, dict): self.assertEqual(why.keys(), measures.keys() - shown.keys())
+                        self.assertTrue(all(w.strip() for w in (why.values() if isinstance(why, dict) else [why])))
                     best = cell.get("best", {}).get(v, [])
                     self.assertEqual(best, [m for m in measures if m in best and m in shown])
                     if row["condition"] not in listed:
@@ -743,6 +745,29 @@ class Days(Table):
         self.lists["views"] = {"latest": dict(kept, id="latest", apart=[]), **self.lists["views"]}
         self.lists["asides"] = {"older way of measuring": dict(id="older way of measuring", label="older way of measuring", views=["latest"], order=[{}])}
         self.assertEqual(reed(run("a", day=D2, **old), run("d"), others=[run("b", "ash", day=D2)])[:3], ([], none, None))
+
+    def test_a_day_keeps_the_measures_that_the_older_way_left_alone(self):
+        word, met = "older way of measuring the reply", [run("b", "ash"), run("c", "birch", hour=2)]
+        self.lists.setdefault("asides", {})[word] = dict(id=word, label="older way of measuring", views=["*"], compare=True, alters=[REPLY, TOTAL])
+        late, mine = "Timed in an older way that day", lambda *a, **kw: run(*a, passes=[sample(10, 100, prefill_tps=40, ttft_ms=12)], **kw)
+        def reed(*launches, others=met):
+            self.table(*launches, *others)
+            return self.cell()["show"].get("day", {}), self.cell()["why"].get("day"), self.rows[0]["day"], self.rows[0]["coverage"]["day"]
+        whole = reed(mine("a"))[0].keys()
+        self.assertLessEqual({REPLY, PROMPT, FIRST, TOTAL}, whole)
+        shown, why, day, coverage = reed(mine("a", asides=[word]), mine("d", day=D2))
+        self.assertEqual((whole - {REPLY, TOTAL}, D1, [3, 3]), (shown.keys(), day, coverage))
+        self.assertEqual({late}, {why[m] for m in (REPLY, TOTAL)} if isinstance(why, dict) else {why})
+        self.assertIn("older way of measuring", self.words("day"))
+        # The number keeps its values for the other views and for Details.
+        self.assertLessEqual({REPLY, TOTAL}, self.view["numbers"][str(shown[PROMPT])]["values"].keys())
+        # Nothing of today for this file: all of it stands. A second way that changed everything: nothing does.
+        self.assertEqual(whole, reed(mine("a", asides=[word]))[0].keys())
+        self.assertEqual(({}, late, D1, [2, 3]), reed(mine("a", asides=[word, "older way of measuring"]), mine("d", day=D2)))
+        # What is left makes no day, and another number of that day goes before it.
+        self.assertEqual(({}, None), reed(mine("a", asides=[word]), mine("d", day=D2), others=met[:1])[::2])
+        shown = reed(mine("a", asides=[word]), mine("e", mark="stem", hour=3), mine("d", day=D2))[0]
+        self.assertEqual((whole, {"stem"}), (shown.keys(), {self.view["numbers"][str(i)]["file"]["mark"] for i in shown.values()}))
 
     def test_badge_order(self):
         # Classification, check, estimate, differences, length, width, notes in that order.

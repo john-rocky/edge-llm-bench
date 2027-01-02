@@ -9,6 +9,7 @@
 {"id": "another program used the GPU", "label": "another program used the GPU", "views": [], "compare": true, "when": {"kind": "Mac", "processor": "gpu", "state.gpu_others": {"above": 0.99}}}
 {"id": "measured to test a helper model", "label": "measured to test a helper model", "views": [], "compare": false, "when": [{"task": "short-chat-from-text-gen256"}, {"task": "short-chat-code-gen256"}, {"task": "short-chat-sums-gen256"}, {"task": "short-chat-japanese-gen256"}]}
 {"id": "older way of measuring", "label": "older way of measuring", "views": ["*"], "compare": true}
+{"id": "older way of measuring the reply", "label": "older way of measuring", "views": ["*"], "compare": true, "alters": ["decode_tps", "total_ms", "memory_steady_mb"]}
 {"id": "* s pause between replies", "label": "pause between replies", "machine": ["Mac17,14", "kind:iPhone"], "views": ["*"], "compare": true}
 {"id": "on a Mac this also depends on which programs ran before it", "label": "on a Mac this also depends on which programs ran before it", "views": [], "compare": true, "measures": ["prefill_tps", "ttft_ms", "total_ms"]}
 {"id": "right after another start of the same program", "label": "right after another start of the same program", "views": [], "compare": true, "measures": ["prefill_tps", "ttft_ms", "total_ms"]}

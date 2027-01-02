@@ -470,7 +470,8 @@ An optional `machine` limits that preference to one machine or kind. The word st
 With `"compare":"both"`, a number with this word can be compared only with another that has it too.
 Its `id` is the word itself. One `*` in it stands for any text. `measures` keeps the word to some measures, and `"wrong":true`
 says that the value itself is wrong at these: it is shown with its word and compared with nothing. `also_at` shows the word at further measures,
-where it changes nothing. `"spoiled":true` says that the reply itself went wrong:
+where it changes nothing. `alters` belongs to an older way of measuring: the measures that it changed, all of them without it. **Same day**
+leaves out only these. `"spoiled":true` says that the reply itself went wrong:
 the page gives the speed of such a reply no colour.
 
 A line of `cautions` is a sentence for two compared numbers that differ in one thing, its `fact`. With `percent` no order is

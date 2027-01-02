@@ -320,10 +320,11 @@ class OlderTiming(Witness):
 
     def test_newest_minds_the_words_for_its_own_name(self):
         self.data["views"][0].update(id="latest",pick="newest",apart=["unit"])
-        self.data["asides"] = [aside(self.old[0],"Older",["latest"])]
-        self.good(launch(1),launch(2,day=2,asides=self.old),launch(3,day=2,rt=2))
-        self.chose(1,2,"latest")
-        self.assertIsNone(self.view["rows"][0]["day"])
+        for label,day in ((self.old[0],None),("Older","2026-03-02")):
+            self.data["asides"] = [aside(self.old[0],label,["latest"])]
+            self.good(launch(1),launch(2,day=2,asides=self.old),launch(3,day=2,rt=2))
+            self.chose(1,2,"latest")
+            self.assertEqual(self.view["rows"][0]["day"],day)
 
     def test_same_file_and_program_leave_room_for_another_file(self):
         self.opt["orders"] = False
@@ -343,7 +344,7 @@ class OlderTiming(Witness):
 
     def test_one_older_measure_in_newest_keeps_the_whole_runtime(self):
         self.data["runtimes"][1]["counted_apart"] = ["p","q"]
-        self.data["asides"] = [aside(self.old[0],"Older",[])]
+        self.data["asides"] = [aside(self.old[0],self.old[0],[])]
         self.good(launch(1,asides=self.old),launch(2,rel=2,day=2,ms=20),
                   launch(3,program="q",day=2,speed=150,asides=self.old),launch(4,rt=2))
         self.chose(2,3,m=TOTAL)
@@ -375,7 +376,7 @@ class OlderTiming(Witness):
 
     def test_an_older_number_outside_the_group_can_still_be_named(self):
         self.data["views"][-1]["against"] = "group"
-        self.data["asides"] = [aside(self.old[0],"Older",["newest"])]
+        self.data["asides"] = [aside(self.old[0],self.old[0],["newest"])]
         self.data["machines"][0]["complete"] = {"*":{"passes":2}}
         other = sample()
         del other["values"][RATE]
@@ -395,6 +396,81 @@ class OlderTiming(Witness):
                 self.assertFalse(cell(self.view)["show"]["day"])
                 self.assertEqual(self.view["rows"][0]["coverage"],{"day":[2,3]})
                 self.spoil(lambda d:cell(d[0])["why"].update(day="Not measured that day"),"shows why")
+
+
+class OlderReply(Witness):
+    def setUp(self):
+        super().setUp()
+        self.opt["fastest_by"] = "reply"
+        self.old = "older way of measuring"
+        self.reply = self.old + " the reply"
+        self.why = "Timed in an older way that day"
+        self.data["asides"] = [dict(aside(self.reply,self.old),alters=[RATE,TOTAL])]
+        for m,better in (("prefill_tps","high"),(FIRST,"low"),("memory_mb","low")):
+            self.data["measures"].append(dict(id=m,label=m,better=better,digits=0))
+        p = sample()
+        p["values"].update(prefill_tps=reading(500),ttft_ms=reading(20),memory_mb=reading(200))
+        self.early = launch(1,asides=[self.reply],passes=[p])
+        self.later = launch(2,day=2)
+        self.peers = launch(3,rt=2),launch(4,rt=3)
+
+    def test_same_day_keeps_the_prompt_first_token_and_memory(self):
+        self.good(self.early,self.later,*self.peers)
+        i = number(self.view)
+        c = cell(self.view)
+        self.assertEqual(c["show"]["day"],dict(prefill_tps=i,ttft_ms=i,memory_mb=i))
+        self.assertEqual(c["why"]["day"],self.why)
+        self.assertEqual(self.view["rows"][0]["coverage"]["day"],[3,3])
+        self.assertEqual(set(obj(self.docs)["values"]),set(c["show"]["day"])|{RATE,TOTAL})
+        self.words([self.old],"day")
+        for v in ("newest","fastest"):
+            self.chose(2,1,v)
+        self.spoil(lambda d:cell(d[0])["show"]["day"].update({RATE:i}),"selection")
+        self.spoil(lambda d:cell(d[0])["show"]["day"].pop("prefill_tps"),"selection")
+        self.spoil(lambda d:cell(d[0])["why"].update(day="Not part of this measurement"),"shows why")
+        self.spoil(lambda d:d[0]["rows"][0]["coverage"].update(day=[2,3]),"shows coverage")
+
+    def test_both_words_in_one_number_leave_nothing(self):
+        other = launch(5,asides=[self.old])
+        self.good(self.early,other,*self.peers)
+        self.words([self.old],"day")
+        self.good(self.early,other,self.later,*self.peers)
+        self.assertEqual(number(self.view,5),number(self.view))
+        self.assertFalse(cell(self.view)["show"]["day"])
+        self.assertEqual(cell(self.view)["why"]["day"],self.why)
+        self.assertEqual(self.view["rows"][0]["coverage"]["day"],[2,3])
+
+    def test_only_the_kept_values_decide_between_two_files(self):
+        p = sample(200,10)
+        p["values"]["prefill_tps"] = reading(300)
+        other = launch(5,mark=2,asides=[self.reply],passes=[p])
+        self.good(self.early,self.later,*self.peers,other,launch(6,mark=2,day=2))
+        self.chose(1,5,"day","prefill_tps")
+
+    def test_another_file_that_day_takes_the_whole_cell(self):
+        self.good(self.early,self.later,*self.peers,launch(5,mark=2))
+        self.assertEqual(cell(self.view)["show"]["day"],dict.fromkeys([RATE,TOTAL],number(self.view,5)))
+
+    def test_a_slower_reply_is_not_called_faster_beside_the_prompt(self):
+        self.good(self.early,launch(2,day=2,speed=80),launch(3,rt=2,speed=40),launch(4,rt=3,speed=40))
+        self.words([self.old],"day")
+
+    def test_kept_measures_do_not_make_a_day(self):
+        self.good(self.early,self.later,self.peers[0])
+        self.assertIsNone(self.view["rows"][0]["day"])
+        self.assertFalse(cell(self.view)["show"]["day"])
+
+    def test_only_a_total_that_was_measured_can_be_set_aside(self):
+        p = self.early["passes"][0]
+        del p["values"][TOTAL]
+        for running,text in ((False,"Not part of this measurement"),
+                             (True,"The app did not stop the engine, so there is no time to the end of the reply")):
+            p["ran_on"] = running
+            self.good(self.early,self.later,*self.peers)
+            self.assertEqual(cell(self.view)["why"]["day"],{RATE:self.why,TOTAL:text})
+            self.spoil(lambda d:cell(d[0])["why"]["day"].update({TOTAL:self.why}),"shows why")
+        self.good(self.early,self.later,*self.peers,launch(5,rel=0,asides=[self.reply]))
+        self.assertEqual(cell(self.view)["why"]["day"],self.why)
 
 
 if __name__ == "__main__":

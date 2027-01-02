@@ -382,27 +382,31 @@ def within(ns, spec, several, whole, table):
     return known, {r: Choice(pool, table) for r, pool in by_runtime(known).items()}
 
 
-def outdated(ns, stands):
-    """The numbers of a row that a view of one day does not take: timed in the older way, where the same file and program has one timed as today.
-    stands: for each runtime, what the view of the newest numbers shows. Where one of these was timed in the older way, the runtime keeps them all."""
-    older = lambda n: F.OLDER_WAY in n["asides"]
+def outdated(ns, stands, table):
+    """The numbers of a row that a view of one day does not take, each with the measures that it lacks there: timed in the older way, where the same file and program has one timed as today.
+    stands: for each runtime, what the view of the newest numbers shows. Where one of these was timed in the older way, the runtime keeps them all.
+    An older way changed every measure of a number, unless the list says which."""
+    every = table.catalog["measure"]
+    ways = {n["id"]: {m for w in table.words(n) if w["label"] == F.OLDER_WAY for m in w.get("alters", every)} for n in ns if n["asides"]}
+    older = lambda n: bool(ways.get(n["id"]))
     own = lambda n: (n["runtime"], n["file"]["mark"], n["counted_by"])
     again = {own(n) for n in ns if not older(n)}
     found = [n for n in ns if older(n) and own(n) in again]
     kept = {r for r, shown in stands.items() if any(map(older, shown))}
-    return [n for n in found if n["runtime"] not in kept]
+    return {n["id"]: ways[n["id"]] for n in found if n["runtime"] not in kept}
 
 
-def shared_day(ns, apart, listed, left=(), behind=None):
-    """The newest day on which two runtimes met, its numbers, and the runtimes that it lacks because their number is one of those in left.
+def shared_day(ns, apart, listed, left=None, behind=None):
+    """The newest day on which two runtimes met, its numbers, and for each runtime the measures that it lacks because its number is one of those in left.
+    Such a number counts for no day. Of the day that the others give, it stands with the measures that are right, where its runtime has no other.
     behind: whether this view puts a number behind others. A day on which two runtimes have one that it does not comes first.
     A number of a run that only compared releases of its runtime makes no day, unless the days that others made are more than COMPANY older. It takes part in each."""
     # Filtering representatives first would lose an earlier shared measurement.
-    groups, left, late = defaultdict(list), {n["id"] for n in left}, {}
+    groups, left, late = defaultdict(list), left or {}, {}
     for n in ns:
         groups[n["day"], key([F.fact(n, f) for f in apart])].append(n)
     for at, g in groups.items() if left else ():
-        late[at] = {n["runtime"] for n in g if n["id"] in left}          # a file that failed its check does not stand in for such a number
+        late[at] = by_runtime(n for n in g if n["id"] in left)           # a file that failed its check does not stand in for such a number
         groups[at] = [n for n in g if n["id"] not in left and not (n["runtime"] in late[at] and n["checked"] is False)]
     positions = {n["id"]: i for i, n in enumerate(ns)}
 
@@ -419,4 +423,9 @@ def shared_day(ns, apart, listed, left=(), behind=None):
     if made and date.fromisoformat(max(candidates)[0]) - date.fromisoformat(max(made)[0]) <= COMPANY:
         candidates = made
     at = max(candidates, key=lambda at: priority(groups[at]), default=None)
-    return (at[0], groups[at], late.get(at, set()) - {n["runtime"] for n in groups[at]}) if at else (None, [], set())
+    if not at:
+        return None, [], {}
+    others = {n["runtime"] for n in groups[at]}
+    lacks = {r: {m for n in pool for m in n["values"] if m in left[n["id"]]} for r, pool in late.get(at, {}).items() if r not in others}
+    right = [dict(n, values=values) for r in lacks for n in late[at][r] if (values := {m: x for m, x in n["values"].items() if m not in left[n["id"]]})]
+    return at[0], groups[at] + right, lacks
