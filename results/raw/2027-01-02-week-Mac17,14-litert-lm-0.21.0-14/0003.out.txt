@@ -1,0 +1,30 @@
+<<< reply 1 >>>
+<think>
+Okay, the user is asking me to explain what on-device AI means in simple terms. Let me start by recalling what I know about AI. AI refers to machines or software that can perform tasks that typically require human intelligence, like learning, reasoning, problem-solving, etc. Now, "on-device AI" probably refers to AI that runs on the device itself rather than being cloud-based. 
+
+I need to break this down. So, when you use a device like a smartphone or a computer, you can run AI models locally. That means the processing happens on the device's hardware, not in the cloud. For example,
+{"prompt_tokens": 19, "reply_tokens": 128, "prefill_tps": 215.05437217439137, "decode_tps": 396.15320639415444, "ttft_ms": 97.34354203101248, "outside": {"first_text_ms": 97.34354203101248, "last_text_ms": 417.86666703410447, "texts": 128, "end_ms": 420.56800005957484}}
+<<< reply 2 >>>
+<think>
+Okay, the user is asking me to explain what on-device AI means in simple terms. Let me start by recalling what I know about AI. AI refers to machines or software that can perform tasks that typically require human intelligence, like learning, reasoning, problem-solving, etc. Now, "on-device AI" probably refers to AI that runs on the device itself rather than being cloud-based. 
+
+I need to break this down. So, when you use a device like a smartphone or a computer, you can run AI models locally. That means the processing happens on the device's hardware, not in the cloud. For example,
+{"prompt_tokens": 19, "reply_tokens": 128, "prefill_tps": 626.4252607293827, "decode_tps": 391.51386002581324, "ttft_ms": 32.31124999001622, "outside": {"first_text_ms": 32.31124999001622, "last_text_ms": 356.66333395056427, "texts": 128, "end_ms": 359.40516693517566}}
+<<< reply 3 >>>
+<think>
+Okay, the user is asking me to explain what on-device AI means in simple terms. Let me start by recalling what I know about AI. AI refers to machines or software that can perform tasks that typically require human intelligence, like learning, reasoning, problem-solving, etc. Now, "on-device AI" probably refers to AI that runs on the device itself rather than being cloud-based. 
+
+I need to break this down. So, when you use a device like a smartphone or a computer, you can run AI models locally. That means the processing happens on the device's hardware, not in the cloud. For example,
+{"prompt_tokens": 19, "reply_tokens": 128, "prefill_tps": 633.6968197771663, "decode_tps": 391.97122558545385, "ttft_ms": 31.98125003837049, "outside": {"first_text_ms": 31.98125003837049, "last_text_ms": 355.94224999658763, "texts": 128, "end_ms": 358.6848749546334}}
+<<< reply 4 >>>
+<think>
+Okay, the user is asking me to explain what on-device AI means in simple terms. Let me start by recalling what I know about AI. AI refers to machines or software that can perform tasks that typically require human intelligence, like learning, reasoning, problem-solving, etc. Now, "on-device AI" probably refers to AI that runs on the device itself rather than being cloud-based. 
+
+I need to break this down. So, when you use a device like a smartphone or a computer, you can run AI models locally. That means the processing happens on the device's hardware, not in the cloud. For example,
+{"prompt_tokens": 19, "reply_tokens": 128, "prefill_tps": 630.077054088263, "decode_tps": 391.67747055739846, "ttft_ms": 32.061958918347955, "outside": {"first_text_ms": 32.061958918347955, "last_text_ms": 356.2733749859035, "texts": 128, "end_ms": 359.06079201959074}}
+<<< reply 5 >>>
+<think>
+Okay, the user is asking me to explain what on-device AI means in simple terms. Let me start by recalling what I know about AI. AI refers to machines or software that can perform tasks that typically require human intelligence, like learning, reasoning, problem-solving, etc. Now, "on-device AI" probably refers to AI that runs on the device itself rather than being cloud-based. 
+
+I need to break this down. So, when you use a device like a smartphone or a computer, you can run AI models locally. That means the processing happens on the device's hardware, not in the cloud. For example,
+{"prompt_tokens": 19, "reply_tokens": 128, "prefill_tps": 631.6297014756598, "decode_tps": 391.98609663850374, "ttft_ms": 31.929500051774085, "outside": {"first_text_ms": 31.929500051774085, "last_text_ms": 355.8962920214981, "texts": 128, "end_ms": 358.6246670456603}}

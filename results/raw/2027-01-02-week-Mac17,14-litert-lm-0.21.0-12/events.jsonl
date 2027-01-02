@@ -1,0 +1,20 @@
+{"what": "prepared", "at": "2027-01-02T05:07:18.431365+09:00", "launch": "r1.1", "began": "2027-01-02T05:07:17.756513+09:00", "exit": 0, "how": "ok"}
+{"what": "began", "at": "2027-01-02T05:07:49.663629+09:00", "launch": "r1.1"}
+{"what": "ended", "at": "2027-01-02T05:07:54.446068+09:00", "launch": "r1.1", "exit": 0, "how": "ok", "records": ["0001.json"]}
+{"what": "began", "at": "2027-01-02T05:08:25.731458+09:00", "launch": "r2.1"}
+{"what": "ended", "at": "2027-01-02T05:08:32.566434+09:00", "launch": "r2.1", "exit": 0, "how": "ok", "records": ["0002.json"]}
+{"what": "began", "at": "2027-01-02T05:09:04.148544+09:00", "launch": "r3.1"}
+{"what": "ended", "at": "2027-01-02T05:09:08.774687+09:00", "launch": "r3.1", "exit": 0, "how": "ok", "records": ["0003.json"]}
+{"what": "began", "at": "2027-01-02T05:09:40.101686+09:00", "launch": "r3.2"}
+{"what": "ended", "at": "2027-01-02T05:09:44.656497+09:00", "launch": "r3.2", "exit": 0, "how": "ok", "records": ["0004.json"]}
+{"what": "began", "at": "2027-01-02T05:10:15.888900+09:00", "launch": "r2.2"}
+{"what": "ended", "at": "2027-01-02T05:10:22.729057+09:00", "launch": "r2.2", "exit": 0, "how": "ok", "records": ["0005.json"]}
+{"what": "began", "at": "2027-01-02T05:10:53.958652+09:00", "launch": "r1.2"}
+{"what": "ended", "at": "2027-01-02T05:10:58.863010+09:00", "launch": "r1.2", "exit": 0, "how": "ok", "records": ["0006.json"]}
+{"what": "began", "at": "2027-01-02T05:11:30.096894+09:00", "launch": "r1.3"}
+{"what": "ended", "at": "2027-01-02T05:11:34.867611+09:00", "launch": "r1.3", "exit": 0, "how": "ok", "records": ["0007.json"]}
+{"what": "began", "at": "2027-01-02T05:12:06.096733+09:00", "launch": "r2.3"}
+{"what": "ended", "at": "2027-01-02T05:12:12.951659+09:00", "launch": "r2.3", "exit": 0, "how": "ok", "records": ["0008.json"]}
+{"what": "began", "at": "2027-01-02T05:12:44.289823+09:00", "launch": "r3.3"}
+{"what": "ended", "at": "2027-01-02T05:12:48.910271+09:00", "launch": "r3.3", "exit": 0, "how": "ok", "records": ["0009.json"]}
+{"what": "closed", "at": "2027-01-02T05:12:48.912441+09:00", "how": "done", "busy_timeout": false}

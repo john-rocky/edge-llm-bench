@@ -1,0 +1,50 @@
+<<< reply 1 >>>
+<think>
+Okay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. Let me start by recalling what on-device AI means. It's AI that runs directly on the device, like a phone, without sending data to the cloud. So, the key points here are local processing, no internet dependency, privacy, and maybe faster response times.
+
+First, I need to think of tasks that require immediate processing. For example, real-time language translation. If the phone has on-device AI, it can translate text instantly without needing a connection. That's one. Then, maybe voice commands. If the phone can process voice commands locally, it doesn't need to send the audio to the cloud, which is better for privacy.
+
+Another thing is predictive text. On-device AI can predict the next word as you type, which is faster and doesn't require cloud servers. Also, image recognition for things like facial recognition or object detection. If the phone can do that locally, it's faster and more private.
+
+Privacy is a big factor. On-device AI doesn't send data to the cloud, so user data stays on the device. That's a key point. Then, there's the aspect of low-latency processing
+{"prompt_tokens": 1355, "reply_tokens": 256, "prefill_tps": 5995.135320556575, "decode_tps": 179.09157383049296, "ttft_ms": 243.00658307038248, "outside": {"first_text_ms": 243.00658307038248, "last_text_ms": 1666.8128330493346, "texts": 256, "end_ms": 1670.996707980521}}
+<<< reply 2 >>>
+<think>
+Okay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. Let me start by recalling what on-device AI means. It's AI that runs directly on the device, like a phone, without sending data to the cloud. So, the key points here are local processing, no internet dependency, privacy, and maybe faster response times.
+
+First, I need to think of tasks that require immediate processing. For example, real-time language translation. If the phone has on-device AI, it can translate text instantly without needing a connection. That's one. Then, maybe voice commands. If the phone can process voice commands locally, it doesn't need to send the audio to the cloud, which is better for privacy.
+
+Another thing is predictive text. On-device AI can predict the next word as you type, which is faster and doesn't require cloud servers. Also, image recognition for things like facial recognition or object detection. If the phone can do that locally, it's faster and more private.
+
+Privacy is a big factor. On-device AI doesn't send data to the cloud, so user data stays on the device. That's a key point. Then, there's the aspect of low-latency processing
+{"prompt_tokens": 1355, "reply_tokens": 256, "prefill_tps": 6366.933942240499, "decode_tps": 179.2122620039326, "ttft_ms": 218.76116702333093, "outside": {"first_text_ms": 218.76116702333093, "last_text_ms": 1641.6316670365632, "texts": 256, "end_ms": 1645.8447499899194}}
+<<< reply 3 >>>
+<think>
+Okay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. Let me start by recalling what on-device AI means. It's AI that runs directly on the device, like a phone, without sending data to the cloud. So, the key points here are local processing, no internet dependency, privacy, and maybe faster response times.
+
+First, I need to think of tasks that require immediate processing. For example, real-time language translation. If the phone has on-device AI, it can translate text instantly without needing a connection. That's one. Then, maybe voice commands. If the phone can process voice commands locally, it doesn't need to send the audio to the cloud, which is better for privacy.
+
+Another thing is predictive text. On-device AI can predict the next word as you type, which is faster and doesn't require cloud servers. Also, image recognition for things like facial recognition or object detection. If the phone can do that locally, it's faster and more private.
+
+Privacy is a big factor. On-device AI doesn't send data to the cloud, so user data stays on the device. That's a key point. Then, there's the aspect of low-latency processing
+{"prompt_tokens": 1355, "reply_tokens": 256, "prefill_tps": 6360.0243131060515, "decode_tps": 179.2167961615112, "ttft_ms": 218.5604580445215, "outside": {"first_text_ms": 218.5604580445215, "last_text_ms": 1641.393042053096, "texts": 256, "end_ms": 1645.659708068706}}
+<<< reply 4 >>>
+<think>
+Okay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. Let me start by recalling what on-device AI means. It's AI that runs directly on the device, like a phone, without sending data to the cloud. So, the key points here are local processing, no internet dependency, privacy, and maybe faster response times.
+
+First, I need to think of tasks that require immediate processing. For example, real-time language translation. If the phone has on-device AI, it can translate text instantly without needing a connection. That's one. Then, maybe voice commands. If the phone can process voice commands locally, it doesn't need to send the audio to the cloud, which is better for privacy.
+
+Another thing is predictive text. On-device AI can predict the next word as you type, which is faster and doesn't require cloud servers. Also, image recognition for things like facial recognition or object detection. If the phone can do that locally, it's faster and more private.
+
+Privacy is a big factor. On-device AI doesn't send data to the cloud, so user data stays on the device. That's a key point. Then, there's the aspect of low-latency processing
+{"prompt_tokens": 1355, "reply_tokens": 256, "prefill_tps": 6365.4832552080525, "decode_tps": 179.30624831006904, "ttft_ms": 218.44966697972268, "outside": {"first_text_ms": 218.44966697972268, "last_text_ms": 1640.5764169758186, "texts": 256, "end_ms": 1644.6309169987217}}
+<<< reply 5 >>>
+<think>
+Okay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. Let me start by recalling what on-device AI means. It's AI that runs directly on the device, like a phone, without sending data to the cloud. So, the key points here are local processing, no internet dependency, privacy, and maybe faster response times.
+
+First, I need to think of tasks that require immediate processing. For example, real-time language translation. If the phone has on-device AI, it can translate text instantly without needing a connection. That's one. Then, maybe voice commands. If the phone can process voice commands locally, it doesn't need to send the audio to the cloud, which is better for privacy.
+
+Another thing is predictive text. On-device AI can predict the next word as you type, which is faster and doesn't require cloud servers. Also, image recognition for things like facial recognition or object detection. If the phone can do that locally, it's faster and more private.
+
+Privacy is a big factor. On-device AI doesn't send data to the cloud, so user data stays on the device. That's a key point. Then, there's the aspect of low-latency processing
+{"prompt_tokens": 1355, "reply_tokens": 256, "prefill_tps": 6350.792225934483, "decode_tps": 179.24308278074986, "ttft_ms": 218.70508301071823, "outside": {"first_text_ms": 218.70508301071823, "last_text_ms": 1641.3351660594344, "texts": 256, "end_ms": 1645.5992499832064}}

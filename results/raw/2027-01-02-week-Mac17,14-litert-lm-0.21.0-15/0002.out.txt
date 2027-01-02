@@ -1,0 +1,50 @@
+<<< reply 1 >>>
+<think>
+Okay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. Let me start by recalling what on-device AI means. It's AI that runs directly on the phone, not relying on cloud servers. So, the key points here are local processing, no internet connection, privacy, and maybe lower latency.
+
+First, I need to think of tasks that require real-time processing. For example, real-time language translation. If the phone does it locally, it doesn't need an internet connection. That's one. Then, maybe things like voice commands without a network. But wait, the user said not to summarize the filler text, so I need to focus on actual AI capabilities.
+
+Another point is privacy. On-device AI doesn't send data to the cloud, so it's better for privacy. That's a good one. Then, maybe things like augmented reality features that don't need a server. Or processing images for object detection without cloud.
+
+Wait, but the user wants 25 distinct things. Let me brainstorm. Maybe things like real-time video analysis, local data processing, offline functionality, privacy, low latency, energy efficiency, personalization, etc. Also, things that require immediate action,
+{"prompt_tokens": 1355, "reply_tokens": 256, "prefill_tps": 4864.895916359694, "decode_tps": 160.98027518157627, "ttft_ms": 278.526, "outside": {"first_text_ms": 279.5650839107111, "last_text_ms": 1863.4806249756366, "texts": 256, "end_ms": 1863.5678749997169}}
+<<< reply 2 >>>
+<think>
+Okay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. Let me start by recalling what on-device AI means. It's AI that runs directly on the phone, not relying on cloud servers. So, the key points here are local processing, no internet connection, privacy, and maybe lower latency.
+
+First, I need to think of tasks that require real-time processing. For example, real-time language translation. If the phone does it locally, it doesn't need an internet connection. That's one. Then, maybe things like voice commands without a network. But wait, the user said not to summarize the filler text, so I need to focus on actual AI capabilities.
+
+Another point is privacy. On-device AI doesn't send data to the cloud, so it's better for privacy. That's a good one. Then, maybe things like augmented reality features that don't need a server. Or processing images for object detection without cloud.
+
+Wait, but the user wants 25 distinct things. Let me brainstorm. Maybe things like real-time video analysis, local data processing, offline functionality, privacy, low latency, energy efficiency, personalization, etc. Also, things that require immediate action,
+{"prompt_tokens": 1355, "reply_tokens": 256, "prefill_tps": 4629.882732416697, "decode_tps": 161.13102606341738, "ttft_ms": 292.664, "outside": {"first_text_ms": 296.5887919999659, "last_text_ms": 1878.9834169438109, "texts": 256, "end_ms": 1879.088249988854}}
+<<< reply 3 >>>
+<think>
+Okay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. Let me start by recalling what on-device AI means. It's AI that runs directly on the phone, not relying on cloud servers. So, the key points here are local processing, no internet connection, privacy, and maybe lower latency.
+
+First, I need to think of tasks that require real-time processing. For example, real-time language translation. If the phone does it locally, it doesn't need an internet connection. That's one. Then, maybe things like voice commands without a network. But wait, the user said not to summarize the filler text, so I need to focus on actual AI capabilities.
+
+Another point is privacy. On-device AI doesn't send data to the cloud, so it's better for privacy. That's a good one. Then, maybe things like augmented reality features that don't need a server. Or processing images for object detection without cloud.
+
+Wait, but the user wants 25 distinct things. Let me brainstorm. Maybe things like real-time video analysis, local data processing, offline functionality, privacy, low latency, energy efficiency, personalization, etc. Also, things that require immediate action,
+{"prompt_tokens": 1355, "reply_tokens": 256, "prefill_tps": 4639.775373236543, "decode_tps": 161.17104988718026, "ttft_ms": 292.04, "outside": {"first_text_ms": 295.83904100582004, "last_text_ms": 1877.894208068028, "texts": 256, "end_ms": 1877.9972500633448}}
+<<< reply 4 >>>
+<think>
+Okay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. Let me start by recalling what on-device AI means. It's AI that runs directly on the phone, not relying on cloud servers. So, the key points here are local processing, no internet connection, privacy, and maybe lower latency.
+
+First, I need to think of tasks that require real-time processing. For example, real-time language translation. If the phone does it locally, it doesn't need an internet connection. That's one. Then, maybe things like voice commands without a network. But wait, the user said not to summarize the filler text, so I need to focus on actual AI capabilities.
+
+Another point is privacy. On-device AI doesn't send data to the cloud, so it's better for privacy. That's a good one. Then, maybe things like augmented reality features that don't need a server. Or processing images for object detection without cloud.
+
+Wait, but the user wants 25 distinct things. Let me brainstorm. Maybe things like real-time video analysis, local data processing, offline functionality, privacy, low latency, energy efficiency, personalization, etc. Also, things that require immediate action,
+{"prompt_tokens": 1355, "reply_tokens": 256, "prefill_tps": 4626.404993103071, "decode_tps": 161.11473707022643, "ttft_ms": 292.884, "outside": {"first_text_ms": 296.63258406799287, "last_text_ms": 1879.2290840065107, "texts": 256, "end_ms": 1879.319000057876}}
+<<< reply 5 >>>
+<think>
+Okay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. Let me start by recalling what on-device AI means. It's AI that runs directly on the phone, not relying on cloud servers. So, the key points here are local processing, no internet connection, privacy, and maybe lower latency.
+
+First, I need to think of tasks that require real-time processing. For example, real-time language translation. If the phone does it locally, it doesn't need an internet connection. That's one. Then, maybe things like voice commands without a network. But wait, the user said not to summarize the filler text, so I need to focus on actual AI capabilities.
+
+Another point is privacy. On-device AI doesn't send data to the cloud, so it's better for privacy. That's a good one. Then, maybe things like augmented reality features that don't need a server. Or processing images for object detection without cloud.
+
+Wait, but the user wants 25 distinct things. Let me brainstorm. Maybe things like real-time video analysis, local data processing, offline functionality, privacy, low latency, energy efficiency, personalization, etc. Also, things that require immediate action,
+{"prompt_tokens": 1355, "reply_tokens": 256, "prefill_tps": 4629.724539931802, "decode_tps": 161.20039294966375, "ttft_ms": 292.674, "outside": {"first_text_ms": 296.45283392164856, "last_text_ms": 1878.1743749277666, "texts": 256, "end_ms": 1878.2659999560565}}
