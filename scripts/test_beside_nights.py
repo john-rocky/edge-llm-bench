@@ -1136,4 +1136,5 @@ class Evenings(Bench):
 
 
 if __name__ == "__main__":
-    unittest.main(warnings="ignore")
+    import in_parts
+    sys.exit(in_parts.main(warnings="ignore"))

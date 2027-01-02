@@ -2354,4 +2354,5 @@ class Publishing(unittest.TestCase):
 if __name__ == "__main__":
     if sys.argv[1:2] == ["fake"]:
         sys.exit(dummy(sys.argv[2], sys.argv[3:]))
-    unittest.main()
+    import in_parts
+    sys.exit(in_parts.main())

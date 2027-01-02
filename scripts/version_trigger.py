@@ -1287,7 +1287,8 @@ class Tree:
         steps = []
         for job, step in self.steps:
             names = []
-            if step in IN_GROUPS:
+            whole = re.sub(r" --part [0-9]+/[0-9]+$", "", step)
+            if whole in IN_GROUPS:
                 self.place(job)
                 cwd, env = self.places[job]
                 try:
@@ -1296,7 +1297,7 @@ class Tree:
                     names = said.stdout.split() if said.returncode == 0 else []
                 except subprocess.TimeoutExpired:
                     pass
-            alone = [f"{step} --group {name}" for name in names]
+            alone = [f"{whole} --group {name}" for name in names]
             if alone and len(set(names)) == len(names) and all(re.fullmatch(r"\w[\w.-]*", name) for name in names):
                 self.groups[title(step)] = [title(one) for one in alone]
                 steps += [(job, one) for one in alone]

@@ -7,7 +7,6 @@ set.
   python3 scripts/windows_week_selftest.py [test ...]
   python3 scripts/windows_week_selftest.py --jobs N     every test in a process of its own, N at a time: most of each one is waiting
 """
-import concurrent.futures
 import contextlib
 import csv
 import datetime
@@ -175,7 +174,7 @@ class Week(unittest.TestCase):
     # ------------------------------------------------------------ doing
 
     def env(self):
-        clean = {k: v for k, v in os.environ.items() if not k.startswith(("BENCH_", "CAMPAIGN"))}
+        clean = {k: v for k, v in os.environ.items() if k == "BENCH_TEST_COMPILED" or not k.startswith(("BENCH_", "CAMPAIGN"))}
         return {**clean, **self.pc_env, "PATH": f"{self.pc / 'bin-near'}:{clean['PATH']}", "PYTHONDONTWRITEBYTECODE": "1",
                 "BENCH_JOB_BEGUN_ON": ""}   # no fetch from an origin this checkout does not have
 
@@ -2744,26 +2743,9 @@ fi
                          {".jsonl": {f"{old['tag']}-win-cpu-x64"}, f"__beside{new_llama}.jsonl": {f"{new_llama}-win-cpu-x64"}})
 
 
-def side_by_side(file, case, jobs):
-    """Every test of the class through this file, each in a process of its own, `jobs` at a time -> 1 when one is red."""
-    names = [f"{case.__name__}.{name}" for name in unittest.TestLoader().getTestCaseNames(case)]
-    red = 0
-    with concurrent.futures.ThreadPoolExecutor(jobs) as pool:
-        runs = [pool.submit(subprocess.run, [sys.executable, "-B", file, name], stdout=subprocess.PIPE, stderr=subprocess.STDOUT) for name in names]
-        for name, run in zip(names, runs):
-            done = run.result()
-            red += done.returncode != 0
-            print(f"{name}: {'ok' if done.returncode == 0 else 'RED'}", flush=True)
-            if done.returncode:
-                print(done.stdout.decode("utf-8", "replace"), flush=True)
-    print(f"{len(names) - red} of {len(names)} tests ok")
-    return int(bool(red) or not names)
-
-
 if __name__ == "__main__":
-    if not PWSH or not sys.platform.startswith("linux"):
+    if "--names" not in sys.argv and (not PWSH or not sys.platform.startswith("linux")):
         print("windows_week_selftest: skipped, it needs Linux and PowerShell 7 (pwsh, or BENCH_PWSH)")
         sys.exit(1 if os.environ.get("CI") else 0)      # a check that tested nothing is not a green one
-    if sys.argv[1:2] == ["--jobs"]:
-        sys.exit(side_by_side(__file__, Week, int(sys.argv[2])))
-    unittest.main(verbosity=2)
+    import in_parts
+    sys.exit(in_parts.main(verbosity=2, isolated="--jobs" in sys.argv))

@@ -16,21 +16,39 @@ needs-a-mac	python scripts/test_ortgenai_mac.py	it builds and starts a program f
 needs-a-mac	bash scripts/test_engine_clock.sh	it compiles Swift against Apple's own libraries
 needs-a-mac	bash scripts/test_coreai_export.sh	it compiles Swift against Apple's own libraries
 needs-a-mac	bash scripts/test_mlx_native_prefill.sh "$RUNNER_TEMP/mlx-swift-lm"	it compiles Swift against Apple's own libraries
-needs-powershell	python scripts/windows_week_selftest.py --jobs 8	it runs the scripts of the Windows computer
-needs-powershell	python scripts/windows_week_others_selftest.py --jobs 8	it runs the scripts of the Windows computer
+needs-powershell	python scripts/windows_week_selftest.py --jobs 8 --part 1/5	it runs the scripts of the Windows computer
+needs-powershell	python scripts/windows_week_selftest.py --jobs 8 --part 2/5	it runs the scripts of the Windows computer
+needs-powershell	python scripts/windows_week_selftest.py --jobs 8 --part 3/5	it runs the scripts of the Windows computer
+needs-powershell	python scripts/windows_week_selftest.py --jobs 8 --part 4/5	it runs the scripts of the Windows computer
+needs-powershell	python scripts/windows_week_selftest.py --jobs 8 --part 5/5	it runs the scripts of the Windows computer
+needs-powershell	python scripts/windows_week_others_selftest.py --jobs 8 --part 1/2	it runs the scripts of the Windows computer
+needs-powershell	python scripts/windows_week_others_selftest.py --jobs 8 --part 2/2	it runs the scripts of the Windows computer
 always-holds	python scripts/validate_cells.py matrices/*.cells	the lists: a line that the runners cannot read costs its whole list
 always-holds	python scripts/validate_cells.py --check-builds	the lists: a line may name only a build that is on record
 always-holds	python scripts/test_phone_limits.py	the lists: a file above the size limit this bench sets for a phone needs an exception
-always-holds	python scripts/dashboard_job_selftest.py	the plan of a night, what is sent to a phone, and the time limits
-always-holds	python scripts/test_beside_nights.py	the plan of a night in which a newer release is sick, slow or not there
+always-holds	python scripts/dashboard_job_selftest.py --part 1/4	the plan of a night, what is sent to a phone, and the time limits
+always-holds	python scripts/dashboard_job_selftest.py --part 2/4	the plan of a night, what is sent to a phone, and the time limits
+always-holds	python scripts/dashboard_job_selftest.py --part 3/4	the plan of a night, what is sent to a phone, and the time limits
+always-holds	python scripts/dashboard_job_selftest.py --part 4/4	the plan of a night, what is sent to a phone, and the time limits
+always-holds	python scripts/test_beside_nights.py --part 1/2	the plan of a night in which a newer release is sick, slow or not there
+always-holds	python scripts/test_beside_nights.py --part 2/2	the plan of a night in which a newer release is sick, slow or not there
 always-holds	python android/bench/selftest.py	the runner on the phone, and the time limit of a launch
 always-holds	python android/bench/test_beside_guard.py	the time limits that keep a newer release from costing the pinned rows their launches
-always-holds	python scripts/dashboard_post_selftest.py	the post: what of a night goes onto main
+always-holds	python scripts/dashboard_post_selftest.py --part 1/3	the post: what of a night goes onto main
+always-holds	python scripts/dashboard_post_selftest.py --part 2/3	the post: what of a night goes onto main
+always-holds	python scripts/dashboard_post_selftest.py --part 3/3	the post: what of a night goes onto main
 always-holds	python scripts/session_check_selftest.py	the post: which sitting it may take
-always-holds	python scripts/dashboard_job_forward_selftest.py	the lists that a night reads are those of the newest main
-always-holds	python scripts/version_trigger_selftest.py	it writes the lines, and says what the checks say of them
-always-holds	python scripts/release_road_selftest.py	it puts the lines onto main and takes them out again
-always-holds	python scripts/release_road_2_selftest.py	the other half of these cases
+always-holds	python scripts/dashboard_job_forward_selftest.py --part 1/3	the lists that a night reads are those of the newest main
+always-holds	python scripts/dashboard_job_forward_selftest.py --part 2/3	the lists that a night reads are those of the newest main
+always-holds	python scripts/dashboard_job_forward_selftest.py --part 3/3	the lists that a night reads are those of the newest main
+always-holds	python scripts/version_trigger_selftest.py --part 1/2	it writes the lines, and says what the checks say of them
+always-holds	python scripts/version_trigger_selftest.py --part 2/2	it writes the lines, and says what the checks say of them
+always-holds	python scripts/release_road_selftest.py --part 1/6	it puts the lines onto main and takes them out again
+always-holds	python scripts/release_road_selftest.py --part 2/6	it puts the lines onto main and takes them out again
+always-holds	python scripts/release_road_selftest.py --part 3/6	it puts the lines onto main and takes them out again
+always-holds	python scripts/release_road_selftest.py --part 4/6	it puts the lines onto main and takes them out again
+always-holds	python scripts/release_road_selftest.py --part 5/6	it puts the lines onto main and takes them out again
+always-holds	python scripts/release_road_selftest.py --part 6/6	it puts the lines onto main and takes them out again
 always-holds	python scripts/model_list.py check	it reads the weekly lists
 always-holds	python scripts/validate_cells.py --check-rungs b a c g k n	it reads the weekly lists
 always-holds	python scripts/model_list_selftest.py	it reads the weekly lists
@@ -62,7 +80,11 @@ always-holds	python scripts/test_pin_bump.py	it reads the weekly lists
 always-holds	python scripts/test_pin_watch.py	it reads the weekly lists
 always-holds	python scripts/test_linux_week.py	it reads the weekly lists
 always-holds	python scripts/test_weekly_starts.py	it reads the weekly lists
-always-holds	python scripts/repeat_moved_selftest.py	it reads the weekly lists
+always-holds	python scripts/repeat_moved_selftest.py --part 1/5	it reads the weekly lists
+always-holds	python scripts/repeat_moved_selftest.py --part 2/5	it reads the weekly lists
+always-holds	python scripts/repeat_moved_selftest.py --part 3/5	it reads the weekly lists
+always-holds	python scripts/repeat_moved_selftest.py --part 4/5	it reads the weekly lists
+always-holds	python scripts/repeat_moved_selftest.py --part 5/5	it reads the weekly lists
 always-holds	python scripts/test_side_by_side.py	it reads the weekly lists
 always-holds	python scripts/gap_fill_selftest.py derive page_day page_clone classes jobs tasks monthly file_tokens no (cut)	it reads the weekly lists
 always-holds	python scripts/test_iphone_beside.py	it reads the weekly lists

@@ -4476,4 +4476,7 @@ class Clock(unittest.TestCase):
         self.assertEqual({7:6,28:23},worst)
 
 
-if __name__ == "__main__": unittest.main()
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    import in_parts
+    sys.exit(in_parts.main())

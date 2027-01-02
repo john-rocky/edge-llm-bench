@@ -2576,7 +2576,7 @@ def local_phone(tmp):
            "publication fails without changing the record, committing it or staging it")
 
 
-def main():
+def run(names):
     with open(__file__, encoding="utf-8") as fh:
         text = fh.read()
     lost = not_as_listed(text)
@@ -2595,11 +2595,29 @@ def main():
     os.chmod(os.path.join(tmp, "bin", "ps"), 0o755)
     os.environ["PATH"] = os.path.join(tmp, "bin") + os.pathsep + os.environ["PATH"]
     os.environ.pop("BENCH_BESIDE_LOG", None)        # this computer's own log says nothing of the made-up sets (test_beside_log.py)
-    _warm.append(warm_python.Warm(POST, also=[os.path.join(ROOT, "scripts", "session_check.py")], asked_once=ROOT))
-    tools = checkout_tools(tmp)
-    review_again_cases(tmp, tools)
-    sides = [warm_python.beside(lambda tmp, cases=cases: cases(tmp, tools), tmp, _fails, cases.__name__)
-             for cases in (ff_cases, brought_cases, page_lock_cases, no_ranking_cases)]
+    if any(CASES[name] in POSTS for name in names):
+        _warm.append(warm_python.Warm(POST, also=[os.path.join(ROOT, "scripts", "session_check.py")], asked_once=ROOT))
+        tools = checkout_tools(tmp)
+    for name in names:
+        case = CASES[name]
+        if case in POSTS and case != main:
+            case(tmp, tools)
+        elif case in MESSAGES:
+            case(os.path.join(tmp, MESSAGES[case]))
+        else:
+            case(tmp)
+    if _warm:
+        _warm.pop().close()
+
+    if _fails:
+        print(f"\n{len(_fails)} failure(s); temp dir kept: {tmp}")
+        return 1
+    shutil.rmtree(tmp)
+    print("\nselftest OK")
+    return 0
+
+
+def main(tmp):
     bench, page = os.path.join(tmp, "bench"), os.path.join(tmp, "page")
     bench_remote, page_remote = os.path.join(tmp, "bench.git"), os.path.join(tmp, "page.git")
     raw = os.path.join(bench, "results", "raw")
@@ -3076,9 +3094,6 @@ def main():
        and "page and bench agree (0 red points, 0 of them worse by ./bench digest, 1 more with another model file, not called red)" in row["note"],
        "a matching rule lets the next page commit, push and publish")
     import dashboard_post as dp
-    job_message_case(os.path.join(tmp, "job-message"))
-    hand_message_case(os.path.join(tmp, "hand-message"))
-    capped_count_case(os.path.join(tmp, "capped-count"))
     cols = "device,arm,model_id,task,context_tokens,artifact_file,decode_tps,status\n"
     before = cols + "S,a,m1,t,,f,1,measured\nS,a,m2,t,,f,1,measured\nS,a,m3,t,,f,,excluded:x\nS,a,m4,t,,f,,cpu-capped:y\n"
     after = cols + "S,a,m1,t,,f,,cpu-capped:z\nS,a,m2,t,,f,1,measured\nS,a,m3,t,,f,1,measured\nS,a,m4,t,,f,,cpu-capped:y\n"
@@ -3194,24 +3209,17 @@ def main():
        and "1 Device Run session session-fake0001, 1 jobs, 5.8 device-min" in msg, msg[:160])
     write(os.path.join(bench, ".gitignore"), kept)
 
-    device_id_scrub_cases(tmp)
-    for done in sides:
-        done()
-    untracked_page_file_case(tmp)
-
     print("--- usage")
     rc, out = post([os.path.join("results", "raw", "no-such-dir")], "off")
     ok(rc == 2, f"a path that is not a directory: exit 2 (got {rc})")
     others_intact("at the end")
-    _warm[0].close()
 
-    if _fails:
-        print(f"\n{len(_fails)} failure(s); temp dir kept: {tmp}")
-        return 1
-    shutil.rmtree(tmp)
-    print("\nselftest OK")
-    return 0
+
+POSTS = (review_again_cases, ff_cases, brought_cases, page_lock_cases, no_ranking_cases, main)
+MESSAGES = {job_message_case: "job-message", hand_message_case: "hand-message", capped_count_case: "capped-count"}
+CASES = {case.__name__: case for case in (*POSTS, *MESSAGES, device_id_scrub_cases, untracked_page_file_case)}
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    import in_parts
+    sys.exit(in_parts.main(CASES, run))

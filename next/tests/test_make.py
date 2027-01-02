@@ -407,6 +407,8 @@ assert all((Path(folder) / name).is_file() for name in ("index.html", "view.json
         self.env = os.environ.copy()
         for key in ("BENCH_MINE", "PYTHONPATH", "GIT_DIR", "GIT_WORK_TREE"):
             self.env.pop(key, None)
+        if self.env.get("BENCH_TEST_COMPILED"):
+            self.env["PYTHONPATH"] = str(NEXT.parent / "scripts/testdata/once")
         # The drawn-page double needs no Node installation.
         self.env.update(GIT_CEILING_DIRECTORIES=str(self.root.parent), NODE=sys.executable)
 
@@ -3169,4 +3171,6 @@ lock.unlink()
 
 
 if __name__ == "__main__":
-    unittest.main()
+    sys.path.insert(0, str(NEXT.parent / "scripts"))
+    import in_parts
+    sys.exit(in_parts.main())

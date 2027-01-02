@@ -568,27 +568,31 @@ def told(kind, until=UNTIL):
 class OneVerdict(unittest.TestCase):
     maxDiff = None
 
+    checked = []
+
     @classmethod
     def tearDownClass(cls):
-        print("\n".join(["", count(), *map(told, CASES)]))
+        if len(cls.checked) == len(CASES):
+            print(count())
+        for kind in cls.checked:
+            print(told(kind))
 
-    def test_two_places_say_the_same_of_every_record(self):
+    def check_kind(self, kind):
         """... but for those of the open list, which only gets shorter."""
         listed = open_list()
         self.assertLessEqual(set(listed), set(CASES))
-        for kind in CASES:
-            with self.subTest(kind=kind):
-                n, differ, _, same = asked(kind)
-                self.assertGreater(n, 0, f"{kind}: no stored record that two places speak of; the case asks nothing any more")
-                broken = [said(kind, record, words) for record, words in not_listed(kind)[0].items()]
-                self.assertEqual(len(broken), 0, f"{kind}: two places differ on {len(broken)} records on which they did not, the first: {broken[:1]}")
-                then, now = same_then()[kind] | set(map(mark, listed[kind])), set(map(mark, same | differ.keys()))
-                self.assertGreaterEqual(len(then & now) * 2, len(then), f"{kind}: most records of the two files are not asked any more: has a name in "
-                                                                       "the records' names changed? Then both files have to be written anew")
-                # one that is asked no more is no error: a list of the weekly runs changed, and its row left the tables
-                gone = [record for record in listed[kind] if record in same]
-                self.assertEqual(len(gone), 0, f"{kind}: every place says the same now of {len(gone)} records of the open list, the first: {gone[:1]}. "
-                                               "Take them out: python3 scripts/test_one_verdict.py --write")
+        self.checked.append(kind)
+        n, differ, _, same = asked(kind)
+        self.assertGreater(n, 0, f"{kind}: no stored record that two places speak of; the case asks nothing any more")
+        broken = [said(kind, record, words) for record, words in not_listed(kind)[0].items()]
+        self.assertEqual(len(broken), 0, f"{kind}: two places differ on {len(broken)} records on which they did not, the first: {broken[:1]}")
+        then, now = same_then()[kind] | set(map(mark, listed[kind])), set(map(mark, same | differ.keys()))
+        self.assertGreaterEqual(len(then & now) * 2, len(then), f"{kind}: most records of the two files are not asked any more: has a name in "
+                                                               "the records' names changed? Then both files have to be written anew")
+        # one that is asked no more is no error: a list of the weekly runs changed, and its row left the tables
+        gone = [record for record in listed[kind] if record in same]
+        self.assertEqual(len(gone), 0, f"{kind}: every place says the same now of {len(gone)} records of the open list, the first: {gone[:1]}. "
+                                       "Take them out: python3 scripts/test_one_verdict.py --write")
 
     def test_a_copy_with_a_file_mark_still_has_the_row_of_its_runs(self):
         stored = Stored.__new__(Stored)
@@ -647,6 +651,12 @@ class OneVerdict(unittest.TestCase):
             self.assertNotEqual(rows[kind]["also"], "–", f"{kind}: two places differ, so more than one decides")
 
 
+# Each kind can run alone. The records and tables of the kinds in one process are still shared.
+CHECK = "test_two_places_say_the_same_of_every_record"
+for kind in CASES:
+    setattr(OneVerdict, f"{CHECK}_{kind}", functools.partialmethod(OneVerdict.check_kind, kind))
+
+
 def shorten():
     """Take the records that have become equal out of the open list. Returns the exit code: 1 where a record differs that did not."""
     listed, then = open_list(), same_then()
@@ -685,7 +695,11 @@ def main():
     if args.write:
         return shorten()
     if not (args.count or args.show):
-        return unittest.main(argv=[sys.argv[0], *rest], warnings="ignore")
+        import in_parts
+        if f"OneVerdict.{CHECK}" in rest:
+            i = rest.index(f"OneVerdict.{CHECK}")
+            rest[i:i + 1] = [f"OneVerdict.{CHECK}_{kind}" for kind in CASES]
+        return in_parts.main(argv=rest, warnings="ignore")
     until = None if args.now else UNTIL
     for kind in args.show or ():
         print(told(kind, until))

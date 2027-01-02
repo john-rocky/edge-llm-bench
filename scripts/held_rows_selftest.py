@@ -1861,38 +1861,34 @@ def stopped_cases(tmp):
 
 
 
-def main():
-    part = sys.argv[1] if len(sys.argv) > 1 else "all"
+def names(args):
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("part", nargs="?", choices=["all", *CASES], default="all")
+    part = ap.parse_args(args).part
+    return CASES if part == "all" else [part]
+
+
+CASES = {"plan": (lambda tmp: plan_cases(),),
+         "checker": (checker_cases,),
+         "mac-speed": (mac_speed_cases,),
+         "post": (post_cases, model_file_cases),
+         "not-here": (not_here_cases,),
+         "whole": (whole_cases,),
+         "looks": (look_cases,),
+         "beside": (beside_cases,),
+         "again": (again_cases,),
+         "owed": (owed_cases,),
+         "edges": (edge_cases,),
+         "waits": (wait_cases,),
+         "moves": (move_cases,),
+         "stopped": (stopped_cases,)}
+
+
+def main(parts):
     tmp = tempfile.mkdtemp(prefix="held-rows-selftest-")
-    if part in ("all", "plan"):
-        plan_cases()
-    if part in ("all", "checker"):
-        checker_cases(tmp)
-    if part in ("all", "mac-speed"):
-        mac_speed_cases(tmp)
-    if part in ("all", "post"):
-        post_cases(tmp)
-        model_file_cases(tmp)
-    if part in ("all", "not-here"):
-        not_here_cases(tmp)
-    if part in ("all", "whole"):
-        whole_cases(tmp)
-    if part in ("all", "looks"):
-        look_cases(tmp)
-    if part in ("all", "beside"):
-        beside_cases(tmp)
-    if part in ("all", "again"):
-        again_cases(tmp)
-    if part in ("all", "owed"):
-        owed_cases(tmp)
-    if part in ("all", "edges"):
-        edge_cases(tmp)
-    if part in ("all", "waits"):
-        wait_cases(tmp)
-    if part in ("all", "moves"):
-        move_cases(tmp)
-    if part in ("all", "stopped"):
-        stopped_cases(tmp)
+    for part in parts:
+        for case in CASES[part]:
+            case(tmp)
     if _fails:
         print(f"\nFAIL: {len(_fails)} (kept: {tmp})")
         return 1
@@ -1902,4 +1898,5 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    import in_parts
+    sys.exit(in_parts.main(names, main))

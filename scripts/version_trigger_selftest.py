@@ -1330,12 +1330,15 @@ def groups_of_a_step(temp, case):
     workflow = SCRIPTS.parent / ".github/workflows/data-pipeline.yml"
     (place / "real").mkdir()
     tree = version_trigger.Tree("", workflow, place / "real", root=SCRIPTS.parent)
-    assert {*version_trigger.IN_GROUPS} <= {step for _, step in tree.steps}, "a step has another name in the workflow"
+    step, = version_trigger.IN_GROUPS
+    parts = [line for _, line in tree.steps if line.split(" --part ")[0] == step]
+    assert parts, "a step has another name in the workflow"
     whole = len(tree.steps)
     tree.by_groups()
-    step, = version_trigger.IN_GROUPS
-    assert tree.groups == {step: [f"{step} --group {name}" for name in dashboard_job_selftest.GROUPS]}, tree.groups
-    assert len(tree.steps) == whole - 1 + len(dashboard_job_selftest.GROUPS)
+    assert set(tree.groups) == set(parts), tree.groups
+    alone = [one for part in parts for one in tree.groups[part]]
+    assert sorted(alone) == sorted(f"{step} --group {name}" for name in dashboard_job_selftest.GROUPS), tree.groups
+    assert len(tree.steps) == whole - len(parts) + len(dashboard_job_selftest.GROUPS)
     assert sorted(n for one in tree.lists for n in one) == list(range(len(tree.steps)))
     case("the weekly job's test runs by its groups, all of them")
 
@@ -1787,20 +1790,43 @@ def summaries_and_mac_guard(temp):
             raise AssertionError(changed)
 
 
-def main():
-    cases = 0
+def case(label):
+    print(f"PASS {label}", flush=True)
 
-    def case(label):
-        nonlocal cases
-        cases += 1
-        print(f"PASS {label}", flush=True)
 
+@contextlib.contextmanager
+def scratch():
     with tempfile.TemporaryDirectory(prefix="version-trigger-selftest-") as tmp, \
             tempfile.TemporaryDirectory(prefix="version-trigger-compiled-") as compiled:
         # the trigger is compiled once for its fifty starts, outside the tree
         os.environ.pop("PYTHONDONTWRITEBYTECODE", None)
         os.environ["PYTHONPYCACHEPREFIX"] = compiled
-        temp = Path(tmp).resolve()
+        yield Path(tmp).resolve()
+
+
+def apart():
+    """The cases that need neither the repository nor the requests of the others."""
+    with scratch() as temp:
+        local_checks(temp)
+        local_check_prerequisites(temp)
+        case("local checks run across jobs, isolate parallel steps and compare what is red")
+        local_check_packages(temp)
+        case("local checks install the job's packages once on the base before comparing failures")
+        local_check_endings(temp)
+        case("local checks count a step cut short on just one side, even in a Mac job on Linux")
+        as_on_github(temp, case)
+        a_socket_in_its_folder(temp, case)
+        groups_of_a_step(temp, case)
+        checked_upstream(temp, case)
+        long_title(case)
+        phone_weeks(temp, case)
+        mac_pairs(temp, case)
+        mlx_request(temp, case)
+        llama_request(temp, case)
+
+
+def requests():
+    with scratch() as temp:
         with tempfile.TemporaryDirectory() as place:
             summaries_and_mac_guard(Path(place))
         case("each step has its own summary and only the Mac job can use the push guard")
@@ -2175,14 +2201,6 @@ if '--beside' in sys.argv:
         assert "2 the mac_llama_main_sha256 registered for v1.6.0 is the pinned runner" in said, said
         case("a Mac beside runner that is the pinned runner is not queued")
 
-        local_checks(temp)
-        local_check_prerequisites(temp)
-        case("local checks run across jobs, isolate parallel steps and compare what is red")
-        local_check_packages(temp)
-        case("local checks install the job's packages once on the base before comparing failures")
-        local_check_endings(temp)
-        case("local checks count a step cut short on just one side, even in a Mac job on Linux")
-
         log = temp / "checks.txt"
         result = trigger("checks", root, "--log", log, expected=1)
         assert "PASS python -c" in result and "FAIL(7) exit 7" in result and "PASS echo multiline" in result
@@ -2237,11 +2255,8 @@ if '--beside' in sys.argv:
             for told in ("cannot run here, CI runs it where it can: exit 4\n", "checks: 1 passed, 3 failed, 1 cannot run here, 5 total\n"):
                 assert (told in said) == (system == "linux"), said
         case("a red step of a Mac's job says nothing on another computer, and counts there too when it is red with the part alone")
-        as_on_github(temp, case)
-        a_socket_in_its_folder(temp, case)
         without_powershell(temp, root, case)
         mains_own_red(temp, root, case)
-        groups_of_a_step(temp, case)
         next_line = put(temp, "next-line.yml", "jobs:\n  t:\n    steps:\n      - run:\n          exit 7\n")
         assert "not read" in trigger("checks", root, "--workflow", next_line, expected=2)
         case("checks refuse a run value written on the lines after its key")
@@ -2715,15 +2730,18 @@ for _ in range(12):
         llama_gpu(temp, root, prepare, case)
         llama_cpu_files(temp, root, prepare, case)
         stopped_runs(temp, root, prepare, case)
-        checked_upstream(temp, case)
         rounds(temp, root, folder, prepare, trigger, case)
-        long_title(case)
-        phone_weeks(temp, case)
-        mac_pairs(temp, case)
-        mlx_request(temp, case)
-        llama_request(temp, case)
-    print(f"OK {cases} cases")
+
+
+CASES = {part.__name__: part for part in (requests, apart)}
+
+
+def main(names):
+    for name in names:
+        CASES[name]()
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    import in_parts
+    sys.exit(in_parts.main(CASES, main))

@@ -14,7 +14,9 @@ import tarfile
 import tempfile
 import unittest
 import zipfile
-from unittest.mock import patch
+
+if sys.argv[1:2] != ["fake"]:      # each call of a stand-in tool starts this file again: it does without this slow import
+    from unittest.mock import patch
 
 TOP = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOP/"scripts/executorch"))
@@ -391,6 +393,7 @@ def fake(tool, argv):
         else:
             assert argv[0] == "-"
             if len(argv) == 23:  # Fix the host and time in Android BUILD_INFO.json.
+                from unittest.mock import patch
                 sys.argv = argv
                 with patch("platform.platform", return_value="Linux"), patch("time.strftime", return_value="2026-01-01T00:00:00+0000"):
                     exec(sys.stdin.read(), {})
@@ -1570,4 +1573,5 @@ class Checks(unittest.TestCase):
 if __name__ == "__main__":
     if sys.argv[1:2] == ["fake"]:
         sys.exit(fake(sys.argv[2], sys.argv[3:]))
-    unittest.main()
+    import in_parts
+    sys.exit(in_parts.main(small=True))

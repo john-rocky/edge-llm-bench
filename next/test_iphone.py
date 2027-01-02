@@ -1095,4 +1095,6 @@ runpy.run_path({str(week.HERE/'run.py')!r},run_name="__main__")
 
 
 if __name__ == "__main__":
-    unittest.main()
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    import in_parts
+    sys.exit(in_parts.main())

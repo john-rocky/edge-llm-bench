@@ -2994,13 +2994,13 @@ def names_written(path, writer=None):
     return out
 
 
-def record_name_cases(nr):
-    """The names the sheet read from the sessions' records in the cases before this one, against those the job and its post write: a name they have given up reads as nothing."""
+def record_names(nr, some):
+    """The names the sheet read from the sessions' records in the cases of this run, against those the job and its post write: a name they have given up reads as nothing."""
     written = names_written(os.path.join(REPO, "scripts", "dashboard_job.py")) | {n for n in [getattr(nr.held_rows, "NOT_HERE", None)] if n}       # the post adds one
     written |= names_written(os.path.join(REPO, "scripts", "windows_week.py"), "record")
     ok({"admitted", "cells_expected", "device_key", "not_run", "verdict", "failures", "flagged"} <= written, f"the names the job writes are found ({len(written)})")
     asked = {n: where for n, where in Record.ASKED.items() if n != "at"}        # the sheet's own: when it ended
-    ok(asked or sys.argv[1:], f"the cases asked the records for {len(asked)} names")
+    ok(asked or some, f"the cases asked the records for {len(asked)} names")
     gone = {n: where for n, where in asked.items() if n not in written}
     ok(not gone, f"every name the sheet reads from a session's record is one the job or its post writes: {gone or 'all of ' + ', '.join(sorted(asked))}")
 
@@ -4948,7 +4948,10 @@ def count_cases(nr):
         ok("Empty cells of the page: 2, of them 1 on devices with nights" in w.facts(at(0))["first"], "its page cannot be read: the plain count")
 
 
-def main():
+CASES = {case.__name__: case for case in (week_cases, computer_release_cases, machine_repeat_cases, machine_cases, forecast_now_cases, for_now_case, beside_cases, held_repeat_cases, firing_cases, gone_list_cases, cause_cases, main_cases, page_off_cases, public_files_cases, record_findings_cases, retry_cases, asked_programs_cases, switch_cases, for_ever_cases, own_turn_cases, too_long_cases, shared_firing_cases, held_row_cases, later_post_cases, versions_block_cases, upstream_cases, follow_cases, newer_cases, one_event_cases, standing_cases, no_room_cases, unread_cases, silent_cases, pair_cases, closing_cases, own_lists_cases, one_cause_cases, left_out_cases, new_lists_cases, missing_setup_cases, release_cases, release_watch_cases, untold_cases, program_cases, phone_cases, call_cases, call_deadline_cases, sheet_cases, job_cases, second_firing_cases, cut_night_cases, clone_cases, guard_cases, renewal_cases, unanswered_cases, under_way_cases, other_runs_cases, one_state_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, stands_once_cases, passed_cases, cut_list_cases, together_cases, left_row_cases, failed_run_cases, young_cut_cases, cloud_import_cases, iphone_app_cases, weekly_mail_cases, weekly_mail_state_cases, unread_weekly_mail_cases)}
+
+
+def main(names):
     with tempfile.TemporaryDirectory() as tmp:
         tmp = os.path.realpath(tmp)
         os.environ["BENCH_NOTICES_LOG"] = os.path.join(tmp, "release-notices.log")  # never this computer's own
@@ -4959,10 +4962,12 @@ def main():
         import night_report as nr
         assert nr.ROOT == tmp == nr.job.ROOT, (nr.ROOT, nr.job.ROOT)
         nr.load_sessions = (lambda real: lambda *a, **k: {n: Record(d) for n, d in real(*a, **k).items()})(nr.load_sessions)
-        cases = (week_cases, computer_release_cases, machine_repeat_cases, machine_cases, forecast_now_cases, for_now_case, beside_cases, held_repeat_cases, firing_cases, gone_list_cases, cause_cases, main_cases, page_off_cases, public_files_cases, record_findings_cases, retry_cases, asked_programs_cases, switch_cases, for_ever_cases, own_turn_cases, too_long_cases, shared_firing_cases, held_row_cases, later_post_cases, versions_block_cases, upstream_cases, follow_cases, newer_cases, one_event_cases, standing_cases, no_room_cases, unread_cases, silent_cases, pair_cases, closing_cases, own_lists_cases, one_cause_cases, left_out_cases, new_lists_cases, missing_setup_cases, release_cases, release_watch_cases, untold_cases, program_cases, phone_cases, call_cases, call_deadline_cases, sheet_cases, job_cases, second_firing_cases, cut_night_cases, clone_cases, guard_cases, renewal_cases, unanswered_cases, under_way_cases, other_runs_cases, one_state_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, stands_once_cases, passed_cases, cut_list_cases, together_cases, left_row_cases, failed_run_cases, young_cut_cases, record_name_cases)
-        for case in [c for c in (*cases, cloud_import_cases, iphone_app_cases, weekly_mail_cases, weekly_mail_state_cases, unread_weekly_mail_cases) if c.__name__ in sys.argv[1:] or not sys.argv[1:]]:
+        for name in names:
+            case = CASES[name]
             print(f"-- {case.__name__}")
             case(nr)
+        print(f"-- {record_names.__name__}")      # of every part: each has read names that no other one did
+        record_names(nr, "--jobs" in sys.argv or any(name in sys.argv for name in names))
         p = subprocess.run([sys.executable, os.path.join(tmp, "scripts", "night_report.py"), "--at", "2026-03-02 08:30"], capture_output=True, text=True)
         ok(p.returncode == 2 and "go together" in p.stderr, "--at without the answers of that time is refused")
     print(f"{len(FAILED)} failed" if FAILED else "all passed")
@@ -4970,4 +4975,5 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    import in_parts
+    sys.exit(in_parts.main(lambda args: args or CASES, main))

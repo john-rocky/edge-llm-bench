@@ -606,8 +606,10 @@ def lists_of_steps():
     assert not {step for rows in real.values() for step in rows} - set(jobs), "a step has another name in the workflow"
     # each test of the Mac's jobs that ends red without a Mac: ios/ddp/test_launch.sh passes over itself where there is no Swift compiler
     assert set(real[rr.NEEDS_A_MAC]) == {step for step, job in jobs.items() if job in macs and " scripts/test_" in step}
-    assert {f"python scripts/{name}" for name in ("validate_cells.py matrices/*.cells", "dashboard_job_selftest.py", "dashboard_post_selftest.py",
-            "version_trigger_selftest.py", "release_road_selftest.py", "test_list_builds.py", "model_list.py check")} <= set(real[rr.ALWAYS_HOLDS])
+    for name in ("validate_cells.py matrices/*.cells", "dashboard_job_selftest.py", "dashboard_post_selftest.py",
+                 "version_trigger_selftest.py", "release_road_selftest.py", "test_list_builds.py", "model_list.py check"):
+        steps = {step for step in jobs if step.split(" --part ")[0] == f"python scripts/{name}"}
+        assert steps and steps <= set(real[rr.ALWAYS_HOLDS]), name
     assert len({step for rows in real.values() for step in rows}) == sum(map(len, real.values())), "a step stands in two lists"
     # these two end red without PowerShell when CI is set
     assert {step.split()[1] for step in real[rr.NEEDS_POWERSHELL]} == {"scripts/windows_week_selftest.py", "scripts/windows_week_others_selftest.py"}
@@ -4096,35 +4098,20 @@ def iphone():
         assert "## Test iPhone" in sheet.read_text() and "| short-chat | decode |" in sheet.read_text()
 
 
-def main(half=0):
-    """The cases that are named, `all` of them, or without a name every second one: scripts/release_road_2_selftest.py runs the others,
-    because together they take longer than one CI job may."""
-    names = sys.argv[1:] or [*CASES][half::2]
-    if names == ["all"]:
-        names = [*CASES]
-    if len(names) == 1:
-        CASES[names[0]]()
-        return 0
-    # each in a process and a folder of its own, some at a time
-    from concurrent.futures import ThreadPoolExecutor
-
-    def one(name):
-        """A case takes its days from the one it began on: red, and midnight has passed meanwhile, it runs once more."""
-        while True:
-            day = datetime.date.today()
-            run = subprocess.run([sys.executable, "-B", __file__, name], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
-            if not run.returncode or datetime.date.today() == day:
-                return run
-    with ThreadPoolExecutor(int(os.environ.get("ROAD_TESTS_AT_ONCE") or min(6, (os.cpu_count() or 2) + 1))) as pool:
-        runs = pool.map(one, names)
-        failed = []
-        for name, run in zip(names, runs):
-            if run.returncode:
-                failed.append(name)
-            print(run.stdout.strip() if run.returncode else next(ln for ln in run.stdout.splitlines() if ln.startswith(("PASS", "SKIP"))), flush=True)
-    print(f"FAILED {len(failed)}: {' '.join(failed)}" if failed else f"OK {len(names)} cases")
-    return int(bool(failed))
+def main(names):
+    # A case takes its days from the one it began on. Try it once more if midnight has passed.
+    name, = names
+    day = datetime.date.today()
+    try:
+        CASES[name]()
+    except Exception:
+        if datetime.date.today() == day:
+            raise
+        return subprocess.call([sys.executable, "-B", __file__, name])
+    return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    import in_parts
+    jobs = int(os.environ.get("ROAD_TESTS_AT_ONCE") or min(6, (os.cpu_count() or 2) + 1))
+    sys.exit(in_parts.main(lambda args: CASES if not args or args == ["all"] else args, main, jobs=jobs, isolated=True))

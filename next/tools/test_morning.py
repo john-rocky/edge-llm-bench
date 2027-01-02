@@ -408,4 +408,6 @@ class Published(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import in_parts
+    sys.exit(in_parts.main())

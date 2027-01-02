@@ -7,6 +7,7 @@
   python3 scripts/every_test_runs.py --list     each job with its tests and their time
 
 A new test: add one line to the table, run --write, commit both files.
+A long test can have one line per --part K/N, each with the same command apart from K.
 
 A test file is a tracked file, outside results/ and testdata/, that is named like one (test_x.py, x_selftest.py, selftest.py,
 test_x.sh, XTests.swift, XTest.kt) or that uses a test framework under another name (unittest, pytest, XCTest, JUnit's @Test).
@@ -75,7 +76,30 @@ def read_table(root):
                             f"with VARIABLE=value before it and options after it if it needs them: {command!r}")
             continue
         rows.append(Row(job, int(seconds), command, what, runs[1]))
+    by_file = {}
+    for row in rows:
+        by_file.setdefault(row.file, []).append(row.command)
+    for name, commands in by_file.items():
+        if len(commands) == 1 and not re.search(r" --part(?:[ =]|$)", commands[0]):
+            continue
+        if not complete(commands):
+            why = "has two lines without a complete set of parts" if len(commands) == 2 else "has a missing or invalid part"
+            problems.append(f"{TABLE}: {name} {why}: use the same command with --part K/N once for each K from 1 to N")
     return rows, problems
+
+
+def complete(commands):
+    """Only the part number may change. The number of lines gives the denominator."""
+    parts, rest = [], set()
+    for command in commands:
+        if len(re.findall(r" --part(?:[ =]|$)", command)) != 1:
+            return False
+        match = re.search(rf" --part ([1-9][0-9]*)/{len(commands)}(?= |$)", command)
+        if not match:
+            return False
+        parts.append(match[1])
+        rest.add(command[:match.start()] + command[match.end():])
+    return len(rest) == 1 and set(parts) == {str(k + 1) for k in range(len(commands))}
 
 
 def scalar(text):
@@ -125,7 +149,6 @@ def check(root):
     problems += [f"{name}: no `if __name__ == \"__main__\":`: its line in {TABLE} would be green without running a test"
                  for name in sorted(set(files)) if name.endswith(".py") and (root / name).is_file()
                  and not re.search(r"^if __name__ == ", (root / name).read_text(encoding="utf-8"), re.M)]
-    problems += [f"{TABLE}: {name} has two lines" for name in sorted({name for name in files if files.count(name) > 1})]
     path = root / WORKFLOW
     workflow = path.read_text(encoding="utf-8")
     written, more = with_tests(workflow, rows)
@@ -169,12 +192,12 @@ def main(argv=None):
             mine = [row for row in rows if row.job == job]
             print(f"{job}: {len(mine)} " + ("files, run by no job" if job == NO_JOB else f"tests, {sum(row.seconds for row in mine)} s"))
             for row in mine:
-                print(f"  {'' if job == NO_JOB else f'{row.seconds:4} s  '}{row.file}  ({row.what})")
+                print(f"  {'' if job == NO_JOB else f'{row.seconds:4} s  '}{row.command}  ({row.what})")
     for problem in problems:
         print(f"every-test-runs: {problem}", file=sys.stderr)
     if not problems:
         without = sum(row.job == NO_JOB for row in rows)
-        print(f"OK: {len(rows) - without} test files run in CI, {without} do not and {TABLE} says why")
+        print(f"OK: {len({row.file for row in rows}) - without} test files run in CI, {without} do not and {TABLE} says why")
     return int(bool(problems))
 
 

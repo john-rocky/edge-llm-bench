@@ -11,6 +11,8 @@ lines below (the decode one with -t 4 -r 2 added). host.json's llama.cpp hashes 
 so a pin that changes no longer matches them.
 """
 
+from __future__ import annotations
+
 import argparse
 import contextlib
 import dataclasses

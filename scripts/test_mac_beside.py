@@ -231,7 +231,7 @@ class Checkout(unittest.TestCase):
         return dict(
             args=["bash", str(self.repo / "scripts/bench_matrix_mac.sh"), "run", str(path)], stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT, text=True, env={
-                **{k: v for k, v in os.environ.items() if not k.startswith(("BENCH_", "YS_", "DD_"))},
+                **{k: v for k, v in os.environ.items() if k == "BENCH_TEST_COMPILED" or not k.startswith(("BENCH_", "YS_", "DD_"))},
                 "CAMPAIGN": "camp", "BENCH_COOLDOWN": "0", "BASE_COOLDOWN": "0", "GATE_COOLDOWN": "0", "TMPDIR": str(self.work / "tmp"),
                 "PATH": self.path,
                 "STANDIN_LOG": str(self.log), "STANDIN": json.dumps(launches or {}), "GUARD_WAIT": "0", "LEG_MARK": "",
@@ -1186,4 +1186,5 @@ class Rows(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    import in_parts
+    sys.exit(in_parts.main())

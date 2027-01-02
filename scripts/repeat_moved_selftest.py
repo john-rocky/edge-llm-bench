@@ -2055,10 +2055,13 @@ CASES = {"older": older_cases, "whole": whole_pair_cases, "first-day": first_day
          "order-pixel11pro": functools.partial(week_cases, key="pixel11pro", order=True), "weekdays": weekdays}
 
 
-def main():
+def names(args):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("case", nargs="*", choices=[*CASES, []], help="default: every case but weekdays")
-    names = ap.parse_args().case or [c for c in CASES if c != "weekdays"]
+    return ap.parse_args(args).case or [c for c in CASES if c != "weekdays"]
+
+
+def main(names):
     # How far a place moves by itself is counted anew with every week's records, and which rows are due hangs on it. These made-up
     # weeks keep the counts of one day, so a new week cannot change what they expect.
     changed.MOVES = pathlib.Path(ROOT, "scripts", "testdata", "version-moves.json")
@@ -2072,4 +2075,5 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    import in_parts
+    sys.exit(in_parts.main(names, main))

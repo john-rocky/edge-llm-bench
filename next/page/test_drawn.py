@@ -4957,8 +4957,7 @@ print('<pre id="check-frame">'+html.escape(result)+'</pre>' if width else result
 
 
 if __name__ == "__main__":
-    if SHORT:
-        sys.argv.remove("--short")
-        unittest.main(defaultTest=["DrawnTest.test_right", "DrawnTest.test_mutations"])
-    else:
-        unittest.main()
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+    import in_parts
+    some = dict(defaultTest=["DrawnTest.test_right", "DrawnTest.test_mutations"]) if SHORT else {}
+    sys.exit(in_parts.main(argv=[word for word in sys.argv[1:] if word != "--short"], **some))

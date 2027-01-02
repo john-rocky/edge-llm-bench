@@ -355,9 +355,8 @@ for name in [n for n in dir(week.Week) if n.startswith("test")]:
 
 
 if __name__ == "__main__":
-    if not week.PWSH or not sys.platform.startswith("linux"):
+    if "--names" not in sys.argv and (not week.PWSH or not sys.platform.startswith("linux")):
         print("windows_week_others_selftest: skipped, it needs Linux and PowerShell 7 (pwsh, or BENCH_PWSH)")
         sys.exit(1 if os.environ.get("CI") else 0)      # a check that tested nothing is not a green one
-    if sys.argv[1:2] == ["--jobs"]:
-        sys.exit(week.side_by_side(__file__, Others, int(sys.argv[2])))
-    unittest.main(verbosity=2)
+    import in_parts
+    sys.exit(in_parts.main(verbosity=2, isolated="--jobs" in sys.argv))

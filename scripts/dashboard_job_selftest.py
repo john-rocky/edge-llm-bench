@@ -2541,47 +2541,46 @@ def run_group(name):
 
 
 def main():
+    import in_parts
     ap = argparse.ArgumentParser(description="Device-free selftest of scripts/dashboard_job.py")
     ap.add_argument("--group", choices=GROUPS, help="run this group of cases alone, in this process")
     ap.add_argument("--list", action="store_true", help="print the names of the groups and run none; exit 1 or 2 when they lack a case")
     ap.add_argument("--jobs", type=int, default=4, help="groups at a time (default: 4)")
-    args = ap.parse_args()
-    with open(__file__, encoding="utf-8") as fh:
-        text = fh.read()
-    lost = not_as_listed(GROUPS, "" if args.group else text)
-    if lost:
-        print(f"NOT AS LISTED: {', '.join(lost)}: in GROUPS or in MUST_RUN alone, or a function that nothing uses; nothing was run")
-        return 2
-    if args.group:
+    args, rest = ap.parse_known_args()
+    if not os.environ.get("BENCH_TEST_GROUP") and "--names" not in rest:
+        with open(__file__, encoding="utf-8") as fh:
+            text = fh.read()
+        lost = not_as_listed(GROUPS, "" if args.group else text)
+        if lost:
+            print(f"NOT AS LISTED: {', '.join(lost)}: in GROUPS or in MUST_RUN alone, or a function that nothing uses; nothing was run")
+            return 2
+        if not args.group:
+            with contextlib.redirect_stdout(sys.stderr if args.list else sys.stdout):
+                lists_hold(text)
+            if _fails:
+                return 1
+
+    def run(names):
+        name, = names
         # The job and its children also read relative to their own source files,
         # some at import time. Give each group its own checkout before set_up.
         from frozen_records import checkout
         tree = checkout()
-        for name in ("bench_matrix_iphone.sh", "screen_words.swift"):
-            shutil.copy(Path(ROOT, "scripts", name), tree / "scripts")
+        for file in ("bench_matrix_iphone.sh", "screen_words.swift"):
+            shutil.copy(Path(ROOT, "scripts", file), tree / "scripts")
         (tree / "scripts/lib").symlink_to(Path(ROOT, "scripts/lib"))
         (tree / "runtimes").symlink_to(Path(ROOT, "runtimes"))
         install_nights(tree, models=True)
         shutil.copy(NIGHTS / "com.edge-llm-bench.dashboard-v1.plist.template", tree / "ops/dashboard-v1")
         (tree / "ops/dashboard-v1/schedule.json").write_text(json.dumps(frozen_week()))
         with mock.patch.object(sys.modules[__name__], "ROOT", str(tree)):
-            return run_group(args.group)
-    with contextlib.redirect_stdout(sys.stderr if args.list else sys.stdout):
-        lists_hold(text)
-    if args.list:
-        print("" if _fails else "\n".join(GROUPS))
-        return int(bool(_fails))
+            return run_group(name)
 
-    def group(name):
-        return subprocess.run([sys.executable, os.path.abspath(__file__), "--group", name], stdin=subprocess.DEVNULL,
-                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
-    with concurrent.futures.ThreadPoolExecutor(max(1, args.jobs)) as pool:
-        for name, p in zip(GROUPS, pool.map(group, GROUPS)):
-            print(f"\n=== {name}\n{p.stdout.rstrip()}", flush=True)
-            if p.returncode or not p.stdout.endswith("\nselftest OK\n"):      # an exit with 0 in the middle is no pass
-                _fails.append(name)
-    print(f"\n{len(_fails)} group(s) with a failure: {', '.join(_fails)}" if _fails else f"\nselftest OK, every group ({len(GROUPS)})")
-    return 1 if _fails else 0
+    if args.list:
+        rest.append("--names")
+    if args.group:
+        return in_parts.main([args.group], run, argv=rest)
+    return in_parts.main(GROUPS, run, jobs=args.jobs, isolated=True, argv=rest)
 
 
 HOLD_ETA_DATA = os.path.join(ROOT, "scripts", "testdata", "hold-eta")

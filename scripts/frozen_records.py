@@ -10,15 +10,20 @@ import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 import tempfile
 
 
-def checkout():
+def checkout(small=False):
     source = Path(__file__).resolve().parents[1]
     tmp = tempfile.TemporaryDirectory(prefix="frozen-records-")
     atexit.register(tmp.cleanup)
     root = Path(tmp.name)
+    if small:
+        root = root.resolve()
+        working_copy(source, root)
+        return root
     scripts = root / "scripts"
     # Several modules use Path.resolve() to find the scripts directory.
     # Give Python files their own real path, including the Android importers.
@@ -57,3 +62,28 @@ def unpack(samples, root):
             target.with_suffix("").write_bytes(gzip.decompress(path.read_bytes()))
         else:
             shutil.copyfile(path, target)
+
+
+def working_copy(source, root):
+    """Everything as it lies here, with local edits, and git says the same of it. Only the table of the runs is the sample."""
+    runs, raw = "results/summary/device-runs.csv", "results/raw"
+    for name in git(source, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ".", f":!{raw}").split("\0"):
+        if name not in ("", runs) and os.path.lexists(source / name):
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source / name, root / name, follow_symlinks=False)
+    (root / runs).parent.mkdir(parents=True, exist_ok=True)
+    (root / runs).write_bytes(gzip.decompress((source / f"scripts/testdata/records/{runs}.gz").read_bytes()))
+    if (source / raw).exists():
+        (root / raw).symlink_to(source / raw)
+    # An index of its own, which takes the sample and the link for unchanged: programs ask git whether anything was changed here.
+    own, common = (Path(source, folder) for folder in git(source, "rev-parse", "--git-dir", "--git-common-dir").splitlines())
+    (root / ".git").mkdir()
+    for name in ("HEAD", "index"):
+        shutil.copyfile(own / name, root / ".git" / name)
+    (root / ".git/commondir").write_text(f"{common.resolve()}\n")
+    git(root, "update-index", "-z", "--assume-unchanged", "--stdin", said=git(root, "ls-files", "-z", "--", runs, raw))
+
+
+def git(folder, *words, said=None):
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}       # a hook names the real index there
+    return subprocess.run(["git", *words], cwd=folder, env=env, input=said, stdout=subprocess.PIPE, encoding="utf-8", errors="surrogateescape", check=True).stdout

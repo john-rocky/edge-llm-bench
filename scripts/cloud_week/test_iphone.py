@@ -826,4 +826,5 @@ class IphoneTest(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main(verbosity=2)
+    import in_parts
+    sys.exit(in_parts.main(small=True, verbosity=2))

@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import sys
 import tarfile
 import unittest
 from unittest.mock import patch
@@ -341,4 +342,5 @@ class Follows(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    import in_parts
+    sys.exit(in_parts.main(small=True))

@@ -1596,7 +1596,7 @@ class Story(unittest.TestCase):
             text = (self.tree/"next"/name).read_text(encoding="utf8")
             self.assertEqual(text.count(before),1,before)
             (self.tree/"next"/name).write_text(text.replace(before,after),encoding="utf8")
-        self.env = {k:v for k,v in os.environ.items() if not k.startswith(("STANDIN_","BENCH_","GITHUB_","GH_"))}
+        self.env = {k:v for k,v in os.environ.items() if k=="BENCH_TEST_COMPILED" or not k.startswith(("STANDIN_","BENCH_","GITHUB_","GH_"))}
         self.env.update(HOME=str(self.home),USERPROFILE=str(self.home),BENCH_CACHE=str(self.home/"cache"),HF_HOME=str(self.home/"hub"),
                         PYTHONUTF8="1",PYTHONDONTWRITEBYTECODE="1")
         self.python("next/standin/engine.py","--make-model",self.home/"model","--bits","4","--megabytes","1")
@@ -1769,7 +1769,7 @@ def breaks():
         with tempfile.TemporaryDirectory() as tmp:
             dest = Path(tmp)
             shutil.copytree(HERE/"plan",dest/"plan")
-            for f in (__file__,HERE/"engines.py",HERE/"places.py"): shutil.copy(f,dest)
+            for f in (__file__,HERE/"engines.py",HERE/"places.py",HERE.parent/"scripts/in_parts.py"): shutil.copy(f,dest)
             if original.count(before)!=1: raise AssertionError(before)
             edited = original.replace(before,after)
             compile(edited,"week.py","exec")
@@ -1787,4 +1787,7 @@ if __name__ == "__main__":
         import ctypes
         ctypes.CDLL(None).prctl(36,1,0,0,0)  # reap orphaned stand-in engines
     if sys.argv[1:]==["--breaks"]: breaks()
-    else: unittest.main()
+    else:
+        sys.path.insert(0, str(HERE.parent / "scripts"))
+        import in_parts
+        sys.exit(in_parts.main())

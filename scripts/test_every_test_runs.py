@@ -129,6 +129,29 @@ class Repository(unittest.TestCase):
         self.put(every_test_runs.TABLE, TABLE + "none\t-\tscripts/test_a.py\tslow\n")
         self.refused("scripts/test_a.py has two lines")
 
+    def parts(self, *options):
+        old = next(line for line in TABLE.splitlines() if line.startswith("first"))
+        rows = [old.replace(" -v", " -v" + (" " + option if option else "")) for option in options]
+        self.put(every_test_runs.TABLE, TABLE.replace(old, "\n".join(rows)))
+
+    def test_every_part_is_written_and_counted(self):
+        self.parts("--part 2/2", "--part 1/2")
+        self.assertEqual(self.call("--write", "--list"), 0, self.said)
+        self.assertIn("first: 2 tests, 6 s", self.said)
+        self.assertIn("2 test files run in CI", self.said)
+        for part in ("1/2", "2/2"):
+            self.assertIn(f"test_a.py -v --part {part}", self.said)
+        self.assertEqual(self.call(), 0, self.said)
+        self.change(every_test_runs.TABLE, "3\tpython scripts/test_a.py -v --part 1/2", "478\tpython scripts/test_a.py -v --part 1/2")
+        self.refused("tests of job first take 481 s", args=["--write"])
+
+    def test_missing_repeated_or_mixed_parts(self):
+        for parts in (("1/2",), ("1/3", "3/3"), ("1/2", "1/2"), ("1/2", "2/3"), ("1/2", ""),
+                      ("0/2", "1/2"), ("1/2", "2/2 -f"), ("1/2 --part 1/2", "2/2")):
+            with self.subTest(parts):
+                self.parts(*(f"--part {p}" if p else "" for p in parts))
+                self.refused("test_a.py", "--part", args=["--write"])
+
     def test_a_command_that_does_not_run_the_file(self):
         for command in ("python -m py_compile scripts/test_a.py", "echo scripts/test_a.py", "python scripts/test_a.py || true",
                         "true && python scripts/test_a.py"):

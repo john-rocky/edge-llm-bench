@@ -150,6 +150,38 @@ class World:
         path = self.top / "logs/dashboard-job/ledger.tsv"
         return list(csv.DictReader(path.open(encoding="utf-8"), delimiter="\t")) if path.exists() else []
 
+    def entries(self):
+        return sorted((self.top / "logs/dashboard-job").glob(".job.lock.entering.*"))
+
+    def free(self, name):
+        with open(self.top / "logs/dashboard-job" / name, "a") as fh:
+            try:
+                fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return False
+        return True
+
+    def posted(self, name, *more):
+        measured(self.other, name)
+        git(self.other, "add", "results", *more)
+        tip = self.push(f"CODE WITH {name}")
+        assert set(git(self.other, "diff", "--name-only", "HEAD~1", "--", "results/summary").splitlines()) == set(dashboard_post.BUILT)
+        return tip
+
+    def holds(self, *names):
+        """Both sides' runs are in the files, which are what the builder makes of what lies here."""
+        now = built(self.top)
+        assert all(name in now[path] for name in names for path in dashboard_post.BUILT if not path.endswith("README.md")), now
+        build(self.top)
+        return built(self.top) == now
+
+
+def there(ready):
+    end = time.monotonic() + LAST
+    while not ready():
+        assert time.monotonic() < end
+        time.sleep(0.05)
+
 
 def after_the_evening(temp, case):
     """The firings after an evening step stay on its commit: no phone has the builds that a newer one names."""
@@ -294,17 +326,19 @@ def after_the_evening(temp, case):
     case("an evening step takes what is new when the firings of the other phone's night are over, a firing still stays")
 
 
-def main():
-    cases = 0
+def case(words):
+    print(f"PASS {words}", flush=True)
 
-    def case(words):
-        nonlocal cases
-        cases += 1
-        print(f"PASS {words}", flush=True)
 
+def evening():
     with tempfile.TemporaryDirectory(prefix="job-forward-selftest-") as tmp:
         temp = Path(tmp).resolve()
         after_the_evening(temp, case)
+
+
+def first_firings():
+    with tempfile.TemporaryDirectory(prefix="job-forward-selftest-") as tmp:
+        temp = Path(tmp).resolve()
         w = World(temp, "a")
         at = w.head
         out, rc = w.fire()
@@ -350,6 +384,11 @@ def main():
             "stayed behind" in row["reason"] for row in w.ledger()), (out, slow_out, w.ledger())
         case("nor when the ./bench of one is there long before its job is")
 
+
+def fetches():
+    with tempfile.TemporaryDirectory(prefix="job-forward-selftest-") as tmp:
+        temp = Path(tmp).resolve()
+        w = World(temp, "a")
         # another fetch of this checkout at the same second: git finds the ref locked
         tip, lines = w.push("CODE BEHIND A LOCK"), len(w.ledger())
         locked = w.top / ".git/refs/remotes/origin/main.lock"
@@ -386,6 +425,12 @@ def main():
         git(w.top, "checkout", "-q", "--", ".")
         case("when it goes on failing the line says so, and a firing that writes no line of its own gets that line too")
 
+
+def locks():
+    with tempfile.TemporaryDirectory(prefix="job-forward-selftest-") as tmp:
+        temp = Path(tmp).resolve()
+        w = World(temp, "a")
+        (w.top / "logs/dashboard-job").mkdir(parents=True, exist_ok=True)
         # one firing's turn after another's
         tip = w.push("CODE FOR A TURN")
         at = w.head
@@ -409,48 +454,33 @@ def main():
         case("a firing moves nothing while a post works in the checkout")
 
         # and the firings that wait are no sitting to the post: it brings the checkout to main itself
-        entries = lambda: sorted((w.top / "logs/dashboard-job").glob(".job.lock.entering.*"))       # noqa: E731
-
-        def free(name):
-            with open(w.top / "logs/dashboard-job" / name, "a") as fh:
-                try:
-                    fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                except BlockingIOError:
-                    return False
-            return True
-
-        def there(ready):
-            end = time.monotonic() + LAST
-            while not ready():
-                assert time.monotonic() < end
-                time.sleep(0.05)
         tip, lines, held = w.push("CODE THE POST BRINGS"), len(w.ledger()), []
         lock, _ = dashboard_post.take_lock(str(w.top), 0)
         firings = [w.launch("auto", "--only", phone, "--evening-send") for phone in ("s26", "pixel8a", "pixel11pro", "iphone18pro")]
-        there(lambda: len(entries()) == 4)
+        there(lambda: len(w.entries()) == 4)
         time.sleep(3)
         move, hook = dashboard_post.move, w.top / ".git/hooks/post-merge"
         put(hook, "#!/bin/sh\nsleep 60 > /dev/null 2>&1 &\n")
         hook.chmod(0o755)
         with contextlib.redirect_stdout(io.StringIO()), mock.patch.object(
-                dashboard_post, "move", lambda *a: held.append(free(dashboard_post.MOVE_LOCK)) or move(*a)):
+                dashboard_post, "move", lambda *a: held.append(w.free(dashboard_post.MOVE_LOCK)) or move(*a)):
             note, _ = dashboard_post.fast_forward(str(w.top), "main", True, False)
         hook.unlink()
         assert w.head == tip and held == [False] and all(p.poll() is None for p in firings), note
-        assert free(".move.lock")          # though what the hook left running lives on
+        assert w.free(".move.lock")          # though what the hook left running lives on
         lock.close()
         outs = [p.communicate(timeout=LAST)[0] for p in firings]
-        assert all(o.count("CODE THE POST BRINGS") == 1 for o in outs) and len(w.ledger()) == lines and not entries(), outs
+        assert all(o.count("CODE THE POST BRINGS") == 1 for o in outs) and len(w.ledger()) == lines and not w.entries(), outs
         case("four firings that wait for a post do not keep it from bringing the checkout to main, and begin on that")
         # one that is through with its beginning would start its sitting in the middle of somebody's move
         with open(w.top / "logs/dashboard-job/.move.lock", "a") as moving:
             fcntl.flock(moving, fcntl.LOCK_EX)
             waits = w.start()
-            there(lambda: len(entries()) == 1)
+            there(lambda: len(w.entries()) == 1)
             time.sleep(7)
-            assert waits.poll() is None and len(entries()) == 1 and not free(entries()[0].name)
+            assert waits.poll() is None and len(w.entries()) == 1 and not w.free(w.entries()[0].name)
         out = waits.communicate(timeout=LAST)[0]
-        assert waits.returncode == 0 and "evening send s26" in out and not entries() and free(".move.lock"), out
+        assert waits.returncode == 0 and "evening send s26" in out and not w.entries() and w.free(".move.lock"), out
         case("a firing leaves its beginning only when nobody is moving the checkout")
         # the entry of a firing that died, whose pid is a sitting's by now
         tip, at = w.push("CODE BEHIND A DEAD ENTRY"), w.head
@@ -464,7 +494,7 @@ def main():
         finally:
             sitting.kill()
             sitting.wait()
-        assert w.head == at and f"pid {sitting.pid}: run_campaign.py" in note and not entries(), note
+        assert w.head == at and f"pid {sitting.pid}: run_campaign.py" in note and not w.entries(), note
         case("the entry a dead firing left hides no sitting, and is cleared away")
         # one that begins while the post waits for the move's lock
         take, late = dashboard_post.take_move_lock, []
@@ -524,47 +554,39 @@ def main():
         assert steps[3:] == [True, False] and not dashboard_job.SHARED[0], steps
         case("the shared firing's posts leave the checkout where it is until the lab units are through")
 
+
+def summaries():
+    with tempfile.TemporaryDirectory(prefix="job-forward-selftest-") as tmp:
+        temp = Path(tmp).resolve()
+        w = World(temp, "a")
         # every run here builds the files of results/summary again, and every post on main changes them
         files = set(git(w.top, "ls-tree", "-r", "--name-only", "HEAD", "--", "results/summary").splitlines())
         assert files == set(dashboard_post.BUILT) == {f"results/summary/{p.name}" for p in (w.top / "results/summary").iterdir()}, files
         case("the files the job knows are what the builder writes, and all there is in results/summary")
 
-        def posted(name, *more):
-            measured(w.other, name)
-            git(w.other, "add", "results", *more)
-            tip = w.push(f"CODE WITH {name}")
-            assert set(git(w.other, "diff", "--name-only", "HEAD~1", "--", "results/summary").splitlines()) == set(dashboard_post.BUILT)
-            return tip
-
-        def holds(*names):
-            """Both sides' runs are in the files, which are what the builder makes of what lies here."""
-            now = built(w.top)
-            assert all(name in now[path] for name in names for path in dashboard_post.BUILT if not path.endswith("README.md")), now
-            build(w.top)
-            return built(w.top) == now
         measured(w.top, "run-here")
         for name in ("run-main-1", "run-main-2"):
-            tip, lines = posted(name), len(w.ledger())
+            tip, lines = w.posted(name), len(w.ledger())
             assert set(git(w.top, "diff", "--name-only").splitlines()) == set(dashboard_post.BUILT)
             out, rc = w.fire()
-            assert rc == 0 and w.head == tip and len(w.ledger()) == lines and holds("run-here", name), (out, w.ledger()[lines:])
+            assert rc == 0 and w.head == tip and len(w.ledger()) == lines and w.holds("run-here", name), (out, w.ledger()[lines:])
         case("the summary built here holds no firing back, one night after the other, and has main's runs and the ones here after it")
-        tip, lines = posted("run-main-3"), len(w.ledger())
+        tip, lines = w.posted("run-main-3"), len(w.ledger())
         git(w.top, "add", "results/summary")
         put(w.top / "results/summary/history.csv", "another build\n")
         out, rc = w.fire()
-        assert rc == 0 and w.head == tip and len(w.ledger()) == lines and holds("run-here", "run-main-3"), (out, w.ledger()[lines:])
+        assert rc == 0 and w.head == tip and len(w.ledger()) == lines and w.holds("run-here", "run-main-3"), (out, w.ledger()[lines:])
         assert git(w.top, "diff", "--cached", "--name-only") == ""
         case("nor when somebody has staged it")
         for kind in ("raw", "quality", "regression-reports"):
             git(w.top, "clean", "-qfd", f"results/{kind}")
-        tip = posted("run-main-4")
+        tip = w.posted("run-main-4")
         out, rc = w.fire()
         assert rc == 0 and w.head == tip and git(w.top, "status", "--porcelain") == "", out
         case("with no run of its own here they are main's")
         measured(w.top, "run-here")
         put(w.top / "results/raw/run-here/app-path-android/run2.json", json.dumps(dict(RUN, id="broken", model=[])))     # quality.csv is written by then
-        tip = posted("run-main-5")
+        tip = w.posted("run-main-5")
         out, rc = w.fire()
         assert rc == 0 and w.head == tip and "CODE WITH run-main-5" in out, out
         last = w.ledger()[-1]
@@ -603,6 +625,11 @@ def main():
         assert w.head == tip and out.count("NIGHT CODE") == 1, out
         case("a phone's own night firing does the same")
 
+
+def repairs():
+    with tempfile.TemporaryDirectory(prefix="job-forward-selftest-") as tmp:
+        temp = Path(tmp).resolve()
+        w = World(temp, "a")
         # commits that do not start: each is tried in a folder of its own before the checkout moves
         def broken(path, change, words, firings=(EVENING,)):
             file = w.other / path
@@ -637,6 +664,11 @@ def main():
         assert rc == 0 and w.head == tip and len(w.ledger()) == lines + 8, out
         case("its repair is moved to at the next firing")
 
+
+def deaths():
+    with tempfile.TemporaryDirectory(prefix="job-forward-selftest-") as tmp:
+        temp = Path(tmp).resolve()
+        w = World(temp, "a")
         # the checkout is on a commit that does not start (a post or a person moved it there), or the firing is killed
         def died(*args, words, code, end=None, **env):
             lines = len(w.ledger())
@@ -711,6 +743,11 @@ def main():
         assert code == 1 and waits == [0, 60] and len(rows) == 1 and "No space left" in rows[0]["reason"], (code, waits, rows)
         case("a disk that is full when the job ends takes the line a minute later")
 
+
+def sittings():
+    with tempfile.TemporaryDirectory(prefix="job-forward-selftest-") as tmp:
+        temp = Path(tmp).resolve()
+        w = World(temp, "a")
         # a sitting that begins while the new commit is tried
         at, tip = w.head, w.push("CODE UNDER A NEW SITTING")
         driver, sittings = w.top / "run_campaign.py", []
@@ -812,6 +849,15 @@ def main():
         git(w.top, "checkout", "-q", "--", ".")
         case("a night firing with nothing to measure says it too when its checkout stayed behind")
 
+
+def cuts():
+    with tempfile.TemporaryDirectory(prefix="job-forward-selftest-") as tmp:
+        temp = Path(tmp).resolve()
+        w = World(temp, "a")
+        w.posted("run-main-0")
+        w.fire()
+        at, cells = w.head, w.top / CELLS_REL
+        w.push("CODE THAT WAITS ALREADY")        # the files of HEAD are not those of the target's parent
         # the move is cut while git writes the files: matrices/ is new, scripts/ is not
         put(w.top / ".git/info/attributes", "ops/slow.txt filter=slow\n")
         put(w.other / "ops/slow.txt", "slow\n")
@@ -895,9 +941,9 @@ def main():
         git(w.other, "add", "matrices/newer.cells")
         tip = w.push("CODE BEHIND A SIGNAL")
         cut(everything=False, until="matrices/newer.cells")
-        assert not free(".move.lock") and w.head != tip
+        assert not w.free(".move.lock") and w.head != tip
         firing = w.start()
-        there(entries)
+        there(w.entries)
         time.sleep(3)
         assert firing.poll() is None and w.head != tip
         go.touch()
@@ -907,11 +953,11 @@ def main():
         # a run after a cut has built the summary again
         put(w.other / "ops/slow.txt", "slow 3\n")
         put(w.other / "matrices/newest.cells", "# newest\n")
-        tip = posted("run-main-6", "matrices/newest.cells")
+        tip = w.posted("run-main-6", "matrices/newest.cells")
         cut(everything=True, until="matrices/newest.cells")
         measured(w.top, "run-here")
         out, rc = w.fire()
-        assert rc == 0 and w.head == tip and len(w.ledger()) == lines and holds("run-here", "run-main-6"), (out, w.ledger()[lines:])
+        assert rc == 0 and w.head == tip and len(w.ledger()) == lines and w.holds("run-here", "run-main-6"), (out, w.ledger()[lines:])
         git(w.top, "checkout", "-q", "--", "results")
         git(w.top, "clean", "-qfd", "results")
         assert whole()
@@ -931,8 +977,17 @@ def main():
         out, rc = w.fire(DASHBOARD_POST_FF_BRANCHES="weekly")
         assert rc == 0 and w.head == tip and out.count("LAST CODE") == 1, out
         case("a job worktree's own branch moves when DASHBOARD_POST_FF_BRANCHES names it")
-    print(f"OK {cases} cases")
+
+
+CASES = {part.__name__: part for part in (evening, first_firings, fetches, locks, summaries, repairs, deaths, sittings, cuts)}
+
+
+def main(names):
+    for name in names:
+        CASES[name]()
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    import in_parts
+    sys.exit(in_parts.main(CASES, main))

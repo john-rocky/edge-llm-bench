@@ -2751,4 +2751,5 @@ class ScheduleTest(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    import in_parts
+    sys.exit(in_parts.main(small=True))

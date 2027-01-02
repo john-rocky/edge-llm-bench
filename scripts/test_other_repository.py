@@ -1399,19 +1399,28 @@ def ordinary_with_broken_destination(tmp):
     read()
 
 
+CASES = {case.__name__: case for case in (
+    configuration, trial, identity, first, failures, rows_back, week, readers, imports, recovery, held_again, left, message, lab,
+    ignored_sittings, destination_branch, history_without_table, first_tables, first_sitting_history, history_at_origin,
+    ordinary_ignored_file, device_in_message, changed_record, replayed_message, changed_table_row,
+    local_stop_and_route, archived_record, named_table, busy_post, left_after_routing, left_after_local_stop,
+    empty_history_table, refused_sitting, public_post, publication_guard, builders_see_new_folders,
+    files_inside_ignored_sitting, slow_other_push, ordinary_with_broken_destination,
+    build_fingerprint, failed_unit, model_files, model_in_log, moved_line, missing_blob, dated_campaign,
+    new_run_same_phone, text_after_nul, named_result_paths, device_beside_unusual_cell,
+    excluded_device, packed_bytes, unusual_lines, list_edit, only_deletions,
+    added_phones, ordinary_words, list_comments, test_examples, old_lines, identity_fields, summary_lines,
+    summary_from_older_run, waiting_log)}
+
+
+def run(names):
+    for name in names:
+        print(name, flush=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            CASES[name](tmp)
+    return 0
+
+
 if __name__ == "__main__":
-    for case in (configuration, trial, identity, first, failures, rows_back, week, readers, imports, recovery, held_again, left, message, lab,
-                 ignored_sittings, destination_branch, history_without_table, first_tables, first_sitting_history, history_at_origin,
-                 ordinary_ignored_file, device_in_message, changed_record, replayed_message, changed_table_row,
-                 local_stop_and_route, archived_record, named_table, busy_post, left_after_routing, left_after_local_stop,
-                 empty_history_table, refused_sitting, public_post, publication_guard, builders_see_new_folders,
-                 files_inside_ignored_sitting, slow_other_push, ordinary_with_broken_destination,
-                 build_fingerprint, failed_unit, model_files, model_in_log, moved_line, missing_blob, dated_campaign,
-                 new_run_same_phone, text_after_nul, named_result_paths, device_beside_unusual_cell,
-                 excluded_device, packed_bytes, unusual_lines, list_edit, only_deletions,
-                 added_phones, ordinary_words, list_comments, test_examples, old_lines, identity_fields, summary_lines,
-                 summary_from_older_run, waiting_log):
-        if len(sys.argv) == 1 or case.__name__ in sys.argv:
-            print(case.__name__, flush=True)
-            with tempfile.TemporaryDirectory() as tmp:
-                case(tmp)
+    import in_parts
+    sys.exit(in_parts.main(lambda words: words or list(CASES), run))
