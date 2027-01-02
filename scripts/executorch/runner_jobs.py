@@ -82,8 +82,9 @@ def builds(number):
         if result == "cancelled":
             # Jobs have no cancel reason. A stopped job with a runner may be a manual stop.
             steps = job.get("steps")
-            if (steps == [] and job.get("runner_name", "unknown") in (None, "") and not job.get("runner_id")
-                    or any(s.get("conclusion") == "timed_out" for s in steps or [])):
+            if steps == [] and job.get("runner_name", "unknown") in (None, "") and not job.get("runner_id"):
+                result = "no runner"        # says nothing of the build
+            elif any(s.get("conclusion") == "timed_out" for s in steps or []):
                 result = "failure"
         key = job["name"].removeprefix("build "), job["run_attempt"]
         # Conflicting pages leave just this build undecided.
@@ -200,6 +201,10 @@ def plan(todo, tags, wanted, linux, matrix, red, keep):
             # Keep history for all tags, but build only the oldest eligible MLX and Linux package.
             told = len(red)
             ready = schedule(label, rev, runs, artifacts, red, keep)
+            idle = [n for n in runs if any(k == label and v == "no runner" for (k, _), v in builds(n).items())]
+            keep.update(idle)
+            if len(idle) >= 3:
+                red.append(f"{label} got no machine in {len(idle)} runs")
             later = host == "linux" and linux and tag != linux[0]
             if host == "linux" and not later and any("failed twice" in r or "two retries" in r for r in red[told:]):
                 linux = linux[1:]
@@ -698,7 +703,8 @@ def publish():
     artifact = wait(current, None)
     if not artifact:
         message = f"No checked package for {label} in this attempt. {retry}"
-        require(attempt == 1, message)
+        # Without a machine scripts/ask_again.py asks for one again, as long as nothing else is red.
+        require(attempt == 1 or builds(number).get((label, attempt)) == "no runner", message)
         summary(message)
         return
     if not artifact.get("digest"):

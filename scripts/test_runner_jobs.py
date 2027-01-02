@@ -832,13 +832,24 @@ if os.environ["FAULT"] in ("replace", "edit"):
         job = dict(name="build "+MAC, conclusion="cancelled", run_attempt=1)
         waiting = dict(job, steps=[], runner_id=0, runner_name=None)
         started = dict(job, runner_id=1, runner_name="mac", steps=[dict(conclusion="cancelled")])
-        for latest, count in ((waiting, True), (dict(started, steps=[dict(conclusion="timed_out")]), True),
+        for latest, count in ((waiting, False), (dict(started, steps=[dict(conclusion="timed_out")]), True),
                               (started, False), (job, False), (dict(waiting, runner_id=1), False)):
             with self.subTest(job=latest):
                 save("jobs", {"9": [latest], "7": [dict(job, conclusion="failure")]})
                 self.step("look")
                 self.assertEqual(MAC in self.outputs()["red"], count, "cancelled build count")
                 self.assertEqual(MAC in self.labels(), not count)
+
+    def test_no_machine_for_days_is_told(self):
+        waiting = dict(name="build "+MAC, conclusion="cancelled", steps=[], runner_id=0, runner_name=None)
+        asked = [dict(waiting, run_attempt=n) for n in range(1, 7)]
+        for runs, red in ((("9",), False), (("9", "7"), False), (("9", "8", "7"), True)):
+            with self.subTest(runs=len(runs)):
+                save("jobs", dict.fromkeys(runs, asked))
+                self.step("look")
+                self.assertEqual("no machine" in self.outputs()["red"], red)
+                self.assertIn(MAC, self.labels())
+                self.assertEqual(self.outputs()["previous"], " ".join(reversed(runs)))
 
     def test_log_without_times(self):
         """The smoke test of a shared runner is no measurement, so its speeds stay out of what the public can open."""
@@ -1943,12 +1954,23 @@ class Publishing(unittest.TestCase):
 
     def test_publisher_rerun_needs_a_build(self):
         env["GITHUB_RUN_ATTEMPT"] = "2"
+        self.history[12] = []
         self.refused("start the workflow")
         self.artifacts[0]["name"] = self.artifacts[0]["name"].replace("-1-", "-2-")
         self.refused("build record")
         self.pack()
         self.publish()
         self.assertFalse(self.drafts[0]["draft"])
+
+    def test_rerun_that_got_no_mac_again_is_not_red(self):
+        env["GITHUB_RUN_ATTEMPT"] = "2"
+        job = dict(name="build "+MAC, conclusion="cancelled", run_attempt=2, steps=[], runner_id=0, runner_name=None)
+        for conclusion, ends in (("cancelled", False), ("failure", True)):
+            jobs.jobs.cache_clear(), jobs.builds.cache_clear()
+            self.history[12] = [dict(job, conclusion=conclusion)]
+            with self.subTest(conclusion):
+                self.refused("start the workflow") if ends else self.publish()
+                self.assertFalse(self.writes)
 
     def test_slow_lists(self):
         self.first[jobs.api+"actions/runs/12/artifacts"] = dict(artifacts=[])
