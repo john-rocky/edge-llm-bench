@@ -794,12 +794,16 @@ def without_absent(row, w, a, waiting, clean=None):
                 week.machine(hold,a.on)
                 # With all that the sitting keeps on the disk, or this file would take the room of the others.
                 some = own|{q["file"]}
-                room(dict(w,rows=[x for x in w["rows"] if x["asked"]["file"] in some],
-                          lines=dict(w["lines"],files={k:v for k,v in w["lines"]["files"].items() if k in some})),a,clean)
+                rows,lines = [x for x in w["rows"] if x["asked"]["file"] in some],dict(w["lines"],files={k:v for k,v in w["lines"]["files"].items() if k in some})
+                while True:
+                    try:
+                        room(dict(w,rows=rows,lines=lines),a,clean)
+                        break
+                    except Unavailable as why:      # a program is missing, not this file: the check of the whole sitting deals with it
+                        rows = [x for x in rows if (x["asked"]["runtime"],build_of(w,x["asked"]))!=(why.runtime,why.build)]
                 fetch.fetch(fetch.planned(f,mark) if mark.startswith("sha256:") else f)
                 own.add(q["file"])
         except week.Busy: raise
-        except Unavailable: return lost      # a program is missing, not this file: the check of the whole sitting deals with it
         except (OSError,ValueError,RuntimeError) as why:
             del row.cells[cell]
             waiting.append(dict(what=q["file"],why=f"cannot be had, the other files are measured without it: {why}"))

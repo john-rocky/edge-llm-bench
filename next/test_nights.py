@@ -1853,6 +1853,25 @@ class Night(unittest.TestCase):
             return done._replace(out=("\n".join(lines)+"\n").encode())
         with patch.object(place,"start",start): return launch(place,doc,q,*args)
 
+    def test_a_missing_program_hides_no_file_that_cannot_be_had(self):
+        # One program of the row has no archive tonight and the file beside the others is gone: the other program still measures the file that was there.
+        self.book["nights"]["test"] = rule()
+        self.publish()
+        self.night(1)
+        self.beside()
+        real, needed, launch, ran = fetch.fetch, releases.needed, run.launch, []
+        def get(f,*args,**kw):
+            if f["id"]=="new": raise ValueError("404")
+            return real(f,*args,**kw)
+        def archive(e,release,host):
+            if release.startswith("0.33"): raise ValueError("no archive")
+            return needed(e,release,host)
+        def note(place,doc,q,*args):
+            ran.append((int(self.lab.now[8:10]),q["file"],q["runtime"]))
+            return launch(place,doc,q,*args)
+        with patch.object(fetch,"fetch",get), patch.object(releases,"needed",archive), patch.object(run,"launch",note): self.nights_(range(2,8))
+        self.assertEqual({(6,self.lab.file["id"],"mlx")},set(ran))
+
     def test_a_new_release_waits_for_no_file_beside_another_one(self):
         # Not even for the page's fastest: it may be gone between the first night of a comparison and the second.
         self.book["nights"]["test"] = rule(runtime="mlx")
