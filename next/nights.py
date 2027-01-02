@@ -58,6 +58,7 @@ class Row:
     guests: set = field(default_factory=set)        # cells of files that stand beside the one that goes first, by `beside_on`
     shared: str = None
     after_failure: list = field(default_factory=list)
+    added: bool = False        # the line of a model that add.py wrote
 
     def pair(self, slot):
         return slot if isinstance(slot,tuple) else (slot,*self.tags[slot])
@@ -213,6 +214,7 @@ def table(book, facts, host, rules, tags, say, places=None, needed=None, catalog
         if not base and not rule.get("trial"): continue
         k = key(book, doc["machine"], q, (rule,))
         row = rows.setdefault(k, Row(rule["days"]))
+        row.added |= rule["id"].startswith("new-")
         if "file" in rule["when"]: row.shared = key(book,doc["machine"],q)
         if name not in row.tags or not own and len(row.tags[name])<2: row.tags[name] = releases
         cell = name, build, q["file"]
@@ -621,6 +623,9 @@ def current(row,o):
     return saved<=cells(row.cells.values())
 
 
+ADDED = 2      # so many models that add.py wrote share the half of a night that new rows have. The next ones follow when no row of these can run
+
+
 def due(rows, orders, status, dates, latest, today, saved, failed, waiting, scope=id, scores=None, now=None, review=None, seen=()):
     """Keep the repeat of a comparison on its original files and settings."""
     import standard
@@ -681,11 +686,26 @@ def due(rows, orders, status, dates, latest, today, saved, failed, waiting, scop
             else: tests.append((len(done),("trial",k,name,done[0] if done else None)))
     # After the first night one row of each model without a number goes first, the model added last before the others.
     model = lambda job: next(iter(rows[job[1]].cells.values()))[1]["asked"]["model"]
-    if known := {r["asked"]["model"] for o in orders if status(o)=="done" for r in o["wanted"]["rows"][:1]}:
+    known, added = {r["asked"]["model"] for o in orders if status(o)=="done" for r in o["wanted"]["rows"][:1]}, []
+    # A model that was added to the lists and that this computer has measured nothing of comes before that, with every row: the short question first, the long text last.
+    # On the very first night the order of the lists stands.
+    fresh = [job for job in new if rows[job[1]].added]
+    here = fresh and known | {model((None,k)) for k in rows.keys() & (set(latest) | {k for k,_ in seen})}
+    if here and (names := list(dict.fromkeys(model(job) for job in reversed(fresh) if model(job) not in here))):
+        def turn(job):
+            w,r = next(iter(rows[job[1]].cells.values()))
+            q = r["asked"]
+            family = w["lines"]["tasks"][q["task"]].get("family")
+            place = names.index(q["model"])
+            return place//ADDED, ("short","native","long").index(family) if family in ("short","native","long") else 3, float(q["conditions"].get("bits") or 99), place
+        added = sorted((job for job in fresh if model(job) in names),key=turn)
+        new = [job for job in new if job not in added]
+    if known:
         firsts = {model(job):job for job in reversed(new) if model(job) not in known}
         new = list(firsts.values())+[job for job in new if job is not firsts.get(model(job))]
         needed = [job for job in new if rows[job[1]].trials]
         new = [job for pair in zip_longest(needed,[job for job in new if job not in needed]) for job in pair if job]
+    new = added+new
     # Comparisons of releases, the first runs that they need, and the other new rows take turns: a long list holds up none of them.
     tests = [job for _,job in sorted(tests,key=lambda item:item[0])]      # the row with the fewest runs behind it first
     jobs = [job for pair in zip_longest(tests,new) for job in pair if job]+[job for _,job in sorted(rest,key=lambda item:-item[0])]

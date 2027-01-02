@@ -146,6 +146,47 @@ class Space(unittest.TestCase):
         self.assertEqual(before,inventory(self.root))
 
 
+class Added(unittest.TestCase):
+    """Made-up rows: which of them come first when a model has just been added to the lists."""
+    FAMILIES = {CHAT:"short",LONG:"long","counts":"native"}
+
+    def order(self, rows, added=(), done=(), latest=(), seen=()):
+        """rows: (model, task, bits) as the list has them. added: the models whose line add.py wrote. done: those that a finished order of this computer measured."""
+        table = {}
+        for job in rows:
+            model,task,bits = job
+            q = dict(model=model,task=task,conditions=dict(bits=bits),runtime="mlx",release="1",processor="gpu",file=model)
+            row = table[job] = nights.Row(7,added=model in added)
+            row.cells["mlx",None,model] = dict(lines=dict(tasks={k:dict(family=f) for k,f in self.FAMILIES.items()})),dict(asked=q)
+        orders = [dict(id=m,made="2026-12-01T00:00:00Z",cause=dict(old=None,new="1",runtime="mlx"),wanted=dict(rows=[dict(asked=dict(model=m))])) for m in done]
+        jobs,_,_ = nights.due(table,orders,lambda o:"done",{},{k:date(2026,12,2) for k in latest},date(2026,12,2),{},[],[],seen={(k,"mlx") for k in seen})
+        return [k for _,k,_,_ in jobs]
+
+    def test_every_row_of_it_and_the_short_question_first(self):
+        old = [("a",CHAT,"4"),("a",LONG,"4"),("b",CHAT,"4")]
+        new = [("n",LONG,"8"),("n",LONG,"4"),("n","counts","4"),("n",CHAT,"8"),("n",CHAT,"4")]
+        first = [("n",CHAT,"4"),("n",CHAT,"8"),("n","counts","4"),("n",LONG,"4"),("n",LONG,"8")]
+        self.assertEqual(first+old,self.order(old+new,"n",done=("a","b")))
+        self.assertEqual(old+new,self.order(old+new,"n"))       # on the very first night the order of the lists stands
+
+    def test_two_models_on_one_night(self):
+        """The two that were added last take turns. The one before them follows, so two whose files cannot be had hold up no third."""
+        rows = [("a",CHAT,"4"),("a",LONG,"4")]+[(m,task,"4") for m in "lmn" for task in (LONG,CHAT)]
+        got = self.order(rows,"lmn",done=("a",))
+        self.assertEqual([("n",CHAT,"4"),("m",CHAT,"4"),("n",LONG,"4"),("m",LONG,"4"),("l",CHAT,"4"),("l",LONG,"4"),("a",CHAT,"4"),("a",LONG,"4")],got)
+
+    def test_one_that_was_measured_here_waits_like_the_others(self):
+        rows = [("a",CHAT,"4"),("n",LONG,"4"),("n",CHAT,"4")]
+        self.assertEqual(rows,self.order(rows,"n",done=("a","n")))
+        self.assertEqual(rows,self.order(rows,"n",seen=[("n",CHAT,"4")]))
+        self.assertEqual([("a",CHAT,"4"),("n",LONG,"4")],self.order(rows,"n",latest=[("n",CHAT,"4")]))
+
+    def test_an_old_line_is_none(self):
+        """A model of a longer list that this computer never came to."""
+        rows = [("a",CHAT,"4"),("n",LONG,"4"),("n",CHAT,"4")]
+        self.assertEqual(rows,self.order(rows))
+
+
 class OldDownloads(unittest.TestCase):
     def exercise(self,case,short=6,remove=()):
         with ExitStack() as stack:
@@ -2262,7 +2303,7 @@ class Night(unittest.TestCase):
             self.book[table][line["id"]] = line
             self.book._locations[table,line["id"]] = f"{table}.jsonl:1"
         self.night(2,"--dry-run")
-        self.assertIn(f"First: {MODEL} gpu {CHAT} 4 bit mlx 0.32.5 to 0.32.6, new gpu {LONG} 4 bit, {MODEL} gpu {LONG} 4 bit",self.said)
+        self.assertIn(f"First: {MODEL} gpu {CHAT} 4 bit mlx 0.32.5 to 0.32.6, new gpu {CHAT} 4 bit, new gpu {LONG} 4 bit\n",self.said)
         self.assertIn("3 new, 1 trial",self.said)
         self.book["nights"]["other"] = dict(rule(runtime="mlx",model="new",task=CHAT,bits=["4"]),id="other")      # its comparison needs a first run
         self.night(2,"--dry-run")
