@@ -1461,6 +1461,17 @@ class Night(unittest.TestCase):
         tags.append("0.33.2")
         self.assertIn(("mlx","0.33.2"),[t for w in self.night(13) for t in self.tags(w)])
 
+    def test_preview_of_a_row_with_one_runtime(self):
+        """Its comparison is its turn, so the preview names it once, as the night itself asks for it once."""
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        tags = self.publish()
+        self.night(1)
+        tags.append("0.32.6")
+        self.night(8,"--dry-run")
+        first, = [l for l in self.said.splitlines() if l.startswith("First: ")]
+        self.assertEqual("First: qwen3-0.6b gpu short-chat 4 bit mlx 0.32.5 to 0.32.6",first)
+        self.assertEqual(1,len(self.night(8)))
+
     def test_split_trial_goes_on_without_a_newer_release(self):
         self.book["nights"]["test"] = rule(runtime="mlx",task=[CHAT,LONG])
         tags = self.publish()

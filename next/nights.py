@@ -1256,7 +1256,7 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
                 for r in w["rows"]:
                     for cell in (part(k,w,r),(*part(k,w,r),r["asked"]["file"])): latest[cell] = today
                 # A comparison of the only program of a row is its turn as well.
-                if o and (o["cause"].get("whole") or k in rows and parts(w)>={(n,b) for n,b,_ in rows[k].cells}): whole[k] = today
+                if (o["cause"] if o else cause).get("whole") or k in rows and parts(w)>={(n,b) for n,b,_ in rows[k].cells}: whole[k] = today
                 if retry: after_retry(k)
             else:
                 failed.add(k)
