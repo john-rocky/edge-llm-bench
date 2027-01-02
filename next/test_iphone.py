@@ -112,6 +112,11 @@ else:
         assert arg("--bundle-id") == "com.test.next"
         path = "someone.app" if broken=="foreign" else "BenchmarkAppDDP.app"
         url = "file:///Application/"+str(phone.get("place",0))+"/"+path+"/"
+        if phone.get("unlisted") and "process launch" in phone["calls"]:
+            phone["unlisted"] -= 1
+            save()
+            answer(apps=[])
+            sys.exit()
         answer(apps=[dict(bundleIdentifier="com.test.next",bundleVersion=phone.get("number"),url=url)] if "number" in phone or broken=="foreign" else [])
     elif cmd == "install app":
         if broken=="refused": no("Unable to install")
@@ -585,6 +590,16 @@ runpy.run_path({str(week.HERE/'run.py')!r},run_name="__main__")
         self.weekly("short-chat",night=self.scheduled())
         self.assertTrue(old.exists())
         self.assertNotIn("removed",self.report)
+
+    def test_unlisted_app(self):
+        self.phone(unlisted=1)
+        self.measure("--release","b123","--launches","2")
+        self.assertEqual(1,self.now()["calls"].count("install app"))
+
+    def test_gone_app(self):
+        self.phone(unlisted=3)
+        self.assertIn("The app is gone from the iPhone",self.measure("--release","b123","--launches","2",code=2))
+        self.assertEqual(0,self.now()["unlisted"])
 
     def test_keep_free_gb(self):
         self.shards(3_500_000_000)

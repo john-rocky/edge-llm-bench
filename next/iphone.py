@@ -10,6 +10,7 @@ import plistlib
 import re
 import shutil
 import subprocess as sp
+import sys
 import tempfile
 import time
 import uuid
@@ -295,6 +296,14 @@ class IPhone:
                 if not a["url"].rstrip("/").endswith("/BenchmarkAppDDP.app"): raise UnverifiedApp()
                 return str(a["bundleVersion"]), sha256(a["url"].encode()).hexdigest()
 
+    def still_installed(self):
+        """For an app that should be there: one list without it is asked again, and three in a row say that it is gone."""
+        for wait in (0, 1, 3):
+            time.sleep(wait)
+            if there := self.installed():
+                if wait: print("The iPhone listed its apps without this one, then with it.", file=sys.stderr)
+                return there
+
     def stage(self, app, local, prompt, mark, make_room=False, keep_free_gb=None):
         self.check()
         info = plistlib.loads((app / "Info.plist").read_bytes())
@@ -317,7 +326,7 @@ class IPhone:
             receipt.parent.mkdir(parents=True, exist_ok=True)
             replace_note(began, " ".join((self.number, mark)))
             call("device", "install", "app", *self.device, app, timeout=300)
-            installed = self.installed()
+            installed = self.still_installed()
             if not installed or installed == there or installed[0] != self.number:
                 raise RuntimeError("The iPhone has the wrong app after install.")
             replace_note(receipt, " ".join((*installed, mark)))
@@ -409,7 +418,7 @@ class IPhone:
         words = [a for a in argv[1:] if a != "--no-warmup"]
         args = dict(zip(words[::2], words[1::2]))
         if args["--backend"] != self.processor: raise ValueError("The iPhone command names another processor")
-        there = self.installed()
+        there = self.still_installed()
         if not there: raise RuntimeError("The app is gone from the iPhone. The next run installs it again.")
         if there != self.installation: raise UnverifiedApp()
         model = self.request["model"]
