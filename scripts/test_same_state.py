@@ -2741,6 +2741,16 @@ class SameState(unittest.TestCase):
             self.assertEqual([leads(v, old) for v in (23, 29, 90)], [None] * 3, old)       # how far they were apart then is not on record
             self.assertEqual([leads(v, old, "power", **wide) for v in (29, 90)], [None] * 2, old)      # a repair that moved the number itself
 
+    def test_one_run_alone_is_the_set(self):
+        """Whatever it is, there is no other to choose: the steps of the choice leave it, and it is taken without them."""
+        for plat, arm in (("mac", "mlx-swift"), ("linux", "llama.cpp"), ("windows", "litert-lm-cpu"), ("android", "litert-lm-gpu"), ("ios", "litert-lm")):
+            for cold, more in itertools.product((True, False), ({}, {"harness_stamp": "cli+litert-top1"}, {"valid": "False"}, {"engine_version": "a label"}, {"timestamp": ""})):
+                with self.subTest(plat=plat, cold=cold, more=more):
+                    run = {**row(plat, arm, NATIVE, cold, 20, campaign="results/raw/2026-12-05-one"), **more}
+                    self.assertEqual([[run]], board._sets_in_use([run]))
+                    with patch.object(board, "_sets_in_use", side_effect=AssertionError("it was asked")):
+                        self.assertEqual(([run], run["timestamp"][:10]), board.latest_session([run]))
+
     def test_a_set_of_runs_where_both_ran_gives_the_order_of_two_rows_measured_apart(self):
         """One side measured again alone takes the pair out of its common set of runs, and between two sets nothing may be known. The set where both ran speaks then,
         if it ran what the rows show and the newer number points the same way."""
@@ -2811,6 +2821,10 @@ class SameState(unittest.TestCase):
             self.assertFalse(board.other_sets(longer, there))
         with self.subTest("no runs"):
             self.assertEqual(board.other_sets([], []), {})
+        with self.subTest("one run of the same folder, or of another one"):
+            whole = next(dict(r, counted_passes=[r] * 3) for r in a if r["cold_run"] == "False")
+            self.assertEqual(board.other_sets(a, [whole]), {})
+            self.assertEqual(board.other_sets(group("a", 4096), [whole]), {folder: ([whole], False)})
         # a newer release that ran beside the pinned one, in the newest set or in the older one, hides no older set, and its runs are in none
         newer = {day: [dict(r, timestamp=r["timestamp"].replace("T01", "T02")) for r in runs("mlx-swift", day, 40, engine_version="99.0.0")] for day in ("05", "20")}
         with patch.object(board, "newer_than_pin", lambda r: r["engine_version"] == "99.0.0"):

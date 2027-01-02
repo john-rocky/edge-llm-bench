@@ -331,6 +331,16 @@ class EveryPlace(Case):
                 (told,) = {b["said"] for b in watch.way_breaks(series) if "decode_tps" in b["metrics"]}
                 self.assertEqual(told, f"Measured in a new way since 24 December 2026: {words}{AFTER}")
 
+    def test_the_weekly_watch_asks_from_the_nearest_point_back(self):
+        """Five points that are alike, each of which asks only the one before it. The sixth was measured in another way: it asks them all and finds none."""
+        arm, task, before, after, _ = CHANGES["cores"]
+        names = self.history(arm, task, before, after, nights=1)
+        points = self.points()
+        with unittest.mock.patch.object(same_way, "apart", wraps=same_way.apart) as asked:
+            watch.link_previous(points, ("decode_tps",), {"decode_tps": "higher"})
+        self.assertEqual([None, *names[:4], None], [p["vs_prev"]["decode_tps"]["prev_campaign"] for p in points])
+        self.assertEqual(4 + 5, asked.call_count)
+
     def test_cores_that_the_engine_took_itself_are_no_setting_of_ours(self):
         """LiteRT-LM binds itself to cores on Google's chips, whatever mask the bench starts it with. Other cores under the same mask are the
         choice of its new release and stay in the comparison; a night whose record does not say where it ran cuts nothing."""

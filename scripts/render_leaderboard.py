@@ -4433,7 +4433,7 @@ def other_sets(shown, rows, include_cpu_capped=False):
     holds several lengths or ways of reading the prompt. A newer release that ran beside the pinned one is part of neither (_without_newer)."""
     shown = _without_newer(shown)
     lengths, way, found = list(_lengths(shown)), {_run_way(r) for r in shown}, {}
-    if len(lengths) != 1 or len(way) != 1:
+    if len(lengths) != 1 or len(way) != 1 or all(r["campaign"] in ("", shown[0]["campaign"]) for r in rows):
         return {}
 
     def file(r):
@@ -4711,6 +4711,8 @@ def latest_session(rows, include_cpu_capped=False):
 
     Within a Windows release prefer a full set from Google's package with the weight cache kept, then a full
     set with caching off. A shorter package set never replaces our build."""
+    if len(rows) == 1 and not (rows[0].get("platform") == "android" and _later_pass_due(rows)):
+        return list(rows), (rows[0]["timestamp"] or "")[:10]       # nothing to choose from. Of an Android launch the first pass alone can still be out
     sess, *older = _sets_in_use(rows, include_cpu_capped)
     if _of_two_versions(sess):
         week = next((s for s in older if not _of_two_versions(s) and _same_engine_and_file(s, sess)), None)

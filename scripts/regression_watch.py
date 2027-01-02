@@ -410,8 +410,8 @@ def link_previous(shown, metrics, better, eligible=None):
                 within = [q for q in earlier if q["prompt"] == p["prompt"] and q["harness"] == p["harness"]]
                 changed = bool(within) and within[-1]["regime"] != p["regime"]
             # where nothing earlier is alike, a step that only our build or the GPU's cache sets apart is shown, and never called (regression_rule)
-            earlier = ([q for q in earlier if not same_way.apart(q, p, key)] or [q for q in earlier if same_way.only_noted(q, p, key)])
-            prev = earlier[-1] if earlier else None
+            prev = (next((q for q in reversed(earlier) if not same_way.apart(q, p, key)), None)
+                    or next((q for q in reversed(earlier) if same_way.only_noted(q, p, key)), None))
             pct = diff_pct(v, regression_value(prev, key), better[key] == "higher") if prev else None
             p["vs_prev"][key] = {
                 "pct": pct, "prev_campaign": prev["campaign"] if prev else None,
