@@ -306,6 +306,8 @@ def derive(release, assets):
                                 "commit": None}
         engines["mlx-swift-lm"] = {"commit": None}
     target = release.get("target_commitish")
+    if executorch:      # the tag can stand at a later commit of main: the text names the one that was built
+        target = next(iter(re.findall(r"Source at https://github\.com/[^/\s]+/[^/\s]+/tree/([0-9a-f]{40})/", release.get("body") or "")), target)
     return dict(platform=platform, built=None, engines=engines, checked_on=None,
                 build_source=dict(repo=None, commit=target if COMMIT.fullmatch(target or "") else None),
                 archives=[dict(row, variant=None, gpu=None, default=None, litert_lm_library_version=None) for row in archives])

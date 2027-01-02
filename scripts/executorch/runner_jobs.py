@@ -151,7 +151,7 @@ def schedule(label, rev, runs, artifacts, red, keep):
     if waiting:
         download(waiting["workflow_run"]["id"], waiting["name"])
     hours = age(waiting["created_at"]) if waiting else 0
-    passed, overdue, tried = False, hours >= 24, False
+    passed, overdue, tries = False, hours >= 24, 0
     for count, (result, completed, attempted, event) in enumerate(attempts(label, runs, keep), 1):
         if result == "success":
             passed = True
@@ -162,7 +162,7 @@ def schedule(label, rev, runs, artifacts, red, keep):
                 if not auto and not overdue and count < 3 and event != "workflow_dispatch":
                     continue
                 break
-            tried = True
+            tries += 1
             if not auto:
                 break
             if count >= 3:
@@ -176,8 +176,8 @@ def schedule(label, rev, runs, artifacts, red, keep):
     if overdue:
         red.append(label+" has waited over a day for publication")
     if not auto:
-        return not waiting and not (overdue and passed and not tried)
-    return not tried or not waiting or hours >= 16
+        return not waiting and not (overdue and passed and not tries)
+    return not tries or not waiting or hours >= (1 if tries == 1 else 16)
 
 def plan(todo, tags, wanted, linux, matrix, red, keep):
     if todo and not wanted:
@@ -568,6 +568,15 @@ def check_source(tag, rev, head):
     require(request(f"compare/{head}...main")["status"] in ("identical", "ahead"), "Run commit is off main")
 
 
+def taggable(head):
+    """The commit for the tag. GitHub refuses a run's token (HTTP 403) a commit whose workflow files differ from those of main now, and
+    main can change them during a build. Then it is main's newest commit. The release text names the source in either case."""
+    newest = request("commits/main")["sha"]
+    def workflows(commit):
+        return next(r["sha"] for r in request(f"contents/.github?ref={commit}") if r["name"] == "workflows")
+    return head if workflows(head) == workflows(newest) else newest
+
+
 def release(label, tag, rev, head, assets, notes, data):
     bot = 41898282  # github-actions[bot]
     body = f"<!-- {repo}/{workflow} run {env['GITHUB_RUN_ID']} attempt {env['GITHUB_RUN_ATTEMPT']} -->\n"+notes
@@ -582,6 +591,7 @@ def release(label, tag, rev, head, assets, notes, data):
         return matches
 
     old = {r["id"] for r in destination()}
+    place = taggable(head)
     for other in sorted(old):
         summary(f"Left draft {other} for {label} alone. You can delete it if its run stopped.")
 
@@ -590,7 +600,7 @@ def release(label, tag, rev, head, assets, notes, data):
         require(len(ids) <= 1, f"Two drafts for this attempt of {label}")
         return ids[0] if ids else None
 
-    created = write(request, "releases", "POST", tag_name=label, name=label, target_commitish=head,
+    created = write(request, "releases", "POST", tag_name=label, name=label, target_commitish=place,
                     body=body, draft=True, prerelease=False, make_latest="false")
     number = created["id"] if created else wait(find, f"Draft creation unconfirmed for {label}")
     require(number not in old, "GitHub returned an existing draft")
@@ -600,7 +610,7 @@ def release(label, tag, rev, head, assets, notes, data):
 
     def valid(row, draft):
         return (row["id"] == number and row["draft"] is draft and not row["prerelease"] and row["author"]["id"] == bot
-                and row["name"] == row["tag_name"] == label and row["target_commitish"] == head
+                and row["name"] == row["tag_name"] == label and row["target_commitish"] == place
                 and lines(row["body"]) == (body if draft else notes))
 
     def uploads(rows):
@@ -634,7 +644,7 @@ def release(label, tag, rev, head, assets, notes, data):
         return any(r["id"] == number and valid(r, True) and uploads(r["assets"]) == verified for r in destination()) or None
 
     wait(ready, "Draft changed before publication")
-    result = write(request, path, "PATCH", body=notes, target_commitish=head, draft=False, make_latest="false")
+    result = write(request, path, "PATCH", body=notes, target_commitish=place, draft=False, make_latest="false")
 
     def published(row):
         return valid(row, False) and uploads(row["assets"]) == verified
@@ -651,7 +661,7 @@ def release(label, tag, rev, head, assets, notes, data):
         lookup = rr.common.tag_lookup(label, f"https://github.com/{repo}.git")
         refs = rr.github_read(rr.common.run, lookup, capture=True, env=rr.git_env()).split()
         if refs:
-            require(refs[-2] == head, f"{label} is public but its tag is not at {head}. Check the release")
+            require(refs[-2] == place, f"{label} is public but its tag is not at {place}. Check the release")
             return True
 
     wait(public, f"Publication unconfirmed for {label}")

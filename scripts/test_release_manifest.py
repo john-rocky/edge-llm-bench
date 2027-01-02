@@ -216,6 +216,16 @@ class ReleaseManifestTest(unittest.TestCase):
         self.assertEqual(mac["build_source"]["commit"], github["target_commitish"])
         self.check_index()
 
+    def test_an_executorch_release_names_its_source_in_its_text(self):
+        """Its tag can stand at a later commit of main."""
+        built, tagged, linux = "a"*40, "b"*40, "linux-executorch-v1.7.0"
+        text = f"One process.\nSource at https://github.com/o/r/tree/{built}/android/executorch/ (passes.h)."
+        for tag, body, source in ((linux, text, built), (linux, "no source", tagged), (linux, None, tagged),
+                                  (ANDROID_TAG, text, tagged)):
+            self.build_index(self.save(self.work / "github.json", [dict(tag_name=tag, body=body, target_commitish=tagged, assets=[])]))
+            entry, = self.load(self.index)["releases"]
+            self.assertEqual(entry["build_source"]["commit"], source, (tag, body))
+
     def test_symbols_need_the_runner_archive(self):
         stem = "executorch-v1.5.1-android-arm64-xnnpack"
         assets = [dict(name=stem+"-symbols.tar.gz"+suffix) for suffix in ("", ".sha256")]

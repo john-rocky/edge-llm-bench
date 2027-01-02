@@ -45,7 +45,7 @@ checked package waits for publication. The summary gives the `gh run download`
 command while the artifact is available. Losing a day-old artifact does not
 restart the wait. Turning on publishing orders a fresh build even if earlier
 builds succeeded. After a publication attempt, `look` orders another build once
-the artifact is 16 hours old. It goes by the highest run ID and attempt with a
+the artifact is an hour old, and the last one at 16 hours. It goes by the highest run ID and attempt with a
 successful build whose artifact is still there. A missing artifact can be
 rebuilt sooner.
 
@@ -119,8 +119,12 @@ both again just before publishing. If two drafts race at that point, only one
 can create the tag. Each publisher checks the public release ID and files on
 GitHub before reporting success. The loser leaves its draft alone. If somebody
 makes the tag by hand at that moment, GitHub publishes the release at that tag.
-If the tag is not at the commit of the run, the publisher fails and asks you to
+If the tag is not at the commit that the publisher asked for, it fails and asks you to
 check the release, which is already public.
+
+The tag is at the commit of the run. If the workflow files of `main` changed during the
+build, GitHub refuses that commit, and the tag is at the newest commit of `main`. The
+release text names the source that was built in either case.
 
 For a local build, sign in with `gh` and run from the root of a clean checkout.
 Use an empty or missing directory outside the checkout. For Linux x86-64 use

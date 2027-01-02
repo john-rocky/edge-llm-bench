@@ -1112,9 +1112,14 @@ if os.environ["FAULT"] in ("replace", "edit"):
 
     def test_publication_retries(self):
         self.artifact()
-        save("artifacts", [dict(self.entry, created_at=ago(1))])
-        self.step("look", "tried", PUBLISH_RUNNERS="yes")
-        self.assertNotIn(ANDROID, self.labels())
+        for hours, earlier, again in ((.5, 0, False), (1.5, 0, True), (1.5, 1, False)):
+            save("artifacts", [dict(self.entry, created_at=ago(hours))])
+            failed = [dict(name=kind+ANDROID, conclusion=how, run_attempt=1, completed_at=ago(5))
+                      for kind, how in (("build ", "success"), ("publish ", "failure"))]
+            save("jobs", {"9": failed*earlier})
+            self.step("look", "tried", PUBLISH_RUNNERS="yes")
+            self.assertEqual(ANDROID in self.labels(), again, (hours, earlier))
+        save("jobs", {})
         save("artifacts", [dict(self.entry, created_at=ago(17))])
         success = dict(name="build "+ANDROID, conclusion="success", run_attempt=1, completed_at=ago(40))
         publish = dict(name="publish "+ANDROID, conclusion="failure", run_attempt=1)
@@ -1133,7 +1138,7 @@ if os.environ["FAULT"] in ("replace", "edit"):
         self.assertIn(ANDROID, self.labels())
 
     def test_history(self):
-        runs = [dict(id=i, created_at=ago(8*(180-i)+1), event="schedule", head_branch="main", conclusion="success")
+        runs = [dict(id=i, created_at=ago(8*(180-i)+.5), event="schedule", head_branch="main", conclusion="success")
                 for i in range(1, 181)]
         artifacts = [dict(name=MAC+"-"+REV+"-1", expired=False, created_at=r["created_at"], workflow_run=dict(id=r["id"]))
                      for r in runs]
@@ -1253,7 +1258,7 @@ if os.environ["FAULT"] in ("replace", "edit"):
                         artifacts.append(dict(name=MAC+"-"+REV+"-1", expired=False, created_at=now+1, workflow_run=dict(id=i)))
                     history.append(dict(id=i, created_at=now, head_branch="main", event="schedule",
                                         conclusion="failure" if red and i%3 == 1 else "success"))
-            self.assertEqual(built, [1, 67, 70, 73])
+            self.assertEqual(built, [1, 67, 68, 71])        # the first retry at the next look, the last one later
 
     def test_switch_after_build_only(self):
         success = dict(name="build "+MAC, run_attempt=1, conclusion="success", completed_at=ago(40))
@@ -1332,6 +1337,7 @@ class Publishing(unittest.TestCase):
         self.tag, self.upstream, self.branch = "", REV, "ahead"
         self.stop, self.readback = None, False
         self.store = lambda body: body
+        self.newest, self.flows = BENCH, lambda commit: "same"
         self.extra_assets = []
         self.first = {}
         self.tags, self.history, self.live = [TAG], {}, []
@@ -1433,6 +1439,10 @@ class Publishing(unittest.TestCase):
             return result({"LICENSE": "ExecuTorch terms", "examples/models/llama/LICENSE": fixture.TERMS,
                            fixture.MLX: json.dumps(dict(sha="1"*40)),
                            rr.pack.EIGEN: json.dumps(dict(sha=BENCH))}[url.partition("contents/")[2].split("?")[0]])
+        if url == jobs.api+"commits/main":
+            return result(json.dumps(dict(sha=self.newest)))
+        if url.startswith(jobs.api+"contents/.github?ref="):
+            return result(json.dumps([dict(name="tests.tsv", sha="1"), dict(name="workflows", sha=self.flows(url.partition("?ref=")[2]))]))
         if url == jobs.api+f"compare/{BENCH}...main":
             return result(json.dumps(dict(status=self.branch)))
         method = args[args.index("--method")+1]
@@ -1446,6 +1456,8 @@ class Publishing(unittest.TestCase):
         if url == jobs.api+"releases":
             self.assertTrue(fields["draft"] and not self.tag)
             self.assertEqual(method, "POST")
+            if self.flows(fields["target_commitish"]) != self.flows(self.newest):
+                raise subprocess.CalledProcessError(1, args, output="Resource not accessible by integration (HTTP 403)")
             draft = dict(id=17+len(self.drafts), author=bot, assets=[], **fields)
             self.drafts.append(draft)
         else:
@@ -1587,6 +1599,15 @@ class Publishing(unittest.TestCase):
             for path in self.folder.iterdir():
                 archive.write(path, path.name)
         self.upload(values["artifact"])
+
+    def test_main_moves_during_a_build(self):
+        """The tag stays at the source unless the workflow files of main have changed since."""
+        self.newest = "e"*40
+        for flows, place in ((lambda commit: "same", BENCH), (lambda commit: commit, self.newest)):
+            self.drafts, self.writes, self.flows = [], [], flows
+            self.publish()
+            self.assertEqual((self.drafts[0]["draft"], self.drafts[0]["target_commitish"]), (False, place))
+            self.assertIn(rr.SOURCE.format(head=BENCH), self.drafts[0]["body"])
 
     def test_scheduled_recovery(self):
         for versions in ([TAG], [TAG, "v1.8.0"]):
