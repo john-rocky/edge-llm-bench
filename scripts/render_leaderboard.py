@@ -4671,6 +4671,8 @@ def _sets_in_use(rows, include_cpu_capped=False, out=None):
         sets = kept(sets, [s for s in sets if _reads_warm("android", s[0]["task"] or "", {"warm_n": sum(r["cold_run"] == "False" for r in s),
                                                                                           "second_pass_due": _later_pass_due(s)})
                            or not releases and ran.isdisjoint(r["engine_version"] for r in s)], "made only the first pass after each start there")
+    if len(sets) < 2:      # each rule below leaves a set out only where another one stands for it
+        return sets
     for without, words in ((_without_older_way, OLDER_WAY), (_without_cooled, "waited there until the phone was cool"), (_without_built, "built its file cache at every start there"),
                            (_without_fallen, "ran there while the phone lowered its clock")):
         sets = kept(sets, without(sets, include_cpu_capped), words)
@@ -4714,12 +4716,12 @@ def latest_session(rows, include_cpu_capped=False):
     if len(rows) == 1 and not (rows[0].get("platform") == "android" and _later_pass_due(rows)):
         return list(rows), (rows[0]["timestamp"] or "")[:10]       # nothing to choose from. Of an Android launch the first pass alone can still be out
     sess, *older = _sets_in_use(rows, include_cpu_capped)
-    if _of_two_versions(sess):
+    if older and _of_two_versions(sess):
         week = next((s for s in older if not _of_two_versions(s) and _same_engine_and_file(s, sess)), None)
         if week and _is_full(week, lambda r: _counts(r, include_cpu_capped) and fnum(r.get("decode_tps"))):
             sess = week
             older = [s for s in older if not _of_two_versions(s)]
-    if not _is_full(sess, lambda r: r.get("first_ever") != "True"):     # a check run, or short of a launch that counts
+    if older and not _is_full(sess, lambda r: r.get("first_ever") != "True"):     # a check run, or short of a launch that counts
         later = _reads_later(sess, include_cpu_capped)      # first passes never stand in for later ones
         same = [s for s in older if _same_engine_and_file(s, sess)]     # one that counts, else one that only the clock's line holds out: its row says so
         sess = next((s for held in (include_cpu_capped, True) for s in same if is_full_and_counted(s, held)
