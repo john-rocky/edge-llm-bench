@@ -377,6 +377,12 @@ class Runner(unittest.TestCase):
             self.assertEqual([("example-other", "v1")], [(r["runtime"], r["release"]) for r in self.records()])
             self.assertIn("HTTP 503", self.single("--runtime", other["id"], "--release", "v2", code=2))
 
+    def test_a_saved_plan_carries_its_time(self):
+        """Two machines may begin one on the same day."""
+        stamp = "2027-01-02T08:09:10.123456+09:00"
+        self.assertEqual("2027-01-02-plan-080910.123456", run.fresh(self.root / "none", "plan", stamp).name)
+        self.assertEqual("2027-01-02-week", run.fresh(self.root / "none", "week", stamp).name)
+
     def test_named_platform(self):
         self.book["runtimes"]["example-other"] = dict(self.engine, id="example-other", programs={"android-arm64": dict(program="other")})
         with patch.object(places.Here, "start", return_value=output()):

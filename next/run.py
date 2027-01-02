@@ -568,8 +568,9 @@ def order(rows, launches):
                 row["launches"].append(dict(id=f"{row['id']}.{n+1}", at=next(at), passes=wanted))
 
 def fresh(into, name, stamp):
+    """Two machines can begin a saved plan on the same day, and their records meet on one page. Without a name of its own such a run always carries its time."""
     folder = into / f"{stamp[:10]}-{name}"
-    return folder.with_name(folder.name + "-" + stamp[11:26].replace(":", "")) if folder.exists() else folder
+    return folder.with_name(folder.name + "-" + stamp[11:26].replace(":", "")) if name == "plan" or folder.exists() else folder
 
 def sets_since(into, when):
     """The sets of this program in a folder that are as new as that. Other programs keep plans beside them."""
