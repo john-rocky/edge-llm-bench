@@ -96,17 +96,21 @@ def index(lists):
             tables['aliases'][rt,alias] = name
             tables['arms'].setdefault(alias, (rt,line.get('processor')))
     tables['extra_files'] = {x['mark']:x for x in entries(lists,'files-more')}
-    if hasattr(lists,'file_of'):
-        tables['find'] = lists.file_of
-    else:
-        names = {}
-        for x in entries(lists,'files'):
-            for k in dict.fromkeys([x.get('mark') or 'sha256:'+x.get('sha256',''), *x.get('also',[])]):
-                if k in names: raise ValueError('Duplicate file mark '+k)
-                names[k]=x
-        tables['find'] = names.get
+    tables['find'] = file_lookup(lists)
     tables['model_of'] = getattr(lists,'model_of',lambda key:None)
     return tables
+
+
+def file_lookup(lists):
+    """Use the list reader's decisions, including unresolved aliases."""
+    if hasattr(lists, 'file_of'): return lists.file_of
+    if 'find' in lists: return lists['find']
+    names = {}
+    for x in entries(lists,'files'):
+        for k in dict.fromkeys([x.get('mark') or 'sha256:'+x.get('sha256',''), *x.get('also',[])]):
+            if k in names: raise ValueError('Duplicate file mark '+k)
+            names[k]=x
+    return names.get
 
 
 def runner_error(record, launch, entry, platform, devices):

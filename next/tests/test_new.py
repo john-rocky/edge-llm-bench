@@ -4,10 +4,13 @@ import json
 from pathlib import Path
 import random
 import sys
+from tempfile import TemporaryDirectory
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from next.tests import support
+from next import choose, fields, read, read_lists
+from next.read import tables
 from next.read.new import is_new, launches
 
 # This example follows the runner’s record format and uses placeholder values.
@@ -482,6 +485,52 @@ class NewRecords(unittest.TestCase):
         self.assertEqual(r['known']['order'],'list')
         self.assertNotIn('release_day',r['known'])
         self.assertEqual(one(dict(d, context=2048))['conditions']['context'],'usual')
+
+    def test_repeated_mark_and_ambiguous_alias(self):
+        mark = 'sha256:' + 'a' * 64
+        first = {'id':'a', 'model':'m', 'kind':'gguf', 'from':'local', 'mark':mark,
+                 'also':['name:shared'], 'facts':{'bits':'4'}, 'make_up':'4 bit 1.00'}
+        second = dict(first, id='b', facts={'bits':'8'}, make_up='8 bit 1.00')
+        with TemporaryDirectory() as folder:
+            Path(folder, 'models.jsonl').write_text('{"id":"m","label":"Model"}\n')
+            Path(folder, 'files.jsonl').write_text(json.dumps(first) + '\n' + json.dumps(second) + '\n')
+            lists = read_lists.read(folder)
+        self.assertEqual(lists.faults, [])
+        self.assertEqual(list(lists['files'].values()), [first, second])
+        self.assertEqual(lists.file_of(mark), first)
+        self.assertIsNone(lists.file_of('name:shared'))
+        for book in (lists, tables.index(lists)):
+            with self.subTest(indexed='find' in book):
+                row = one(record(conditions={}, file={'mark':mark}, draft={'mark':'name:shared'}), book)
+                self.assertEqual(row['conditions']['bits'], '4')
+                self.assertEqual(row['file']['bits'], first['make_up'])
+                self.assertNotIn('bits', row['draft'])
+
+    def test_unmeasured_width_on_page(self):
+        mark = 'sha256:' + 'b' * 64
+        line = {'id':'example', 'model':'qwen3-0.6b', 'kind':'gguf', 'from':'local', 'mark':mark}
+        with TemporaryDirectory() as folder, TemporaryDirectory() as raw:
+            def check(label, facts, expected, warned, known=None):
+                Path(folder, 'files.jsonl').write_text(json.dumps(dict(line, facts=facts)))
+                lists = read_lists.read(support.LISTS, folder)
+                self.assertEqual(lists.file_of(mark)['facts'], facts)
+                data = record(conditions={}, file={'mark':mark, 'bits':label}, known=known or {})
+                Path(raw, 'one.json').write_text(json.dumps(data))
+                (full,), _ = read.read(raw, lists)
+                for row in (full, one(data, lists)):
+                    with self.subTest(full=row is full, label=label, facts=facts, known=known):
+                        column = read_lists.column_of(lists, row['conditions'], row['runtime'], row['machine'])
+                        self.assertEqual(column.label, expected)
+                        view, _, _ = choose.choose([row], lists)
+                        page_row, = view['rows']
+                        self.assertEqual(page_row['condition'], column.id)
+                        cell = page_row['cells'][data['runtime']]
+                        self.assertEqual(fields.TOLD_WIDTH in cell['beside']['newest'], warned)
+
+            check('', {}, 'bits not told, first reply', False)
+            check('Q4_K_M', {}, '4 bit, first reply', True)
+            check('Q4_K_M', {}, '4 bit, first reply', True, known={'bits':'list'})
+            check('Q4_K_M', {'bits':'8'}, '8 bit, first reply', False)
 
     def test_widths(self):
         for label, width in [('4-bit','4'), ('int8','8'), ('Q8_0','8'), ('4','4'), ('fp16',None), ('2 bit',None),

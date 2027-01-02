@@ -7,8 +7,8 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 from .elapsed import clock_count, current_total, finish_totals
 from .fields import ORDER, UNUSABLE, SHORT_REPLY, AFTER_ITS_OWN, FIRST_ON_A_MAC, NOT_OPENED_THAT_DAY
-from .identity import quantization
-from .tables import say_made_for, read_lists
+from .identity import label_facts, quantization
+from .tables import file_lookup, say_made_for, read_lists
 
 FIELDS = """id source day details set start machine unit system kind processor model task runtime
 program packages commits MACOSX_DEPLOYMENT_TARGET release order release_day file draft conditions context settings passes asides broken
@@ -108,7 +108,7 @@ def system_release(a):
         a['order'] = [int(x) for x in runner.groups('0') + mac.groups('0')[:4]] + [ord(mac[5] or '@'), int(mac[6] or 0)]
 
 
-def enrich(a, lists, files):
+def enrich(a, lists, find):
     if type(a.get('context')) is float and a['context'].is_integer(): a['context'] = int(a['context'])
     rt, m, tag, ctx = (a.get(k) for k in ('runtime','machine','release','context'))
     if any(x['id'] == rt and x.get('system_release') for x in rows(lists, 'runtimes') or ()):
@@ -136,12 +136,14 @@ def enrich(a, lists, files):
     if said not in (None, c['context']):
         a['notes'].append(f"The record calls its context {said}. The current lists classify it as {c['context']}.")
     if c.setdefault('draft', bool(a.get('draft'))) is True: known['draft'] = 'asked'
+    # Only the current file list can confirm the record's width.
+    if known.get('bits') == 'list': del known['bits']
     label = str(c.pop('bits',None) or mapping(a.get('file')).get('bits') or '')
     if label.strip(): a['bits_label'] = label
     if width := quantization(label): c['bits'] = width
     for key in ('file','draft'):
         f = mapping(a.get(key))
-        line = files.get(f.get('mark'), {})
+        line = find(f.get('mark')) or {}
         extract(f, FILE+['mode','most'], a['details'], key+'.')
         for k in FILE:
             value = line.get('make_up' if k=='bits' else k)
@@ -381,7 +383,7 @@ def whole_native(a, lists):
 
 
 def converted(prepared, times, kinds, lists):
-    files = {k:x for x in rows(lists,'files') for k in [x.get('mark'), *(x.get('also') or [])] if k}
+    find = file_lookup(lists or {})
     machines = {x['id']:x.get('kind') for x in rows(lists,'machines')}
     early = {x['id'] for x in rows(lists,'runtimes') if parts_early(x)}
     result = []
@@ -396,10 +398,11 @@ def converted(prepared, times, kinds, lists):
             if day and (m,s) not in times: a['known']['day'] = 'name'
             a['kind'] = machines.get(m) or (kind_of(d) if full_reader else kinds.get(m,(None,None))[1])
             if machines.get(m): a['known']['kind'] = 'list'
-            enrich(a, lists, files)
+            enrich(a, lists, find)
             listed_asides(a, d, lists, by_measure=False)
             if not full_reader:
-                say_made_for(a, files.get(mapping(a.get('file')).get('mark')), lists)
+                if a.get('bits_label'): label_facts(a, a['bits_label'])
+                say_made_for(a, find(mapping(a.get('file')).get('mark')), lists)
             if isinstance(a.get('way'), dict): a['way'] = {k:v for k,v in a['way'].items() if v is not None}
             if not a['broken'] and isinstance(a.get('file'), dict) and not a['file'].get('mark'): a['broken'] = 'The record does not say which file it ran'
             missing = next((k for k,typ in REQUIRED.items() if not isinstance(a.get(k),typ)), None)
