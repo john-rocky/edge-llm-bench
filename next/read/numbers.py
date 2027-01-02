@@ -2,6 +2,7 @@
 import copy
 import re
 import statistics
+from contextlib import closing
 from collections import defaultdict
 from functools import partial
 from ..fields import driver
@@ -311,14 +312,14 @@ def say(page, clock, launches, rows_of):
     """Update contributing launches. rows_of returns legacy summary rows and is empty for new records."""
     every = list(numbers(x for x in launches if not x[BROKEN]))
     def some(these): return [said_of(page, clock, part, rows_of) for part in these]
-    found = (told for those in together([partial(some, these) for these in parts(every, 200)]) for told in those)
-    for part, told in zip(every, found):
-        for x, (alone, said, facts) in zip(part, told):
-            x.update(alone)
-            if facts is None: continue
-            x['asides'] = sorted({*x['asides'], *said})
-            x.update(facts)
-            if start := mapping(facts.get('order_facts')).get('start_c'): x['notes'] = [*(x.get('notes') or ()), battery_note(start)]
+    with closing(together([partial(some, these) for these in parts(every, 200)])) as shares:
+        for part, told in zip(every, (told for those in shares for told in those)):
+            for x, (alone, said, facts) in zip(part, told):
+                x.update(alone)
+                if facts is None: continue
+                x['asides'] = sorted({*x['asides'], *said})
+                x.update(facts)
+                if start := mapping(facts.get('order_facts')).get('start_c'): x['notes'] = [*(x.get('notes') or ()), battery_note(start)]
 
 
 def without_cache(group):

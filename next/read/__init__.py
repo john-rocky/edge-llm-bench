@@ -642,7 +642,8 @@ class Alone:
         return session, self.read(path, d, e, campaign, session)
 
     def all(self, paths):
-        for found in together([partial(self.of_files, some) for some in parts(paths, 100)]): yield from found
+        with closing(together([partial(self.of_files, some) for some in parts(paths, 100)])) as shares:
+            for found in shares: yield from found
 
 
 def _read(root, lists, public, originals, copies, made_at):
@@ -660,11 +661,12 @@ def _read(root, lists, public, originals, copies, made_at):
     if new: new.asked.cache_clear()
     alone = Alone(root, tables, files, new)
     if originals is None:
-        found = first_copies(alone.all(listed(root, inputs, public.outside)), inputs)
+        stream = alone.all(listed(root, inputs, public.outside))
+        found = first_copies(stream, inputs)
     else:
         stream = distinct(records(root, inputs, public.outside), originals, copies)
         found = ((e, None, session, alone.read(path, d, e, campaign, session)) for path, d, e, campaign, session in stream)
-    with closing(found):       # an error ends the other processes too
+    with closing(stream):       # an error ends the other processes too. Python 3.12.3 does not close what a closed generator reads from
         for e, _, session, got in found:
             if got.error: raise got.error
             if got.named: key=names.of(e[SOURCE])
