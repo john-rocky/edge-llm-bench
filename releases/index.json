@@ -162,6 +162,54 @@
     {
       "archives": [
         {
+          "bytes": 9532036,
+          "default": true,
+          "files": {
+            "NOTICE.txt": "0f159ecd784ab094414d646e03388999855b8e2ea0399a6329beab41faa8be77",
+            "THIRD_PARTY_LICENSES.txt": "70fc6cdc23a1cf956fe17385baed8590c51ff674356de184ca8eaa8c3d235c4b",
+            "et_llama_passes": "71816455c1ca3fbad14023b6ceb057ed67b69f4595e947313013180f0c0a0071",
+            "llama_main": "e48ce35ba3a481be7eea26ae13f575e3aa467719398ef22fa2167b8ab306fe6e"
+          },
+          "gpu": null,
+          "litert_lm_library_version": null,
+          "name": "executorch-v1.7.0-linux-x64-xnnpack.tar.gz",
+          "sha256": "a7efc134690f413a3c15b21cd6bccbc7c4a0eb72d080e35b93d73339f3accd69",
+          "variant": "xnnpack"
+        }
+      ],
+      "assets": [
+        {
+          "bytes": 9532036,
+          "name": "executorch-v1.7.0-linux-x64-xnnpack.tar.gz",
+          "sha256": "a7efc134690f413a3c15b21cd6bccbc7c4a0eb72d080e35b93d73339f3accd69"
+        },
+        {
+          "bytes": 109,
+          "name": "executorch-v1.7.0-linux-x64-xnnpack.tar.gz.sha256",
+          "sha256": "cc3e3032f29ed69885e5ffb05608c7953525b5b347abe4b5555a94eab81996ac"
+        }
+      ],
+      "build_source": {
+        "commit": "af241e484fcd02c35bd4c3c339e412738184b1be",
+        "repo": null
+      },
+      "built": null,
+      "checked_on": null,
+      "engines": {
+        "executorch": {
+          "commit": "4cf3601e4004596aa520e0e4d48de8c2d84a5208",
+          "version": "v1.7.0"
+        }
+      },
+      "platform": "linux-x64",
+      "prerelease": false,
+      "published_at": "2027-01-02T07:30:14Z",
+      "source": "bundle-records",
+      "tag": "linux-executorch-v1.7.0"
+    },
+    {
+      "archives": [
+        {
           "bytes": 34706770,
           "default": true,
           "gpu": null,
