@@ -1669,12 +1669,16 @@ const visits = new Map();
 function visit(hash, loadOnly) {
   const handlers = {}, location = {hash};
   const window = {addEventListener(type, fn) { handlers[type] = fn; }};
-  const main = {...window, querySelectorAll: () => [], querySelector: () => ({})};
-  const document = {documentElement: {dataset:{}}, querySelector: () => main,
-    getElementById: id => ({textContent: id === "view" ? input.script : JSON.stringify(input[id])})};
+  const main = {...window, innerHTML: input.main, set textContent(text) { this.innerHTML = text; },
+    querySelectorAll: () => [], querySelector: () => ({})};
+  let ready = false;
+  const document = {...window, documentElement: {dataset:{early:""}}, querySelector: () => main,
+    getElementById: id => ready && ({textContent: id === "view" ? input.script : JSON.stringify(input[id])})};
   const history = {pushState(state, title, url) { location.hash = url; this.state = state; }};
   require("vm").runInNewContext(fs.readFileSync(process.argv[1], "utf8"),
     {document, window, location, history, URL, URLSearchParams});
+  ready = true;
+  handlers.DOMContentLoaded();
   const frames = [];
   function save(action) { frames.push({action, hash:location.hash, html:main.innerHTML}); }
   save("load");
@@ -1713,7 +1717,7 @@ send(sample.length ? addressCheck() : []);
 """
 
 
-def run_node(page, view, words, states, sample, output, prefix=None, script=None):
+def run_node(page, view, words, states, sample, output, prefix=None, script=None, main=""):
     node = os.environ.get("NODE") or shutil.which("node")
     if not node:
         raise RuntimeError("Node is needed to draw the page: put it on PATH or name it in NODE")
@@ -1722,7 +1726,7 @@ def run_node(page, view, words, states, sample, output, prefix=None, script=None
         prefix = json.dumps(dict(view=view, words=words)).encode()[:-1]
     request = dict(states=states, sample=sample)
     if any(isinstance(s, list) for s in states):
-        request["script"] = script
+        request.update(script=script, main=main)
     data = prefix + b"," + json.dumps(request).encode()[1:]
     result = subprocess.run(cmd, input=data, stdout=output,
                             stderr=subprocess.PIPE, timeout=PORTION_SECONDS,
@@ -5138,6 +5142,7 @@ def requests(log):
 PROBE = r"""<script>
 addEventListener('load', () => {
   const root = document.documentElement;
+  if (root.hasAttribute('data-early') || document.querySelector('main')?.inert) return;
   root.setAttribute('data-check-search', location.search);
   const width = innerWidth, height = innerHeight;
   const clips = new Map();
@@ -5654,7 +5659,7 @@ if(parent.location.hash) {
   catch { location.hash=parent.location.hash }
 }
 </script>"""
-    source = path.read_text(encoding="utf-8").replace("<main>", start + "<main>", 1)
+    source = re.sub(r"(?=<main\b)", start, path.read_bytes().decode(), count=1)
     outer = path.with_name("frame.html")
     outer.write_text(f"""<!doctype html><meta charset="utf-8">
 <style>body{{margin:0}}iframe{{display:block;border:0}}</style>
@@ -5674,11 +5679,69 @@ def change_click(index):
     return f"""addEventListener('load', () => document.querySelector('button[data-change="{index}"]')?.click());"""
 
 
+def browser_frame(report, doc, width, least, marks):
+    state = report.state
+    frames = [e for e in doc.tags["pre"] if e.attrs.get("id") == "check-frame"]
+    report.same(f"browser frame at {width}", len(frames), 1)
+    if frames:
+        doc = Document("".join(frames[0].strings()))
+    screen(report, doc, width, least)
+    painted = []
+    for td in doc.origins["data-row"]:
+        a = td.attrs
+        claim = a["data-row"], a.get("data-runtime"), state["view"], a.get("data-measure"), state["compare"]
+        for digit in td.inside("b"):
+            if not digit.has("v"):
+                continue
+            painted.append(claim)
+            for theme in ("light", "dark"):
+                report.same(f"browser {theme} paint at {width} {claim}",
+                            digit.attrs.get("data-" + theme), "best" if claim in marks else "normal")
+    return doc, painted
+
+
+def browser_main(report, doc, cat, words, expected, clicked, url, stderr, query, painted):
+    state = report.state
+    if query:
+        html = doc.tags["html"]
+        report.same("browser query after load", html[0].attrs.get("data-check-search") if html else None,
+                    query)
+    if any("data-early" in root.attrs for root in doc.tags["html"]):
+        report.fault("browser page", "still hidden by data-early", "finished drawing")
+    main = doc.tags["main"]
+    for e in doc.hidden:
+        if e.tag == "main" or e.ancestor("main"):
+            report.fault("browser hidden " + e.tag, e.text(), "visible content")
+    report.same(f"browser {url} <main> count {stderr[-160:] if not main else ''}", len(main), 1)
+    if main and clicked:
+        index, line = clicked
+        opened = [(e.tag, e.attrs["data-details"]) for e in doc.origins["data-details"]]
+        expanded = [e.attrs["data-open"] for e in main[0].inside("button")
+                    if "data-open" in e.attrs and e.attrs.get("aria-expanded") == "true"]
+        report.same(f"browser change {index}", (opened, expanded), ([("tr", line)], [line]))
+        if state["changes"] == "all" and opened == [("tr", line)]:
+            report.state = change_destination(cat, index, state)
+            controls(report, doc, cat, words)
+    elif main:
+        expected, numbers, _ = expected
+        def normalize(text):
+            return re.sub(r" · (?=" + DATE.pattern + ")", " ", text)
+        actual = normalize(main[0].text())
+        expected = normalize(expected)
+        if actual != expected:
+            i = next((i for i, (a, b) in enumerate(zip(actual, expected)) if a != b),
+                     min(len(actual), len(expected)))
+            cut = slice(max(0, i-40), i+100)
+            report.fault(f"browser {url} main character {i}", actual[cut], expected[cut])
+        else:
+            controls(report, doc, cat, words)
+            if painted is not None:
+                report.same("browser painted numbers", collections.Counter(painted), collections.Counter(numbers))
+
+
 def compare_browser(report, program, path, state, cat, words, expected, deadline, query="", width=None,
                     least=0, clicked=None):
     report.state = state
-    if not clicked:
-        expected, numbers, marks = expected
     with tempfile.TemporaryDirectory() as folder:
         base = (framed(path, width) if width else path).resolve().as_uri()
         url = base + query + fragment(state, cat)
@@ -5697,56 +5760,10 @@ def compare_browser(report, program, path, state, cat, words, expected, deadline
         if result.returncode:
             raise RuntimeError(f"browser exited {result.returncode} at {url} {stderr[-500:]}")
         doc = Document(result.stdout.decode())
+        painted = None
         if width:
-            frames = [e for e in doc.tags["pre"] if e.attrs.get("id") == "check-frame"]
-            report.same(f"browser frame at {width}", len(frames), 1)
-            if frames:
-                doc = Document("".join(frames[0].strings()))
-            screen(report, doc, width, least)
-            painted = []
-            for td in doc.origins["data-row"]:
-                a = td.attrs
-                claim = a["data-row"], a.get("data-runtime"), state["view"], a.get("data-measure"), state["compare"]
-                for digit in td.inside("b"):
-                    if not digit.has("v"):
-                        continue
-                    painted.append(claim)
-                    for theme in ("light", "dark"):
-                        report.same(f"browser {theme} paint at {width} {claim}",
-                                    digit.attrs.get("data-" + theme), "best" if claim in marks else "normal")
-
-        if query:
-            html = doc.tags["html"]
-            report.same("browser query after load", html[0].attrs.get("data-check-search") if html else None,
-                        query)
-        main = doc.tags["main"]
-        for e in doc.hidden:
-            if e.tag == "main" or e.ancestor("main"):
-                report.fault("browser hidden " + e.tag, e.text(), "visible content")
-        report.same(f"browser {url} <main> count {stderr[-160:] if not main else ''}", len(main), 1)
-        if main and clicked:
-            index, line = clicked
-            opened = [(e.tag, e.attrs["data-details"]) for e in doc.origins["data-details"]]
-            expanded = [e.attrs["data-open"] for e in main[0].inside("button")
-                        if "data-open" in e.attrs and e.attrs.get("aria-expanded") == "true"]
-            report.same(f"browser change {index}", (opened, expanded), ([("tr", line)], [line]))
-            if state["changes"] == "all" and opened == [("tr", line)]:
-                report.state = change_destination(cat, index, state)
-                controls(report, doc, cat, words)
-        elif main:
-            def normalize(text):
-                return re.sub(r" · (?=" + DATE.pattern + ")", " ", text)
-            actual = normalize(main[0].text())
-            expected = normalize(expected)
-            if actual != expected:
-                i = next((i for i, (a, b) in enumerate(zip(actual, expected)) if a != b),
-                         min(len(actual), len(expected)))
-                cut = slice(max(0, i-40), i+100)
-                report.fault(f"browser {url} main character {i}", actual[cut], expected[cut])
-            else:
-                controls(report, doc, cat, words)
-                if width:
-                    report.same("browser painted numbers", collections.Counter(painted), collections.Counter(numbers))
+            doc, painted = browser_frame(report, doc, width, least, expected[2])
+        browser_main(report, doc, cat, words, expected, clicked, url, stderr, query, painted)
         external = {u.strip() for u in resources(doc) if u.strip() and
                     not u.strip().lower().startswith(("#", "data:", "blob:", "about:blank"))}
         if log.exists():
@@ -5805,6 +5822,82 @@ def sort_cues(report, css, plain=False):
         report.fault("tight runtime size", rules.get(".tight .rt"), "smaller than .rt")
 
 
+class PageSource(Document):
+    """Keep the original spelling, including spaces and character references."""
+    def __init__(self, source):
+        self.lines = [0] + [m.end() for m in re.finditer("\n", source)]
+        self.at = []
+        self.main = ""
+        super().__init__(source)
+
+    def position(self):
+        line, column = self.getpos()
+        return self.lines[line-1] + column
+
+    def handle_starttag(self, tag, attrs):
+        if self.current is self.root:
+            self.at.append(self.position())
+        if tag == "main":
+            self.begin = self.position() + len(self.get_starttag_text())
+        super().handle_starttag(tag, attrs)
+
+    def handle_endtag(self, tag):
+        if tag == "main" and self.tags["main"]:
+            self.main = self.rawdata[self.begin:self.position()]
+        super().handle_endtag(tag)
+
+
+def machine_ends(doc, cat, end):
+    """A machine includes its notes, all its processors and any earlier machines below it."""
+    previous, lines = None, 0
+    for i, block in enumerate(doc.root.elements()):
+        if (block.tag in ("section", "footer") or block.has("apart") or block.has("missing")
+                or "data-not-yet" in block.attrs):
+            end = doc.at[i]
+            break
+        tables = [block] if block.tag == "table" else block.inside("table")
+        for table in tables:
+            if "data-part" not in table.attrs:
+                continue
+            machine = table.attrs["data-part"].rpartition(" ")[0]
+            if "data-behind" in block.attrs:
+                machine = cat.behind.get(machine, machine)
+            if previous != machine:
+                yield doc.at[i], lines
+            previous = machine
+            lines += sum("data-line" in row.attrs for row in table.inside("tr", skip=("table",)))
+    yield end, lines
+
+
+def check_main(report, main, drawn, cat):
+    name = "index.html <main>"
+    if not main and drawn:
+        report.fault(name, "empty", "the beginning of the drawn page")
+        return
+    if not drawn.startswith(main):
+        i = len(os.path.commonprefix((main, drawn)))
+        def near(text):
+            return repr(text[i:i+12])[:18] if i < len(text) else "end of page"
+        report.fault(f"{name} differs at character {i+1}", near(main), near(drawn))
+        return
+    ends = dict(machine_ends(PageSource(drawn), cat, len(drawn)))
+    wanted = next((end for end, lines in ends.items() if lines >= 45), max(ends))
+    size = len(main)
+    if size == wanted:
+        return
+    if size in ends:
+        problem = "too few machines" if size < wanted else "too many machines"
+    elif size > max(ends):
+        problem = "content after the tables"
+    elif drawn.rfind("<table", 0, size) > drawn.rfind("</table>", 0, size):
+        problem = "an end in the middle of a table"
+    elif len(ends) > 1:
+        problem = "an end in the middle of a machine"
+    else:
+        problem = "an end before the text in place of the tables"
+    report.fault(name, problem, f"end after character {wanted}")
+
+
 def assets(report, doc, page, words, plain=False):
     """Compare raw script/style contents, including build's JSON escaping."""
     scripts = doc.tags["script"]
@@ -5812,7 +5905,8 @@ def assets(report, doc, page, words, plain=False):
     scroll_cues(report, css)
     sort_cues(report, css, plain)
     report.same("index.html main", len(doc.tags["main"]), 1)
-    report.same("index.html extra text", doc.root.text(skip=("head",)), "")
+    report.same("index.html extra text", doc.root.text(skip=("head", "main")), "")
+    report.same("index.html data-early", [e.tag for e in doc.tags["html"] if "data-early" in e.attrs], ["html"])
     data = [e for e in scripts if e.attrs.get("id") == "view"]
     if len(data) != 1 or data[0].ancestor("template") or data[0].attrs != {"type": "application/json", "id": "view"}:
         report.fault("index.html data script", len(data), "one JSON script with id=view")
@@ -5830,8 +5924,11 @@ def assets(report, doc, page, words, plain=False):
         report.same("index.html " + kind + " attributes", node.attrs, attrs)
         if node.ancestor("template") or "".join(node.strings()) != expected:
             report.fault("index.html " + kind, "missing or different content", "current " + kind)
-    if scripts != data + vocabulary + code:
-        report.fault("index.html script order", [s.attrs.get("id") for s in scripts], "view, words, script")
+    bodies = doc.tags["body"]
+    body = bodies[0].elements() if len(bodies) == 1 else []
+    if body != doc.tags["main"] + code + data + vocabulary:
+        report.fault("index.html script order", [s.attrs.get("id", s.tag) for s in body],
+                     "main, script, view, words")
     if len(data) == 1:
         script = "".join(data[0].strings())
         if "<" in script:
@@ -5945,17 +6042,26 @@ def deadline(seconds, label):
             signal.setitimer(signal.ITIMER_REAL, max(.001, remaining - (time.monotonic()-start)))
 
 
-def execute(args, report, cat, words, work, sample, browser, script):
+def draw_portion(page, cat, words, portion, cases, prefix, script, main):
+    # Even a page with no selections has a plain address.
+    states = [arg for _, arg in portion] or [{}]
+    with tempfile.TemporaryFile() as output:
+        run_node(page, cat.source, words, states, cases, output, prefix, script, main)
+        lines = output.readlines()
+    if len(lines) != len(states)+1:
+        raise RuntimeError(f"received {len(lines)} frames, expected {len(states)+1}")
+    return lines[:-1], json.loads(lines[-1])
+
+
+def execute(args, report, cat, words, work, sample, browser, script, main):
     # Serialise the large, immutable input only once for all Node processes.
     prefix = json.dumps(dict(view=cat.source, words=words), separators=(",", ":")).encode()[:-1]
     worker_init(cat, words)
     pool = (multiprocessing.Pool(args.jobs, initializer=worker_init, initargs=(cat, words))
             if args.jobs > 1 else contextlib.nullcontext())
     plan = work + [(state, state) for state in browser]
-    texts = []
+    texts, following, start = [], False, 0
     with pool as workers:
-        following = False
-        start = 0
         while True:
             end = min(start + PORTION_SIZE, len(plan))
             kind = "links" if following else "draws"
@@ -5963,16 +6069,10 @@ def execute(args, report, cat, words, work, sample, browser, script):
             if len(plan) > PORTION_SIZE:
                 tell(label)
             cases = sample if end == len(plan) else []
-            def draw():
-                with tempfile.TemporaryFile() as output:
-                    run_node(args.page, cat.source, words, [arg for _, arg in plan[start:end]],
-                             cases, output, prefix, script)
-                    lines = output.readlines()
-                if len(lines) != end-start+1:
-                    raise RuntimeError(f"received {len(lines)} frames, expected {end-start+1}")
-                return lines[:-1], json.loads(lines[-1])
-
-            lines, answers = retry(label, draw)
+            lines, answers = retry(label, lambda: draw_portion(
+                args.page, cat, words, plan[start:end], cases, prefix, script, main))
+            if not start and not following:
+                check_main(report, main, json.loads(lines[0]), cat)
             portion = work[start:end]
             inspect_portion(report, portion, lines, workers, start)
             for (state, _), data in zip(plan[start+len(portion):end], lines[len(portion):]):
@@ -5986,18 +6086,15 @@ def execute(args, report, cat, words, work, sample, browser, script):
             if end == len(plan):
                 if following or not report.destinations:
                     break
-                # Follow each distinct fragment through the actual reader.
-                # A destination selects one earlier machine, so has no onward notice.
+                # Each link selects an earlier machine with no onward notice.
                 work = plan = [(state, href) for href, state in report.destinations.items()]
-                following = True
-                sample = []
-                start = 0
+                following, sample, start = True, [], 0
     return texts
 
 
 def page_data(args, report):
     index = args.dist / "index.html"
-    doc = Document(index.read_text(encoding="utf-8"))
+    doc = PageSource(index.read_bytes().decode())
     raw = (args.dist / "view.json").read_bytes()
     view = json.loads(raw)
     words = json.loads((args.page / "words.json").read_bytes())
@@ -6025,14 +6122,14 @@ def page_data(args, report):
     if not cat.orders:
         plain_claims(report, cat)
     report.lines = len(view["rows"]) if cat.table_modes else 0
-    return index, cat, words, script
+    return index, cat, words, script, doc.main
 
 
 def check(args, report):
     data = page_data(args, report)
     if not data:
         return
-    index, cat, words, script = data
+    index, cat, words, script, main = data
     required = census(cat, words)
     required["interactions"].update(map(signature, interaction_states(cat)))
     work = list(jobs(cat))
@@ -6040,7 +6137,7 @@ def check(args, report):
                 for options, groups in (cat.options(axes, v) for axes in cat.selections for v in cat.modes))
     sample = list(address_cases(cat))
     browser = list(browser_states(cat)) if cat.selections and args.browser else []
-    texts = execute(args, report, cat, words, work, sample, browser, script)
+    texts = execute(args, report, cat, words, work, sample, browser, script, main)
     if browser:
         with tempfile.TemporaryDirectory() as folder:
             probe = Path(folder) / index.name

@@ -1933,19 +1933,28 @@ class DrawnTest(unittest.TestCase):
         self.folder = Path(tmp.name)
         self.view = fixture()
 
+    def plain_draw(self, page, words):
+        with tempfile.TemporaryFile() as output:
+            checker.run_node(page, self.view, words, [{}], [], output)
+            return json.loads(output.readline())
+
     def run_page(self, source=PAGE, embedded=None, args=(), status=0, env=None, head=POLICY, labels=WORDS,
-                 extra_css=""):
+                 extra_css="", original=None):
         data = folded_view(self.view) if embedded is None else embedded
         inline = json.dumps(data, separators=(",", ":"), allow_nan=False).replace("<", r"\u003c")
         words = json.dumps(labels, separators=(",", ":")).replace("<", r"\u003c")
         style = CHECK.with_name("page.css").read_text() + extra_css
+        (self.folder / "page.js").write_text(original or source, encoding="utf-8")
+        # All machines in these small fixtures fit before the comparison, changes or foot.
+        drawn = self.plain_draw(self.folder, labels)
+        main = re.split(r'<section class="(?:compared|changes)">|<footer>', drawn, 1)[0]
+        head = head.replace("</head>", f"<style>{style}</style></head>")
         for file, text in {
                 "page.js": source, "words.json": words, "page.css": style,
                 "view.json": json.dumps(self.view),
-                "index.html": head + f'<style>{style}</style><main></main>'
+                "index.html": f'<html data-early>{head}<body><main>{main}</main><script>{source}</script>'
                               f'<script type="application/json" id="view">{inline}</script>'
-                              f'<script type="application/json" id="words">{words}</script>'
-                              f'<script>{source}</script>'}.items():
+                              f'<script type="application/json" id="words">{words}</script></body></html>'}.items():
             (self.folder / file).write_text(text, encoding="utf-8")
         result = subprocess.run([sys.executable, str(CHECK), "--page", str(self.folder),
                                  "--dist", str(self.folder), *args],
@@ -2890,7 +2899,7 @@ const document = {querySelector: selector => ({click: () => console.log(selector
             process.exit(17);
           }
         """
-        output = self.run_page(crash + PAGE)
+        output = self.run_page(crash + PAGE, original=PAGE)
         self.assertIn("numbers 1/1", output)
         self.assertEqual((self.folder/"started").read_text(), "first try")
 
@@ -3978,7 +3987,8 @@ console.log(JSON.stringify([check(true),check(false),check(true,true),check(fals
             with self.subTest(find=find):
                 state = dict(cat.default, machine="desk", find=find, compare=compare, sort="*", by="read")
                 report = checker.Report()
-                checker.execute(args, report, cat, words, [(state, state)], [], [], None)
+                with patch.object(checker, "check_main"):     # no file stands behind this page
+                    checker.execute(args, report, cat, words, [(state, state)], [], [], None, "")
                 self.assertEqual(report.count, 0, report.first)
                 target, = report.destinations.values()
                 self.assertEqual((target["others"], target["sort"], target["by"]), expected)
@@ -4695,6 +4705,88 @@ console.log(JSON.stringify([check(),check({pinned:false}),check({sticky:false}),
         bad = source.replace(line, 'value[field] = field === "release" ? "wrong" : table[places[i]];')
         self.assertIn("runtime heading text", self.run_page(bad, labels=words, status=1))
 
+    def build_machines(self, *tables, earlier=False):
+        page = CHECK.parent
+        self.view = view = json.loads((self.samples / "05-runtime.json").read_bytes())
+        row, = view["rows"]
+        view["machines"] = [dict(id=m, label=m.title()) for m in dict.fromkeys(m for m, _, _ in tables)]
+        if earlier:
+            view["machines"][1]["behind"] = view["machines"][0]["id"]
+        view["processors"] = [dict(id=p, label=p.upper()) for p in dict.fromkeys(p for _, p, _ in tables)]
+        view["models"] = [dict(id=str(i), label=f"Model {i}") for i in range(max(n for _, _, n in tables) or 1)]
+        view["rows"] = [dict(row, id=f"{m}-{p}-{i}", machine=m, processor=p, model=str(i))
+                        for m, p, n in tables for i in range(n)]
+        if not view["rows"]:
+            view["numbers"] = {}
+        path = self.folder / "sample.json"
+        path.write_text(json.dumps(view))
+        subprocess.run([sys.executable, str(page / "build.py"), "--view", str(path), "--out", str(self.folder)],
+                       check=True, stdout=subprocess.DEVNULL)
+        words = json.loads((page / "words.json").read_bytes())
+        return self.plain_draw(page, words)
+
+    def check_beginnings(self, good, *mistakes):
+        path = self.folder / "index.html"
+        before, rest = path.read_text().split("<main>", 1)
+        _, after = rest.split("</main>", 1)
+        for html, reason in [(good, ""), *mistakes]:
+            with self.subTest(reason=reason):
+                path.write_text(before + "<main>" + html + "</main>" + after)
+                code, output = self.check_installed(90)
+                self.assertEqual(code, int(bool(reason)), output)
+                self.assertIn(reason or "0 faults", output)
+                self.assertNotIn("M" * 80, output)
+
+    def test_first_tables_at_both_addresses(self):
+        drawn = self.build_machines(("one", "gpu", 45), ("two", "gpu", 1))
+        main = (self.folder / "index.html").read_text().split("<main>")[1].split("</main>")[0]
+        self.assertEqual(main.count("<tr data-line="), 45)
+        self.check_beginnings(main, (drawn.partition("<footer>")[0], "too many machines"))
+        words = json.loads(CHECK.with_name("words.json").read_bytes())
+        data = json.dumps(folded_view(self.view))
+        with tempfile.TemporaryFile() as output:
+            checker.run_node(CHECK.parent, self.view, words, [[""], ["#open=two-gpu-0"]], [], output,
+                             script=data, main=main)
+            self.assertEqual(json.loads(output.readline())["html"], drawn)
+            self.assertIn('data-details="two-gpu-0"', json.loads(output.readline())["html"])
+
+    def test_first_machines(self):
+        drawn = self.build_machines(("one", "gpu", 21), ("two", "gpu", 24), ("two", "cpu", 2),
+                                    ("three", "gpu", 1))
+        def before(part):
+            return drawn[:drawn.index('<div class="scroll"><table data-part="' + part + '"')]
+        good = before("three gpu")
+        self.assertEqual(good.count("<tr data-line="), 47)
+        self.assertIn("<main>" + good + "</main>", (self.folder / "index.html").read_text())
+        self.check_beginnings(good, (before("two gpu"), "too few machines"),
+                              (before("two cpu"), "middle of a machine"),
+                              (drawn.partition("<footer>")[0], "too many machines"))
+
+    def test_first_fold(self):
+        drawn = self.build_machines(("new", "gpu", 44), ("old", "gpu", 1), ("last", "gpu", 1), earlier=True)
+        good = drawn[:drawn.index("</details>") + len("</details>")]
+        self.assertEqual(good.count("<tr data-line="), 45)
+        self.check_beginnings(good, (good.partition("<details")[0], "middle of a machine"),
+                              (drawn.partition("<footer>")[0], "too many machines"))
+
+    def test_short_beginning(self):
+        drawn = self.build_machines(("one", "gpu", 2), ("two", "gpu", 1))
+        good = drawn.partition("<footer>")[0]
+        i = good.rindex("Model 0")
+        bad = good[:i] + "M" * 200 + good[i+1:]
+        self.check_beginnings(good, ("", "<main> saw 'empty'"),
+                              (bad, f"differs at character {i+2}"),
+                              (good.replace(" ", "  ", 1), "differs at character"),
+                              (good[:good.index("</tbody>")], "middle of a table"),
+                              (drawn, "content after the tables"))
+
+    def test_without_tables(self):
+        drawn = self.build_machines(("one", "gpu", 0))
+        good = drawn.partition("<footer>")[0]
+        self.assertIn('<p role="status">', good)
+        self.check_beginnings(good, (good.partition('<p role="status">')[0], "text in place of the tables"),
+                              (drawn, "content after the tables"))
+
     def test_assets(self):
         page = CHECK.parent
         subprocess.run([sys.executable, "-B", str(page / "build.py"), "--view",
@@ -4705,6 +4797,9 @@ console.log(JSON.stringify([check(),check({pinned:false}),check({sticky:false}),
                 ("", "", ""),
                 (r"<script>.*?</script>", "", "script"),
                 (r"<script>.*?</script>", "<script>old()</script>", "script"),
+                (r"(<script>.*?</script>)(.*</script>)", r"\2\1", "script order"),
+                ("</main>", "</main>extra", "extra text"),
+                (" data-early>", ">", "data-early"),
                 ("<style>", "<style>main{display:none}", "style"),
                 ("In the table above", "Ignore this", "words")]:
             with self.subTest(asset=diagnostic):
@@ -4736,10 +4831,10 @@ console.log(JSON.stringify([check(),check({pinned:false}),check({sticky:false}),
             ("nowhere", PAGE, dict(os.environ, NODE="", PATH=str(self.folder)), "Node is needed"),
         ):
             with self.subTest(name=name):
-                self.assertIn(message, self.run_page(source, status=2, env=env))
+                self.assertIn(message, self.run_page(source, status=2, env=env, original=PAGE))
 
     def test_no_places(self):
-        self.view["rows"] = []
+        self.view.update(rows=[], changes=[])
         self.assertIn("0 places compared", self.run_page())          # no line, nothing to compare: `test_a_table_without_a_line` has both sides
 
     def test_no_reader(self):
