@@ -1274,12 +1274,15 @@ function machineTables(drawn, widest, below, ctx) {
     first ??= part;          // every table is in a fold
     return table(part, widest, ctx) + (part === first ? below : "");
   }).join("");
-  let html = "";
+  let html = "", lines = 0;
   for (const machine of order) {
+    if (ctx.brief && lines >= 45) break;          // more than a screen holds
     const parts = groups.get(machine.id) ?? [];
+    for (const { rows } of parts) lines += rows.length;
     html += drawGroup(parts);
     for (const id of earlier.get(machine.id) ?? []) {
       const tables = groups.get(id);
+      for (const { rows } of tables) lines += rows.length;
       const count = tables.length + " " + (tables.length === 1 ? words.table : words.tables);
       const open = (preferences?.get(id) ?? !parts.length) || tables.some(t => t.rows.some(row => targets.has(row.id)));
       html += `<details data-behind="${esc(id)}"${open ? " open" : ""}>` +
@@ -1302,6 +1305,7 @@ function tables(ctx) {
   const drawn = tables.filter(t => !apart.includes(t));
   const widest = Math.max(...drawn.map(t => t.rows.length ? t.drawn.size * ctx.measures.length + measuresWithGap(t, ctx).length : 0));
   let html = machineTables(drawn, widest, below, ctx);
+  if (ctx.brief) return html;
   if (apart.length) {
     const count = apart.reduce((sum, t) => sum + t.folded, 0);
     const names = apart.map(t => `<span data-apart="${esc(t.key)}">${partName(t.row, ctx)}</span>`);
@@ -1635,11 +1639,33 @@ function markup(ctx, words) {
     `<div>${words.updated} ${day(made.at, ctx)} · ${link(made.link, made.source)}</div>` +
     ways + `<button data-theme-button>${words.dark}</button></header>` +
     (ctx.differs.length ? `<p data-differs-count>${differing(ctx)}</p>` : "") +
-    controls(ctx) + colourChoice(ctx) + withheldNotes(ctx) + results + compared(ctx) + moved.section + footer(ctx, moved.apart);
+    controls(ctx) + colourChoice(ctx) + withheldNotes(ctx) + results + (ctx.brief ? "" : compared(ctx) + moved.section + footer(ctx, moved.apart));
 }
 
 function draw(view, state, words) {
   return markup(prepare(numbersAlone(view), state), words);
+}
+
+// The beginning of the page at its plain address, more than a screen holds, for the file to carry as it is.
+function first(view, words) {
+  return markup(Object.assign(prepare(numbersAlone(view)), { brief: true }), words);
+}
+
+function daylight() {
+  try { return localStorage.getItem("theme") !== "dark"; } catch { return true; }
+}
+
+// The file begins with its first tables, so that they stand on the screen while the data still comes. Nothing in them can be used yet.
+function welcome(main) {
+  if (location.hash) main.textContent = "";          // the address asks for something else
+  document.documentElement.dataset.theme = daylight() ? "light" : "dark";
+  main.inert = true;
+  fitting(main).fit();
+  delete document.documentElement.dataset.early;          // now it may be seen: in its colours, its widths and at its own address
+  document.addEventListener("DOMContentLoaded", () => {
+    main.inert = false;
+    start();
+  });
 }
 
 async function copyCommand(button, words) {
@@ -1672,22 +1698,8 @@ function unfolded({ beside, ...view }) {
   return { ...view, numbers };
 }
 
-function start() {
-  const data = id => JSON.parse(document.getElementById(id).textContent);
-  const view = numbersAlone(unfolded(data("view")));
-  const words = data("words");
-  const main = document.querySelector("main");
-  let state, lastHash;
-
-  let light = true;
-  try { light = localStorage.getItem("theme") !== "dark"; } catch {}
-
-  function theme() {
-    document.documentElement.dataset.theme = light ? "light" : "dark";
-    main.querySelector("[data-theme-button]").textContent = light ? words.dark : words.light;
-  }
-
-
+// Gives the tables in `main` their widths. `stale` says whether the page has changed its size since.
+function fitting(main) {
   function plain(box) {
     const table = box.firstElementChild;
     table.style.minWidth = "";
@@ -1743,7 +1755,7 @@ function start() {
     return el.closest?.("details[data-behind]")?.open !== false;
   }
 
-  let fitted;
+  let fitted = "";
   const size = () => `${main.offsetWidth} ${main.offsetHeight}`;
 
   // Overflow on a wide screen would make this box the sticky header's scroll parent.
@@ -1767,6 +1779,24 @@ function start() {
     boxes.forEach((box, i) => { bars[i] ? box.style.setProperty("--bar", `${bars[i]}px`) : box.style.removeProperty("--bar"); });
     fitted = size();
   }
+
+  return { fit, stale: () => size() !== fitted };
+}
+
+function start() {
+  const data = id => JSON.parse(document.getElementById(id).textContent);
+  const view = numbersAlone(unfolded(data("view")));
+  const words = data("words");
+  const main = document.querySelector("main");
+  const { fit, stale } = fitting(main);
+  let state, lastHash;
+  let light = daylight();
+
+  function theme() {
+    document.documentElement.dataset.theme = light ? "light" : "dark";
+    main.querySelector("[data-theme-button]").textContent = light ? words.dark : words.light;
+  }
+
 
   // A control by its table, its place there and its own marks, whichever drawing it stands in.
   function identity(el) {
@@ -1937,7 +1967,7 @@ function start() {
     }
   });
   // It also reports once after each drawing, which has just been fitted.
-  if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => { if (size() !== fitted) fit(); }).observe(main);
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => { if (stale()) fit(); }).observe(main);
   else window.addEventListener("resize", fit);
   window.addEventListener("popstate", event => render(null, null, (event?.state ?? history.state)?.pageReveal));
   window.addEventListener("hashchange", () => render());
@@ -1945,7 +1975,9 @@ function start() {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = Object.assign(draw, { draw, address, readAddress, formatValue, unfolded });
-} else {
+  module.exports = Object.assign(draw, { draw, first, address, readAddress, formatValue, unfolded });
+} else if (document.getElementById("view")) {
   start();
+} else {
+  welcome(document.querySelector("main"));
 }

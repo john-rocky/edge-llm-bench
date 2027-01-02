@@ -5,7 +5,10 @@ import argparse
 import html
 import io
 import json
+import os
 from pathlib import Path
+import shutil
+import subprocess
 import sys
 
 import check_words
@@ -42,6 +45,17 @@ def folded(view):
     rows = [{**row, "cells": {runtime: {**cell, "beside": {v: share(table, notes) for v, notes in cell["beside"].items()}} if cell.get("beside") else cell
                               for runtime, cell in row["cells"].items()}} for row in view["rows"]]
     return {**view, "numbers": {"ids": list(view["numbers"]), "fields": fields}, "rows": rows, "beside": written(table)}
+
+
+def first_tables(view, words):
+    """What a screen shows first, drawn by page.js. Without a Node that can, the page draws it itself, once it has read its data."""
+    node = os.environ.get("NODE") or shutil.which("node")
+    if not node:
+        return ""
+    script = """let text = ""; process.stdin.on("data", part => { text += part; }).on("end", () => {
+        const { view, words } = JSON.parse(text); process.stdout.write(require(process.argv[1]).first(view, words)); });"""
+    done = subprocess.run([node, "-e", script, str(HERE / "page.js")], input=json.dumps(dict(view=view, words=words)).encode(), stdout=subprocess.PIPE)
+    return "" if done.returncode else done.stdout.decode()
 
 
 def check_pairs(view, path, folders):
@@ -104,7 +118,7 @@ def main():
 
     words = json.loads(asset("words.json"))
     page = f"""<!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="light" data-early>
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
@@ -113,10 +127,10 @@ def main():
 <style>{asset('page.css')}</style>
 </head>
 <body>
-<main></main>
+<main>{first_tables(view, words)}</main>
+<script>{asset('page.js')}</script>
 <script type="application/json" id="view">{inline(folded(view))}</script>
 <script type="application/json" id="words">{inline(words)}</script>
-<script>{asset('page.js')}</script>
 </body>
 </html>
 """

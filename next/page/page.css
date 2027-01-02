@@ -119,6 +119,7 @@ main > [data-not-yet], .missing { margin: 4px 7px; }
 .missing { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 .missing [data-not-yet] { display: inline; }
 .apart { margin: 12px 7px 0; }
+[data-early] main { visibility: hidden; }
 .narrow, .records, figure { overflow-x: auto; }
 /* A box that scrolls sideways is the one that the head of its table sticks to: no taller than the window, it keeps the head in sight. */
 .narrow { max-height: 100vh; max-height: 100dvh; }

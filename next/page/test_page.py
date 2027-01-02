@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from urllib.parse import parse_qs
 
 HERE = Path(__file__).resolve().parent
@@ -2009,6 +2010,37 @@ class PageTests(unittest.TestCase):
         self.assertIn("margin-left: auto", rule(".tight [data-row] .date"))
         left = int(re.search(r"padding: 0 \d+px 0 (\d+)px", rule(".n")).group(1))
         self.assertIn(f"tight ? {tight + left} : {around + left}", (HERE / "page.js").read_text(encoding="utf-8"))
+
+    def test_the_file_begins_with_its_first_tables(self):
+        view = overview()
+        view["machines"].append(dict(view["machines"][0], id="far", label="Far"))
+        view["rows"] = [dict(view["rows"][0], id=f"r{i}") for i in range(45)] + [dict(view["rows"][0], id="w", machine="far")]
+        whole, first, plain, linked = node(view, """
+            function open(hash) {
+                const events={}, drawn=[], theme={}, seen=[], listen=(key, fn)=>{events[key]=fn;};
+                const main={addEventListener:listen, querySelector(){return theme;}, querySelectorAll(){return [];},
+                            set textContent(text){seen.push(text);}, set innerHTML(html){drawn.push(html);}};
+                const root={dataset:{early:""}};
+                const document={documentElement:root, querySelector(){return main;}, addEventListener:listen,
+                    getElementById(id){return ready && {textContent:JSON.stringify({view: carried, words}[id])};}};
+                let ready=false;
+                require("vm").runInNewContext(require("fs").readFileSync("page.js","utf8"), {
+                    document, window:{addEventListener:listen}, history:{}, location:new URL("file:///index.html"+hash), URL, URLSearchParams,
+                    localStorage:{getItem(){return "dark";}}
+                });
+                const early=[root.dataset.theme, main.inert, "early" in root.dataset, drawn.length, seen];
+                ready=true;
+                events.DOMContentLoaded();
+                return {early, inert:main.inert, drawn};
+            }
+            return [p.draw(view, {}, words), p.first(view, words), open(""), open("#open=w")];
+        """)
+        self.assertTrue(whole.startswith(first))
+        self.assertEqual(Parser(first).root.lines(), [f"r{i}" for i in range(45)])
+        self.assertEqual(plain, dict(early=["dark", True, False, 0, []], inert=False, drawn=[whole]))
+        # An address of its own shows nothing else first.
+        self.assertEqual(linked["early"], ["dark", True, False, 0, [""]])
+        self.assertIn("w", Parser(linked["drawn"][0]).root.lines())
 
     def test_table_buttons_focus_and_theme(self):
         view = overview()
@@ -4453,20 +4485,27 @@ class BuildTests(unittest.TestCase):
         self.assertEqual({p.name for p in self.out.iterdir()}, {"index.html", "view.json"})
         self.assertEqual((self.out / "view.json").read_bytes(), (self.work / "fixture.json").read_bytes())
         page = (self.out / "index.html").read_text(encoding="utf-8")
-        self.assertEqual(page.count("unique-marker"), 1)
+        self.assertEqual(page.count("unique-marker"), 2)          # the first tables and the data
         root = Parser(page).root
         self.assertEqual(root.find("html")[0].attrs["data-theme"], "light")
+        self.assertIn("data-early", root.find("html")[0].attrs)
         self.assertEqual(root.find("title")[0].text, view["title"])
         policy, = root.find("meta", "http-equiv")
         self.assertEqual(policy.attrs["http-equiv"], "Content-Security-Policy")
         self.assertEqual(policy.attrs["content"],
                          "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'")
-        data, words, script = root.find("script")
+        script, data, words = root.find("script")
         self.assertEqual(json.loads(data.text), build.folded(view))
         self.assertEqual(json.loads(words.text), WORDS)
         self.assertEqual(script.text, (HERE / "page.js").read_text(encoding="utf-8"))
         self.assertEqual(root.find("style")[0].text, (HERE / "page.css").read_text(encoding="utf-8"))
         self.assertFalse(root.find("link") + root.find("script", "src"))
+        start, end = page.index("<main>") + 6, page.index("</main>")
+        self.assertEqual(page[start:end], node(dict(view, orders=False), "return p.first(view, words);"))
+        for missing in {"NODE": "", "PATH": ""}, {"NODE": shutil.which("false")}:          # no Node, and one that cannot draw the page
+            with mock.patch.dict(os.environ, missing):
+                self.assertEqual(self.build(view).returncode, 0)
+            self.assertEqual((self.out / "index.html").read_text(encoding="utf-8"), page[:start] + page[end:])
 
 
 if __name__ == "__main__":
