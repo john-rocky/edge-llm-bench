@@ -1113,6 +1113,23 @@ def command_file(command: str, options: tuple) -> str:
     return ""
 
 
+def pair_command(row: WinRow, command: str | None) -> bool | None:
+    """Does this text launch belong to a drafter pair? None when the saved words do not tell."""
+    if not command:
+        return None
+    if row.server:
+        # Both ordinary and off say --spec-type none. Only the pair uses the greedy sampler.
+        if command_file(command, ("--spec-type",)) not in ("", "none") or command_file(command, ("-md",)):
+            return True
+        if command_file(command, ("--top-k",)) == "1" and command_file(command, ("--repeat-penalty",)) == "1.0":
+            return True
+        return False if command_file(command, ("--top-p",)) == "1" else None
+    if row.package:
+        return bool(command_file(command, ("--drafter=",)))
+    return (command_file(command, ("--speculative_decoding=",)) in ("on", "adaptive")
+            or command_file(command, ("--sampler_top_k=",)) == "1")
+
+
 def check_runs(plan: Plan, logs: pathlib.Path, litert_dir: str = "") -> int:
     """Stops when a run in the host's log folder is not the run its row would make today -> the runs compared.
 
@@ -1129,14 +1146,24 @@ def check_runs(plan: Plan, logs: pathlib.Path, litert_dir: str = "") -> int:
     # the last start of a run is the one that finished: a finished run is never started again
     started = {found[1]: found[2] for found in (re.search(r"(\S+_run\d+) start: (.*)", line) for line in lines) if found}
     differences, unread, compared = [], [], 0
+    unknown_drafter = []
     litert_dir = re.split(r"[\\/]", litert_dir.rstrip("\\/"))[-1]
     unasked = {path.stem for path in logs.glob("*_run*.json")}
     for row in plan.rows:
         for run_idx in range(1, row.runs + 1):
             for kept, name in ((kept, x["name"]) for phase, kept in row.run_logs(run_idx) for x in made_of(logs, kept, phase)):
                 unasked.discard(name)
-                run = read_json(logs / f"{name}.json")
+                path = logs / f"{name}.json"
+                run = read_json(path)
                 command = run.get("command")
+                if not row.drafter and not row.native and (run or path.is_file()):
+                    paired = pair_command(row, command)
+                    if paired is None and name in started:
+                        paired = pair_command(row, started[name])
+                    if paired is None:
+                        unknown_drafter.append(name)
+                    elif paired:
+                        differences.append(f"{name}: the run's drafter settings differ from {row.stem}")
                 if not command:
                     continue
                 compared += 1
@@ -1184,6 +1211,8 @@ def check_runs(plan: Plan, logs: pathlib.Path, litert_dir: str = "") -> int:
     if unasked:
         print(f"warning: {logs.name}: no row of this list asks for {', '.join(sorted(unasked))}: not recorded",
               file=sys.stderr)
+    if unknown_drafter:
+        unread.append(f"drafter settings ({', '.join(unknown_drafter)})")
     if unread:
         print(f"warning: not compared with the rows, the host's logs do not name them: {', '.join(unread)}",
               file=sys.stderr)

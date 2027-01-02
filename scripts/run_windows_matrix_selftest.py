@@ -1831,6 +1831,87 @@ class Drafters(Case):
         self.assertEqual([x["bytes"] for x in plan.job["models"]], [6, 5])
         self.assertEqual({x["drafterFile"] for x in plan.job["launches"]}, {self.helper})
 
+    def ordinary(self, line):
+        cells = self.cells(line.split(" drafter-file=")[0] + "\n")
+        return rwm.plan_job([cells], "c", self.pins, rwm.parse_model_specs(self.specs))
+
+    def reject_half(self, line, half):
+        pair = self.pair(line, "adaptive" if half == "adaptive" else "on")
+        # A hand import put just this launch under the first row's name.
+        launch = pair.job["launches"][0 if half == "off" else 1]
+        pair.job["launches"] = [dict(launch, id="r00")]
+        logs = self.tmp / half
+        self.host_run(pair, logs)
+        plan = self.ordinary(line)
+        with self.assertRaises(RuntimeError) as stopped:
+            rwm.check_runs(plan, logs)
+        self.assertIn(f"r00_run1: the run's drafter settings differ from {plan.rows[0].stem}", str(stopped.exception))
+
+    def test_ordinary_server_refuses_off(self):
+        self.reject_half(self.server, "off")
+
+    def test_ordinary_server_refuses_on(self):
+        self.reject_half(self.server, "on")
+
+    def test_ordinary_server_refuses_on_with_internal_helper(self):
+        self.reject_half(self.server.split(" drafter-file=")[0].replace(self.gg, self.inside), "on")
+
+    def test_server_helper_is_visible_even_without_the_sampler(self):
+        plan = self.ordinary(self.server)
+        logs = self.tmp / "helper"
+        self.host_run(plan, logs)
+        meta = logs / "r00_run1.json"
+        plain = meta.read_text()
+        for flag in ("--spec-type draft-mtp", f"-md {self.helper}"):
+            with self.subTest(flag=flag), self.assertRaisesRegex(RuntimeError, "r00_run1: the run's drafter settings"):
+                meta.write_text(plain.replace("--top-p 1", flag).replace(" --spec-type none", ""))
+                rwm.check_runs(plan, logs)
+
+    def test_ordinary_litert_refuses_both_halves(self):
+        for half in ("off", "on", "adaptive"):
+            with self.subTest(half=half):
+                self.reject_half(self.cli, half)
+
+    def test_ordinary_package_refuses_both_halves(self):
+        for half in ("off", "on", "adaptive"):
+            with self.subTest(half=half):
+                self.reject_half(self.cli + " engine=package", half)
+
+    def test_ordinary_server_with_and_without_spec_type_none(self):
+        plan = self.ordinary(self.server)
+        logs = self.tmp / "plain"
+        self.host_run(plan, logs)
+        meta = logs / "r00_run1.json"
+        self.assertIn("--spec-type none", meta.read_text())
+        meta.write_text(meta.read_text().replace(" --spec-type none", ""))
+        with contextlib.redirect_stderr(io.StringIO()) as warned:
+            self.assertEqual(rwm.check_runs(plan, logs), 3)
+        self.assertEqual(warned.getvalue(), "")
+
+    def test_server_without_sampler_or_command_warns_once(self):
+        plan = self.ordinary(self.server)
+        logs = self.tmp / "incomplete"
+        self.host_run(plan, logs)
+        meta = logs / "r00_run1.json"
+        meta.write_text(meta.read_text().replace(" --top-p 1", ""))
+        (logs / "r00_run2.json").write_text("{}")
+        with contextlib.redirect_stderr(io.StringIO()) as warned:
+            self.assertEqual(rwm.check_runs(plan, logs), 2)
+        self.assertEqual(warned.getvalue().count("not compared with the rows"), 1)
+        self.assertEqual(warned.getvalue().count("drafter settings"), 1)
+        for name in ("r00_run1", "r00_run2"):
+            self.assertIn(name, warned.getvalue())
+
+    def test_server_start_line_can_identify_a_half(self):
+        plan = self.ordinary(self.server)
+        logs = self.tmp / "start"
+        self.host_run(plan, logs)
+        (logs / "r00_run1.json").write_text('{"server": {"passes": 2}}')
+        launch = self.pair(self.server).job["launches"][0]
+        (logs / "job.log").write_text(f"r00_run1 start: {ex.dry_command(launch)}\n")
+        with self.assertRaisesRegex(RuntimeError, "r00_run1: the run's drafter settings"):
+            rwm.check_runs(plan, logs)
+
     def test_resume_checks_mode_and_helper(self):
         plan = self.pair(self.server)
         logs = self.tmp / "logs"
