@@ -789,7 +789,9 @@ def release(args, host):
             settings = runner["stage1_flags"]
             comparison = (f"For the programs that {prior} also has, recorded options and library names match it "
                           "apart from path mapping flags. "
-                          "See BUILD_INFO.json for every stage.")
+                          "See BUILD_INFO.json for every stage."
+                          # ExecuTorch builds its language model kernels for these instructions and does not ask the processor first.
+                          "\n\nThese programs need Android 6.0 (API level 23) or later and an ARMv8.2 processor with dot product instructions.")
             versions = f"{runner['cmake']}, NDK {runner['ndk']['revision']}"
             command = f"P=/data/local/tmp\nadb push {name}/llama_main model.pte tokenizer.json $P/\nadb shell cd $P '&&' chmod 755 llama_main '&&' ./llama_main"
         elif linux:

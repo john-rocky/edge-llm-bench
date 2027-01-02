@@ -811,6 +811,7 @@ class Releases(unittest.TestCase):
         self.assertIn("EXECUTORCH_BUILD_XNNPACK=ON", self.invoke(code=1))
         write(cache, good)
         self.assertIn("No phone result supplied", self.notes.read_text())
+        self.assertIn("an ARMv8.2 processor with dot product instructions", self.notes.read_text())
         self.assertIn("-DEXECUTORCH_BUILD_XNNPACK=ON", self.notes.read_text())
         for name in ("source", "submodules", "venv", "torch", "build", "package", "before", "check", "notes"):
             self.assertIn("OK", (self.root/f"{name}.log").read_text())
