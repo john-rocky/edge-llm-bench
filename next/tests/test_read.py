@@ -133,6 +133,17 @@ class Reader(unittest.TestCase):
         self.assertEqual(['Duplicate of '+entries[0]['source']],[x['why'] for x in entries if x['went']=='duplicate'])
         self.assertEqual(5,len({x['id'] for x in launches}))
 
+    def test_two_sets_of_one_name_on_one_machine(self):
+        """Their launches are no copies of each other, and no number joins them. A true copy in a third folder adds nothing."""
+        for folder,start in (('a','2026-03-03T10:00:00Z'),('b','2026-03-03T12:00:00Z'),('c','2026-03-03T12:00:00Z')):
+            for n in (1,2):
+                path=self.raw/folder/'2026-03-03-plan'/f'000{n}.json'
+                path.parent.mkdir(parents=True,exist_ok=True)
+                path.write_text(json.dumps(modern(id=f'2026-03-03-plan/000{n}',set='2026-03-03-plan',start=start.replace(':00Z',f':0{n}Z'))))
+        launches,entries=read(self.raw,{})
+        self.assertEqual(['2026-03-03-plan']*2+['b/2026-03-03-plan']*2,[x['set'] for x in sorted(launches,key=lambda x:x['source'])])
+        self.assertEqual(['c/2026-03-03-plan/0001.json','c/2026-03-03-plan/0002.json'],[x['source'] for x in entries if x['went']=='duplicate'])
+
     def test_bad_line_duplicate_and_runner(self):
         text=json.dumps(record())
         (self.folder/'a.jsonl').write_text('\n'.join([text,'{"runtime":',text,json.dumps(record(task='long-context',timestamp=None))]))

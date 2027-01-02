@@ -491,6 +491,16 @@ class Ids:
         return name
 
 
+def part(fresh):
+    """Two sets of one machine can have one name: each was the first of its day in a folder of results of its own. The second one is then known by its folder."""
+    first, again = {}, set()
+    for _, entry, data, _ in fresh:
+        folder = Path(entry[SOURCE]).parent
+        if first.setdefault((word(data.get(MACHINE)), word(data.get(ID))), folder) != folder and word(data.get(ID)): again.add((folder, data[SET]))
+    for _, entry, data, _ in fresh:
+        if (folder := Path(entry[SOURCE]).parent, data[SET]) in again: data[SET] = folder.as_posix()
+
+
 def current_launches(new, fresh, tables):
     recent,originals=[],{k:(e,d) for k,e,d,_ in fresh}
     if fresh:
@@ -600,6 +610,7 @@ def _read(root, lists, public, originals, copies, made_at):
     lost=sorted((words.keys()|facts.keys())-keys)
     if lost: raise LookupError(f'{len(lost)} records of the summary have no launch here, the first is {lost[0]}')
     rows = [r for r in rows if publishable(r, ledger[r[ID]], words.get(r[ID]), facts.get(r[ID]))]
+    part(fresh)
     # A rejected record must not supply a date or kind, even to a record in the other format.
     recent, originals = current_launches(new, fresh, tables)
     impossible = {id(r) for r in [*rows,*recent] if wrong.start_reason(r.get('recorded_start', r.get(START)), made_at)}
