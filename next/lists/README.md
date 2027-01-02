@@ -347,6 +347,7 @@ LiteRT-LM's Python program keeps the files that it builds for a model on disk un
 One start for a single token fills the folder and does not count. If a successful start still builds files, the runner logs it and repeats it once per folder.
 The record says `kept_files` is `made` if that start built files too. It says `none` if the folder stayed empty.
 For `read`, the files must be nonempty and keep their identities, sizes and times. XNNPack must also name a saved weight file it loaded.
+On a Mac each start gives LiteRT-LM's saved GPU program a new change time, also when it only reads the file. That alone does not make it `made` when the log says that every part of the model on the GPU came from the saved files.
 Empty or missing files and unconfirmed loads give `unknown`.
 
 On Mac, Linux and Windows, `keep_litert` applies to both CPU and GPU runs. For text questions the first reply gives prompt speed, time to first text or token and total time only when `kept_files` is `read`, or `none` where LiteRT-LM keeps no files. The same holds for its memory in both replies.

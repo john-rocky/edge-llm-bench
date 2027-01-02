@@ -530,6 +530,33 @@ class LiteRT(unittest.TestCase):
                 self.assertTrue(all(p["counts"] for p in record["passes"]))
                 self.assertEqual(start_count.call_count, 3 if fault in ("replace", "rewrite") else 2)
 
+    @unittest.skipIf(os.name == "nt", "Windows reports creation time.")
+    def test_saved_gpu_files_with_a_new_change_time(self):
+        # On a Mac a start that only reads the saved GPU program gives it a new change time. Its size and its time of writing stay.
+        part = b"\nTotal 58 external tensors are used for delegate inputs and outputs"
+        asked = b"\nInitializing WebGPU-based API from serialized data."
+        loaded = b"\nInitialized InferenceContext from serialized data."
+        def start(argv):
+            starts.append(argv)
+            saved = Path(argv[argv.index("--cache-dir")+1]) / "program.bin"
+            if argv[argv.index("--tokens")+1] == "1":
+                saved.write_bytes(b"saved")
+                return done(b"", GPU)
+            if fault == "written": saved.write_bytes(b"again")
+            if fault == "another file": (saved.parent / f"more-{len(starts)}").write_bytes(b"new")
+            saved.chmod(0o600 if len(starts) % 2 else 0o644)
+            log = {"silent": b"", "built": 2*(part + asked), "one part built": 2*(part + asked) + loaded, "a part without a name built": part + 2*asked + loaded,
+                   "a part without a name": part + 2*(asked + loaded)}.get(fault, 2*(part + asked + loaded))
+            return self.question(GPU + log)
+
+        for fault in ("", "a part without a name", "silent", "built", "one part built", "a part without a name built", "written", "another file"):
+            with self.subTest(fault):
+                starts = []
+                record, = self.run_litert(start, "--file", "one", platform="mac-arm64", processor="gpu", task="short-chat")
+                read = fault in ("", "a part without a name")
+                self.assertEqual(record["kept_files"], "read" if read else "made")
+                self.assertEqual(len(starts), 2 if read else 3)
+
     def test_windows_weights_built_after_preparation(self):
         def start(argv):
             cache = Path(argv[argv.index("--cache-dir")+1]) / "weights.xnnpack_cache"
