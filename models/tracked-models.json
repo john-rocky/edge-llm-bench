@@ -8466,6 +8466,224 @@
    ]
   },
   {
+   "id": "smollm3-3b",
+   "name": "SmolLM3-3B",
+   "base": "HuggingFaceTB/SmolLM3-3B",
+   "base_revision": "fcdab600285a1a9288ed2b08a38e2499bb9cca79",
+   "released": "2025-07-08",
+   "params_b": 3.08,
+   "experts": 0,
+   "why": [
+    "named"
+   ],
+   "added": "2027-01-02",
+   "licence": {
+    "tag": "apache-2.0",
+    "file": null,
+    "sha256": null,
+    "texts": {},
+    "read": "2027-01-02",
+    "declared": "2027-01-02",
+    "note": "apache-2.0 on the publisher's own card; no licence file in the repo",
+    "history": []
+   },
+   "thinking": null,
+   "files": [
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/SmolLM3-3B",
+     "file": "SmolLM3-3B.litertlm",
+     "revision": "be256c0e93b57a24e72eb2852693f23bcf01b2cc",
+     "sha256": "f3c9cee57342b8d7e9507126c754f74263ce8394afc5658cd79585ba89453244",
+     "shards": 1,
+     "bytes": 3125231616,
+     "set": "w8",
+     "answers": {}
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/SmolLM3-3B",
+     "file": "SmolLM3-3B_q4_block32_ekv4096.litertlm",
+     "revision": "be256c0e93b57a24e72eb2852693f23bcf01b2cc",
+     "sha256": "7ff3bf595a29cc8784d0cb6f68325922e70c2e5f3ac2e0050eb6a0bd5290468c",
+     "shards": 1,
+     "bytes": 2004664320,
+     "set": "w4e8",
+     "answers": {}
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/SmolLM3-3B",
+     "file": "SmolLM3-3B_q4_block32_ekv4096_long_prompt_fix.litertlm",
+     "revision": "be256c0e93b57a24e72eb2852693f23bcf01b2cc",
+     "sha256": "10a6262fd4eb5e30573c9e1002131135c93fdf38305f869dd9637c7b0d5fbc47",
+     "shards": 1,
+     "bytes": 2008924160,
+     "set": "w4e8",
+     "answers": {}
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "mlboydaisuke/SmolLM3-3B-LiteRT",
+     "file": "model.litertlm",
+     "revision": "47d99b580eb5b0ff6e0b2b86effaa3d59f8a12a7",
+     "sha256": "f9d25b1177c908041b67ea249ecb80cfc23b401810c735713035db73453ae757",
+     "shards": 1,
+     "bytes": 2002257840,
+     "set": "w4e8",
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "unsloth/SmolLM3-3B-GGUF",
+     "file": "SmolLM3-3B-Q4_0.gguf",
+     "revision": "a7bc17204c8a326d6bd6e466e076959eddae2025",
+     "sha256": "7077558daebcbb2b598aef526e420f82517d766084aff0e03950c56b86429622",
+     "shards": 1,
+     "bytes": 1811456544,
+     "set": null,
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "unsloth/SmolLM3-3B-GGUF",
+     "file": "SmolLM3-3B-Q8_0.gguf",
+     "revision": "a7bc17204c8a326d6bd6e466e076959eddae2025",
+     "sha256": "5bd828e684d883459a03ce1eec9dc9044345c6da64075d9ae7e890dedc68de28",
+     "shards": 1,
+     "bytes": 3275575840,
+     "set": "w8",
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/HuggingFaceTB_SmolLM3-3B-GGUF",
+     "file": "HuggingFaceTB_SmolLM3-3B-Q4_0.gguf",
+     "revision": "86b3536ed1ca0dcb4716745642db4e6804bf3d32",
+     "sha256": "1e0e56d458e6b6d5ea18d0e5fe598cca252450308f1648afab49984fceae47da",
+     "shards": 1,
+     "bytes": 1811455808,
+     "set": null,
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/HuggingFaceTB_SmolLM3-3B-GGUF",
+     "file": "HuggingFaceTB_SmolLM3-3B-Q8_0.gguf",
+     "revision": "86b3536ed1ca0dcb4716745642db4e6804bf3d32",
+     "sha256": "32056df2ec827a1f7c14b6b7f48239fe1d288aba086c811c96a61a8c9df6c733",
+     "shards": 1,
+     "bytes": 3275575104,
+     "set": "w8",
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "lmstudio-community/SmolLM3-3B-GGUF",
+     "file": "SmolLM3-3B-Q8_0.gguf",
+     "revision": "58d9d6cf8a03c5a725a4c07679e25ac0e27d65ce",
+     "sha256": "d614284169e385d9a5bdd1a38524fd124e46612ce7bfcc7bb243c61b998d9ad0",
+     "shards": 1,
+     "bytes": 3275574528,
+     "set": "w8",
+     "answers": {}
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlx-community/SmolLM3-3B-4bit",
+     "file": "",
+     "revision": "d3a7e0594d6642dbcfb7d149bed8b0bdf49f95ce",
+     "sha256": "cf940bc57ce020da35c66d5b683f5bfdd2bbf668ff8f559dcd2051b479f6a624",
+     "shards": 1,
+     "bytes": 1730051993,
+     "set": "w4",
+     "model_type": "smollm3",
+     "answers": {}
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlx-community/SmolLM3-3B-8bit",
+     "file": "",
+     "revision": "316f091e34982bc6eaf7f6cc1db82bdb77ac2103",
+     "sha256": "07930cbffb0e552a4d6ec56b4dc878da8e15b1354528e38c08373fa732b50a85",
+     "shards": 1,
+     "bytes": 3267527051,
+     "set": "w8",
+     "model_type": "smollm3",
+     "answers": {}
+    }
+   ],
+   "sets": {
+    "w4": {
+     "litert-lm": {
+      "missing": "no file with these bits in every group is in the model list"
+     },
+     "llama.cpp": {
+      "missing": "no file with these bits in every group is in the model list",
+      "other_files": [
+       "unsloth/SmolLM3-3B-GGUF/SmolLM3-3B-Q4_0.gguf (body 4, embedding 6)",
+       "bartowski/HuggingFaceTB_SmolLM3-3B-GGUF/HuggingFaceTB_SmolLM3-3B-Q4_0.gguf (body 4, embedding 6)"
+      ]
+     },
+     "mlx-swift": [
+      "mlx-community/SmolLM3-3B-4bit"
+     ]
+    },
+    "w8": {
+     "litert-lm": [
+      "litert-community/SmolLM3-3B/SmolLM3-3B.litertlm"
+     ],
+     "llama.cpp": [
+      "unsloth/SmolLM3-3B-GGUF/SmolLM3-3B-Q8_0.gguf",
+      "bartowski/HuggingFaceTB_SmolLM3-3B-GGUF/HuggingFaceTB_SmolLM3-3B-Q8_0.gguf",
+      "lmstudio-community/SmolLM3-3B-GGUF/SmolLM3-3B-Q8_0.gguf"
+     ],
+     "mlx-swift": [
+      "mlx-community/SmolLM3-3B-8bit"
+     ]
+    },
+    "w4e8": {
+     "litert-lm": [
+      "litert-community/SmolLM3-3B/SmolLM3-3B_q4_block32_ekv4096.litertlm",
+      "litert-community/SmolLM3-3B/SmolLM3-3B_q4_block32_ekv4096_long_prompt_fix.litertlm",
+      "mlboydaisuke/SmolLM3-3B-LiteRT/model.litertlm"
+     ],
+     "llama.cpp": {
+      "missing": "no file with these bits in every group is in the model list",
+      "other_files": [
+       "unsloth/SmolLM3-3B-GGUF/SmolLM3-3B-Q4_0.gguf (body 4, embedding 6)",
+       "bartowski/HuggingFaceTB_SmolLM3-3B-GGUF/HuggingFaceTB_SmolLM3-3B-Q4_0.gguf (body 4, embedding 6)"
+      ]
+     },
+     "mlx-swift": {
+      "missing": "no file with these bits in every group is in the model list"
+     }
+    },
+    "w4h8": {
+     "litert-lm": {
+      "missing": "no file with these bits in every group is in the model list"
+     },
+     "llama.cpp": {
+      "missing": "no file with these bits in every group is in the model list",
+      "other_files": [
+       "unsloth/SmolLM3-3B-GGUF/SmolLM3-3B-Q4_0.gguf (body 4, embedding 6)",
+       "bartowski/HuggingFaceTB_SmolLM3-3B-GGUF/HuggingFaceTB_SmolLM3-3B-Q4_0.gguf (body 4, embedding 6)"
+      ]
+     },
+     "mlx-swift": {
+      "missing": "no file with these bits in every group is in the model list"
+     }
+    }
+   },
+   "skip": {},
+   "weekly_round": false,
+   "unread": [],
+   "litert_repos": [
+    "litert-community/SmolLM3-3B",
+    "mlboydaisuke/SmolLM3-3B-LiteRT"
+   ]
+  },
+  {
    "id": "granite-4.0-micro",
    "name": "granite-4.0-micro",
    "base": "ibm-granite/granite-4.0-micro",

@@ -269,6 +269,8 @@ ios litert-lm litert-community/G9v3-3B native-benchmark-1024x256 runs=4 cooldown
 ios llama.cpp mlboydaisuke/edge-llm-bench-files/G9v3-3B/G9v3-3B-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
 ios mlx-swift mlboydaisuke/G9v3-3B-MLX-w4h8 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
 
+# --- SmolLM3-3B w8: no rows, the answer check has not run yet: litert-lm, llama.cpp, mlx-swift
+
 # --- granite-4.0-micro w8 ---
 #   litert-community/granite-4.0-micro/granite-4.0-micro_int8.litertlm revision 1a1befc78c22 content ba910ba51552
 #   ibm-granite/granite-4.0-micro-GGUF/granite-4.0-micro-Q8_0.gguf revision 55cded3dcb8a content a023da9d89a7

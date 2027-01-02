@@ -614,3 +614,4 @@ mac llama.cpp bartowski/nvidia_NVIDIA-Nemotron-Nano-9B-v2-GGUF/nvidia_NVIDIA-Nem
 #   LFM2-2.6B: not chosen for the weekly run yet; give it a place with `week`
 #   granite-4.0-micro: not chosen for the weekly run yet; give it a place with `week`
 #   LFM2-700M: not chosen for the weekly run yet; give it a place with `week`
+#   SmolLM3-3B: the answer check of its LiteRT-LM files has not run yet

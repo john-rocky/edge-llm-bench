@@ -119,3 +119,11 @@
 {"id":"mac-m5-swarm-python","machine":"Mac17,14","when":{"model":"smolswarm-9b","processor":"gpu","task":["short-chat","long-context-1024-gen256"],"bits":"4","runtime":"mlx"},"days":28}
 {"id":"mac-m5-k2-fixed","machine":"Mac17,14","when":{"model":"k2-horizon-7b","processor":"gpu","task":"native-benchmark-1024x256","bits":"4","runtime":["llama.cpp","litert-lm","mlx-swift"]},"days":28}
 {"id":"mac-m5-dory","machine":"Mac17,14","when":{"model":"nvidia-nemotron-labs-dory2.0-4b-bf16","processor":"gpu","task":["short-chat","long-context-1024-gen256","native-benchmark-1024x256"],"bits":"4","runtime":"litert-lm"},"days":28,"set":{"context":2048}}
+{"id":"new-smollm3-3b-mac","machine":"kind:Mac","when":{"model":"smollm3-3b","processor":"gpu","task":["short-chat","long-context-1024-gen256","native-benchmark-1024x256"],"bits":["4","8"]},"days":28}
+{"id":"new-smollm3-3b-linux","machine":"kind:Linux","when":{"model":"smollm3-3b","processor":"cpu","task":["short-chat","long-context-1024-gen256","native-benchmark-1024x256"],"bits":["4","8"]},"days":28}
+{"id":"new-smollm3-3b-windows","machine":"kind:Windows","when":{"model":"smollm3-3b","processor":"gpu","task":["short-chat","long-context-1024-gen256","native-benchmark-1024x256"],"bits":["4","8"]},"days":28}
+{"id":"new-smollm3-3b-android","machine":"kind:Android","when":{"model":"smollm3-3b","processor":["cpu","gpu"],"task":["short-chat","long-context-1024-gen256","native-benchmark-1024x256"],"bits":["4","8"]},"days":28}
+{"id":"new-smollm3-3b-iphone","machine":"kind:iPhone","when":{"model":"smollm3-3b","processor":"gpu","task":["short-chat","long-context-1024-gen256","native-benchmark-1024x256"],"bits":["4","8"]},"days":28}
+{"id":"new-minicpm-o-5_5-mac","machine":"kind:Mac","when":{"model":"minicpm-o-5_5","processor":"gpu","task":["short-chat","long-context-1024-gen256","native-benchmark-1024x256"],"bits":["4","8"]},"days":28}
+{"id":"new-minicpm-o-5_5-linux","machine":"kind:Linux","when":{"model":"minicpm-o-5_5","processor":"cpu","task":["short-chat","long-context-1024-gen256","native-benchmark-1024x256"],"bits":["4","8"]},"days":28}
+{"id":"new-minicpm-o-5_5-windows","machine":"kind:Windows","when":{"model":"minicpm-o-5_5","processor":"gpu","task":["short-chat","long-context-1024-gen256","native-benchmark-1024x256"],"bits":["4","8"]},"days":28}

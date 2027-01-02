@@ -244,3 +244,4 @@ android llama.cpp bartowski/LFM3-1.7B-GGUF native-benchmark-1024x256 backend=gpu
 #   granite-4.0-micro: not chosen for the weekly run yet; give it a place with `week`
 #   NVIDIA Nemotron Nano 9B V2: its files with the same bits are 5.6 GB; this run takes files of up to 4.5 GB
 #   LFM2-700M: not chosen for the weekly run yet; give it a place with `week`
+#   SmolLM3-3B: the answer check of its LiteRT-LM files has not run yet

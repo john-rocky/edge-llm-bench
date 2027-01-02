@@ -186,6 +186,8 @@ android litert-lm litert-community/G9v3-3B long-context-1024-gen256 backend=cpu 
 android litert-lm litert-community/G9v3-3B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=G9v3-3B_int4.litertlm context-tokens=2048
 android llama.cpp mlboydaisuke/edge-llm-bench-files long-context-1024-gen256 file=G9v3-3B/G9v3-3B-Q4_0-head-emb-Q8_0.gguf context-tokens=2048
 
+# --- SmolLM3-3B w8: no rows, the answer check has not run yet: litert-lm, llama.cpp, mlx-swift
+
 # --- granite-4.0-micro w8 ---
 #   litert-community/granite-4.0-micro/granite-4.0-micro_int8.litertlm revision 1a1befc78c22 content ba910ba51552
 #   ibm-granite/granite-4.0-micro-GGUF/granite-4.0-micro-Q8_0.gguf revision 55cded3dcb8a content a023da9d89a7

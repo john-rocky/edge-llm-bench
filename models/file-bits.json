@@ -872,6 +872,37 @@
   },
   "helper": "inside"
  },
+ "07930cbffb0e552a4d6ec56b4dc878da8e15b1354528e38c08373fa732b50a85": {
+  "read_from": "mlx-community/SmolLM3-3B-8bit",
+  "format": "mlx",
+  "bpw": 8.5,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 2812280832,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 64": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 262668288,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 64": 1.0
+    }
+   }
+  },
+  "model_type": "smollm3"
+ },
  "07f01c099cabdbc07d9af944d5dd51e3e6169345ebd7dcddb3fc0be54a9235cc": {
   "read_from": "mlx-community/NVIDIA-Nemotron-3-Nano-4B-4bit",
   "format": "mlx",
@@ -1936,6 +1967,49 @@
    }
   },
   "model_type": "lfm2"
+ },
+ "10a6262fd4eb5e30573c9e1002131135c93fdf38305f869dd9637c7b0d5fbc47": {
+  "read_from": "litert-community/SmolLM3-3B/SmolLM3-3B_q4_block32_ekv4096_long_prompt_fix.litertlm",
+  "format": "litertlm",
+  "bpw": 4.785,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 2813329408,
+    "bpw": 4.51,
+    "width": "4",
+    "widths": {
+     "4": 0.9996,
+     "32": 0.0004
+    },
+    "forms": {
+     "INT4 block 32": 0.9996,
+     "FLOAT32": 0.0004
+    }
+   },
+   "embedding": {
+    "weights": 262668288,
+    "bpw": 8.016,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 262668288,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
+    }
+   }
+  }
  },
  "10cc391b403021dd11c614679d2fd92f611c3681d29e29651b717316965d61e1": {
   "read_from": "unsloth/Qwen3.5-4B-GGUF/Qwen3.5-4B-Q8_0.gguf",
@@ -3052,6 +3126,39 @@
     }
    }
   }
+ },
+ "1e0e56d458e6b6d5ea18d0e5fe598cca252450308f1648afab49984fceae47da": {
+  "read_from": "bartowski/HuggingFaceTB_SmolLM3-3B-GGUF/HuggingFaceTB_SmolLM3-3B-Q4_0.gguf",
+  "format": "gguf",
+  "bpw": 4.691,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 2812280832,
+    "bpw": 4.516,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 0.9679,
+     "Q4_1": 0.0321
+    }
+   },
+   "embedding": {
+    "weights": 262668288,
+    "bpw": 6.562,
+    "width": "6",
+    "widths": {
+     "6": 1.0
+    },
+    "forms": {
+     "Q6_K": 1.0
+    }
+   }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 128256
  },
  "1e22128dfa128bdfb684da167e74e072d0a056baa7d06d9f280291e2839b0fc9": {
   "read_from": "LiquidAI/LFM2.5-2.6B-GGUF/LFM2.5-2.6B-Q8_0.gguf",
@@ -4780,6 +4887,38 @@
    }
   },
   "embedding_length": 1536
+ },
+ "32056df2ec827a1f7c14b6b7f48239fe1d288aba086c811c96a61a8c9df6c733": {
+  "read_from": "bartowski/HuggingFaceTB_SmolLM3-3B-GGUF/HuggingFaceTB_SmolLM3-3B-Q8_0.gguf",
+  "format": "gguf",
+  "bpw": 8.5,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 2812280832,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 262668288,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 128256
  },
  "326f483bb5cdc1099c2764dffc958d27cda2bd1b490e165d02155b0b91e1d6c3": {
   "read_from": "mlboydaisuke/Ministral-3-8B-Instruct-2512-MLX-w4e8",
@@ -9465,6 +9604,38 @@
    }
   }
  },
+ "5bd828e684d883459a03ce1eec9dc9044345c6da64075d9ae7e890dedc68de28": {
+  "read_from": "unsloth/SmolLM3-3B-GGUF/SmolLM3-3B-Q8_0.gguf",
+  "format": "gguf",
+  "bpw": 8.5,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 2812280832,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 262668288,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 128256
+ },
  "5c1b1b99d488b9d5297ed80e634c498082710450f0daeb9bb895895445c04858": {
   "read_from": "mlx-community/gemma-4-26B-A4B-it-qat-q4_0-mlx-aligned",
   "format": "mlx",
@@ -11732,6 +11903,39 @@
    }
   }
  },
+ "7077558daebcbb2b598aef526e420f82517d766084aff0e03950c56b86429622": {
+  "read_from": "unsloth/SmolLM3-3B-GGUF/SmolLM3-3B-Q4_0.gguf",
+  "format": "gguf",
+  "bpw": 4.691,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 2812280832,
+    "bpw": 4.516,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 0.9679,
+     "Q4_1": 0.0321
+    }
+   },
+   "embedding": {
+    "weights": 262668288,
+    "bpw": 6.562,
+    "width": "6",
+    "widths": {
+     "6": 1.0
+    },
+    "forms": {
+     "Q6_K": 1.0
+    }
+   }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 128256
+ },
  "709c8175a93c8211b02c3b132b7271151463645b6f845d3d177175234b463007": {
   "read_from": "litert-community/Qwen3.5-9B/Qwen3.5-9B_mixed_int4_fp16_gpu_composite_v0200.litertlm",
   "format": "litertlm",
@@ -13407,6 +13611,47 @@
    }
   },
   "model_type": "granite"
+ },
+ "7ff3bf595a29cc8784d0cb6f68325922e70c2e5f3ac2e0050eb6a0bd5290468c": {
+  "read_from": "litert-community/SmolLM3-3B/SmolLM3-3B_q4_block32_ekv4096.litertlm",
+  "format": "litertlm",
+  "bpw": 4.777,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 2812280832,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 262668288,
+    "bpw": 8.016,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 262668288,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
+    }
+   }
+  }
  },
  "800dfc33fa4ca0572b1aa29b34b53a1c474998b22c08d060a05a26a168e369c3": {
   "read_from": "litert-community/granite-4.1-3b/granite-4.1-3b_int8.litertlm",
@@ -21713,6 +21958,37 @@
   },
   "model_type": "qwen3_5"
  },
+ "cf940bc57ce020da35c66d5b683f5bfdd2bbf668ff8f559dcd2051b479f6a624": {
+  "read_from": "mlx-community/SmolLM3-3B-4bit",
+  "format": "mlx",
+  "bpw": 4.5,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 2812280832,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "4-bit group 64": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 262668288,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "4-bit group 64": 1.0
+    }
+   }
+  },
+  "model_type": "smollm3"
+ },
  "cfad0ce439f2f1f12352bae60c6285fafac640ed78d099d2c2df29adf1a3b3e6": {
   "read_from": "unsloth/Qwen4-35B-A3B-GGUF/Q8_0/Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf",
   "format": "gguf",
@@ -22533,6 +22809,38 @@
     }
    }
   }
+ },
+ "d614284169e385d9a5bdd1a38524fd124e46612ce7bfcc7bb243c61b998d9ad0": {
+  "read_from": "lmstudio-community/SmolLM3-3B-GGUF/SmolLM3-3B-Q8_0.gguf",
+  "format": "gguf",
+  "bpw": 8.5,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 2812280832,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 262668288,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 128256
  },
  "d61784727aeac0da2f413dbb481273f465c7adf01b0bd72c8fd2ca1040c62c5e": {
   "read_from": "LiquidAI/LFM2.5-1.2B-JP-202606-GGUF/LFM2.5-1.2B-JP-202606-Q8_0.gguf",
@@ -25811,6 +26119,36 @@
   },
   "model_type": "nemotron_h"
  },
+ "f3c9cee57342b8d7e9507126c754f74263ce8394afc5658cd79585ba89453244": {
+  "read_from": "litert-community/SmolLM3-3B/SmolLM3-3B.litertlm",
+  "format": "litertlm",
+  "bpw": 8.012,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 2812280832,
+    "bpw": 8.012,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 262668288,
+    "bpw": 8.016,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   }
+  }
+ },
  "f4bda91ef4eb1b7874cc4a86fe460db0e1a7ffb0df78143222812ff775e590be": {
   "read_from": "bartowski/ibm-granite_granite-4.0-micro-GGUF/ibm-granite_granite-4.0-micro-Q8_0.gguf",
   "format": "gguf",
@@ -26632,6 +26970,47 @@
   "run_as": [
    "core-ai/gemma4-e4b-stock-ctx2048"
   ]
+ },
+ "f9d25b1177c908041b67ea249ecb80cfc23b401810c735713035db73453ae757": {
+  "read_from": "mlboydaisuke/SmolLM3-3B-LiteRT/model.litertlm",
+  "format": "litertlm",
+  "bpw": 4.777,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 2812280832,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 262668288,
+    "bpw": 8.016,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 262668288,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
+    }
+   }
+  }
  },
  "fb044e93939a70469c905781334f5de1e6c8b608ced6cbc8c9249bd4127d9526": {
   "read_from": "bartowski/Qwen_Qwen3.5-0.8B-GGUF/Qwen_Qwen3.5-0.8B-Q4_K_M.gguf",
