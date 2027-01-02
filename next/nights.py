@@ -1080,7 +1080,7 @@ def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, tim
 class Window:
     def __init__(self,total):
         self.left, self.half, self.later = total, total/2, 0
-        self.extra, self.age_waits, self.queue, self.back = None, False, [], []
+        self.extra, self.age_waits, self.queue, self.back, self.compared = None, False, [], [], False
 
     @property
     def held(self):
@@ -1096,8 +1096,10 @@ class Window:
             else: yield from extra
 
     def excess(self,reason,k,name,cost,prior=None):
-        """New rows have half of the night. The rest of them comes after the due rows."""
+        """New rows have half of the night. The rest of them comes after the due rows. On a short night one comparison is
+        longer than that half: the first of a night goes whenever it fits, so a new release never waits for the rows that grew old."""
         if self.extra is None or reason not in ("trial","new") or cost<=self.half: return False
+        if reason=="trial" and not self.compared and cost<=self.left: return False
         self.extra.append((reason,k,name,prior))
         return True
 
@@ -1114,6 +1116,7 @@ class Window:
     def take(self,reason,cost):
         self.left -= cost
         if reason in ("trial","new"): self.half -= cost
+        self.compared |= reason=="trial"
 
 
 def failures(o,scores,ans):

@@ -4494,8 +4494,23 @@ class Clock(unittest.TestCase):
             if window.fits(*job[:3],2):
                 window.take(job[0],2)
                 measured.append(job[1])
-        self.assertEqual([0,1,4,2],measured)
+        self.assertEqual([0,1,2,4],measured)        # the first comparison of a night goes, however much of its half is left
         self.assertEqual([3,None],window.held)
+
+    def test_a_comparison_on_a_short_night(self):
+        """It is longer than half of the night, and every row of the list is due. A second one waits for them, and one that fits no night does too."""
+        def night(total,*costs):
+            jobs = [(why,k,None,None) for k,(why,_) in enumerate(costs)]
+            window, measured = nights.Window(total), []
+            for reason,k,name,_ in window.order(jobs):
+                if window.fits(reason,k,name,costs[k][1]):
+                    window.take(reason,costs[k][1])
+                    measured.append(k)
+            return measured
+        self.assertEqual([0,2],night(6,("trial",4),("trial",1),("age",2),("age",2)))
+        self.assertEqual([0,2,1],night(7,("trial",4),("trial",1),("age",2)))
+        self.assertEqual([1,2],night(6,("trial",7),("age",3),("age",3)))
+        self.assertEqual([1],night(6,("new",4),("age",3)))      # a new row has no such right
 
     def test_long_row_keeps_its_place(self):
         first = date(2026,1,1)

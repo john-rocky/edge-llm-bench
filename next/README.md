@@ -104,7 +104,8 @@ The command with `--clock` prints a cron line, a launchd file and a PowerShell l
 
 Run `python3 next/week.py --dry-run` to see which rows of `lists/nights.jsonl` come first on this machine.
 Run without `--dry-run` to measure them. The default window is four and a half hours.
-Open orders and the first row held over come first. New rows and release comparisons share half a night, then use any time left after the older rows.
+Open orders and the first row held over come first. New rows and release comparisons share half a night, then use any time left after the older rows. The first comparison of a night may take longer than that half.
+Among the new rows, those of a model that `add.py` has just added come first.
 Other rows come back in order of age once 70% of their days have passed.
 Leave off the selectors after `--` in the clock example to follow this list.
 Explicit model, task, processor, fact or runtime options keep the usual selection from the full lists.
