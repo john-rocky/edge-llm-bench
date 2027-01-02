@@ -11,7 +11,6 @@ from pathlib import Path
 import contextlib
 import io
 import shutil
-import signal
 import subprocess
 import sys
 import tempfile
@@ -2892,7 +2891,6 @@ const document = {querySelector: selector => ({click: () => console.log(selector
 
     def test_portions_at_once(self):
         """Several processes find the same faults, in the same order, and one that dies is no clean page."""
-        from multiprocessing import parent_process
         from unittest.mock import patch
         subprocess.run([sys.executable, "-B", str(CHECK.with_name("build.py")), "--view", str(self.samples / "32-variant.json"),
                         "--out", str(self.folder)], check=True, stdout=subprocess.DEVNULL)
@@ -2907,19 +2905,13 @@ const document = {querySelector: selector => ({click: () => console.log(selector
         whole = run("--findings")
         self.assertEqual(json.loads(whole[1].splitlines()[-1]), {"ran": True, "findings": []})
         self.assertEqual(run("--findings", "--jobs", "3"), whole)
-        inspect, real = checker.inspect_state, os.getpid()
-
-        def die(job):
-            if parent_process():
-                os.kill(os.getpid(), signal.SIGKILL)
-            return inspect(job)
-
-        with patch.object(checker, "inspect_state", die):
-            code, out = run("--findings", "--jobs", "2")
-        self.assertEqual((code, '"ran"' in out), (2, False), out)
-        self.assertIn("could not check", out)
         page = self.folder/"page.js"
         source = page.read_text(encoding="utf-8")
+        # Node ends the process that called it. Python starts a new process in three ways, and only one of them keeps what this test changes in memory.
+        page.write_text('process.kill(process.ppid, "SIGKILL");\n' + source, encoding="utf-8")
+        code, out = run("--findings", "--jobs", "2")
+        self.assertEqual((code, '"ran"' in out), (2, False), out)
+        self.assertIn("BrokenProcessPool", out)
         self.assertEqual(source.count("return value.toFixed(digits);"), 1)
         page.write_text(source.replace("return value.toFixed(digits);", "return value.toFixed(digits) + '0';"), encoding="utf-8")
         broken = run("--findings")
