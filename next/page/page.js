@@ -1653,9 +1653,24 @@ async function copyCommand(button, words) {
 }
 
 
+// The view as build.py folded it. A number is put together when it is first asked for: the opening table needs few of them.
+function unfolded({ beside, ...view }) {
+  const { ids, fields } = view.numbers, columns = Object.entries(fields), numbers = {};
+  ids.forEach((id, i) => Object.defineProperty(numbers, id, { configurable: true, enumerable: true, get() {
+    const value = {};
+    for (const [field, [table, places]] of columns) if (places[i] >= 0) value[field] = table[places[i]];
+    Object.defineProperty(numbers, id, { value, enumerable: true });
+    return value;
+  } }));
+  for (const row of view.rows) for (const cell of Object.values(row.cells)) {
+    for (const mode of Object.keys(cell.beside || {})) cell.beside[mode] = beside[cell.beside[mode]];
+  }
+  return { ...view, numbers };
+}
+
 function start() {
   const data = id => JSON.parse(document.getElementById(id).textContent);
-  const view = numbersAlone(data("view"));
+  const view = numbersAlone(unfolded(data("view")));
   const words = data("words");
   const main = document.querySelector("main");
   let state, lastHash;
@@ -1920,7 +1935,7 @@ function start() {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = Object.assign(draw, { draw, address, readAddress, formatValue });
+  module.exports = Object.assign(draw, { draw, address, readAddress, formatValue, unfolded });
 } else {
   start();
 }

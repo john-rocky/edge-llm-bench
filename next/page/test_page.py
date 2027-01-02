@@ -17,6 +17,8 @@ from urllib.parse import parse_qs
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
 from next.page.contract import faults
+sys.path.insert(0, str(HERE))
+import build
 
 NODE = os.environ.get("NODE") or shutil.which("node")
 STEPS = [[99.95, 0], [9.995, 1], [0, 2]]
@@ -251,13 +253,13 @@ def node(view, code, /, **state):
     script = """
         const p = require("./page.js");
         const words = require("./words.json");
-        const {view, state} = JSON.parse(require("fs").readFileSync(0, "utf8"));
+        const {view, state, carried} = JSON.parse(require("fs").readFileSync(0, "utf8"));
         const result = (() => { %s })();
         process.stdout.write(JSON.stringify(result));
     """ % code
     result = subprocess.run(
         [NODE, "--single-threaded", "--v8-pool-size=1", "-e", script],
-        cwd=HERE, input=json.dumps(dict(view=view, state=state)),
+        cwd=HERE, input=json.dumps(dict(view=view, state=state, carried=build.folded(view) if "rows" in view else None)),
         capture_output=True, encoding="utf-8", timeout=15)
     if result.returncode:
         raise AssertionError(result.stderr)
@@ -1838,7 +1840,7 @@ class PageTests(unittest.TestCase):
             }};
             const document = {
                 documentElement:{dataset:{}},
-                getElementById(id){return {textContent:JSON.stringify({view, words}[id])};},
+                getElementById(id){return {textContent:JSON.stringify({view: carried, words}[id])};},
                 querySelector(){return main;}
             };
             require("vm").runInNewContext(require("fs").readFileSync("page.js","utf8"), {
@@ -1914,7 +1916,7 @@ class PageTests(unittest.TestCase):
             const box={dataset:{}, firstElementChild:table, offsetWidth:900, clientWidth:900, classList:{toggle(k,on){box[k]=on;}}, style:style(),
                        querySelectorAll:q=>q==="td[data-number]"?cells:q==="[data-row]"?cells:[], closest:()=>null};
             const main={addEventListener:listen, querySelector:()=>({}), querySelectorAll:q=>q===".scroll"?[box]:q==="[data-line]"?lines:[]};
-            const document={documentElement:{dataset:{}}, querySelector:()=>main, getElementById:id=>({textContent:JSON.stringify({view, words}[id])})};
+            const document={documentElement:{dataset:{}}, querySelector:()=>main, getElementById:id=>({textContent:JSON.stringify({view: carried, words}[id])})};
             const look=()=>[cells.map(c=>c.style.own["--marks"]??""), cols.map(c=>c.style.width??""), table.style.minWidth, lines.map(l=>l.on.has("two")), box.tight];
             require("vm").runInNewContext(require("fs").readFileSync("page.js","utf8"), {document, window:{addEventListener:listen},
                 history:{}, location:new URL("file:///results/index.html"), URLSearchParams, localStorage:{getItem(){return "light";}}});
@@ -1953,7 +1955,7 @@ class PageTests(unittest.TestCase):
                 classList:{toggle(k,v){box[k]=v;}},querySelectorAll:()=>cells};
             const main={addEventListener:listen,querySelector:()=>({}),querySelectorAll:q=>q===".scroll"?[box]:[]};
             const document={documentElement:{dataset:{}},querySelector:()=>main,
-                getElementById:id=>({textContent:JSON.stringify({view,words}[id])})};
+                getElementById:id=>({textContent:JSON.stringify({view: carried, words}[id])})};
             require("vm").runInNewContext(require("fs").readFileSync("page.js","utf8"),
                 {document,window:{addEventListener:listen},location:new URL("file:///index.html"),URLSearchParams});
             function fit(width,day,borrowed=0) {
@@ -2032,7 +2034,7 @@ class PageTests(unittest.TestCase):
                         querySelectorAll(q){return q.startsWith(".scroll")?[box]:q==="details"||q==="[data-line]"?[]:
                             q.startsWith("button")?[control]:[table];}};
             const document={documentElement:{dataset:{}}, querySelector(){return main;},
-                getElementById(id){return {textContent:JSON.stringify({view, words}[id])};}};
+                getElementById(id){return {textContent:JSON.stringify({view: carried, words}[id])};}};
             const control={focus(){focused.push(this.dataset);}, scrollIntoView(){},
                            closest(q){return q==="button"?this:table;}};
             require("vm").runInNewContext(require("fs").readFileSync("page.js","utf8"), {
@@ -3621,7 +3623,7 @@ class PageTests(unittest.TestCase):
               addEventListener:listen, querySelector:()=>({}), querySelectorAll:q=>q==="details"?folds:[]
             };
             const document={documentElement:{dataset:{}},querySelector:()=>main,
-              getElementById:id=>({textContent:JSON.stringify({view,words}[id])})};
+              getElementById:id=>({textContent:JSON.stringify({view: carried, words}[id])})};
             require("vm").runInNewContext(require("fs").readFileSync("page.js","utf8"),
               {document,window:{addEventListener:listen},location,URL,URLSearchParams});
             folds[0].open=true;
@@ -3922,7 +3924,7 @@ class ComparedTests(unittest.TestCase):
                 querySelectorAll:q=>q==="details" && fold ? [fold] : []
             };
             const document={documentElement:{dataset:{}},querySelector:()=>main,
-                getElementById:id=>({textContent:JSON.stringify({view,words}[id])})};
+                getElementById:id=>({textContent:JSON.stringify({view: carried, words}[id])})};
             require("vm").runInNewContext(require("fs").readFileSync("page.js","utf8"),
                 {document,window:{addEventListener:listen},location,URL,URLSearchParams});
             function visit(hash){location.hash=hash; events.hashchange(); return fold?.open;}
@@ -3972,7 +3974,7 @@ class MachineTests(unittest.TestCase):
             const main={addEventListener:listen,querySelector:()=>({}),querySelectorAll:q=>
                 q==="details"?[fold]:q.startsWith(".scroll")?[box]:q==="[data-line]"?[line]:[]};
             const document={documentElement:{dataset:{}}, querySelector:()=>main,
-                getElementById:id=>({textContent:JSON.stringify({view,words}[id])})};
+                getElementById:id=>({textContent:JSON.stringify({view: carried, words}[id])})};
             require("vm").runInNewContext(require("fs").readFileSync("page.js","utf8"),
                 {document,window:{addEventListener:listen},location:new URL("file:///index.html"),URLSearchParams});
             for (const width of [80,110]) {
@@ -4024,7 +4026,7 @@ class MachineTests(unittest.TestCase):
             }
         };
         const document={documentElement:{dataset:{}},querySelector:()=>main,
-            getElementById:id=>({textContent:JSON.stringify({view,words}[id])})};
+            getElementById:id=>({textContent:JSON.stringify({view: carried, words}[id])})};
         function load() {
             fold=box=null;
             require("vm").runInNewContext(require("fs").readFileSync("page.js","utf8"),
@@ -4425,6 +4427,23 @@ class BuildTests(unittest.TestCase):
         self.assertIn("duplicate key", result.stderr)
         self.assertFalse(self.out.exists())
 
+    def test_the_page_carries_a_shared_value_once(self):
+        """page.js gets back every number and every note beside a cell, and builds a number only when it is asked for."""
+        for path in sorted((HERE / "samples").glob("*.json")):
+            view = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(view, dict) or "numbers" not in view:
+                continue
+            got = node(view, """
+                const whole = p.unfolded(carried), early = Object.values(Object.getOwnPropertyDescriptors(whole.numbers)).filter(d => !d.get).length;
+                return {whole, early};
+            """)
+            self.assertEqual(got["whole"], {"orders": True, **view}, path.name)
+            self.assertEqual([list(n) for n in got["whole"]["numbers"].values()], [sorted(n) for n in view["numbers"].values()], path.name)
+            self.assertEqual(got["early"], 0)
+        file = dict(name="<a>", link="https://example.org/" + "x" * 200)
+        view["numbers"] = {str(i): dict(file=file, v=i) for i in range(50)}
+        self.assertEqual(build.inline(build.folded(view)).count("x" * 200), 1)
+
     def test_build_offline(self):
         view = overview()
         view.update(title="Data <test> & details")
@@ -4443,7 +4462,7 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(policy.attrs["content"],
                          "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'")
         data, words, script = root.find("script")
-        self.assertEqual(json.loads(data.text), view)
+        self.assertEqual(json.loads(data.text), build.folded(view))
         self.assertEqual(json.loads(words.text), WORDS)
         self.assertEqual(script.text, (HERE / "page.js").read_text(encoding="utf-8"))
         self.assertEqual(root.find("style")[0].text, (HERE / "page.css").read_text(encoding="utf-8"))

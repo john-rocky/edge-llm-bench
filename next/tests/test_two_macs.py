@@ -12,6 +12,9 @@ import unittest
 
 HERE = Path(__file__).resolve().parent
 NEXT = HERE.parent
+sys.path.insert(0, str(NEXT.parent))
+from next import make
+
 M4, M5 = 'Mac16,9', 'Mac17,14'
 LABEL = 'Mac Studio (M5 Max)'
 TAGS = {M4: 'cedar', M5: 'birch'}
@@ -286,7 +289,7 @@ class Result:
         match = re.search(rb'<script type="application/json" id="view">(.*?)</script>',
                           self.raw['index.html'], re.S)
         require(match, 'missing embedded view')
-        self.page = json.loads(match[1])
+        self.page = make.unfolded(json.loads(match[1]))
         self.sources = {s: m for m, paths in sources.items() for s in paths}
         self.projections = {}
         self.rows = {r['id']: r['machine'] for r in self.view['rows']}

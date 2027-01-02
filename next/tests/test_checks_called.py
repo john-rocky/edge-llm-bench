@@ -460,7 +460,7 @@ class SampleFaults:
         self.assertTrue(view["withheld"])
         html = (self.out / "index.html").read_text(encoding="utf-8")
         embedded = re.search(r'<script [^>]*id="view">(.+?)</script>', html)
-        self.assertEqual(json.loads(embedded[1]), view)
+        self.assertEqual(self.make.unfolded(json.loads(embedded[1])), view)
         self.assertTrue(all(v=="ran" for v in json.loads((self.out / self.make.MANIFEST).read_bytes())["checks"].values()))
 
     @needs_node
@@ -475,8 +475,8 @@ class SampleFaults:
                 if len(inputs)>1:
                     return
                 html = target.read_text(encoding="utf-8")
-                # Number 2 of the one-row fixture is shown only in Fastest.
-                start = html.index('"2":', html.index('"numbers":'))
+                # Number 2 of the one-row fixture is shown only in Fastest, and its speeds are its own.
+                start = html.index('"v":', html.index('"v":', html.index('"values":[[')) + 4)
                 match = re.compile(r'"v":-?([0-9])').search(html, start)
                 digit = str(int(match[1]) % 9 + 1)
                 target.write_text(html[:match.start(1)] + digit + html[match.end(1):], encoding="utf-8")

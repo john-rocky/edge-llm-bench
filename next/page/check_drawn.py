@@ -298,42 +298,90 @@ class Document(HTMLParser):
         self.current.children.append(data)
 
 
-def embedded(doc):
-    """No prescribed script id. Accept JSON, a wrapper, or an inline assignment."""
-    decoder = json.JSONDecoder()
+def check_table(where, values, places, numbers=False):
+    """Only number fields can be absent, and their values come in order of first use."""
+    if not isinstance(values, list) or not isinstance(places, list):
+        raise ValueError(f"{where} needs a list of values and a list of places")
+    seen = set()
+    for i, value in enumerate(values):
+        text = json.dumps(value, allow_nan=False)
+        if text in seen:
+            raise ValueError(f"{where} has the value at place {i} twice")
+        seen.add(text)
+    used = {}
+    for i, place in enumerate(places):
+        if type(place) is not int:
+            raise ValueError(f"{where} place {place!r} at entry {i} is not an integer")
+        if numbers and place == -1:
+            continue
+        if not 0 <= place < len(values):
+            raise ValueError(f"{where} place {place} at entry {i} is outside its list of {len(values)} values")
+        used[place] = None
+    for i in range(len(values)):
+        if i not in used:
+            raise ValueError(f"{where} has an unused value at place {i}")
+    if numbers and not used:
+        raise ValueError(f"no number has {where}")
+    if numbers and list(used) != list(range(len(values))):
+        raise ValueError(f"{where} values are not in order of first use")
 
-    def find(obj):
-        if isinstance(obj, dict):
-            if isinstance(obj.get("rows"), list) and ("numbers" in obj or "contract" in obj):
-                yield obj
-            else:
-                for v in obj.values():
-                    yield from find(v)
 
-    def candidates():
-        for script in doc.tags["script"]:
-            raw = "".join(script.strings()).strip()
-            try:
-                yield json.loads(raw)
-                continue
-            except ValueError:
-                pass
-            for match in re.finditer(r"JSON\.parse\(\s*|(?:=|\(|,|:)\s*(?=\{\s*\")", raw):
-                try:
-                    value, _ = decoder.raw_decode(raw, match.end())
-                    yield json.loads(value) if isinstance(value, str) else value
-                except ValueError:
-                    pass
-        for e in doc.root.inside():
-            for value in e.attrs.values():
-                if value.lstrip().startswith("{"):
-                    try:
-                        yield json.loads(value)
-                    except ValueError:
-                        pass
+def unfold_numbers(packed, expected):
+    if not isinstance(packed, dict) or packed.keys() != {"ids", "fields"}:
+        raise ValueError("numbers must have just ids and fields")
+    ids, fields = packed["ids"], packed["fields"]
+    if not isinstance(ids, list) or not all(isinstance(k, str) for k in ids):
+        raise ValueError("number ids must be a list of strings")
+    numbers = {}
+    for k in ids:
+        if k in numbers:
+            raise ValueError(f"number id {k} occurs twice")
+        numbers[k] = {}
+    for k in expected:
+        if k not in numbers:
+            raise ValueError(f"missing number id {k}")
+    if extra := numbers.keys() - expected.keys():
+        raise ValueError(f"unexpected number id {min(extra)}")
+    if ids != list(expected):
+        raise ValueError("number ids are in a different order from view.json")
+    if not isinstance(fields, dict):
+        raise ValueError("number fields must be an object")
+    for field, column in fields.items():
+        where = "numbers.fields." + field
+        if not isinstance(column, list) or len(column) != 2:
+            raise ValueError(f"{where} needs a pair of values and places")
+        values, places = column
+        if not isinstance(places, list) or len(places) != len(ids):
+            raise ValueError(f"{where} needs one place for each number id")
+        check_table(where, values, places, numbers=True)
+        for number, place in zip(numbers.values(), places):
+            if place != -1:
+                number[field] = values[place]
+    return numbers
 
-    for obj in candidates():
-        yield from find(obj)
+
+def unfold(script, view):
+    obj = json.loads(script)
+    if not isinstance(obj, dict) or not isinstance(obj.get("rows"), list):
+        raise ValueError("missing list of rows")
+    obj["numbers"] = unfold_numbers(obj.get("numbers"), view["numbers"])
+    notes = obj.pop("beside", None)
+    if not isinstance(notes, list) or not all(isinstance(value, list) for value in notes):
+        raise ValueError("beside must be a list of note lists")
+    cells = []
+    for row in obj["rows"]:
+        if not isinstance(row, dict) or not isinstance(row.get("cells"), dict):
+            raise ValueError("each row needs its cells")
+        for cell in row["cells"].values():
+            if not isinstance(cell, dict) or not isinstance(cell.get("beside", {}), dict):
+                raise ValueError("a cell needs a beside place for each view with notes")
+            if cell.get("beside"):
+                cells.append(cell["beside"])
+    check_table("beside", notes, [place for cell in cells for place in cell.values()])
+    for cell in cells:
+        for mode, place in cell.items():
+            cell[mode] = notes[place]
+    return obj
 
 
 def differences(a, b, path=()):
@@ -350,7 +398,7 @@ def differences(a, b, path=()):
             yield path + ("length",), len(a), len(b)
         for i, (x, y) in enumerate(zip(a,b)):
             yield from differences(x, y, path + (i,))
-    elif a != b or isinstance(a, bool) != isinstance(b, bool):
+    elif type(a) is not type(b) or a != b or (isinstance(a, float) and str(a) != str(b)):
         yield path, a, b
 
 
@@ -1623,7 +1671,7 @@ function visit(hash, loadOnly) {
   const window = {addEventListener(type, fn) { handlers[type] = fn; }};
   const main = {...window, querySelectorAll: () => [], querySelector: () => ({})};
   const document = {documentElement: {dataset:{}}, querySelector: () => main,
-    getElementById: id => ({textContent: JSON.stringify(input[id])})};
+    getElementById: id => ({textContent: id === "view" ? input.script : JSON.stringify(input[id])})};
   const history = {pushState(state, title, url) { location.hash = url; this.state = state; }};
   require("vm").runInNewContext(fs.readFileSync(process.argv[1], "utf8"),
     {document, window, location, history, URL, URLSearchParams});
@@ -1665,14 +1713,17 @@ send(sample.length ? addressCheck() : []);
 """
 
 
-def run_node(page, view, words, states, sample, output, prefix=None):
+def run_node(page, view, words, states, sample, output, prefix=None, script=None):
     node = os.environ.get("NODE") or shutil.which("node")
     if not node:
         raise RuntimeError("Node is needed to draw the page: put it on PATH or name it in NODE")
     cmd = [node, "--single-threaded", "--v8-pool-size=1", "-e", BRIDGE, str((page / "page.js").resolve())]
     if prefix is None:
         prefix = json.dumps(dict(view=view, words=words)).encode()[:-1]
-    data = prefix + b"," + json.dumps(dict(states=states, sample=sample)).encode()[1:]
+    request = dict(states=states, sample=sample)
+    if any(isinstance(s, list) for s in states):
+        request["script"] = script
+    data = prefix + b"," + json.dumps(request).encode()[1:]
     result = subprocess.run(cmd, input=data, stdout=output,
                             stderr=subprocess.PIPE, timeout=PORTION_SECONDS,
                             env=dict(os.environ, UV_THREADPOOL_SIZE="1"))
@@ -5289,8 +5340,12 @@ addEventListener('load', () => {
   }
   let records;
   function record(cell) {
-    records??=JSON.parse(document.getElementById('view').textContent).numbers;
-    return records[cell.dataset.number];
+    if(!records) {
+      const {ids,fields}=JSON.parse(document.getElementById('view').textContent).numbers;
+      const read=(field,i)=>field?.[0][field[1][i]];
+      records=new Map(ids.map((id,i)=>[id,{label:read(fields.label,i),release:read(fields.release,i)}]));
+    }
+    return records.get(cell.dataset.number);
   }
   function isDay(cell,small) {
     if(small.firstElementChild!==small.lastElementChild) return true;
@@ -5758,7 +5813,7 @@ def assets(report, doc, page, words, plain=False):
     report.same("index.html main", len(doc.tags["main"]), 1)
     report.same("index.html extra text", doc.root.text(skip=("head",)), "")
     data = [e for e in scripts if e.attrs.get("id") == "view"]
-    if len(data) != 1 or data[0].attrs != {"type": "application/json", "id": "view"}:
+    if len(data) != 1 or data[0].ancestor("template") or data[0].attrs != {"type": "application/json", "id": "view"}:
         report.fault("index.html data script", len(data), "one JSON script with id=view")
     vocabulary = [e for e in scripts if e.attrs.get("id") == "words"]
     code = [e for e in scripts if e not in data and e not in vocabulary]
@@ -5776,6 +5831,11 @@ def assets(report, doc, page, words, plain=False):
             report.fault("index.html " + kind, "missing or different content", "current " + kind)
     if scripts != data + vocabulary + code:
         report.fault("index.html script order", [s.attrs.get("id") for s in scripts], "view, words, script")
+    if len(data) == 1:
+        script = "".join(data[0].strings())
+        if "<" in script:
+            report.fault("index.html data escaping", "<", r"\u003c")
+        return script
 
 
 def worker_init(cat, words):
@@ -5884,7 +5944,7 @@ def deadline(seconds, label):
             signal.setitimer(signal.ITIMER_REAL, max(.001, remaining - (time.monotonic()-start)))
 
 
-def execute(args, report, cat, words, work, sample, browser):
+def execute(args, report, cat, words, work, sample, browser, script):
     # Serialise the large, immutable input only once for all Node processes.
     prefix = json.dumps(dict(view=cat.source, words=words), separators=(",", ":")).encode()[:-1]
     worker_init(cat, words)
@@ -5905,7 +5965,7 @@ def execute(args, report, cat, words, work, sample, browser):
             def draw():
                 with tempfile.TemporaryFile() as output:
                     run_node(args.page, cat.source, words, [arg for _, arg in plan[start:end]],
-                             cases, output, prefix)
+                             cases, output, prefix, script)
                     lines = output.readlines()
                 if len(lines) != end-start+1:
                     raise RuntimeError(f"received {len(lines)} frames, expected {end-start+1}")
@@ -5941,12 +6001,18 @@ def page_data(args, report):
     view = json.loads(raw)
     words = json.loads((args.page / "words.json").read_bytes())
     policy(report, doc)
-    assets(report, doc, args.page, words, not view.get("orders"))
-    data = list(embedded(doc))
-    if not data:
-        report.fault("index.html data", "missing or unreadable", "embedded view.json")
-    for obj in data:
-        check_data(report, obj, view)
+    script = assets(report, doc, args.page, words, not view.get("orders"))
+    if script is None:
+        return
+    try:
+        obj = unfold(script, view)
+    except ValueError as error:
+        report.fault("index.html data", error, "folded data from view.json")
+        return
+    before = report.count
+    check_data(report, obj, view)
+    if report.count != before:
+        return
     # Keep the digits written in the file even when two speeds map to one JS number.
     cat = Catalogue(view, None if view.get("orders") else json.loads(raw, parse_float=Decimal)["numbers"])
     del raw
@@ -5958,11 +6024,14 @@ def page_data(args, report):
     if not cat.orders:
         plain_claims(report, cat)
     report.lines = len(view["rows"]) if cat.table_modes else 0
-    return index, cat, words
+    return index, cat, words, script
 
 
 def check(args, report):
-    index, cat, words = page_data(args, report)
+    data = page_data(args, report)
+    if not data:
+        return
+    index, cat, words, script = data
     required = census(cat, words)
     required["interactions"].update(map(signature, interaction_states(cat)))
     work = list(jobs(cat))
@@ -5970,7 +6039,7 @@ def check(args, report):
                 for options, groups in (cat.options(axes, v) for axes in cat.selections for v in cat.modes))
     sample = list(address_cases(cat))
     browser = list(browser_states(cat)) if cat.selections and args.browser else []
-    texts = execute(args, report, cat, words, work, sample, browser)
+    texts = execute(args, report, cat, words, work, sample, browser, script)
     if browser:
         with tempfile.TemporaryDirectory() as folder:
             probe = Path(folder) / index.name

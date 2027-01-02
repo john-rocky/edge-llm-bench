@@ -24,6 +24,26 @@ def inline(value):
     return json.dumps(value, separators=(",", ":"), allow_nan=False).replace("<", "\\u003c")
 
 
+def folded(view):
+    """The view as the page carries it: a value that many numbers or cells share stands there once. `unfolded` in page.js reads it back."""
+    def share(table, value):
+        return table.setdefault(json.dumps(value), len(table))
+
+    def written(table):
+        return [json.loads(text) for text in table]
+
+    numbers = list(view["numbers"].values())
+    fields = {}
+    for field in sorted({k for n in numbers for k in n}):          # as view.json has them: a page lists some of them by name
+        table = {}
+        places = [share(table, n[field]) if field in n else -1 for n in numbers]
+        fields[field] = [written(table), places]
+    table = {}
+    rows = [{**row, "cells": {runtime: {**cell, "beside": {v: share(table, notes) for v, notes in cell["beside"].items()}} if cell.get("beside") else cell
+                              for runtime, cell in row["cells"].items()}} for row in view["rows"]]
+    return {**view, "numbers": {"ids": list(view["numbers"]), "fields": fields}, "rows": rows, "beside": written(table)}
+
+
 def check_pairs(view, path, folders):
     # The list reader lives one directory above this standalone script.
     sys.path.insert(0, str(HERE.parent))
@@ -94,7 +114,7 @@ def main():
 </head>
 <body>
 <main></main>
-<script type="application/json" id="view">{inline(view)}</script>
+<script type="application/json" id="view">{inline(folded(view))}</script>
 <script type="application/json" id="words">{inline(words)}</script>
 <script>{asset('page.js')}</script>
 </body>

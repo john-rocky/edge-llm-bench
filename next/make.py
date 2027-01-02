@@ -1265,11 +1265,30 @@ def written_files(folder, checked, orders):
             data = (folder / name).read_text(encoding="utf-8")
             if name == INDEX:
                 data, = re.findall(r'<script type="application/json" id="view">(.*?)</script>', data, re.S)
-            if encode(json.loads(data, object_pairs_hook=unique_object)) == want:
+            data = json.loads(data, object_pairs_hook=unique_object)
+            if encode(unfolded(data) if name == INDEX else data) == want:
                 continue
-        except (OSError, ValueError):
+        except (OSError, ValueError, LookupError, TypeError, AttributeError):
             pass
         yield dict(text=f"{name} differs from the checked data")
+
+
+def unfolded(view):
+    """The view that the data of a page stands for: page/build.py writes each value there once."""
+    if "ids" not in view.get("numbers", {}):
+        return view
+    numbers = {key: {} for key in view["numbers"]["ids"]}
+    for field, (values, places) in view["numbers"]["fields"].items():
+        for number, place in zip(numbers.values(), places):
+            if place >= 0:
+                number[field] = values[place]
+    view = dict(view, numbers=numbers)
+    notes = view.pop("beside")
+    for row in view["rows"]:
+        for cell in row["cells"].values():
+            if cell.get("beside"):
+                cell["beside"] = {name: notes[place] for name, place in cell["beside"].items()}
+    return view
 
 
 def write_view(stage, folder, view):

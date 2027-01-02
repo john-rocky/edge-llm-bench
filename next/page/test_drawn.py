@@ -1891,6 +1891,32 @@ class DrawnGround(unittest.TestCase):
         self.check(self.text + '">', self.text + f' ({self.first})">', "place title", "single")
 
 
+def folded_view(view):
+    """Write each shared value once, keeping the spelling of numbers and flags."""
+    def place(table, value):
+        return table.setdefault(json.dumps(value), len(table))
+
+    ids = list(view["numbers"])
+    columns = {}
+    for i, number in enumerate(view["numbers"].values()):
+        for field, value in number.items():
+            if field not in columns:
+                columns[field] = {}, [-1] * len(ids)
+            table, places = columns[field]
+            places[i] = place(table, value)
+    fields = {k: [list(map(json.loads, table)), places] for k, (table, places) in columns.items()}
+    notes = {}
+    rows = []
+    for row in view["rows"]:
+        cells = {}
+        for runtime, cell in row["cells"].items():
+            if cell.get("beside"):
+                cell = dict(cell, beside={v: place(notes, items) for v, items in cell["beside"].items()})
+            cells[runtime] = cell
+        rows.append(dict(row, cells=cells))
+    return dict(view, numbers=dict(ids=ids, fields=fields), rows=rows, beside=list(map(json.loads, notes)))
+
+
 class DrawnTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -1909,8 +1935,8 @@ class DrawnTest(unittest.TestCase):
 
     def run_page(self, source=PAGE, embedded=None, args=(), status=0, env=None, head=POLICY, labels=WORDS,
                  extra_css=""):
-        data = self.view if embedded is None else embedded
-        inline = json.dumps(data).replace("<", r"\u003c")
+        data = folded_view(self.view) if embedded is None else embedded
+        inline = json.dumps(data, separators=(",", ":"), allow_nan=False).replace("<", r"\u003c")
         words = json.dumps(labels, separators=(",", ":")).replace("<", r"\u003c")
         style = CHECK.with_name("page.css").read_text() + extra_css
         for file, text in {
@@ -4175,7 +4201,8 @@ function classes(width,column,narrow,tight,overflowX='auto') {
   return problems.map(x=>x[0]);
 }
 const document={getElementById:()=>({
-  textContent:JSON.stringify({numbers:{1:{label:'Short',release:'Whole release'}}})})};
+  textContent:JSON.stringify({numbers:{ids:['1'],fields:{
+    label:[['Short'],[0]],release:[['Whole release'],[0]]}}})})};
 function layout(rows,tight=false) {
   const width=1400, tall=[], namesInSight=()=>{}, wraps=()=>false;
   const table={dataset:{part:'Desk CPU'},closest:k=>k==='.tight'&&tight};
@@ -4572,11 +4599,54 @@ console.log(JSON.stringify([check(),check({pinned:false}),check({sticky:false}),
         self.assertEqual(PAGE.count(before), 1)
         self.assertIn("address", self.run_page(PAGE.replace(before, ""), status=1))
 
+    def test_folded_data(self):
+        self.view = json.loads((self.samples / "02-releases.json").read_bytes())
+        self.run_page()
+        for path, value, diagnostic in [
+                ("numbers.ids", ["1"], "missing number id 2"),
+                ("numbers.ids", ["1", "1"], "number id 1 occurs twice"),
+                ("numbers.ids", ["2", "1"], "different order"),
+                ("numbers.ids", ["1", "2", "3"], "unexpected number id 3"),
+                ("numbers.fields.runs.1", [0], "one place for each number id"),
+                ("numbers.fields.runs.1.0", 1, "place 1 at entry 0 is outside"),
+                ("numbers.fields.runs.1.0", -2, "place -2 at entry 0 is outside"),
+                ("numbers.fields.runs.1.0", False, "not an integer"),
+                ("numbers.fields.runs.1.0", 0.0, "not an integer"),
+                ("numbers.fields.runs.1.0", -1, "data.numbers.1.runs"),
+                ("numbers.fields.runs.0", [3, 3], "value at place 1 twice"),
+                ("numbers.fields.runs.0", [3, 4], "unused value at place 1"),
+                ("numbers.fields.release", [["2.0", "2.1"], [1, 0]], "order of first use"),
+                ("numbers.fields.release.0.0", "wrong", "data.numbers.1.release"),
+                ("numbers.fields.runs.0.0", 3.0, "data.numbers.1.runs"),
+                ("rows.0.cells.mlx.beside.fastest", -1, "beside place -1"),
+                ("rows.0.cells.mlx.beside.fastest", False, "not an integer"),
+                ("beside", [["older release"], ["older release"]], "beside has the value at place 1 twice"),
+                ("beside", [["older release"], ["unused"]], "beside has an unused value"),
+                ("beside.0.0", "wrong", "data.rows.0.cells.mlx.beside.fastest.0"),
+                ("contract", True, "data.contract")]:
+            with self.subTest(path=path, value=value):
+                changed = obj = folded_view(self.view)
+                *keys, last = [int(k) if k.isdecimal() else k for k in path.split(".")]
+                for key in keys:
+                    obj = obj[key]
+                obj[last] = value
+                self.assertIn(diagnostic, self.run_page(embedded=changed, status=1))
+
     def test_different_data(self):
-        changed = copy.deepcopy(self.view)
-        changed["numbers"]["12"]["release"] = "built from another file"
-        self.assertIn("index.html data.numbers.12.release",
-                      self.run_page(embedded=changed, status=1))
+        changed = folded_view(self.view)
+        changed["numbers"]["fields"]["runs"][0][0] = 8
+        output = self.run_page(embedded=changed, status=1)
+        for key in self.view["numbers"]:
+            self.assertIn(f"index.html data.numbers.{key}.runs saw '8', expected '7'", output)
+
+    def test_broken_reader(self):
+        self.view = plain_table()
+        source = CHECK.with_name("page.js").read_text()
+        words = json.loads(CHECK.with_name("words.json").read_bytes())
+        line = "value[field] = table[places[i]];"
+        self.assertEqual(source.count(line), 1)
+        bad = source.replace(line, 'value[field] = field === "release" ? "wrong" : table[places[i]];')
+        self.assertIn("runtime heading text", self.run_page(bad, labels=words, status=1))
 
     def test_assets(self):
         page = CHECK.parent
