@@ -614,6 +614,52 @@ llama-server --host=127.0.0.1, loading model.local.gguf on Windows 10.0.26200.43
         self.fire("12-05")
         self.assertFalse(self.names())
 
+    def test_withdrawn_stays_away_without_the_list_of_what_was_sent(self):
+        """A clone made with --filter=blob:none has the folders of every commit. Its files would come from the remote, one commit at a time."""
+        self.fire()
+        git("pull","-q",cwd=self.two)
+        (path,), = [self.names()]
+        sent = git("rev-parse","HEAD:results/raw/"+Path(path).name,cwd=self.two)
+        git("rm","-qr","results",cwd=self.two)
+        git("commit","-qm","withdrawn",cwd=self.two)
+        git("push","-q",cwd=self.two)
+        git("config","uploadpack.allowFilter","true",cwd=self.remote)
+        part = self.root/"part"
+        git("clone","-q","--filter=blob:none","--no-checkout","-b","bench/daily",self.remote.as_uri(),part)
+        away = self.remote.rename(self.root/"away")
+        os.chdir(part)
+        self.assertIn(sent,night.ever("HEAD"))
+        away.rename(self.remote)
+        (self.one/"mine/sent.txt").unlink()
+        self.fire("12-05")
+        self.assertFalse(self.names())
+        self.assertIn(self.seats()[0].name,(self.one/"mine/sent.txt").read_text())
+
+    def test_withdrawn_on_the_other_side_of_a_merge(self):
+        """A branch takes in the main branch, on which a set came and went. Its own records are as before, so git would not look at the other side."""
+        repo = self.root/"merged"
+        git("init","-q","-b","main",repo)
+        def commit(text,**files):
+            for name,words in files.items():
+                path = repo/"results/raw"/name/"plan.json"
+                path.parent.mkdir(parents=True)
+                path.write_text(words)
+            (repo/text).write_text(text)
+            git("add","-A",cwd=repo)
+            git("commit","-qm",text,cwd=repo)
+        commit("first",stays="1")
+        git("checkout","-qb","work",cwd=repo)
+        commit("a change of the program")
+        git("checkout","-q","main",cwd=repo)
+        commit("records",goes="2")
+        sent = git("rev-parse","HEAD:results/raw/goes",cwd=repo)
+        git("rm","-qr","results/raw/goes",cwd=repo)
+        commit("withdrawn")
+        git("checkout","-q","work",cwd=repo)
+        git("merge","-q","--no-edit","main",cwd=repo)
+        os.chdir(repo)
+        self.assertIn(sent,night.ever("HEAD"))
+
     def test_one_log_and_one_try_a_night(self):
         def broken(*args): return self.lab.launch(*args)._replace(exit=1)
         with patch.object(places.Here,"start",side_effect=broken):

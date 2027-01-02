@@ -244,6 +244,13 @@ def snapshot(folder,order,patterns,tables,index,send_tasks=()):
     git("update-index","-z","--index-info",index=index,data=entries.encode())
     return base,git("write-tree",index=index)
 
+def ever(tip):
+    """Every folder of records that the branch has held, also those withdrawn since. Only trees are read: with --find-object git
+    would fetch the files of every commit, one commit at a time, into a clone made without them. Without --full-history git leaves out
+    the side of a merge on which a set came and went."""
+    lines = git("log","--full-history","--format=","--raw","-t","--no-abbrev","--no-renames",tip,"--",RAW).splitlines()
+    return {oid for s in lines if s.startswith(":") for oid in s.split("\t",1)[0].split()[2:4]}
+
 def publish(ready,branch,tip,hold,send_tasks=(),log=print):
     import other_repository, read_lists
     from next.read.tables import index as tables_of
@@ -272,7 +279,7 @@ def publish(ready,branch,tip,hold,send_tasks=(),log=print):
             rows = git("ls-tree","-z",tip,"--",RAW).split("\0")
             taken = {s.split("\t",1)[1]:s.split("\t",1)[0].split()[-1] for s in rows if s}
             remote = {oid:path for path,oid in taken.items()}
-            tree,pending = tip,[]
+            tree,pending,held = tip,[],None
             plan = lambda oid: git("rev-parse",oid+":plan.json")
             for (base,oid),local in batch.items():
                 if oid in remote:
@@ -282,7 +289,8 @@ def publish(ready,branch,tip,hold,send_tasks=(),log=print):
                     hold(f"{local} changed after it was sent. The public copy stays")
                     continue
                 if local in before: continue        # withdrawn from the branch since
-                if git("log","-1","--format=%h","--find-object="+oid,tip,"--",RAW):
+                if held is None: held = ever(tip)
+                if oid in held:
                     remember(None,local)            # withdrawn before we knew that it had arrived
                     continue
                 path,n = base,1
