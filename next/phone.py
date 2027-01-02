@@ -17,7 +17,7 @@ import tempfile
 import threading
 import time
 
-from places import Done, clock_limit, cores_of, file_hash, own_name, running, system_text
+from places import Done, clock_limit, cores_of, file_hash, list_of, own_name, running, system_text
 
 ROOT = "/data/local/tmp/edge-llm-bench"
 GB = 1 << 30
@@ -1276,10 +1276,13 @@ class Phone:
         peak = max((int(high) / 1024 for _, high, *_ in readings), default=None)
         samples = [(started + (float(at) - float(zero)), int(rss) / 1024) for at, _, rss, *_ in readings]
         # A group of cores that the program could never use slowed nothing down.
-        used = set().union(*(cores_of(allowed.decode()) for _, _, _, allowed, *_ in readings))
+        allowed = [cores_of(reading[3].decode()) for reading in readings]
+        used, every = set().union(*allowed), set().union(*groups)
+        ran_on = (list_of(set.intersection(*allowed)), list_of(every)) if allowed and every and all(groups) else None
         limits = [min(shares) for _, _, _, _, *row in readings
                   if (shares := [int(share) / 100 for cores, share in zip(groups, row) if share != b"-" and (not cores or cores & used)])]
-        return Done(int(code), bytes(out), err, started, pieces, ended, killed, peak, samples=samples, windows=[], clock_limit=(limits[0], min(limits)) if limits else None)
+        return Done(int(code), bytes(out), err, started, pieces, ended, killed, peak, samples=samples, windows=[],
+                    clock_limit=(limits[0], min(limits)) if limits else None, ran_on=ran_on)
 
 
 if __name__ == "__main__":

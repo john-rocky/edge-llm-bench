@@ -73,11 +73,23 @@ class Passes(unittest.TestCase):
     def test_the_cores_that_a_phone_was_given(self):
         """By the words before the command. A program that picks its cores by itself is not asked, and no other machine is."""
         at = lambda before, **more: dict(dict(kind="Android", machine="SM-S942Q", chip="SM8850", processor="cpu", passes=passes(100, 100), settings=dict(before=before) if before else {}), **more)
-        for before, cores in (("taskset f0", ["f0"]), ("/system/bin/taskset 0xF0", ["f0"]), (None, ["none"]), ("nice", ["none"]), ("taskset -a f0", ["taskset -a f0"])):
+        for before, cores in (("taskset f0", ["f0"]), ("/system/bin/taskset 0xF0", ["f0"]), ("taskset  f0", ["f0"]), (None, ["none"]), ("nice", ["none"]), ("taskset -a f0", ["taskset -a f0"])):
             self.assertEqual(told(at(before))[0]["order_facts"].get("cores"), cores, before)
         self.assertEqual(told(at("taskset f0", chip="Tensor G3", runtime="llama.cpp"))[0]["order_facts"]["cores"], ["f0"])
         for more in (dict(chip="Tensor G3", runtime="litert-lm"), dict(processor="gpu"), dict(kind="Linux"), dict(kind="iPhone")):
             self.assertNotIn("cores", told(at("taskset f0", **more))[0]["order_facts"], more)
+
+    def test_the_cores_that_a_phone_took_away(self):
+        """A program in a group with fewer cores than it was given is slower, and nothing else in its record says why."""
+        said = "the cores were limited from outside"
+        at = lambda before, cores, every="0-7", **more: dict(dict(kind="Android", machine="SM-S942Q", chip="SM8850", processor="cpu", passes=passes(100, 100),
+                                                                  settings=dict(before=before) if before else {}, state=dict(during=dict(cores=cores, all_cores=every))), **more)
+        for before, cores, held in ((None, "0-7", False), (None, "0-3", True), ("taskset f0", "4-7", False), ("taskset f0", "4-5", True), ("taskset  f0", "4-5", True), ("taskset f0", "0-7", True),
+                                    ("taskset -c 4-7", "4-7", False), ("nice", "0-5,7", True), ("taskset 1f0", "4-7", False), (None, None, False), (None, [1], False)):
+            with self.subTest(before=before, cores=cores): self.assertEqual(held, said in told(at(before, cores))[0]["asides"])
+        for held, more in ((True, dict(processor="gpu")), (True, dict(chip="Tensor G3", runtime="llama.cpp")), (False, dict(chip="Tensor G3", runtime="litert-lm")), (False, dict(kind="Linux")), (False, dict(every=None))):
+            with self.subTest(more): self.assertEqual(held, said in told(at(None, "0-3", **more))[0]["asides"])
+        self.assertEqual([True, True], [said in x["asides"] for x in told(at(None, "0-7"), at(None, "0-3"))])
 
     def test_a_speed_that_still_rises(self):
         x, = told(dict(passes=passes(90, 100, 101, 102, 111)))

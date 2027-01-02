@@ -1226,25 +1226,35 @@ fi
                 (clocks / name).write_text(text, encoding="utf-8")
             with patch.object(phone, "RUN", phone.RUN.replace("/sys/devices/system/cpu/cpufreq", str(clocks))):
                 return self.p.start([*before, sys.executable, "-c", script, str(self.host / "cpufreq/policy4/scaling_max_freq")] if files else ["true"], {}, phone.ROOT, 60)
-        self.assertIsNone(run({}).clock_limit)      # a phone that does not say it
+        done = run({})
+        self.assertEqual((None, None), (done.clock_limit, done.ran_on))      # a phone that does not say it
         some = sorted(os.sched_getaffinity(0))
         files = {"policy0/cpuinfo_max_freq": "1704000\n", "policy0/scaling_max_freq": "1684000\n", "policy0/related_cpus": f"{some[0]}\n",
                  "policy4/cpuinfo_max_freq": "2000000\n", "policy4/scaling_max_freq": "2000000\n", "policy4/related_cpus": f"{some[1]} {some[-1]}\n"}
         done = run(files)
         self.assertEqual((.98, .6), done.clock_limit)
         self.assertGreater(len(done.samples), 2)
+        all_cores = ",".join(map(str, sorted({some[0], some[1], some[-1]})))
+        self.assertEqual(places.cores_of(all_cores), places.cores_of(done.ran_on[1]))
+        self.assertEqual(set(some), places.cores_of(done.ran_on[0]))
         # Only the groups of cores count that the program can use. One that does not say its cores counts always.
         self.assertEqual((.98, .98), run(files, "taskset", "-c", str(some[0])).clock_limit)
-        self.assertEqual((1.0, .6), run(files, "taskset", "-c", str(some[-1])).clock_limit)
+        tied = run(files, "taskset", "-c", str(some[-1]))
+        self.assertEqual(((1.0, .6), str(some[-1])), (tied.clock_limit, tied.ran_on[0]))
         for now, share in ((950000, .94), (1000000, .99), (1000500, 1.0)):      # Round down so a limit just below 95% or 100% stays below it.
             near = dict(files, **{"policy0/cpuinfo_max_freq": "1000500\n", "policy0/scaling_max_freq": f"{now}\n"})
             self.assertEqual((share, share), run(near, "taskset", "-c", str(some[0])).clock_limit)
+        # Cores that the phone takes away while the program runs are missing too.
+        late = "import os, sys, time\ntime.sleep(.6)\nos.sched_setaffinity(0, {int(sys.argv[1])})\ntime.sleep(1.2)"
+        with patch.object(phone, "RUN", phone.RUN.replace("/sys/devices/system/cpu/cpufreq", str(clocks))):
+            self.assertEqual(str(some[0]), self.p.start([sys.executable, "-c", late, str(some[0])], {}, phone.ROOT, 60).ran_on[0])
         # A group that is switched off during the launch: its file opens and gives nothing.
         (clocks / "policy6/scaling_max_freq").mkdir(parents=True)
         off = {"policy6/cpuinfo_max_freq": "2000000\n", "policy6/related_cpus": f"{some[0]}\n"}
         self.assertEqual((.98, .6), run(dict(files, **off)).clock_limit)
         (clocks / "policy4/related_cpus").unlink()
-        self.assertEqual((.98, .6), run({k: v for k, v in files.items() if k != "policy4/related_cpus"}, "taskset", "-c", str(some[0])).clock_limit)
+        done = run({k: v for k, v in files.items() if k != "policy4/related_cpus"}, "taskset", "-c", str(some[0]))
+        self.assertEqual(((.98, .6), None), (done.clock_limit, done.ran_on))
 
     def test_launch(self):
         path = self.host / ODD

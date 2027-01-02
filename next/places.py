@@ -12,9 +12,9 @@ else:
     from read_lists import layers
 
 # pieces = (length, time) of each piece of standard output as it came, on the clock of started and ended. gpu_others = gpu_share() around the program.
-# clock_limit = the first and the lowest one while the program ran, of the cores that it could use
-Done = namedtuple("Done", "exit out err started pieces ended killed peak_mb gpu_others samples cores note windows clock_limit busy",
-                  defaults=[None, (), None, None, None, None, None])
+# clock_limit = the first and the lowest one while the program ran, of the cores that it could use. ran_on = (the cores that a phone let it use all the time, all its cores)
+Done = namedtuple("Done", "exit out err started pieces ended killed peak_mb gpu_others samples cores note windows clock_limit busy ran_on",
+                  defaults=[None, (), None, None, None, None, None, None])
 MIB = 1024 ** 2
 
 def text(path):
@@ -233,6 +233,14 @@ def listed(cpus):
 def cores_of(text):
     """The cores of such a list."""
     return {cpu for block in text.split(",") if block for first, _, last in [block.partition("-")] for cpu in range(int(first), int(last or first) + 1)}
+
+def list_of(cores):
+    """Such a list of these cores."""
+    runs = []
+    for cpu in sorted(cores):
+        if runs and cpu == runs[-1][1] + 1: runs[-1][1] = cpu
+        else: runs.append([cpu, cpu])
+    return ",".join(str(a) if a == b else f"{a}-{b}" for a, b in runs)
 
 def behind(argv):
     """The python.exe of a package's folder on Windows starts the real one and waits for it. Started without it, the program that is watched

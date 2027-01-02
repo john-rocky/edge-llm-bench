@@ -8,7 +8,7 @@ from .asides import _EMPTY, board as page, picks_its_cores
 from .fields import *
 from .identity import mapping
 from .new import number
-from .numbers import OTHER_PROGRAMS, WARMER, beside_it, best_and_last, cores_of_others, fallen, load, numbers, read_otherwise, spoken, uncounted, warmer
+from .numbers import HELD_CORES, OTHER_PROGRAMS, WARMER, beside_it, best_and_last, cores_of_others, fallen, load, numbers, read_otherwise, spoken, uncounted, warmer
 import bench_common as bench
 
 PLATFORMS = {'Mac': 'mac', 'iPhone': 'ios', 'Android': 'android', 'Linux': 'linux', 'Windows': 'windows'}
@@ -212,6 +212,18 @@ def started(part, record):
     return [{'says': WARMER, 'as': 'behind', 'one_day': True, 'warmer': warmer(page, part[0][MACHINE], m), 'measures': [m]} for m in SPEEDS], {'start_c': warmth}
 
 
+def mask_of(before):
+    """The cores that the words before a command name, as the bits of a number."""
+    mask = re.fullmatch(r'\s*(?:\S*/)?taskset\s+(?:0x)?([0-9a-fA-F]+)\s*', before)
+    return int(mask[1], 16) if mask else None
+
+
+def cpus(text):
+    """The cores of a list such as 0-3,6. Nothing where the record has no such list."""
+    blocks = re.findall(r'(\d+)(?:-(\d+))?', text) if isinstance(text, str) and re.fullmatch(r'\d{1,3}(-\d{1,3})?(,\d{1,3}(-\d{1,3})?)*', text) else ()
+    return {i for first, last in blocks for i in range(int(first), int(last or first) + 1)}
+
+
 def cores_given(part, record):
     """The cores of an Android phone's processor that the bench gave the program of a number, by the words before its command, as today's summary reads them.
     Nothing for a program that picks its cores by itself."""
@@ -220,9 +232,21 @@ def cores_given(part, record):
     for d in (record[x[ID]] for x in part):
         if picks_its_cores(dict(runtime=part[0][RUNTIME], device=dict(soc=d.get('chip')))): continue
         before = str(mapping(d.get(SETTINGS)).get('before') or '')
-        mask = re.fullmatch(r'(?:\S*/)?taskset (?:0x)?([0-9a-fA-F]+)', before)
-        masks.add(f'{int(mask[1], 16):x}' if mask else before if 'taskset' in before else 'none')
+        mask = mask_of(before)
+        masks.add(before if mask is None and 'taskset' in before else 'none' if mask is None else f'{mask:x}')
     return dict(cores=sorted(masks)) if masks else {}
+
+
+def held_cores(part, record):
+    """The word for a launch on an Android phone that could not use the cores it was given: the mask before its command, and without one all of them.
+    Nothing for a program that picks its cores by itself."""
+    if part[0].get('kind') != 'Android': return []
+    for d in (record[x[ID]] for x in part):
+        ran, every = (cpus(mapping(mapping(d.get('state')).get('during')).get(k)) for k in ('cores', 'all_cores'))
+        mask = mask_of(before := str(mapping(d.get(SETTINGS)).get('before') or ''))
+        if not ran or not every or mask is None and 'taskset' in before or picks_its_cores(dict(runtime=part[0][RUNTIME], device=dict(soc=d.get('chip')))): continue
+        if ran != (every if mask is None else {i for i in every if mask >> i & 1}): return [HELD_CORES]
+    return []
 
 
 def say(pairs):
@@ -230,8 +254,9 @@ def say(pairs):
     record = {x[ID]: d for x, d in pairs}
     for part in numbers(x for x, _ in pairs if not x[BROKEN]):
         (words, entries, facts), (asked, warmth), cores = of_a_number(part, record), started(part, record), cores_given(part, record)
+        held = held_cores(part, record)
         for x in part:
-            x['asides'] = sorted({*x['asides'], *words, *ceiling(x, record[x[ID]])})
+            x['asides'] = sorted({*x['asides'], *words, *held, *ceiling(x, record[x[ID]])})
             if said := [*(x.get('for_order') or ()), *entries, *asked]: x['for_order'] = said
             x['order_facts'] = facts | warmth | cores
             if drew(x, record[x[ID]]): x['drawn'] = True

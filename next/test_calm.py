@@ -51,7 +51,7 @@ class Calm(unittest.TestCase):
         def start(*_):
             starts.append(self.clock.now)
             self.clock.now += 10
-            return test_run.output(extra="on GPU")._replace(clock_limit=(.78, .7) if platform.startswith("android-") else None)
+            return test_run.output(extra="on GPU")._replace(**dict(clock_limit=(.78, .7), ran_on=("0-3", "0-7")) if platform.startswith("android-") else {})
 
         def as_here(place):
             place.platform = platform
@@ -240,7 +240,7 @@ class Calm(unittest.TestCase):
         start, = self.measured("android-arm64", "--rest", "0", launches=1, states=back(0.8, 9000))
         self.assertAlmostEqual(1200, start - 1000, delta=10)
         self.assertEqual(.78, self.records()[0]["state"]["before"]["clock_limit"])      # of the cores that the program could use
-        self.assertEqual({"clock_limit": .7}, self.records()[0]["state"]["during"])
+        self.assertEqual({"clock_limit": .7, "cores": "0-3", "all_cores": "0-7"}, self.records()[0]["state"]["during"])
         self.clock.now = 1000
         start, = self.measured("android-arm64", "--rest", "0", launches=1, states=back(0.96, 9000), processor="gpu")
         self.assertAlmostEqual(300, start - 1000, delta=10)

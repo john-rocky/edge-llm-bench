@@ -301,7 +301,8 @@ class Native(unittest.TestCase):
         part = lambda done, seconds, share: done._replace(started=0, ended=seconds, busy=share)
         for one, two, share in ((part(pre, 10, .1), part(gen, 30, .02), .04), (part(pre, 10, None), part(gen, 30, .02), None)):
             self.assertEqual(share, llama_bench.together(one, two).busy)      # the mean over both, as of a program that does both tests
-        pair = llama_bench.together(pre._replace(gpu_others=20), gen._replace(gpu_others=0))
+        pair = llama_bench.together(pre._replace(gpu_others=20, ran_on=("0-3", "0-11")), gen._replace(gpu_others=0, ran_on=("0-11", "0-11")))
+        self.assertEqual(("0-3", "0-11"), pair.ran_on)
         self.assertEqual(pair.gpu_others, 20)
         self.assertIn(pre.out, pair.out)
         self.assertIn(gen.out, pair.out)

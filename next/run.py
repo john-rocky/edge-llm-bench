@@ -1567,6 +1567,7 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready, left_out=Non
     if done.busy is not None:
         during["busy"] = done.busy
         beside["machine_threads"] = os.cpu_count()
+    if done.ran_on: during["cores"], during["all_cores"] = done.ran_on
     if during: beside["during"] = during
     versions = tag or ""
     if releases.android_driver(spec): versions += " " + spec["build"]
