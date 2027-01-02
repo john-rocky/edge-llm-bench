@@ -1,0 +1,85 @@
+<<< reply 1 >>>
+1. On-device AI enables real-time data processing without sending information off the device, ensuring user privacy and reducing latency compared to cloud models that require internet connectivity and data transmission.
+
+2. Local AI models can operate offline, providing immediate responses and functionality even in areas with limited or no internet connectivity, which is often not possible with cloud-based AI services.
+
+3. On-device AI can analyze data using the device's native hardware accelerators (like GPUs or specialized AI chips), leading to faster processing speeds and lower power consumption than cloud models that rely on remote servers.
+
+4. Privacy is inherently better with on-device AI, as sensitive data never leaves the device, whereas cloud models inherently involve data transmission to remote servers, raising privacy concerns.
+
+5. On-device AI can process data instantly, providing immediate feedback or actions without the delay associated with sending data to the cloud and waiting for a response.
+
+6. Local AI models can be customized and fine-tuned directly on the device, allowing for personalized experiences without the need to upload data to a cloud service for customization.
+
+7. On-device AI reduces dependency on internet connectivity, making it more reliable in environments where network access is unstable or unavailable, unlike cloud models that require a consistent internet connection.
+
+8. Edge AI models can be designed to run
+{"prompt_tokens": 1346, "reply_tokens": 256, "prefill_tps": 127.2803609996331, "decode_tps": 14.213748128035435, "ttft_ms": 10575.08, "outside": {"first_text_ms": 10578.225897159427, "last_text_ms": 28517.435120185837, "texts": 256, "end_ms": 28517.74079306051}}
+<<< reply 2 >>>
+1. On-device AI enables real-time data processing without sending information off the device, ensuring user privacy and reducing latency compared to cloud models that require internet connectivity and data transmission.
+
+2. Local AI models can operate offline, providing immediate responses and functionality even in areas with limited or no internet connectivity, which is often not possible with cloud-based AI services.
+
+3. On-device AI can analyze data using the device's native hardware accelerators (like GPUs or specialized AI chips), leading to faster processing speeds and lower power consumption than cloud models that rely on remote servers.
+
+4. Privacy is inherently better with on-device AI, as sensitive data never leaves the device, whereas cloud models inherently involve data transmission to remote servers, raising privacy concerns.
+
+5. On-device AI can process data instantly, providing immediate feedback or actions without the delay associated with sending data to the cloud and waiting for a response.
+
+6. Local AI models can be customized and fine-tuned directly on the device, allowing for personalized experiences without the need to upload data to a cloud service for customization.
+
+7. On-device AI reduces dependency on internet connectivity, making it more reliable in environments where network access is unstable or unavailable, unlike cloud models that require a consistent internet connection.
+
+8. Edge AI models can be designed to run
+{"prompt_tokens": 1346, "reply_tokens": 256, "prefill_tps": 127.43151833991382, "decode_tps": 14.217518782039248, "ttft_ms": 10562.536, "outside": {"first_text_ms": 10566.471728961915, "last_text_ms": 28500.048636924475, "texts": 256, "end_ms": 28500.400486867875}}
+<<< reply 3 >>>
+1. On-device AI enables real-time data processing without sending information off the device, ensuring user privacy and reducing latency compared to cloud models that require internet connectivity and data transmission.
+
+2. Local AI models can operate offline, providing immediate responses and functionality even in areas with limited or no internet connectivity, which is often not possible with cloud-based AI services.
+
+3. On-device AI can analyze data using the device's native hardware accelerators (like GPUs or specialized AI chips), leading to faster processing speeds and lower power consumption than cloud models that rely on remote servers.
+
+4. Privacy is inherently better with on-device AI, as sensitive data never leaves the device, whereas cloud models inherently involve data transmission to remote servers, raising privacy concerns.
+
+5. On-device AI can process data instantly, providing immediate feedback or actions without the delay associated with sending data to the cloud and waiting for a response.
+
+6. Local AI models can be customized and fine-tuned directly on the device, allowing for personalized experiences without the need to upload data to a cloud service for customization.
+
+7. On-device AI reduces dependency on internet connectivity, making it more reliable in environments where network access is unstable or unavailable, unlike cloud models that require a consistent internet connection.
+
+8. Edge AI models can be designed to run
+{"prompt_tokens": 1346, "reply_tokens": 256, "prefill_tps": 126.64997822674222, "decode_tps": 14.212244545354476, "ttft_ms": 10627.716, "outside": {"first_text_ms": 10630.344142904505, "last_text_ms": 28572.58903188631, "texts": 256, "end_ms": 28573.004140984267}}
+<<< reply 4 >>>
+1. On-device AI enables real-time data processing without sending information off the device, ensuring user privacy and reducing latency compared to cloud models that require internet connectivity and data transmission.
+
+2. Local AI models can operate offline, providing immediate responses and functionality even in areas with limited or no internet connectivity, which is often not possible with cloud-based AI services.
+
+3. On-device AI can analyze data using the device's native hardware accelerators (like GPUs or specialized AI chips), leading to faster processing speeds and lower power consumption than cloud models that rely on remote servers.
+
+4. Privacy is inherently better with on-device AI, as sensitive data never leaves the device, whereas cloud models inherently involve data transmission to remote servers, raising privacy concerns.
+
+5. On-device AI can process data instantly, providing immediate feedback or actions without the delay associated with sending data to the cloud and waiting for a response.
+
+6. Local AI models can be customized and fine-tuned directly on the device, allowing for personalized experiences without the need to upload data to a cloud service for customization.
+
+7. On-device AI reduces dependency on internet connectivity, making it more reliable in environments where network access is unstable or unavailable, unlike cloud models that require a consistent internet connection.
+
+8. Edge AI models can be designed to run
+{"prompt_tokens": 1346, "reply_tokens": 256, "prefill_tps": 126.4769781361146, "decode_tps": 14.21212731413143, "ttft_ms": 10642.253, "outside": {"first_text_ms": 10644.297640072182, "last_text_ms": 28586.70155517757, "texts": 256, "end_ms": 28587.1059440542}}
+<<< reply 5 >>>
+1. On-device AI enables real-time data processing without sending information off the device, ensuring user privacy and reducing latency compared to cloud models that require internet connectivity and data transmission.
+
+2. Local AI models can operate offline, providing immediate responses and functionality even in areas with limited or no internet connectivity, which is often not possible with cloud-based AI services.
+
+3. On-device AI can analyze data using the device's native hardware accelerators (like GPUs or specialized AI chips), leading to faster processing speeds and lower power consumption than cloud models that rely on remote servers.
+
+4. Privacy is inherently better with on-device AI, as sensitive data never leaves the device, whereas cloud models inherently involve data transmission to remote servers, raising privacy concerns.
+
+5. On-device AI can process data instantly, providing immediate feedback or actions without the delay associated with sending data to the cloud and waiting for a response.
+
+6. Local AI models can be customized and fine-tuned directly on the device, allowing for personalized experiences without the need to upload data to a cloud service for customization.
+
+7. On-device AI reduces dependency on internet connectivity, making it more reliable in environments where network access is unstable or unavailable, unlike cloud models that require a consistent internet connection.
+
+8. Edge AI models can be designed to run
+{"prompt_tokens": 1346, "reply_tokens": 256, "prefill_tps": 127.14592999360208, "decode_tps": 14.214009584255828, "ttft_ms": 10586.261, "outside": {"first_text_ms": 10588.233001995832, "last_text_ms": 28528.253976954147, "texts": 256, "end_ms": 28528.649961110204}}

@@ -1,0 +1,7 @@
+{"what": "began", "at": "2027-01-02T06:09:57.922850+00:00", "launch": "r1.1"}
+{"what": "ended", "at": "2027-01-02T06:10:59.850832+00:00", "launch": "r1.1", "exit": 0, "how": "ok", "records": ["0001.json"]}
+{"what": "began", "at": "2027-01-02T06:11:01.857883+00:00", "launch": "r1.2"}
+{"what": "ended", "at": "2027-01-02T06:12:03.751256+00:00", "launch": "r1.2", "exit": 0, "how": "ok", "records": ["0002.json"]}
+{"what": "began", "at": "2027-01-02T06:12:05.758739+00:00", "launch": "r1.3"}
+{"what": "ended", "at": "2027-01-02T06:13:07.728592+00:00", "launch": "r1.3", "exit": 0, "how": "ok", "records": ["0003.json"]}
+{"what": "closed", "at": "2027-01-02T06:13:07.729487+00:00", "how": "done", "busy_timeout": false}

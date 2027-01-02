@@ -1,0 +1,65 @@
+<<< reply 1 >>>
+Imagine you have a smart assistant on your phone, like Siri or Google Assistant.
+
+**In the old way (Cloud AI):** When you ask a question, your phone has to send that question *over the internet* to a giant computer somewhere else (the "cloud"). That big computer does the thinking, figures out the answer, and then sends the answer *back* to your phone.
+
+**On-Device AI is different. It means the "thinking" happens right there, on your own device (your phone, your laptop, etc.).**
+
+---
+
+### Simple Analogy: The Calculator vs. The Library
+
+
+{"prompt_tokens": 20, "reply_tokens": 128, "prefill_tps": 118.85024275162083, "decode_tps": 10.544481313227969, "ttft_ms": 168.279, "outside": {"first_text_ms": 174.6179680339992, "last_text_ms": 12213.589881081134, "texts": 128, "end_ms": 12213.893381878734}}
+<<< reply 2 >>>
+Imagine you have a smart assistant on your phone, like Siri or Google Assistant.
+
+**In the old way (Cloud AI):** When you ask a question, your phone has to send that question *over the internet* to a giant computer somewhere else (the "cloud"). That big computer does the thinking, figures out the answer, and then sends the answer *back* to your phone.
+
+**On-Device AI is different. It means the "thinking" happens right there, on your own device (your phone, your laptop, etc.).**
+
+---
+
+### Simple Analogy: The Calculator vs. The Library
+
+
+{"prompt_tokens": 20, "reply_tokens": 128, "prefill_tps": 119.27054136898727, "decode_tps": 10.567192826889663, "ttft_ms": 167.686, "outside": {"first_text_ms": 171.0572720039636, "last_text_ms": 12189.344783080742, "texts": 128, "end_ms": 12189.608949003741}}
+<<< reply 3 >>>
+Imagine you have a smart assistant on your phone, like Siri or Google Assistant.
+
+**In the old way (Cloud AI):** When you ask a question, your phone has to send that question *over the internet* to a giant computer somewhere else (the "cloud"). That big computer does the thinking, figures out the answer, and then sends the answer *back* to your phone.
+
+**On-Device AI is different. It means the "thinking" happens right there, on your own device (your phone, your laptop, etc.).**
+
+---
+
+### Simple Analogy: The Calculator vs. The Library
+
+
+{"prompt_tokens": 20, "reply_tokens": 128, "prefill_tps": 119.23641003016681, "decode_tps": 10.39751415904005, "ttft_ms": 167.734, "outside": {"first_text_ms": 168.86322596110404, "last_text_ms": 12383.295264095068, "texts": 128, "end_ms": 12383.477285970002}}
+<<< reply 4 >>>
+Imagine you have a smart assistant on your phone, like Siri or Google Assistant.
+
+**In the old way (Cloud AI):** When you ask a question, your phone has to send that question *over the internet* to a giant computer somewhere else (the "cloud"). That big computer does the thinking, figures out the answer, and then sends the answer *back* to your phone.
+
+**On-Device AI is different. It means the "thinking" happens right there, on your own device (your phone, your laptop, etc.).**
+
+---
+
+### Simple Analogy: The Calculator vs. The Library
+
+
+{"prompt_tokens": 20, "reply_tokens": 128, "prefill_tps": 118.84812398236294, "decode_tps": 10.531791622780746, "ttft_ms": 168.282, "outside": {"first_text_ms": 172.7384051773697, "last_text_ms": 12228.148399153724, "texts": 128, "end_ms": 12228.464643005282}}
+<<< reply 5 >>>
+Imagine you have a smart assistant on your phone, like Siri or Google Assistant.
+
+**In the old way (Cloud AI):** When you ask a question, your phone has to send that question *over the internet* to a giant computer somewhere else (the "cloud"). That big computer does the thinking, figures out the answer, and then sends the answer *back* to your phone.
+
+**On-Device AI is different. It means the "thinking" happens right there, on your own device (your phone, your laptop, etc.).**
+
+---
+
+### Simple Analogy: The Calculator vs. The Library
+
+
+{"prompt_tokens": 20, "reply_tokens": 128, "prefill_tps": 119.19164228204318, "decode_tps": 10.557873022539479, "ttft_ms": 167.797, "outside": {"first_text_ms": 168.9385969657451, "last_text_ms": 12197.852375917137, "texts": 128, "end_ms": 12198.16882093437}}
