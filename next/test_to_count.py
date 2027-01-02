@@ -41,7 +41,9 @@ class Shipped(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "view.json"
             path.write_text(json.dumps(view))
-            files = count.inventory(devices, path)
+            # A file that the list has measured beside another is counted first, and comes and goes with the list: Plans tests it.
+            with patch.object(count, "beside", return_value=()):
+                files = count.inventory(devices, path)
         self.assertEqual({f["runtime"]: f["systems"] for f in files},
                          {"llama.cpp": ["windows"], "mlx-swift": ["wsl"]})
 

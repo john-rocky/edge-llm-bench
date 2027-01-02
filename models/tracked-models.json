@@ -6411,6 +6411,26 @@
      "bytes": 1280835840,
      "set": null,
      "mac_front": true
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/Qwen3.5-2B",
+     "file": "Qwen3.5-2B_int8_fp16_mac_gpu_v0200.litertlm",
+     "revision": "d166e081613cc1c9e0de88304a7c13f4273a0381",
+     "sha256": "15f23a94ae409825ff279e6878fef746f354a63d9a8cc4b53916452ea7dae46e",
+     "shards": 1,
+     "bytes": 1931411456,
+     "set": "w8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "on": "Linux x86_64",
+       "date": "2027-01-02",
+       "record": "results/answer-check/2027-01-02/litert-lm__litert-community_Qwen3.5-2B_Qwen3.5-2B_int8_fp16_mac_gpu_v0200.litertlm__cpu__2027-01-02T074012.813455.json"
+      }
+     }
     }
    ],
    "sets": {
@@ -6434,7 +6454,8 @@
      "litert-lm": [
       "litert-community/Qwen3.5-2B/Qwen3.5-2B_int8.litertlm",
       "litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_fp16_gpu_composite_v0200.litertlm",
-      "litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_gpu_composite_v0200.litertlm"
+      "litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_gpu_composite_v0200.litertlm",
+      "litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_fp16_mac_gpu_v0200.litertlm"
      ],
      "llama.cpp": [
       "unsloth/Qwen3.5-2B-GGUF/Qwen3.5-2B-Q8_0.gguf",

@@ -2460,6 +2460,38 @@
   "embedding_length": 1536,
   "vocab_size": 65536
  },
+ "15f23a94ae409825ff279e6878fef746f354a63d9a8cc4b53916452ea7dae46e": {
+  "read_from": "litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_fp16_mac_gpu_v0200.litertlm",
+  "format": "litertlm",
+  "bpw": 8.016,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 1372913664,
+    "bpw": 8.017,
+    "width": "8",
+    "widths": {
+     "8": 0.9999,
+     "32": 0.0001
+    },
+    "forms": {
+     "INT8 per channel": 0.9999,
+     "FLOAT32": 0.0001
+    }
+   },
+   "embedding": {
+    "weights": 508559360,
+    "bpw": 8.016,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   }
+  }
+ },
  "1614e0f497ec2300a1f36c326ca845a98e5da134f37c23e8ba39e4da69f754a8": {
   "read_from": "mlx-community/Qwen3.5-2B-4bit",
   "format": "mlx",
