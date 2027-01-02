@@ -23,7 +23,7 @@ What ran (sha256):
 |---|---|
 | `et_llama_passes`, as in [`android/engine-pins.json`](../../../android/engine-pins.json) | `8864e5cb30db1874b597754a894644366d90bb5cd0bbc96eea757d1af8dcc051` |
 | `et_gemma4_passes`, as in the same file | `63fcc9a31a7ee3e25f7cd65e74b6f3f7fb928fc493d394c56d6225d0c1ee87c0` |
-| `Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte` | `486af05e7e580cb270143d89e0d3eb2bdcc573ab699be52b31526b41d1350a8c` |
-| `gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte` | `175682b18253c6668f5f46f8560a9ec5da2464acdb7588d5f5605961b9a0317d` |
+| `Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte` | `2517e337fbe6da0850a9bc1dfbe015690def3aedc362534429744735e9e110a3` |
+| `gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte` | `f1db0147579216e39dad7c747ebc9331fb44b9165330805ee2bb12a1a213f384` |
 
 Options: `--temperature=0 --max_new_tokens=256 --passes=2 --rest=120`, and `--cpu_threads=4`, `6` or `8`. For Qwen3 0.6B the launches with 8 threads had no such option: v1.5.1 takes 8 threads on this phone by itself, and its log says so.
