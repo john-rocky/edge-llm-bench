@@ -3106,8 +3106,9 @@ class Night(unittest.TestCase):
         """A row that fits the night waits for its own number of days only after it had nearly the whole night and was cut at the end of it."""
         def cost(w,r,times,minimum=False):
             return 60 if r["asked"]["task"]==CHAT else 600 if minimum else 3000 if spent==2800 else 7200
-        for spent,ends,days in ((2800,True,[1,2]),(20,True,[1]),(20,False,[1,2])):
-            with self.subTest(spent=spent,ends=ends):
+        real = nights.room
+        for spent,ends,days,download in ((2800,True,[1,2],False),(2800,True,[1,2],True),(20,True,[1],False),(20,True,[1],True),(20,False,[1,2],False)):
+            with self.subTest(spent=spent,ends=ends,download=download):
                 self.doCleanups(); self.setUp()
                 tried = []
                 def call(file,*args,**kw):
@@ -3118,8 +3119,13 @@ class Night(unittest.TestCase):
                     tried.append(self.lab.clock().day)
                     self.lab.now = (self.lab.clock()+timedelta(seconds=kw["timeout"] if ends else 100)).isoformat()
                     raise week.TimeLimit("run.py stopped at the time limit") if ends else ValueError("the program exited with code 1")
+                def room(doc,*args):
+                    if download and doc["rows"][0]["asked"]["task"]==CHAT:
+                        self.lab.now = (self.lab.clock()+timedelta(seconds=spent)).isoformat()
+                        raise ValueError("the download stopped")
+                    return real(doc,*args)
                 self.book["nights"] = {k:dict(rule(runtime="mlx",task=t),id=k,days=d,trial=k=="chat") for k,t,d in (("chat",CHAT,1),("long",LONG,28))}
-                with patch.object(week,"cost",cost), patch.object(week,"call",call):
+                with patch.object(week,"cost",cost), patch.object(week,"call",call), patch.object(nights,"room",room):
                     for day in (1,2): self.night(day,"--until","13:06",error=None)
                 self.assertEqual(days,tried)
 

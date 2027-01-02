@@ -1101,7 +1101,7 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
     scheduled = (a.end-a.start.replace(second=0,microsecond=0)).total_seconds()
     tonight["seconds"] = max(scheduled,tonight["seconds"])
     longest = max(w["seconds"] for d,w in windows.items() if age(d)<7)
-    window, measured, first_run, first, untried = Window(total), False, None, [], []
+    window, measured, first, untried = Window(total), False, [], []
     failed, spare = set(), []
     def turns():
         yield from window.order(jobs)
@@ -1159,7 +1159,7 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
     need = sum(cost(row.plan())/row.days for row in rows.values()) / max(1,total)
     summary = a.summary = [f"{len(rows)} rows need {need:.0%} of the night" + (". The list is long" if need>.6 else ""),
                f"Due: {count['open']} open, {count['held']} held, {count['new']} new, {count['trial']} trial, {count['age']} by age ({late} late)"]
-    pending, returned = turns(), []
+    pending, returned, first_turn = turns(), [], week.now()
     while (job := returned.pop(0) if returned else next(pending,None)):
         reason,k,name,prior = job
         stopped = getattr(a,"stopped",False)
@@ -1283,7 +1283,6 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
             # A download can take the time that a row had. Then it waits for the next night, and the rows behind it have their turn.
             if o: o["timing"] = timing
             ran = week.now()
-            first_run = first_run or ran
             finished = a.dry_run or start(o,reason=="open")
             if o and o.get("space"): continue
             if finished:
@@ -1301,8 +1300,8 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
                     for trial in rows[k].after_failure:
                         if any(cell in broken for cell,_ in rows[k].trials[trial]):
                             returned.append(("trial",k,trial,None))
-                # Other rows took less than a tenth of the night before it, so no night gives it much more. Without "left" nothing was started.
-                if timing and "left" in o and (ran-first_run).total_seconds()*10<total and o["ended"]>=a.end:
+                # Downloads and other rows took less than a tenth of the night before it, so no night gives it much more. Without "left" nothing was started.
+                if timing and "left" in o and (ran-first_turn).total_seconds()*10<total and o["ended"]>=a.end:
                     tonight["late"].append(o["id"])
         except week.Busy: raise
         except (ValueError,OSError,RuntimeError) as exc:
