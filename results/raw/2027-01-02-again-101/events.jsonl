@@ -1,0 +1,20 @@
+{"what": "prepared", "at": "2027-01-02T21:24:16.781594+09:00", "launch": "r1.1", "began": "2027-01-02T21:24:11.970155+09:00", "exit": 0, "how": "ok"}
+{"what": "prepared", "at": "2027-01-02T21:24:26.166063+09:00", "launch": "r1.1", "began": "2027-01-02T21:24:24.914864+09:00", "exit": 0, "how": "ok", "purpose": "start_before"}
+{"what": "began", "at": "2027-01-02T21:24:59.296628+09:00", "launch": "r1.1"}
+{"what": "ended", "at": "2027-01-02T21:25:13.810767+09:00", "launch": "r1.1", "exit": 0, "how": "ok", "records": ["0001.json"]}
+{"what": "prepared", "at": "2027-01-02T21:25:26.750742+09:00", "launch": "r2.1", "began": "2027-01-02T21:25:21.994776+09:00", "exit": 0, "how": "ok", "purpose": "start_before"}
+{"what": "began", "at": "2027-01-02T21:25:59.880262+09:00", "launch": "r2.1"}
+{"what": "ended", "at": "2027-01-02T21:26:08.659460+09:00", "launch": "r2.1", "exit": 0, "how": "ok", "records": ["0002.json"]}
+{"what": "prepared", "at": "2027-01-02T21:26:17.317288+09:00", "launch": "r2.2", "began": "2027-01-02T21:26:16.802784+09:00", "exit": 0, "how": "ok", "purpose": "start_before"}
+{"what": "began", "at": "2027-01-02T21:26:50.459904+09:00", "launch": "r2.2"}
+{"what": "ended", "at": "2027-01-02T21:26:59.247200+09:00", "launch": "r2.2", "exit": 0, "how": "ok", "records": ["0003.json"]}
+{"what": "prepared", "at": "2027-01-02T21:27:08.690095+09:00", "launch": "r1.2", "began": "2027-01-02T21:27:07.444071+09:00", "exit": 0, "how": "ok", "purpose": "start_before"}
+{"what": "began", "at": "2027-01-02T21:27:41.823953+09:00", "launch": "r1.2"}
+{"what": "ended", "at": "2027-01-02T21:27:56.319419+09:00", "launch": "r1.2", "exit": 0, "how": "ok", "records": ["0004.json"]}
+{"what": "prepared", "at": "2027-01-02T21:28:05.765304+09:00", "launch": "r1.3", "began": "2027-01-02T21:28:04.523904+09:00", "exit": 0, "how": "ok", "purpose": "start_before"}
+{"what": "began", "at": "2027-01-02T21:28:38.900960+09:00", "launch": "r1.3"}
+{"what": "ended", "at": "2027-01-02T21:28:53.391703+09:00", "launch": "r1.3", "exit": 0, "how": "ok", "records": ["0005.json"]}
+{"what": "prepared", "at": "2027-01-02T21:29:02.038760+09:00", "launch": "r2.3", "began": "2027-01-02T21:29:01.530615+09:00", "exit": 0, "how": "ok", "purpose": "start_before"}
+{"what": "began", "at": "2027-01-02T21:29:35.173759+09:00", "launch": "r2.3"}
+{"what": "ended", "at": "2027-01-02T21:29:43.907076+09:00", "launch": "r2.3", "exit": 0, "how": "ok", "records": ["0006.json"]}
+{"what": "closed", "at": "2027-01-02T21:29:43.930744+09:00", "how": "done", "busy_timeout": false}

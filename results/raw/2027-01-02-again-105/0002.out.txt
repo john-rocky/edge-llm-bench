@@ -1,0 +1,12 @@
+<<< reply 1 >>>
+
+{"prompt_tokens": 1024, "reply_tokens": 256, "prefill_tps": 9730.602936285457, "decode_tps": 246.35919750665167, "ttft_ms": 105.235, "outside": {"end_ms": 1140.9630420384929}}
+<<< reply 2 >>>
+
+{"prompt_tokens": 1024, "reply_tokens": 256, "prefill_tps": 10013.788517392111, "decode_tps": 246.46801666703718, "ttft_ms": 102.259, "outside": {"end_ms": 1137.5126249622554}}
+<<< reply 3 >>>
+
+{"prompt_tokens": 1024, "reply_tokens": 256, "prefill_tps": 9998.144875462562, "decode_tps": 246.59982360859675, "ttft_ms": 102.419, "outside": {"end_ms": 1137.0793340029195}}
+<<< reply 4 >>>
+
+{"prompt_tokens": 1024, "reply_tokens": 256, "prefill_tps": 10006.645037720362, "decode_tps": 246.51066569480238, "ttft_ms": 102.332, "outside": {"end_ms": 1137.3629999579862}}
