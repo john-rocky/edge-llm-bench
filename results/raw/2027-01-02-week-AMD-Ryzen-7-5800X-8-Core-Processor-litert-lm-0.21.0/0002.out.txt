@@ -1,0 +1,65 @@
+<<< reply 1 >>>
+Imagine a computer or a device (like a smartphone, a smartwatch, or even a specialized sensor) that has a **smart brain built right inside it**, instead of needing to constantly send all the information outside to a big, faraway cloud server to get smart.
+
+**On-device AI is simply running smart AI programs directly on that physical device.**
+
+Here’s a breakdown using a simple analogy:
+
+### The Analogy: The Librarian vs. The CEO
+
+**1. The Traditional Way (Cloud AI):**
+* **You ask a question:** "What is the weather like tomorrow in Tokyo?"
+* **The Process
+{"prompt_tokens": 20, "reply_tokens": 128, "prefill_tps": 96.99331866374051, "decode_tps": 36.68307099306626, "first_s": 0.2672849968075752, "ended_s": 3.6965510179288685, "outside": {"first_text_ms": 295.1246139127761, "last_text_ms": 3696.368432836607, "texts": 128, "end_ms": 3696.5510179288685}}
+<<< reply 2 >>>
+Imagine a computer or a device (like a smartphone, a smartwatch, or even a specialized sensor) that has a **smart brain built right inside it**, instead of needing to constantly send all the information outside to a big, faraway cloud server to get smart.
+
+**On-device AI is simply running smart AI programs directly on that physical device.**
+
+Here’s a breakdown using a simple analogy:
+
+### The Analogy: The Librarian vs. The CEO
+
+**1. The Traditional Way (Cloud AI):**
+* **You ask a question:** "What is the weather like tomorrow in Tokyo?"
+* **The Process
+{"prompt_tokens": 20, "reply_tokens": 128, "prefill_tps": 111.0681962112317, "decode_tps": 36.60698154384153, "first_s": 0.2093075809534639, "ended_s": 3.6773301621433347, "outside": {"first_text_ms": 237.649146001786, "last_text_ms": 3677.1957180462778, "texts": 128, "end_ms": 3677.3301621433347}}
+<<< reply 3 >>>
+Imagine a computer or a device (like a smartphone, a smartwatch, or even a specialized sensor) that has a **smart brain built right inside it**, instead of needing to constantly send all the information outside to a big, faraway cloud server to get smart.
+
+**On-device AI is simply running smart AI programs directly on that physical device.**
+
+Here’s a breakdown using a simple analogy:
+
+### The Analogy: The Librarian vs. The CEO
+
+**1. The Traditional Way (Cloud AI):**
+* **You ask a question:** "What is the weather like tomorrow in Tokyo?"
+* **The Process
+{"prompt_tokens": 20, "reply_tokens": 128, "prefill_tps": 113.3265610135982, "decode_tps": 36.89154301470002, "first_s": 0.20493153389543295, "ended_s": 3.646694299997762, "outside": {"first_text_ms": 232.45173296891153, "last_text_ms": 3646.5527219697833, "texts": 128, "end_ms": 3646.694299997762}}
+<<< reply 4 >>>
+Imagine a computer or a device (like a smartphone, a smartwatch, or even a specialized sensor) that has a **smart brain built right inside it**, instead of needing to constantly send all the information outside to a big, faraway cloud server to get smart.
+
+**On-device AI is simply running smart AI programs directly on that physical device.**
+
+Here’s a breakdown using a simple analogy:
+
+### The Analogy: The Librarian vs. The CEO
+
+**1. The Traditional Way (Cloud AI):**
+* **You ask a question:** "What is the weather like tomorrow in Tokyo?"
+* **The Process
+{"prompt_tokens": 20, "reply_tokens": 128, "prefill_tps": 112.9630416500891, "decode_tps": 36.94825522278057, "first_s": 0.20518518891185522, "ended_s": 3.6419710109476, "outside": {"first_text_ms": 233.0328249372542, "last_text_ms": 3641.8318778742105, "texts": 128, "end_ms": 3641.9710109476}}
+<<< reply 5 >>>
+Imagine a computer or a device (like a smartphone, a smartwatch, or even a specialized sensor) that has a **smart brain built right inside it**, instead of needing to constantly send all the information outside to a big, faraway cloud server to get smart.
+
+**On-device AI is simply running smart AI programs directly on that physical device.**
+
+Here’s a breakdown using a simple analogy:
+
+### The Analogy: The Librarian vs. The CEO
+
+**1. The Traditional Way (Cloud AI):**
+* **You ask a question:** "What is the weather like tomorrow in Tokyo?"
+* **The Process
+{"prompt_tokens": 20, "reply_tokens": 128, "prefill_tps": 113.40836706858951, "decode_tps": 37.050597137483656, "first_s": 0.20445087901316583, "ended_s": 3.631657882127911, "outside": {"first_text_ms": 231.8836390040815, "last_text_ms": 3631.520210998133, "texts": 128, "end_ms": 3631.657882127911}}
