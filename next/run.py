@@ -1451,14 +1451,14 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready, left_out=Non
             weights = cpu_weights.Launch(values["cache"])
         start = now()
         begin(limit, pauses)
-        previous, tests = getattr(a, "last_start", None), None
+        previous, tests, told = getattr(a, "last_start", None), None, command
         with sign_of_life():
             if bench:
                 tests = pair(counted=True)
                 done = tests[0]
                 if len(tests) == 2:
                     done = llama_bench.together(*tests)
-                    command = [*command, "&&", *decode]
+                    told = [*command, "&&", *decode]
             else:
                 done = start_program(command, env, limit, counted=True)
         if keep and (done.exit or done.killed): Path(f"{beside}.cut{cuts}").touch()
@@ -1561,7 +1561,7 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready, left_out=Non
     if during: beside["during"] = during
     versions = tag or ""
     if releases.android_driver(spec): versions += " " + spec["build"]
-    record.update(start=start, state=dict(before=before, after=after, **beside), command=command,
+    record.update(start=start, state=dict(before=before, after=after, **beside), command=told,
                   model=q["model"], task=q["task"], prompt=task.get("version") or "original", prompt_mark=prompt_mark,
                   runtime=entry.get("runtime", rid), program=counted, program_mark=program_mark, builds=[program_mark], program_from="path" if own else "release",
                   release=tag, order=list(map(int, re.findall(r"\d+", versions))) or None,

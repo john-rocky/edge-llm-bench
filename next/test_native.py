@@ -577,6 +577,21 @@ class LiteRT(unittest.TestCase):
         debt = run.plan.owed(self.plan, [folder])["g1"]
         self.assertEqual((debt["state"], debt["tries"]), ("owed", 0))
 
+    def test_a_pair_that_is_made_again_starts_the_same_two_commands(self):
+        self.book["files"]["one"]["kind"] = "gguf"
+        calls = []
+        def start(argv):
+            p, n, r = (int(argv[argv.index(option)+1]) for option in ("-p","-n","-r"))
+            calls.append(argv)
+            obj = dict(n_prompt=p, n_gen=n, n_depth=1024 if n else 0, n_threads=4, samples_ts=[20]*r, backends="CPU", n_gpu_layers=-1, devices="auto")
+            return done(json.dumps([obj]).encode())._replace(started=5*len(calls), ended=5*len(calls)+1)
+        with patch.object(run, "too_busy", side_effect=["Other programs were busy.", None]):
+            record, = self.run_litert(start, "--file", "one", "--wait", "1", runtime="llama.cpp", tag="b13368")
+        self.assertEqual(calls[:2], calls[2:])
+        self.assertFalse(any("&&" in argv for argv in calls))
+        self.assertEqual(record["command"].count("&&"), 1)
+        self.assertIsNone(record["broken"])
+
     def test_only_prefill_before_a_pair(self):
         self.book["files"]["one"]["kind"] = "gguf"
         self.book["platforms"] = [dict(machine="test", setting="start_before", value="same")]
