@@ -182,6 +182,33 @@ class Releases(unittest.TestCase):
             with r.locked(home/"tries"): r.update(entry,host,"2026-12-05")
             self.assertEqual(7,get.call_count)
 
+    def test_what_counts_as_damage(self):
+        self.publish()
+        folder = self.fetch()
+        library, note = folder / ("extra" + (".dll" if os.name == "nt" else ".so")), folder.parent / "worked.json"
+        library.write_bytes(b"12345678")
+        self.assertFalse(r.damaged(folder))         # it has never worked, so nothing is known
+        r.worked(folder)
+        (folder / "cache.bin").write_bytes(b"a launch may leave files")
+        self.assertFalse(r.damaged(folder))
+        for harm in (lambda: library.write_bytes(b"1234"), library.unlink):
+            with self.subTest(harm):
+                library.write_bytes(b"12345678")
+                harm()
+                with contextlib.redirect_stderr(io.StringIO()) as err: self.assertTrue(r.damaged(folder))
+                self.assertIn(f"{library.name} has changed since", err.getvalue())
+                self.assertFalse(folder.exists() or note.exists())
+                self.assertEqual(folder, self.fetch())
+                library.write_bytes(b"12345678")
+                r.worked(folder)
+        shutil.rmtree(folder)                       # installed again for a reason of its own: the note told of the files before
+        self.fetch()
+        self.assertFalse(note.exists() or r.damaged(folder))
+        r.worked(folder)
+        (folder / "engine.py").unlink()
+        (folder / ".code").touch()                  # built here: it has checks of its own
+        self.assertFalse(r.damaged(folder))
+
     def test_a_release_without_one_of_its_builds(self):
         """A publisher can give the plain archive of a release and leave out the one of another build. The sentence names what is missing."""
         spec = dict(archive="engine-{release}-gpu.zip", program="engine")

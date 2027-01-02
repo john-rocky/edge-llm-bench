@@ -1248,6 +1248,7 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready, left_out=Non
     if keep and "{cache}" not in entry["run"]:
         entry = dict(entry, run=[*entry["run"], "--cache-dir", "{cache}"])
     prepares = keep or engines.prepares(entry, cpu) or "{cache}" in entry["run"] and cpu == "cpu"
+    here = not own and platform == releases.platform_here()
     if not a.dry_run:
         if not own:
             if ("built_from" in spec and not (a.runtime or a.trial or a.plan or a.again)
@@ -1257,6 +1258,7 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready, left_out=Non
                 folder = releases.slot(entry, tag, platform) / "program"
             else:
                 folder = releases.fetch(entry, tag, platform)
+                if here and not a.trial and releases.damaged(folder): releases.fetch(entry, tag, platform)
             path = releases.program_of(entry, folder, platform)
             if bench: path = path.with_name(bench["program"])
         program_mark = None if a.trial and platform != "ios-arm64" else releases.mark(path, folder, own)
@@ -1493,6 +1495,7 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready, left_out=Non
         record["repeat"] = repeat
     elif len(packages) > 1:
         record["packages"] = releases.installed(spec, folder)
+    if here and not record["broken"]: releases.worked(folder)
     return record, done
 
 def column_message(column, book):

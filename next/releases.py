@@ -1375,6 +1375,7 @@ def built(entry, spec, pair, home, folder):
 
 def install(entry, spec, name, home, files, stage, day=None, pair=None, early=False):
     folder = home / "program"
+    (home / "worked.json").unlink(missing_ok=True)      # it tells of the files that were here before
     if "archive" in spec:
         wanted, pin, sums = archives(spec, name, files, pair), home / "sha256", []
         if driver := android_driver(spec):
@@ -1743,6 +1744,34 @@ def mark(path, folder, own=False):
         return "sha256:" + contents(folder)
     stats = sorted((p, p.stat()) for p in {path, *libraries(path.parent.iterdir())}) if own else ()
     return digest(path, folder, own, tuple((p, s.st_size, s.st_mtime_ns, s.st_ctime_ns, s.st_ino) for p, s in stats))
+
+def sizes(folder):
+    """The files that no launch writes to: programs, their libraries and the code of packages. mark() would not do: of a package it reads
+    only the list of its files, which stays the same when one of them is cut."""
+    files = [p for p in folder.rglob("*") if not p.is_symlink() and p.is_file()]
+    kept = libraries(files) | {p for p in files if p.suffix in (".py", ".exe") or os.name != "nt" and p.stat().st_mode & 0o100}
+    return {p.relative_to(folder).as_posix(): p.stat().st_size for p in kept}
+
+def worked(folder):
+    """After a good launch: how large the files of this program are when it is whole."""
+    note = single(folder.parent / "worked.json")
+    if not note.exists() and not (folder / ".code").is_file() and marked(folder, ".ready"):
+        replace_note(note, json.dumps(sizes(folder)))
+
+def damaged(folder):
+    """A program that once worked and has lost a file or a part of one. It is put out of the way, and the next fetch() brings it anew.
+    Without a note nothing is known. A program built here has checks of its own."""
+    note = single(folder.parent / "worked.json")
+    if not note.exists() or (folder / ".code").is_file() or not marked(folder, ".ready"): return False
+    now = sizes(folder)
+    try: lost = [name for name, size in json.loads(note.read_text(encoding="utf-8")).items() if now.get(name) != size]
+    except (ValueError, AttributeError): lost = []
+    if not lost: return False
+    print(f"{set_aside(folder)} worked before, and {lost[0]} has changed since. The program is fetched again. "
+          "Delete the old one by hand if nothing in it is yours", file=sys.stderr)
+    note.unlink()
+    digest.cache_clear()
+    return True
 
 def libraries(paths):
     return {p for p in paths if re.search(r"\.(so[.\d]*|dylib|dll|metallib)$", p.name) and p.is_file()}

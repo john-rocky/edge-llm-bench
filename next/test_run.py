@@ -873,6 +873,27 @@ class Runner(unittest.TestCase):
             self.assertRegex(before, f"{RID}.*{tag}.*{self.platform}.*--release v1")
         self.assertEqual(["v1", "v1"], [r["release"] for r in self.records()])
 
+    def test_a_program_whose_files_changed_after_it_had_worked(self):
+        """A cut file would fail in every night. The release is fetched once more before the launch, and the launch counts."""
+        with self.publisher():
+            self.single("--release", "v1")
+            program, = Path(os.environ["BENCH_CACHE"]).glob("releases/*/*/tag-v1/program/engine.py")
+            whole = program.read_bytes()
+            program.write_bytes(whole[:len(whole) // 2])
+            said = self.single("--release", "v1")
+            self.assertEqual([None], [r["broken"] for r in self.records()])
+            self.assertEqual(1, said.count("engine.py has changed since. The program is fetched again."))
+            self.assertEqual(whole, program.read_bytes())
+            self.assertEqual(1, len(list(program.parent.parent.glob("old-*/program/engine.py"))))      # a person may have changed it
+            self.assertNotIn("has changed since", self.single("--release", "v1"))
+            program.unlink()                        # gone altogether: it is back before anything asks for its version
+            self.assertIn("The program is fetched again.", self.single("--release", "v1"))
+            self.assertEqual([None], [r["broken"] for r in self.records()])
+            # What fails as it came is not fetched again and again.
+            program.parent.parent.joinpath("worked.json").unlink()
+            program.write_bytes(whole[:len(whole) // 2])
+            for _ in range(2): self.assertNotIn("fetched again", self.single("--release", "v1", code=1))
+
     def test_phone_file_limit(self):
         host, limit = "android-arm64", 4_535_463_776
         self.engine["programs"][host] = self.engine["programs"][self.platform]
