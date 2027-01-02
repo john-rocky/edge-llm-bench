@@ -537,7 +537,7 @@ class TwoMacs(unittest.TestCase):
                 actual = self.tables['outside'].raw[name]
                 expected = self.tables['baseline'].raw[name]
                 leaks = [s for s in (M5, 'M5 Max', 'm5max', TAGS[M5] + '-', ALTERNATE)
-                         if s.encode() in actual]
+                         if s.encode() in actual and s.encode() not in expected]       # a note of the page can name the machine
                 require(not leaks, f'{name} exposes {leaks}')
                 require(actual == expected, f'{name} changed with hidden records: '
                         f'{len(expected)} vs {len(actual)} bytes')
