@@ -433,6 +433,7 @@ def assert_order(test, calls):
 
 class SampleFaults:
     """Apply the same changes to optional sample records and a small page fixture."""
+    @needs_node
     def test_sample_word(self):
         from next import for_page
         place = for_page.place
