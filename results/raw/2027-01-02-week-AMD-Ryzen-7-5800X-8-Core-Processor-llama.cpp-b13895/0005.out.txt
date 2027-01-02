@@ -1,0 +1,80 @@
+<<< reply 1 >>>
+Imagine you have a really smart assistant, like a personal helper, but instead of sending all your information to a giant computer in the cloud (like a big server on the internet), **the smart assistant lives right on your device**—your phone, your laptop, or your smart speaker.
+
+**That's what "on-device AI" means.**
+
+Here’s a breakdown using simple analogies:
+
+---
+
+### The Traditional Way (Cloud AI)
+
+Think of this like asking a very smart friend for help:
+
+* **You ask a question:** "What's the weather like in London?"
+* **Your
+{"prompt_tokens": 20, "reply_tokens": 128, "prefill_tps": 281.22671091300253, "decode_tps": 20.41427803539418, "ttft_ms": 71.117, "outside": {"first_text_ms": 76.32453087717295, "last_text_ms": 6293.318162905052, "texts": 128, "end_ms": 6293.6427048407495}}
+<<< reply 2 >>>
+Imagine you have a really smart assistant, like a personal helper, but instead of sending all your information to a giant computer in the cloud (like a big server on the internet), **the smart assistant lives right on your device**—your phone, your laptop, or your smart speaker.
+
+**That's what "on-device AI" means.**
+
+Here’s a breakdown using simple analogies:
+
+---
+
+### The Traditional Way (Cloud AI)
+
+Think of this like asking a very smart friend for help:
+
+* **You ask a question:** "What's the weather like in London?"
+* **Your
+{"prompt_tokens": 20, "reply_tokens": 128, "prefill_tps": 288.83786086680243, "decode_tps": 20.460021842281584, "ttft_ms": 69.243, "outside": {"first_text_ms": 71.51150493882596, "last_text_ms": 6278.70429190807, "texts": 128, "end_ms": 6278.993668034673}}
+<<< reply 3 >>>
+Imagine you have a really smart assistant, like a personal helper, but instead of sending all your information to a giant computer in the cloud (like a big server on the internet), **the smart assistant lives right on your device**—your phone, your laptop, or your smart speaker.
+
+**That's what "on-device AI" means.**
+
+Here’s a breakdown using simple analogies:
+
+---
+
+### The Traditional Way (Cloud AI)
+
+Think of this like asking a very smart friend for help:
+
+* **You ask a question:** "What's the weather like in London?"
+* **Your
+{"prompt_tokens": 20, "reply_tokens": 128, "prefill_tps": 291.18863199580693, "decode_tps": 20.21279135465491, "ttft_ms": 68.684, "outside": {"first_text_ms": 69.72698704339564, "last_text_ms": 6352.891375077888, "texts": 128, "end_ms": 6353.175730910152}}
+<<< reply 4 >>>
+Imagine you have a really smart assistant, like a personal helper, but instead of sending all your information to a giant computer in the cloud (like a big server on the internet), **the smart assistant lives right on your device**—your phone, your laptop, or your smart speaker.
+
+**That's what "on-device AI" means.**
+
+Here’s a breakdown using simple analogies:
+
+---
+
+### The Traditional Way (Cloud AI)
+
+Think of this like asking a very smart friend for help:
+
+* **You ask a question:** "What's the weather like in London?"
+* **Your
+{"prompt_tokens": 20, "reply_tokens": 128, "prefill_tps": 288.0682145532062, "decode_tps": 20.42184783954538, "ttft_ms": 69.428, "outside": {"first_text_ms": 70.67152601666749, "last_text_ms": 6289.482792140916, "texts": 128, "end_ms": 6289.76980317384}}
+<<< reply 5 >>>
+Imagine you have a really smart assistant, like a personal helper, but instead of sending all your information to a giant computer in the cloud (like a big server on the internet), **the smart assistant lives right on your device**—your phone, your laptop, or your smart speaker.
+
+**That's what "on-device AI" means.**
+
+Here’s a breakdown using simple analogies:
+
+---
+
+### The Traditional Way (Cloud AI)
+
+Think of this like asking a very smart friend for help:
+
+* **You ask a question:** "What's the weather like in London?"
+* **Your
+{"prompt_tokens": 20, "reply_tokens": 128, "prefill_tps": 289.28070353067096, "decode_tps": 20.42126332688429, "ttft_ms": 69.137, "outside": {"first_text_ms": 70.31843811273575, "last_text_ms": 6289.296517148614, "texts": 128, "end_ms": 6289.546559099108}}
