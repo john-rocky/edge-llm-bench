@@ -1,0 +1,22 @@
+{"what": "prepared", "at": "2027-01-02T15:40:18.007404+09:00", "launch": "r1.1", "began": "2027-01-02T15:40:14.304800+09:00", "exit": 0, "how": "ok"}
+{"what": "began", "at": "2027-01-02T15:40:51.142558+09:00", "launch": "r1.1"}
+{"what": "prepared", "at": "2027-01-02T15:41:10.860916+09:00", "launch": "r1.1", "began": "2027-01-02T15:40:51.142512+09:00", "exit": 0, "how": "ok", "why": "The start before this one still built files for this model. It is left out."}
+{"what": "began", "at": "2027-01-02T15:41:43.998794+09:00", "launch": "r1.1"}
+{"what": "ended", "at": "2027-01-02T15:42:03.720888+09:00", "launch": "r1.1", "exit": 0, "how": "ok", "records": ["0001.json"]}
+{"what": "began", "at": "2027-01-02T15:42:36.911026+09:00", "launch": "r2.1"}
+{"what": "ended", "at": "2027-01-02T15:42:51.349998+09:00", "launch": "r2.1", "exit": 0, "how": "ok", "records": ["0002.json"]}
+{"what": "began", "at": "2027-01-02T15:43:25.034813+09:00", "launch": "r3.1"}
+{"what": "ended", "at": "2027-01-02T15:43:43.195260+09:00", "launch": "r3.1", "exit": 0, "how": "ok", "records": ["0003.json"]}
+{"what": "began", "at": "2027-01-02T15:44:16.613428+09:00", "launch": "r3.2"}
+{"what": "ended", "at": "2027-01-02T15:44:34.593917+09:00", "launch": "r3.2", "exit": 0, "how": "ok", "records": ["0004.json"]}
+{"what": "began", "at": "2027-01-02T15:45:07.728244+09:00", "launch": "r2.2"}
+{"what": "ended", "at": "2027-01-02T15:45:22.190239+09:00", "launch": "r2.2", "exit": 0, "how": "ok", "records": ["0005.json"]}
+{"what": "began", "at": "2027-01-02T15:45:55.395354+09:00", "launch": "r1.2"}
+{"what": "ended", "at": "2027-01-02T15:46:15.137225+09:00", "launch": "r1.2", "exit": 0, "how": "ok", "records": ["0006.json"]}
+{"what": "began", "at": "2027-01-02T15:46:48.343043+09:00", "launch": "r1.3"}
+{"what": "ended", "at": "2027-01-02T15:47:08.077573+09:00", "launch": "r1.3", "exit": 0, "how": "ok", "records": ["0007.json"]}
+{"what": "began", "at": "2027-01-02T15:47:41.216402+09:00", "launch": "r2.3"}
+{"what": "ended", "at": "2027-01-02T15:47:55.665588+09:00", "launch": "r2.3", "exit": 0, "how": "ok", "records": ["0008.json"]}
+{"what": "began", "at": "2027-01-02T15:48:29.105056+09:00", "launch": "r3.3"}
+{"what": "ended", "at": "2027-01-02T15:48:47.079807+09:00", "launch": "r3.3", "exit": 0, "how": "ok", "records": ["0009.json"]}
+{"what": "closed", "at": "2027-01-02T15:48:47.122971+09:00", "how": "done", "busy_timeout": false}
