@@ -277,15 +277,16 @@ def table(book, facts, host, rules, tags, say, places=None, needed=None, catalog
 
 
 def not_asked(q, night, days, why, tonight=False):
-    """What the log says of a file that this release of a program cannot load, with the day from which it is asked again."""
-    again = night+timedelta(days=-(-days*7//10))     # a row has its turn from 70% of its days on
-    return dict(what=f"{q['model']} in {q['runtime']}",why=f"{'measured nothing' if tonight else 'not asked'}, {why} Asked again with the next release, or on {again.isoformat()}",deferred=True)
+    """What the log says of a file that this release of a program cannot load, with the day from which it is asked again. Without days that is the turn of its row."""
+    again = "on "+(night+timedelta(days=-(-days*7//10))).isoformat() if days else "at the next turn of its row"     # a row has its turn from 70% of its days on
+    return dict(what=f"{q['model']} in {q['runtime']}",why=f"{'measured nothing' if tonight else 'not asked'}, {why} Asked again with the next release, or {again}",deferred=True)
 
 
 def without_unread(rows, unread, today, omitted, waiting):
     """Leave out the files that a program could not load, until its next release or until the turn of their row comes again. Each is named every night.
-    unread: {(program, release, file): (night, the sentence)}"""
-    said = {}
+    unread: {(program, release, file): (night, the sentence)}
+    Gives {row: {file: what to say}} of the files whose day has come. The row has its turn later when another program of it was measured since."""
+    said,come = {},defaultdict(dict)
     for k,row in list(rows.items()):
         for cell,(w,r) in list(row.cells.items()):
             q = r["asked"]
@@ -299,7 +300,9 @@ def without_unread(rows, unread, today, omitted, waiting):
                 if not items:
                     del row.trials[trial]
                     omitted[name,new,q["processor"]].add(label_of(q))
-            if (today-night).days*10 >= row.days*7: continue
+            if (today-night).days*10 >= row.days*7:
+                come[k][q["runtime"],q["release"],q["file"]] = not_asked(q,night,None,why)
+                continue
             row.unread[cell] = row.cells.pop(cell)
             row.guests = {c for c in row.guests if any(o[:2]==c[:2] and o not in row.guests for o in row.cells)}
             key = q["model"],q["runtime"],q["release"],why
@@ -307,6 +310,7 @@ def without_unread(rows, unread, today, omitted, waiting):
         if not row.cells: del rows[k]
     for (*_,why),(days,q,night) in said.items():
         if (note := not_asked(q,night,days,why)) not in waiting: waiting.append(note)
+    return come
 
 
 def left_alone(book, rules, machine, view):
@@ -1074,7 +1078,7 @@ def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, tim
     ans["given_up"].extend(gone.values())
     omitted,gaps = defaultdict(set),defaultdict(set)
     rows = table(book,facts,host,rules,tags,say,places,needed,catalogs,omitted,gaps,view)
-    if unread: without_unread(rows,unread,today,omitted,ans["waiting"])
+    come = without_unread(rows,unread,today,omitted,ans["waiting"]) if unread else {}
     try: alone = left_alone(book,rules,run.machine_of(book,facts.get("machine",host))["id"],view)
     except Exception as exc: alone = [f"The nightly list was not held against the page: {exc!r}"]      # a notice stops no night
     if alone: ans.setdefault("notes",[]).extend(alone)
@@ -1087,6 +1091,12 @@ def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, tim
     state,saved = saved_queue(saved,say)
     pending,expected,late = due(rows,previous,status,dates,oldest,today,state,ans["given_up"],ans["waiting"],
                                 lambda tags:together[id(tags)],scores,a.start,review,seen,early(book,rows,made,status,view,oldest,today))
+    # A file that has its turn tonight, in whatever row, is told of once it was asked.
+    tonight = {tuple(r["asked"][x] for x in ("runtime","release","file")) for kind,k,_,o in pending if kind!="trial"
+               for r in (o["wanted"]["rows"] if o else [r for _,r in rows[k].cells.values()])}
+    for files in come.values():
+        for place,note in files.items():
+            if place not in tonight and not any(x["what"]==note["what"] for x in ans["waiting"]): ans["waiting"].append(note)
     def opened():
         yield from getattr(a,"other_orders",())
         for group in orders.values():

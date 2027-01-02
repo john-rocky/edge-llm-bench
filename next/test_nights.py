@@ -1500,6 +1500,43 @@ class Night(unittest.TestCase):
                     self.assertEqual((["qwen3-0.6b in mlx"],[]),([x["what"] for x in self.answer["waiting"]],self.starts))
             self.tearDown(); self.setUp()
 
+    def test_the_turn_of_the_row_comes_after_the_day_of_the_file(self):
+        """A program refuses a file when two of its releases are compared, and two nights later the row is measured without it. So the day of the file comes two nights
+        before the turn of the row, and each of these nights names the file."""
+        refuses = {"mlx"}
+        launch = run.launch
+        def change(place,doc,q,*args):
+            if q["runtime"] not in refuses: return launch(place,doc,q,*args)
+            words = b"ValueError: Model type qwen9 not supported.\n"
+            with patch.object(place,"start",lambda *cmd: self.lab.launch(*cmd)._replace(exit=1,out=b"",err=words,pieces=[])): return launch(place,doc,q,*args)
+        for name in ("mlx",SWIFT): self.book["runtimes"][name]["cannot_load"] = "Model type .+ not supported"
+        said = lambda: [(x["what"],x["why"].split(", or ")[1]) for x in self.answer["waiting"] if " in " in x["what"]]
+        with patch.object(run,"launch",change):
+            self.night(1); self.night(7)
+            refuses.add(SWIFT)
+            self.night(10,error=True)
+            refuses.discard("mlx")
+            self.assertEqual([{"mlx"}],[{t for t,_ in self.tags(w)} for w in self.night(12)])
+            for day,again in ((14,"on 2026-12-15"),(15,"at the next turn of its row"),(16,"at the next turn of its row")):
+                with self.subTest(day=day):
+                    self.assertEqual([],self.night(day))
+                    self.assertEqual([("qwen3-0.6b in "+SWIFT,again)],said())
+            self.assertEqual([{"mlx",SWIFT}],[{t for t,_ in self.tags(w)} for w in self.night(17)][:1])
+
+    def test_a_file_that_one_of_its_rows_asks_tonight(self):
+        """Two questions are two rows. The one that failed waits for its turn, the other one asks the file again: the night says what came of that, and nothing else."""
+        self.book["nights"]["test"] = rule(runtime=["mlx",SWIFT],task=[CHAT,LONG])
+        with self.cannot_load("0.32.5"):
+            launch = run.launch
+            def refuse(place,doc,q,*args):
+                if (q["runtime"],q["task"])==(SWIFT,LONG): raise run.phone.Refused("This phone refuses the program.")
+                return launch(place,doc,q,*args)
+            with patch.object(run,"launch",refuse): self.night(1,error=True)
+            self.starts.clear()
+            self.night(6,error=True)
+        self.assertEqual(["0.32.5"],self.starts)
+        self.assertEqual(["measured nothing"],[x["why"].split(",")[0] for x in self.answer["waiting"]])
+
     def test_a_disturbed_launch_beside_a_file_that_cannot_be_loaded(self):
         """Only a launch that died gives its group a second try on the same day."""
         with self.cannot_load("0.32.5"):
