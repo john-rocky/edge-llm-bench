@@ -1,4 +1,5 @@
 """Names and file evidence used by older runners."""
+import os
 import re
 from hashlib import sha256
 from functools import lru_cache
@@ -10,6 +11,12 @@ from ..places import system_text
 def mapping(x): return x if isinstance(x, dict) else {}
 
 def word(x): return x.strip() if isinstance(x, str) else ''
+
+def path_below(path, root):
+    """path.relative_to(root).as_posix(). pathlib builds a path for every folder above to answer that; where the one text begins with the other, the texts say it."""
+    text, head = str(path), str(root)
+    if text.startswith(head) and text[len(head):len(head)+1] == os.sep: return text[len(head)+1:].replace(os.sep, '/')
+    return path.relative_to(root).as_posix()
 
 def digest(s): return sha256(s.encode('utf8', 'surrogatepass')).hexdigest()
 

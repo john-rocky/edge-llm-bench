@@ -31,11 +31,18 @@ def evidence(path):
 def lies(root,path,name):
     """Where the file lies that a record names: beside the record, or at the name read from root or from a folder above it (the
     checkout in which the record was written). Never outside root, so that a copy of a folder says what the folder says."""
-    if name.startswith('/'): places=[name]
-    else: places=[path.parent/name,*(above/name for above in (root,*list(root.parents)[:8])),root/name.removeprefix('results/raw/')]
-    for place in places:
-        place=Path(os.path.normpath(place))
-        if place.is_relative_to(root) and place.is_file(): return place
+    head=str(root)+os.sep
+    for place in [name] if name.startswith('/') else beside(root,path,name):
+        text=os.path.normpath(place)
+        place=Path(text)
+        if (text.startswith(head) or place.is_relative_to(root)) and place.is_file(): return place
+
+
+def beside(root,path,name):
+    """The places of a name that is no whole path, each made when the one before it held no file."""
+    yield path.parent/name
+    for above in (root,*list(root.parents)[:8]): yield above/name
+    yield root/name.removeprefix('results/raw/')
 
 
 def named(root,path,d):

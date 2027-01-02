@@ -7,7 +7,7 @@ from functools import lru_cache
 import re
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
-from .identity import digest, mapping, word, UNIT_KEYS
+from .identity import digest, mapping, path_below, word, UNIT_KEYS
 from .new import is_new
 from .fields import *
 HOME = re.compile(r'(?i)(?:[a-z]:)?[/\\]+(?:home|users)[/\\]+[^/\\\s"\']+')
@@ -260,7 +260,7 @@ class Sessions(dict):
 
 def of_file(root, path):
     """Each record of a file, its entry, and the name that a second copy of it has too. Without a name the entry says why it is left out."""
-    src = path.relative_to(root).as_posix()
+    src = path_below(path, root)
     for key, d, error in entries(path):
         entry = {SOURCE: src, RECORD: key, WENT: UNREADABLE, TO: [], WHY: error}
         ref = None

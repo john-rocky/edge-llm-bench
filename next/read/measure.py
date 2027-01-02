@@ -12,7 +12,7 @@ from .elapsed import finish_totals, remember, total, verified_rows
 from .fields import *
 from .records import put_away
 from .shares import together
-from .identity import mapping, word
+from .identity import mapping, path_below, word
 from .numbers import ONE_CLOCK, SPEEDS, UNCHECKED, memory, numbers, one_clock, say
 
 def number(x):
@@ -222,7 +222,7 @@ class Public:
     def outside(self, path):
         """Return the reason to exclude a file before reading it, or None to continue.
         Records stored beside a set or marked as set aside can carry their own exclusion reasons."""
-        source = path.relative_to(self.root).as_posix()
+        source = path_below(path, self.root)
         folders = source.split('/')[:-1]
         if path.suffix=='.probe': return 'A probe before the set'
         if (not self.builder or str(path) in self.paths or path.suffix not in RECORD_FILES
@@ -255,7 +255,7 @@ class Public:
             return without_summary(row, d)
         f=str(path)
         try:
-            known=self.named/path.relative_to(self.root)
+            known=self.named/path_below(path, self.root)
             x=b.device_row(str(known) if known.exists() else f,d,self.screens,raw_dirs=None if self.public else [str(self.root)])
             if not x: return without_summary(row, d)
             # The summary reads the notes again for way.system. Keep only a build accepted for this capture.
