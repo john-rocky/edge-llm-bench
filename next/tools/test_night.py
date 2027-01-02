@@ -691,6 +691,35 @@ llama-server --host=127.0.0.1, loading model.local.gguf on Windows 10.0.26200.43
         self.fire()
         self.assertEqual(1,len(self.names()))
 
+    def test_what_was_sent_comes_back_in_another_commit(self):
+        """Another computer lays the sent records on newer code upstream. The next night takes that commit, and a commit of the clone's own still stops it."""
+        self.fire()
+        sent, = self.names()
+        sitting = git("rev-parse","HEAD:"+sent)
+        os.chdir(self.two)
+        Path("notes").write_text("newer")
+        git("commit","-qam","newer")
+        git("read-tree","-u","--prefix="+sent+"/",self.take(sitting))
+        git("commit","-qm","laid again")
+        git("push","-q","--force","origin","HEAD:"+REF)
+        self.fire("12-05")
+        self.assertIn("Using "+git("rev-parse","--short=10",self.take(REF)),self.log.read_text())
+        self.assertEqual("newer",Path("notes").read_text())
+        self.assertNotIn("Local commits",self.said)
+        Path("notes").write_text("my own")
+        git("commit","-qam","mine")
+        os.chdir(self.two)
+        Path("notes").write_text("newest")
+        git("commit","-qam","newest")
+        git("push","-q","origin","HEAD:"+REF)
+        self.fire("12-06")
+        self.assertIn("Local commits. Check git status",self.said)
+        self.assertEqual("my own",Path("notes").read_text())
+
+    def take(self,what):
+        git("fetch","-q",str(self.remote),REF)
+        return what if what!=REF else git("rev-parse","FETCH_HEAD")
+
     def test_nothing_old_stays_loaded_before_the_update(self):
         # A wait on Windows needs one function of week.py, and the clone is updated after that wait.
         code = """import sys; sys.path.insert(0,sys.argv[1]); import night
