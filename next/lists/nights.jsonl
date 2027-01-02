@@ -132,7 +132,9 @@
 {"id":"new-smollm3-3b-mac","machine":"kind:Mac","when":{"model":"smollm3-3b","processor":"gpu","task":["short-chat","long-context-1024-gen256","native-benchmark-1024x256"],"bits":["4","8"]},"days":28}
 {"id":"new-smollm3-3b-linux","machine":"kind:Linux","when":{"model":"smollm3-3b","processor":"cpu","task":["short-chat","long-context-1024-gen256","native-benchmark-1024x256"],"bits":["4","8"]},"days":28}
 {"id":"new-smollm3-3b-windows","machine":"kind:Windows","when":{"model":"smollm3-3b","processor":"gpu","task":["short-chat","long-context-1024-gen256","native-benchmark-1024x256"],"bits":["4","8"]},"days":28}
-{"id":"new-smollm3-3b-android","machine":"kind:Android","when":{"model":"smollm3-3b","processor":["cpu","gpu"],"task":["short-chat","long-context-1024-gen256","native-benchmark-1024x256"],"bits":["4","8"]},"days":28}
+{"id":"new-smollm3-3b-android","machine":"kind:Android","when":{"model":"smollm3-3b","processor":"cpu","task":["short-chat","long-context-1024-gen256","native-benchmark-1024x256"],"bits":["4","8"]},"days":28}
+{"id":"new-smollm3-3b-android-gpu","machine":"kind:Android","when":{"model":"smollm3-3b","processor":"gpu","task":["short-chat","long-context-1024-gen256","native-benchmark-1024x256"],"bits":["4","8"],"runtime":["litert-lm"]},"days":28}
+{"id":"new-smollm3-3b-android-gpu-SM-S942Q","machine":"SM-S942Q","when":{"model":"smollm3-3b","processor":"gpu","task":["short-chat","long-context-1024-gen256","native-benchmark-1024x256"],"bits":["4","8"],"runtime":["llama.cpp"]},"days":28}
 {"id":"new-smollm3-3b-iphone","machine":"kind:iPhone","when":{"model":"smollm3-3b","processor":"gpu","task":["short-chat","long-context-1024-gen256","native-benchmark-1024x256"],"bits":["4","8"]},"days":28}
 {"id":"new-minicpm-o-5_5-mac","machine":"kind:Mac","when":{"model":"minicpm-o-5_5","processor":"gpu","task":["short-chat","long-context-1024-gen256","native-benchmark-1024x256"],"bits":["4","8"]},"days":28}
 {"id":"new-minicpm-o-5_5-linux","machine":"kind:Linux","when":{"model":"minicpm-o-5_5","processor":"cpu","task":["short-chat","long-context-1024-gen256","native-benchmark-1024x256"],"bits":["4","8"]},"days":28}
