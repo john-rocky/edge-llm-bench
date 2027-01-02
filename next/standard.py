@@ -401,6 +401,7 @@ def comparison(lists,name,old,new,group,scores,view,watch,required=(),past=(),si
     new = one(lists,name,new)
     def release(i): return one(lists,name,nums[str(i)]["release"])
     losses,bad,speeds,slow = {},{},defaultdict(dict),defaultdict(dict)
+    guessed = defaultdict(set)      # releases whose speed is only an estimate, which no comparison takes
     machines = {**lists.get("machines",{}),**{r["id"]:r for r in view.get("machines",[])}}
     replies,paired = defaultdict(set),defaultdict(set)
     for p in watch["pairs"]:
@@ -446,11 +447,13 @@ def comparison(lists,name,old,new,group,scores,view,watch,required=(),past=(),si
                 if not paired[i]&SPEEDS or SPEEDS.intersection(a["values"])-paired[i]:
                     why = "missing numbers" if paired[i] else "broken"
                     bad.setdefault(entry,f"{why} on {expected[entry][2]} ({row['id']})")
+                    guessed[entry].update(release(i) for m in SPEEDS-paired[i] if a["values"].get(m,{}).get("how")=="estimate")
     good,refused = defaultdict(dict),None
     for entry,(o,key,where,q) in expected.items():
         sid,cell = entry
         columns[key].update(replies[entry])
         if len(replies[entry])<1+(q.get("replies",1)>1): bad.setdefault(entry,"missing numbers on "+where)
+        if guessed[entry] and bad[entry].startswith("missing numbers"): bad[entry] += f", only an estimate of a speed from {' and '.join(sorted(guessed[entry]))}"
         k = key[-1]
         loss = max(losses.get(k,()),losses.get(None,()))
         if loss and (sid not in starts or starts[sid]<=loss[0]):

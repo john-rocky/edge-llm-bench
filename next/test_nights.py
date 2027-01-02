@@ -2570,13 +2570,18 @@ class Night(unittest.TestCase):
         doc, = self.night(5)
         self.assertIn(("mlx","0.32.7"),self.tags(doc))
 
-    def estimates(self):
-        measure = run.measure
+    def estimates(self,room=None,every=1):
+        """The launches give only an estimate of their speeds, or one launch in so many does. With room its two ends are known, so far apart."""
+        measure,launches = run.measure,[]
         def estimate(*args,**kw):
             result = measure(*args,**kw)
+            launches.append(1)
             for p in result["passes"]:
                 p["values"]["memory_mb"] = dict(v=100,how="timed")
-                for m in ("decode_tps","prefill_tps"): p["values"][m]["how"] = "estimate"
+                if len(launches)%every: continue
+                for m in ("decode_tps","prefill_tps"):
+                    v = p["values"][m]
+                    v.update(how="estimate",**(dict(low=v["v"],high=v["v"]*room) if room else {}))
             return result
         return patch.object(run,"measure",estimate)
 
@@ -2592,6 +2597,17 @@ class Night(unittest.TestCase):
         again, = self.night(4)
         self.assertEqual(self.tags(first),self.tags(again))
         self.assertIn("0.32.6 is the standard",self.said)
+
+    def two_nights_of_estimates(self,**kw):
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        tags = self.publish()
+        self.night(1)
+        tags.append("0.32.6")
+        with self.estimates(**kw): return [self.night(day,error=None) and self.said for day in (2,3)]
+
+    def test_missing_numbers_name_the_release_that_was_not_timed(self):
+        said,_ = self.two_nights_of_estimates()
+        self.assertRegex(said,"missing numbers on .*, only an estimate of a speed from 0.32.5 and 0.32.6")
 
     def with_reply_wait(self):
         delay = dict(machine="kind:Mac",setting="reply_wait",value=.2)
