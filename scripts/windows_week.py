@@ -29,11 +29,15 @@ ops/local-paths.json: {"<device key>": {
   "hold": the hold file on this host that keeps its other jobs off the PC (optional),
   "booked": a command (a list of words) that gets two local times, FROM and UNTIL (YYYY-MM-DDTHH:MM), and exits 0 when nobody has
             booked the PC between them, 1 when somebody has, the last line it prints saying who. Without it the PC is
-            measured on its weekdays only (release_morning.py)
-  "book": a command (a list of words) that keeps the hours of a release morning in a timetable of the PC: it gets
-          booked, FROM, UNTIL and the releases, and when the morning is over or measured nothing free, FROM and UNTIL (optional)
+            measured on its weekdays only (release_morning.py). When only the count has booked the PC, print its label alone.
+  "book": a command (a list of words) that enters a release morning or an answer count in the PC's timetable: it gets
+          booked, FROM, UNTIL and the releases or the count's unique label, then free, FROM and UNTIL at the end (optional)
   "in_use": a command (a list of words) that exits 0 when nothing else of this host uses the PC, 1 when something does,
-            the last line it prints saying what (optional)}}
+            the last line it prints saying what (optional),
+  "answers": {all optional: "kit": the PC's clone containing scripts (default <root>\\answers-kit),
+              "view": a local view.json on this host instead of the cached public page,
+              "python" and "env": the PC's Python command and environment variables for counts,
+              "wsl_python" and "wsl_env": the same for Linux on the PC}}}
 """
 import collections
 import contextlib
@@ -1438,7 +1442,7 @@ def firing(schedule, key, dev, args):
 
 
 def leftover(schedule, args):
-    """The shared nightly firing: a week a firing left unfinished (this host went away) is closed, nothing is started."""
+    """The shared nightly firing closes unfinished weeks. A separate count can use the free hours."""
     for key, dev in (schedule.get("devices") or {}).items():
         if dev.get("platform") != "windows":
             continue
@@ -1474,3 +1478,18 @@ def leftover(schedule, args):
                 dj._unlock(post_lock)
             dj._unlock(f".job.lock.{key}")
             dj.open_log("auto")
+
+    # The clock can leave this count running. It yields to the next hold, even over a lost link.
+    counts = schedule.get("devices", {}).get("winpc", {}).get("answers", {})
+    auto = counts.get("auto") is True
+    post = counts.get("post") is True and not dj.NO_POST
+    if (auto or post) and not dj.TRIAL and not args.dry_run:
+        command = [sys.executable, "-B", str(ROOT / "scripts/windows_count.py"),
+                   "--schedule", str(pathlib.Path(args.schedule).absolute())]
+        # A later edit to the schedule can turn a switch off for this call, never on.
+        if not auto:
+            command.append("--no-auto")
+        if not post:
+            command.append("--no-post")
+        with (pathlib.Path(dj.LOG_DIR) / "windows-count.log").open("a") as log:
+            subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)

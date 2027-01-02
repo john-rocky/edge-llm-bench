@@ -1,2 +1,3 @@
 # cmd.exe can miss a label in a batch file with LF line ends
 bench.cmd text eol=crlf
+evaldata/gsm8k_test.jsonl text eol=lf

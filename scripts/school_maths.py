@@ -20,7 +20,7 @@ import answer_plans
 import gsm8k_answer
 import litertlm_context
 import right_answers
-from bench_common import atomic_write
+from bench_common import atomic_write, retry_file
 
 try:
     import fcntl
@@ -145,7 +145,7 @@ def nvidia_card():
     return None
 
 
-def room(file, path):
+def room(file, path, raise_io=False):
     if file["runtime"] == "core-ai" and file.get("backend") == "npu":
         metadata = json.loads((path / "metadata.json").read_bytes())
         # Older stock exports name their fixed size in the model ID.
@@ -160,7 +160,7 @@ def room(file, path):
     if file["runtime"] == "litert-lm":
         known = litertlm_context.listed().get(file["sha256"])
         if not known:
-            return (litertlm_context.fixed(path) if path else None) or 4096
+            return (litertlm_context.fixed(path, raise_io=raise_io) if path else None) or 4096
         if known["fixed"]:
             return known["tokens"]
         return min(4096, known["tokens"])
@@ -459,7 +459,7 @@ def save_reply(path, key, row, first):
         with atomic_write(path, encoding="utf-8", newline="\n") as out:
             out.write(json.dumps(key) + "\n" + json.dumps(row) + "\n")
     else:
-        with path.open("a", encoding="utf-8", newline="\n") as out:
+        with retry_file(path.open, "a", encoding="utf-8", newline="\n") as out:
             out.write(json.dumps(row) + "\n")
 
 
@@ -523,7 +523,7 @@ def measure(file, path, args, pairs, deadline):
 
 
 def measure_locked(file, path, args, pairs, deadline, together, progress):
-    context = room(file, path)
+    context = room(file, path, getattr(args, "raise_io", False))
     key = identity(file, args, context)
     print(f"Work file for replies: {progress}", flush=True)
     rows = previous(progress, key)
@@ -575,7 +575,7 @@ def measure_locked(file, path, args, pairs, deadline, together, progress):
         if not keep_empty and len(rows) == 3 and all(map(empty, rows)):
             rows.clear()
             if written:
-                progress.unlink()
+                retry_file(progress.unlink)
             raise ValueError("the program returned no answer")
         if not buffering or not empty(reply):
             save_pending()

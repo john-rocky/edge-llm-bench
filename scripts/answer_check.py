@@ -121,10 +121,12 @@ def litert_version(nightly=None):
 
 def ask_litert(path: Path, a, questions=QUESTIONS, limit=LIMIT, context=2048, receive=None) -> tuple[str, list[dict]]:
     import litert_lm
-    plan = settings("package", litert_lm, a.backend, context, api="check")
+    plan = settings("package", litert_lm, a.backend, context, api="check", cache=getattr(a, "cache_dir", None))
     a.conditions = {"engineSettings": plan.record}
     out = []
     # the engine's benchmark switch makes it count the tokens of a reply; its finish reason is "stop" at the limit too
+    if getattr(a, "loading", None):
+        a.loading()
     with litert_lm.Engine(str(path), **plan.options) as engine:
         for q, _ in questions:
             turn = settings("conversation", litert_lm, limit, "check")
@@ -144,11 +146,16 @@ def ask_litert(path: Path, a, questions=QUESTIONS, limit=LIMIT, context=2048, re
                             **({"thought": thought} if thought else {})})
                 if receive:
                     receive(out[-1])
+            # LiteRT can name the decoder only when it first runs.
+            if len(out) == 1 and getattr(a, "loaded", None):
+                a.loaded()
     return litert_version(getattr(a, "nightly", None)), out
 
 
 def llama_version(server):
     version = subprocess.run([server, "--version"], capture_output=True, text=True, errors="replace")
+    if version.returncode:
+        return "unknown"
     return next((x for x in (version.stdout + version.stderr).splitlines() if x.startswith("version")), "unknown")
 
 
@@ -183,14 +190,20 @@ def ask_llama(path: Path, a, questions=QUESTIONS, limit=LIMIT, context=2048, rec
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
-    version = llama_version(a.llama_server)
+    worker = getattr(a, "loading", None)
+    version = a.engine if worker else "llama.cpp " + llama_version(a.llama_server)
     together = getattr(a, "together", 1)
     plan = settings("server", "check", str(path), "127.0.0.1", str(port), a.threads, context=context, gpu=a.backend == "gpu",
                     together=together)
     a.conditions = {"engineSettings": plan.record}
     pool = concurrent.futures.ThreadPoolExecutor(together)
-    p = subprocess.Popen([a.llama_server, *plan.args],
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if worker:
+        plan.flag("-lv", "4")
+        a.loading()
+        p = subprocess.Popen([a.llama_server, *plan.args], stdin=subprocess.DEVNULL,
+                             stdout=sys.stdout, stderr=subprocess.STDOUT)
+    else:
+        p = subprocess.Popen([a.llama_server, *plan.args], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         for _ in range(600):
             if p.poll() is not None:
@@ -203,6 +216,8 @@ def ask_llama(path: Path, a, questions=QUESTIONS, limit=LIMIT, context=2048, rec
                 time.sleep(1)
         else:
             raise RuntimeError("llama-server was not ready after 10 minutes")
+        if worker:
+            a.loaded()
         out = []
 
         def ask(q):
@@ -245,7 +260,7 @@ def ask_llama(path: Path, a, questions=QUESTIONS, limit=LIMIT, context=2048, rec
             out.append(reply)
             if receive:
                 receive(reply)
-        return f"llama.cpp {version}", out
+        return version, out
     finally:
         p.terminate()
         try:
@@ -329,7 +344,15 @@ def ask_mlx(path: Path, a, questions=QUESTIONS, limit=LIMIT, context=2048, recei
     together = getattr(a, "together", 1)
     plan = settings("mlx", limit, trust=a.trust_remote_code, together=together)
     a.conditions = {"engineSettings": plan.record}
+    if getattr(a, "loading", None):
+        a.loading()
     model, tok = load(str(path), **plan.load)
+    if getattr(a, "loaded", None):
+        import mlx.core as mx
+        if hasattr(mx, "default_device"):
+            device = mx.default_device()
+            print("MLX device:", "gpu" if getattr(device, "type", device) == mx.gpu else "cpu", flush=True)
+        a.loaded()
     out = []
     replies = mlx_lm_replies(path, model, tok, plan, questions, together)
     for reply in replies:

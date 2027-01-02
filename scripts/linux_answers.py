@@ -19,8 +19,9 @@ STARTED = time.monotonic()
 
 import answers
 import compare
-import run_linux_week as week
 import school_maths as maths
+
+MANIFEST = "MANIFEST.json"
 
 
 def traces(path):
@@ -38,18 +39,23 @@ class History:
 
     def __init__(self, work):
         self.path = work / "failures.json"
-        self.failures = json.loads(self.path.read_text()) if self.path.exists() else {}
+        self.failures = json.loads(self.path.read_bytes()) if self.path.exists() else {}
         self.notes = []
         self.fetched_path = work / "fetched.json"
         try:
-            self.fetched = dict(json.loads(self.fetched_path.read_text())) if self.fetched_path.exists() else {}
+            self.fetched = dict(json.loads(self.fetched_path.read_bytes())) if self.fetched_path.exists() else {}
         except (ValueError, TypeError):
             self.fetched = {}
             self.notes.append("The list of fetched model files was unreadable. Some may stay on the disk.")
-        self.version = [week.sha256(Path(m.__file__)) for m in (answers, maths, maths.gsm8k_answer, maths.answer_check)]
+        self.version = [maths.answer_check.sha256(Path(m.__file__)) for m in (answers, maths, maths.gsm8k_answer, maths.answer_check)]
 
     def key(self, file):
         return file["runtime"] + "/" + file["sha256"]
+
+    @staticmethod
+    def write(path, data):
+        from run_linux_week import write_json
+        write_json(path, data)
 
     def attempts(self, file, engine):
         key = self.key(file)
@@ -74,7 +80,7 @@ class History:
                 old = []
             # One of several parts can be here already. That one was here before.
             self.fetched[key] = dict(repository=str(compare.hub_repo(f)), files=[p for p in new if p in old or not Path(p).exists()])
-        week.write_json(self.fetched_path, self.fetched)
+        self.write(self.fetched_path, self.fetched)
 
     def settle(self):
         """Forget what this row wrote down and never fetched. If such a file comes later, somebody else fetched it."""
@@ -98,7 +104,7 @@ class History:
                             break
                         folder.rmdir()
             del self.fetched[key]
-            week.write_json(self.fetched_path, self.fetched)
+            self.write(self.fetched_path, self.fetched)
         except OSError as exc:      # the count is worth more than the room, and the next row tries again
             note = f"{Path([*mark['files'], key][0]).name} could not be removed ({type(exc).__name__})."
             if note not in self.notes:
@@ -122,7 +128,7 @@ class History:
         kind = type(exc).__name__
         cause = hashlib.sha256(f"{kind} {exc}".encode()).hexdigest()
         n = causes[cause] = causes.get(cause, 0) + 1
-        week.write_json(self.path, self.failures)
+        self.write(self.path, self.failures)
         if n <= 3:
             note = f"{file['ref']} failed ({kind})"
             if n == 3:
@@ -132,7 +138,7 @@ class History:
 
     def completed(self, file):
         self.failures.pop(self.key(file), None)
-        week.write_json(self.path, self.failures)
+        self.write(self.path, self.failures)
         self.remove(self.key(file))
 
 
@@ -163,6 +169,7 @@ def deadlines(start, hours, until=None):
 
 
 def count(folder, options, deadline=None):
+    import run_linux_week as week
     work = folder.parent.parent / "answers"
     work.mkdir(parents=True, exist_ok=True)
     args = answers.arguments(["--missing", "--out", str(work), *options])
@@ -193,9 +200,9 @@ def count(folder, options, deadline=None):
 
 def export(folder):
     """Check before sending too. Never archive a directory that might contain private files."""
-    if not (folder / week.MANIFEST).is_file():
+    if not (folder / MANIFEST).is_file():
         return None
-    manifest = json.loads((folder / week.MANIFEST).read_text())
+    manifest = json.loads((folder / MANIFEST).read_bytes())
     known = maths.known_files(maths.ROOT) if manifest["files"] else set()
     records = {}
     for name in manifest["files"]:
@@ -214,6 +221,7 @@ def export(folder):
 
 
 if __name__ == "__main__":
+    import run_linux_week as week  # only the Linux command needs the measurement runner
     target = Path(sys.argv[1]).absolute()
     if sys.argv[2] == "--read":
         print(json.dumps(export(target)))
@@ -227,5 +235,5 @@ if __name__ == "__main__":
         guard(target, end)
         # Only another count shares these work files. The queue keeps measurements separate.
         with week.alone(target.name, target.parent.parent / "answers.lock"):
-            if not (target / week.MANIFEST).exists():
+            if not (target / MANIFEST).exists():
                 count(target, options, deadline)

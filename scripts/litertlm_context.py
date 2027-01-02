@@ -179,12 +179,14 @@ def one(ref: str, expected=None) -> dict:
         return {"file": ref, "error": f"{type(e).__name__}: {e}"}
 
 
-def fixed(path) -> int | None:
+def fixed(path, *, raise_io=False) -> int | None:
     """The context length a file was made for; None where LiteRT-LM sizes it at load, and where the file cannot be read."""
     try:
         with mb.local_files([path]) as (src,):
             found = summary(read(src))
-    except (ValueError, struct.error, IndexError, OSError):
+    except (ValueError, struct.error, IndexError, OSError) as exc:
+        if raise_io and isinstance(exc, OSError):
+            raise
         return None
     return found["limit"] if found["form"] == "fixed" else None
 

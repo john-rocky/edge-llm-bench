@@ -1433,7 +1433,7 @@ def present(path):
     return path.is_file() and path.stat().st_size > 0
 
 
-def mlx_complete(directory, tokenizer=True):
+def mlx_complete(directory, tokenizer=True, *, raise_io=False):
     """Check the config and indexed shards, and the tokenizer when required."""
     try:
         if not present(directory / "config.json"):
@@ -1453,18 +1453,22 @@ def mlx_complete(directory, tokenizer=True):
             if any(not isinstance(name, str) or name not in shards for name in weights.values()):
                 return False
         return all(present(directory / name) for name in model_bits.MLX_SIDE_FILES if name in names)
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        if raise_io and isinstance(exc, OSError):
+            raise
         return False
 
 
-def verified_source(file, directory):
+def verified_source(file, directory, *, raise_io=False):
     try:
         if file["runtime"] in model_files.EXTRA_RUNTIMES:
             return compare_extra.verified(file, directory)
         complete = (all(present(directory / name) for name in model_list.shards(file))
-                    if file["file"] else mlx_complete(directory, tokenizer="where" not in file))    # a helper model has none
+                    if file["file"] else mlx_complete(directory, tokenizer="where" not in file, raise_io=raise_io))
         return complete and answer_check.content_key(directory / file["file"]) == file["sha256"]
-    except (OSError, ValueError):
+    except (OSError, ValueError) as exc:
+        if raise_io and isinstance(exc, OSError):
+            raise
         return False
 
 

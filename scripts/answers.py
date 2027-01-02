@@ -333,7 +333,8 @@ def core_ai_unavailable(file, args):
     return None
 
 
-def unavailable(file, args):
+def unavailable(file, args, *, probe=True):
+    """With probe off, check a different computer without looking for programs here."""
     rt = file["runtime"]
     if why := nowhere(file, args.missing):
         return why
@@ -351,6 +352,8 @@ def unavailable(file, args):
         return f"{rt} needs a Linux x86-64 CPU"
     if file["bytes"] > args.max_gb * 1e9:
         return f"larger than --max-gb {args.max_gb:g}"
+    if not probe:
+        return None
     try:
         compare.require_memory([file])
     except ValueError as exc:
@@ -664,7 +667,7 @@ def validate_arguments(parser, args):
     return args
 
 
-def verify_plan(f):
+def verify_plan(f, raise_io=False):
     folder = f["source_directory"]
     if f["runtime"] in ("mlx-swift", "core-ai") and ("local" in f or "weight_sha" in f):
         return False
@@ -675,7 +678,7 @@ def verify_plan(f):
                     and answer_check.graph_key(folder) == f["sha256"]
                     and answer_check.folder_key(folder) == f.get("bundle_sha256"))
     if f["runtime"] not in answer_check.CPU_ASK:
-        return compare.verified_source(f, folder)
+        return compare.verified_source(f, folder, raise_io=raise_io)
     pin = next((p for p in right_answers.cpu_files(maths.ROOT) if p["sha256"] == f["sha256"]), None)
     if not pin or any(f[k] != pin[k] for k in ("runtime", "repo", "revision", "file", "bytes")):
         return False
@@ -706,7 +709,12 @@ def schedule(args):
     return 0
 
 
-def run_plan(args, deadline):
+class BadDownload(ValueError):
+    pass
+
+
+def file_plan(args, *, raise_io=False):
+    """Check a local copy before handing it to the asker."""
     f = json.loads(args.file_plan.read_text(encoding="utf-8"))
     if f["runtime"] == "core-ai" and not args.backend:
         args.backend = f["backend"]
@@ -720,11 +728,18 @@ def run_plan(args, deadline):
     if why := unavailable(f, args):
         raise ValueError(why)
     if args.dry_run:
-        return 0
+        return f
     f["source_directory"] = Path(f["source_directory"])
-    if not verify_plan(f):
-        raise ValueError("model contents do not match the plan")
+    if not verify_plan(f, raise_io):
+        raise BadDownload("model contents do not match the plan")
     f["estimate"] = time_needed(f, args)
+    return f
+
+
+def run_plan(args, deadline):
+    f = file_plan(args)
+    if args.dry_run:
+        return 0
     with tempfile.TemporaryDirectory() as temp:
         stopped = False
 

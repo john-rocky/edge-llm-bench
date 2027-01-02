@@ -56,7 +56,7 @@ def score(record):
     return text + (f"; {cut} {'reply hits' if cut == 1 else 'replies hit'} the length limit and count{'s' * (cut == 1)} as wrong" if cut else "")
 
 
-def verdicts(stored):
+def verdicts(stored=None, records=None):
     """Hold each counted file against the lightest counted MLX file of its model and size, or of any size where none of this size is counted. Only counts
     decide: an MLX file that joins or leaves the model list changes no verdict, and neither does the day on which a file was first timed."""
     found, lightest = list(counts(stored)), {}
@@ -65,6 +65,11 @@ def verdicts(stored):
             key = model, model_bits.size_class(entry)
             lightest[key] = min(lightest.get(key, (float("inf"),)), (step, mark, record, entry), key=lambda x: x[:2])
     for mark, record, model, entry in found:
+        # A collection can report a particular count even if the page prefers another version.
+        if records is not None:
+            if mark not in records:
+                continue
+            record = records[mark]
         size, step = (model_bits.size_class(entry), board._step_bits(entry, listed=False)) if entry else (None, None)
         mlx = lightest.get((model, size)) or min((x for key, x in lightest.items() if key[0] == model), key=lambda x: x[:2], default=None)
         lighter = mlx and step and step < .99 * mlx[0] and (size != 8 or model_bits.differences(entry, mlx[3]))     # as board._lighter_file() has it

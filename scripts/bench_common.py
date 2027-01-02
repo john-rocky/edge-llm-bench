@@ -268,7 +268,33 @@ def runtime_display(runtime: str) -> str:
 # writer wins, and since each rebuilds from raw the result is the same.
 
 import contextlib as _contextlib
+import contextvars as _contextvars
+import errno as _errno
 import tempfile as _tempfile
+import time as _time
+
+
+# The PC queue checks for a hold between retries. Its WSL worker sees POSIX errors.
+file_check = _contextvars.ContextVar("file_check", default=None)
+
+
+def file_busy(exc):
+    return (getattr(exc, "winerror", None) in (5, 32, 33)
+            or file_check.get() is not None and
+            (isinstance(exc, PermissionError) or getattr(exc, "errno", None) == _errno.EBUSY))
+
+
+def retry_file(operation, *args, **kwargs):
+    """Retry only the failed step. In particular never replay an append."""
+    for attempt in range(31):
+        try:
+            return operation(*args, **kwargs)
+        except OSError as exc:
+            if attempt == 30 or not file_busy(exc):
+                raise
+            _time.sleep(.1)
+            if check := file_check.get():
+                check()
 
 
 @_contextlib.contextmanager
@@ -281,10 +307,10 @@ def atomic_write(path, mode="w", **kwargs):
     try:
         with open(tmp, mode, **kwargs) as fh:
             yield fh
-        _os.replace(tmp, path)
+        retry_file(_os.replace, tmp, path)
     except BaseException:
         try:
-            _os.unlink(tmp)
+            retry_file(_os.unlink, tmp)
         except OSError:
             pass
         raise

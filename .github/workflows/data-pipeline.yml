@@ -769,6 +769,9 @@ jobs:
       - name: count school maths answers and continue unfinished runs with stand-ins for all three programs
         if: ${{ !cancelled() }}
         run: python scripts/test_answers.py
+      - name: A Windows PC counts right answers in its free time, stops for other work and goes on later (stand-in engines)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_windows_answers.py
       - name: school maths answers from Core AI, ExecuTorch, ONNX Runtime GenAI and mlx-vlm through stand-ins (no model, no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_apple_answers.py
@@ -1551,4 +1554,7 @@ jobs:
       - name: Published answer counts support each verdict even when one count is damaged.
         if: ${{ !cancelled() }}
         run: python next/tests/test_answer_counts.py
+      - name: The files whose right answers decide a close row are counted first, and each goes to a computer that can ask it.
+        if: ${{ !cancelled() }}
+        run: python next/test_to_count.py
       # end of the tests

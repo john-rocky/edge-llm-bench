@@ -63,13 +63,15 @@ class LocalFile:
     def __init__(self, path: str | Path):
         self.fh = open(path, "rb", buffering=0)
         self.size = os.fstat(self.fh.fileno()).st_size
+        self.lock = threading.Lock()
 
     def read(self, pos: int, size: int) -> bytes:
         if hasattr(os, "pread"):
             data = os.pread(self.fh.fileno(), size, pos)
         else:
-            self.fh.seek(pos)
-            data = self.fh.read(size)
+            with self.lock:
+                self.fh.seek(pos)
+                data = self.fh.read(size)
         if len(data) != size:
             raise ValueError(f"short read at {pos}")
         return data

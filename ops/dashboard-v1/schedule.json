@@ -1407,6 +1407,16 @@
     "winpc": {
       "platform": "windows",
       "display": "Windows laptop",
+      "answers": {
+        "auto": false, "post": false, "hours": 4,
+        "runtimes": ["llama.cpp"],
+        "max_gb": 9.5, "free_memory_gib": 7, "free_disk_gib": 45, "download_mb_s": 4,
+        "versions": {
+          "llama.cpp": "llama.cpp version: 1.2.0-dev (build 13683, commit d5805a310)",
+          "litert-lm": "litert-lm 0.21.0",
+          "mlx-swift": "mlx-lm 0.32.2 (mlx 0.32.5)"
+        }
+      },
       "identifier": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
       "release_mornings": {"on": true, "models": ["Qwen3-0.6B", "gemma-4-E2B-it", "gemma-4-E4B-it"]},
       "parts": [
