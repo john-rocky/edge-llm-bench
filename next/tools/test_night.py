@@ -320,7 +320,7 @@ class Nights(unittest.TestCase):
                 pushes.append(Path.cwd())
                 if len(pushes)==1:
                     self.lab.facts.update(unit="9876543210")
-                    self.fire(clone=self.two)
+                    with patch.dict(os.environ,HOME=str(self.two),USERPROFILE=str(self.two)): self.fire(clone=self.two)
                     os.chdir(self.one)
             return real(*args,**kw)
         with patch.object(night,"git",together): self.fire()
@@ -446,10 +446,11 @@ llama-server --host=127.0.0.1, loading model.local.gguf on Windows 10.0.26200.43
 
     def test_wait_and_fast_forward(self):
         self.rival("new")
-        code = 'from pathlib import Path; print("x"*10000); Path("mine/waited").write_bytes(Path("notes").read_bytes())'
+        code = 'from pathlib import Path; print("x"*10000); p=Path("mine/waited"); p.exists() or p.write_bytes(Path("notes").read_bytes())'
         cmd = [sys.executable,"-c",code]
         self.fire("12-04","--wait-with",(sp.list2cmdline if os.name=="nt" else shlex.join)(cmd))
-        self.assertEqual("new",Path("mine/waited").read_text())
+        self.assertEqual("first",Path("mine/waited").read_text())      # the new files come after the wait, just before the measurement
+        self.assertEqual("new",Path("notes").read_text())
         self.assertLess(self.log.stat().st_size,4096)
         self.assertEqual(self.said,self.log.read_text().splitlines()[-1])
         self.assertEqual(1,len(self.names()))
@@ -566,12 +567,87 @@ llama-server --host=127.0.0.1, loading model.local.gguf on Windows 10.0.26200.43
         (self.two/"notes").write_text("newer")
         git("commit","-qam","newer",cwd=self.two)
         git("push","-q",cwd=self.two)
-        with week.ExitStack() as stack:
+        with week.ExitStack() as stack, self.passing() as naps:
             week.lock(stack,self.one/"mine/orders/lock")
             self.fire("12-04","--","--results","mine")
         self.assertIn("Busy. Try tomorrow.",self.said)
+        self.assertGreaterEqual(sum(naps),14*3600-1)       # from 03:00 to the end of the night, and no longer
+        self.assertLess(sum(naps),14*3600+60)
         self.assertEqual(head,git("rev-parse","HEAD"))
         self.assertTrue(self.log.read_text().startswith(first))
+
+    def passing(self,then=lambda naps: None):
+        """Waiting takes no time here: the clock of the test moves on instead."""
+        naps = []
+        def sleep(seconds):
+            naps.append(max(seconds,600))
+            self.lab.now = (self.lab.clock()+timedelta(seconds=naps[-1])).isoformat()
+            then(naps)
+        stack = week.ExitStack()
+        stack.enter_context(patch.object(night,"sleep",side_effect=sleep))
+        class Naps:
+            def __enter__(self): stack.__enter__(); return naps
+            def __exit__(self,*exc): return stack.__exit__(*exc)
+        return Naps()
+
+    def test_a_measurement_that_ends_lets_the_night_begin(self):
+        self.rival("new")
+        lock = week.ExitStack()
+        week.lock(lock,self.one/"mine/results/orders/lock")
+        seen = []
+        def then(naps):
+            seen.append(Path("notes").read_text())
+            if len(naps)==3: lock.close()
+        with self.passing(then) as naps: self.fire()
+        self.assertEqual(3,len(naps))
+        self.assertEqual(["first"]*3,seen)                  # the other measurement keeps its files
+        self.assertEqual("new",Path("notes").read_text())
+        self.assertEqual(1,len(self.names()))
+        self.assertEqual(1,self.log.read_text().count("Another measurement is running"))
+
+    def test_the_command_is_asked_again_after_the_other_measurement(self):
+        lock = week.ExitStack()
+        week.lock(lock,self.one/"mine/results/orders/lock")
+        code = 'from pathlib import Path; p=Path("mine/asked"); p.write_text((p.read_text() if p.exists() else "")+"x")'
+        words = (sp.list2cmdline if os.name=="nt" else shlex.join)([sys.executable,"-c",code])
+        real,asked = night.ready,[]
+        def check(*args):
+            asked.append(Path("mine/asked").read_text())
+            return real(*args)
+        with self.passing(lambda naps: lock.close()), patch.object(night,"ready",side_effect=check):
+            self.fire("12-04","--wait-with",words)
+        self.assertEqual("xx",asked[0])
+        self.assertEqual(1,len(self.names()))
+
+    def test_one_night_at_a_time(self):
+        with self.passing() as naps:
+            for on,other in ((),("--on","serial-2")),(("--on","serial-1"),()):
+                with self.subTest(on=on), night.only_night(on) as first:
+                    self.assertIsNone(first)
+                    with night.only_night(other) as free: self.assertIsNone(free)        # a phone and this computer
+                    with night.only_night(on) as second: self.assertIn("Busy. Try tomorrow.",second)
+            with night.only_night(()):
+                self.assertEqual("Busy. Try tomorrow. Another night is waiting or measuring on this machine",self.fire())
+            self.assertFalse(naps)
+        self.assertFalse(self.seats())
+        self.fire()
+        self.assertEqual(1,len(self.names()))
+
+    def test_the_wait_ends_when_its_command_fails(self):
+        words = (sp.list2cmdline if os.name=="nt" else shlex.join)([sys.executable,"-c","exit(3)"])
+        self.assertIn("Wait command exited 3. Check --wait-with. Retry tomorrow",self.fire("12-04","--wait-with",words,code=1))
+        self.assertFalse(self.seats())
+
+    def test_a_wait_without_an_end_leaves_the_files_of_a_measurement(self):
+        self.rival("new")
+        words = (sp.list2cmdline if os.name=="nt" else shlex.join)([sys.executable,"-c","exit(3)"])
+        for why,code,change in (("Wait command exited 3",1,week.ExitStack()),("Time ran out",0,patch.object(night,"wait",return_value=False))):
+            with self.subTest(why), week.ExitStack() as stack, change:
+                week.lock(stack,self.one/"mine/results/orders/lock")
+                self.assertIn(why,self.fire("12-04","--wait-with",words,code=code))
+                self.assertEqual("first",Path("notes").read_text())
+        self.fire("12-04","--wait-with",words,code=1)
+        self.assertEqual("new",Path("notes").read_text())      # nobody measures, so the next night has the new files
 
     def test_old_git_cut_reply_and_a_plain_computer_name(self):
         self.fire(send=False)

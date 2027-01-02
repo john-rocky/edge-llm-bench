@@ -1,9 +1,10 @@
 """Update the clone, wait if asked, run week.py and optionally send finished sittings."""
-import argparse, getpass, io, json, os, platform, re, shlex, subprocess as sp, sys, tempfile
-from contextlib import redirect_stdout, redirect_stderr, suppress
+import argparse, getpass, hashlib, io, json, os, platform, re, shlex, subprocess as sp, sys, tempfile
+from contextlib import contextmanager, redirect_stdout, redirect_stderr, suppress
 from datetime import datetime, timedelta
 from fnmatch import fnmatchcase
 from pathlib import Path
+from time import sleep
 
 ROOT = Path(__file__).resolve().parents[2]
 RAW = "results/raw/"
@@ -83,14 +84,62 @@ try:
         week.lock(stack,Path(sys.argv[2])/"orders/lock")
         week.machine(stack,sys.argv[3])
 except week.Busy as exc: sys.exit(f"Busy. Try tomorrow. {exc}")"""
-def busy(args):
-    """A running measurement keeps the files that it began with."""
+def places_of(args):
     p = argparse.ArgumentParser(add_help=False,allow_abbrev=False)
     p.add_argument("--results",default="mine/results")
     p.add_argument("--on",default="")
-    a = p.parse_known_args(args)[0]
+    return p.parse_known_args(args)[0]
+
+def busy(args):
+    """A running measurement keeps the files that it began with."""
+    a = places_of(args)
     said = sp.run([sys.executable,"-B","-c",PROBE,str(HERE),a.results,a.on],stdin=sp.DEVNULL,capture_output=True).stderr.decode(errors="replace").strip()
     return said if said.startswith("Busy.") else None
+
+def locks():
+    return Path.home()/".cache/edge-llm-bench/locks"
+
+def mark(args): return hashlib.sha256((places_of(args).on or "here").encode()).hexdigest()[:10]
+
+def taken(stream):
+    """Lock an open file until it is closed. True: another program has it."""
+    stream.seek(0)
+    try:
+        if os.name=="nt":
+            import msvcrt
+            msvcrt.locking(stream.fileno(),msvcrt.LK_NBLCK,1)
+        else:
+            import fcntl
+            fcntl.flock(stream,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    except OSError: return True
+    return False
+
+def held(args):
+    """The same locks as busy(), without the half second of a new Python, which would take its time from the measurement."""
+    for path in (Path(places_of(args).results)/"orders/lock",locks()/(mark(args)+".lock")):
+        with suppress(FileNotFoundError), path.open("r+b",buffering=0) as stream:
+            if taken(stream): return True
+    return False
+
+@contextmanager
+def only_night(args):
+    """One night at a time for a machine, from its wait to its end. The code is not updated yet, so nothing of it is imported here."""
+    locks().mkdir(parents=True,exist_ok=True)
+    with (locks()/(mark(args)+".night")).open("a+b",buffering=0) as stream:      # not .lock: those are the measurements themselves
+        yield "Busy. Try tomorrow. Another night is waiting or measuring on this machine" if taken(stream) else None
+
+def begin(command,end,args,say):
+    """Wait until the command has answered and no other measurement runs. Returns why this night cannot start."""
+    why = None
+    while wait(command,end):
+        now = busy(args)
+        if not now: return None
+        if not why: say("Another measurement is running. Waiting for its end")
+        why = now
+        while True:
+            sleep(max(0,min(10,end.timestamp()-datetime.now().timestamp())))
+            if datetime.now().timestamp()>=end.timestamp() or not held(args): break
+    return why or "Time ran out. Try again tomorrow"
 
 def common(name,shared):
     """A word that the benchmark itself uses, such as studio or runner, names no computer."""
@@ -280,13 +329,21 @@ def main(argv=None):
         lines = [" ".join(x.split())[:180] for x in words]
         print(label,*lines[:12],sep="\n",file=out,flush=True)
     branch = tip = None
-    with log.open("a",encoding="utf-8") as out:
+    with log.open("a",encoding="utf-8") as out, only_night(args) as other:
         print(f"\nStart {now:%Y-%m-%d %H:%M}, until {end:%Y-%m-%d %H:%M}",file=out)
-        if why := busy(args):
+        late = None
+        try: why = other or begin(a.wait_with,end,args,lambda text: step("Wait",text))
+        except (OSError,ValueError,sp.TimeoutExpired) as exc:
+            why = None
+            late = str(exc)+". Retry tomorrow"
+        if why and why.startswith("Busy."):
             step("Send",why)
             print(why)
             return 0
+        if not late and not why: step("Wait","Ready" if a.wait_with else "None requested")
         try:
+            # Nothing was waited for to its end: a measurement may still run, and it keeps its files.
+            if (late or why) and (now := busy(args)): raise ValueError(now.removeprefix("Busy. Try tomorrow. "))
             branch = upstream()
             tip = fetch(*branch)
             update = advance(tip,branch)
@@ -296,8 +353,9 @@ def main(argv=None):
             notes.append(update)
         step("Update",update)
         try:
-            if wait(a.wait_with,end):
-                step("Wait","Ready" if a.wait_with else "None requested")
+            if late: hold(late)
+            elif why: notes.append(why)
+            else:
                 if a.wait_with: night["check"] = lambda: ready(a.wait_with,end)
                 import week
                 output = io.StringIO()
@@ -319,7 +377,6 @@ def main(argv=None):
                     if not a.send: notes.append("Local only. Use --send to publish")
                     elif not branch: hold("Set an upstream before sending")
                     else: sent = publish(night["ready"],branch,tip,hold,a.send_task,lambda text: print(text,file=out))
-            else: notes.append("Time ran out. Try again tomorrow")
         except (OSError,ValueError,sp.TimeoutExpired) as exc: hold(str(exc)+". Retry tomorrow")
         def list_of(xs): return ", ".join(xs) or "none"
         notices = "".join(note.rstrip(".")+". " for note in answer.get("notes",[]))

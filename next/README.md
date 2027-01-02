@@ -124,6 +124,7 @@ A Windows laptop has to be on its charger.
 It runs `next/tools/night.py` with the Python that set the clock, and with `BENCH_CACHE`, `BENCH_MINE`, `BENCH_KEEP_FREE`, `BENCH_KEEP_FILES`, `BENCH_SWIFT_RESOLVE`, `BENCH_IOS_SIGNING`, `BENCH_IOS_APPS`, `HF_HOME` and `ANDROID_NDK_HOME` as they were then. See `mine/logs/YYYY-MM-DD.log` the next day.
 Add `--wait-with "program arguments"` before `--` to wait for other work. Give a program that exits with 0 when
 the machine is ready. If time runs out first, the measurement waits until the next night.
+A night also waits for another measurement on this machine to end. The clone is updated after both.
 An order can include several rows. While time remains and the machine still answers,
 the same program runs once after each attempted order.
 It has up to ten seconds or the time left in the night, whichever is shorter, to exit with 0. Otherwise the night ends,
