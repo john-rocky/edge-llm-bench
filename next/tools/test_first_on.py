@@ -55,6 +55,18 @@ class FirstOn(unittest.TestCase):
                     self.assertIn(hand[0], next(r for r in after if r["id"] == before[0]["id"])["first_on"])
                 self.assertEqual(after, tool.arranged(after, "4", wanted))
 
+    def test_one_kind_of_machine_turns_and_the_others_stay(self):
+        """The list turns to another file on a Mac alone. It says nothing of Linux and Windows then: they keep their file, and an NPU its words."""
+        gpu = [{"processor": "gpu"}]
+        rows = [dict(line("a"), first_on=[{"machine": "*"}]), dict(line("b"), made_for=gpu), dict(line("c"), made_for=gpu), dict(line("n"), first_on=[{"processor": "npu"}])]
+        wanted = {place: {"c"} if place == ("Mac", "gpu", EVERY[0][2] if len(EVERY[0]) > 2 else None)[:len(place)] else {"a"} for place in EVERY}
+        after = tool.arranged(rows, "4", wanted)
+        for kind, cpu in itertools.product(tool.OTHERS, tool.PROCESSORS):
+            self.assertEqual({"a"}, tool.run.first_of_each(after, "", kind, cpu), (kind, cpu))
+        self.assertEqual({"c"}, tool.run.first_of_each(after, "", "Mac", "gpu"))
+        self.assertIn({"processor": "npu"}, next(r for r in after if r["id"] == "n")["first_on"])
+        self.assertEqual(after, tool.arranged(after, "4", wanted))
+
     def test_machines_that_nobody_tracks(self):
         """Include files shared by all tracked machines on that processor and retain manual Linux and Windows selections."""
         for wants, other in (({"b"}, "a"), ({"b", "c"}, "a"), ({"a"}, "b")):

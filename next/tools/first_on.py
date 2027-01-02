@@ -84,9 +84,23 @@ def arranged(rows, bits, wanted):
     for place, ids in wanted.items():
         general[place[:2]].update(ids)
     wanted = general
+    # Where the tracked kinds of machine take different files, their list says nothing of Linux and Windows: these keep what they take today.
+    alike = [{k: v for k, v in r.items() if k != "beside_on"} for r in rows if r.get("facts", {}).get("bits") == bits and not r.get("with")]
+    for kind, cpu in itertools.product(OTHERS, PROCESSORS):
+        there = [ids for (_, c), ids in general.items() if c == cpu]
+        if any(ids != there[0] for ids in there) and (today := run.first_of_each(alike, "", kind, cpu, None)):
+            wanted[kind, cpu] = today
     at = {key: {place for place, ids in wanted.items() if key in ids} for key in set().union(*wanted.values())}
     def by_hand(row):       # places that the list of tracked models knows nothing of
-        return [p for p in row.get("first_on", []) if "runtime" in p or p.get("machine", "*") not in ("*", *(f"kind:{kind}" for kind in PLATFORMS))]
+        kept = []
+        for p in row.get("first_on", []):
+            machine, cpu = p.get("machine", "*"), p.get("processor", "*")
+            if "runtime" in p or machine not in ("*", *(f"kind:{kind}" for kind in (*PLATFORMS, *OTHERS))) or cpu not in ("*", *PROCESSORS):
+                kept.append(p)
+            elif machine[5:] in OTHERS:
+                left = [c for c in PROCESSORS if cpu in ("*", c) and (machine[5:], c) not in wanted]
+                kept += [p] if len(left) == len(PROCESSORS) else [{"machine": machine, "processor": c} for c in left]
+        return kept
     alone = collections.Counter(min(ids) for ids in wanted.values() if len(ids) == 1)
     # The file that most places take needs no word, unless it stands beside another one somewhere.
     quiet = next((key for key, n in alone.most_common() if n == len(at[key]) and all(run.unassigned(by_hand(r)) for r in rows if r["id"] == key)), None)
