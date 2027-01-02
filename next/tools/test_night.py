@@ -304,6 +304,24 @@ class Nights(unittest.TestCase):
         self.assertEqual(other,there("rev-parse",REF))
         self.assertFalse(Path("mine/sent.txt").exists())
 
+    def test_both_repositories_move_on_during_the_night(self):
+        """The night begins with the branch of its start. Code that came since is in both repositories, and it is no reason to keep the records."""
+        fork = self.root/"fork.git"
+        git("clone","-q","--bare",self.remote,fork)
+        sending = night.publish
+        def later(*args,**kw):
+            self.rival("new code of "+day)
+            git("push","-q",place,"HEAD:"+REF,cwd=self.two)
+            return sending(*args,**kw)
+        for day,place,push in ("12-04",fork,fork),("12-24",self.remote,self.remote.as_uri()):       # two repositories, then one with two addresses
+            with self.subTest(push=push):
+                git("remote","set-url","--push","public",push)
+                with patch.object(night,"publish",later): self.fire(day)
+                there = lambda *args: git(*args,cwd=place)
+                self.assertEqual(1,len(there("diff-tree","-r","--name-only","--no-commit-id",REF,"--","notes",night.RAW+"*/plan.json").splitlines()))
+                self.assertEqual("new code of "+day,there("show",REF+":notes"))
+                self.assertEqual(night.MESSAGE,there("log","-1","--format=%s",REF))
+
     def test_no_network(self):
         other = self.remote.rename(self.root/"unavailable")
         self.assertIn("fetch",self.fire(code=1))

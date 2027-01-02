@@ -288,7 +288,10 @@ def publish(ready,branch,tip,hold,send_tasks=(),log=print):
         for attempt in range(5):
             if attempt or not tip: tip = fetch(*branch)
             # Build on the fetched commit alone, even if HEAD holds somebody's unfinished work.
-            on = ground(tip,*branch[:2])
+            try: on = ground(tip,*branch[:2])
+            except ValueError:      # the branch may have moved on since the night began, and the other repository with it
+                if attempt==4: raise
+                continue
             rows = [(s.split("\t",1)[1],s.split("\t",1)[0].split()[-1]) for x in dict.fromkeys((on,tip)) for s in git("ls-tree","-z",x,"--",RAW).split("\0") if s]
             taken,remote = {path for path,_ in rows},{oid:path for path,oid in rows}
             tree,pending,held = on,[],None
