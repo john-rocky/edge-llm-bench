@@ -59,6 +59,7 @@ class Row:
     shared: str = None
     after_failure: list = field(default_factory=list)
     added: bool = False        # the line of a model that add.py wrote
+    unread: dict = field(default_factory=dict)      # cells that the row is without for now, because their program cannot load the file
 
     def pair(self, slot):
         return slot if isinstance(slot,tuple) else (slot,*self.tags[slot])
@@ -299,7 +300,7 @@ def without_unread(rows, unread, today, omitted, waiting):
                     del row.trials[trial]
                     omitted[name,new,q["processor"]].add(label_of(q))
             if (today-night).days*10 >= row.days*7: continue
-            del row.cells[cell]
+            row.unread[cell] = row.cells.pop(cell)
             row.guests = {c for c in row.guests if any(o[:2]==c[:2] and o not in row.guests for o in row.cells)}
             key = q["model"],q["runtime"],q["release"],why
             said[key] = min(said.get(key,(row.days,q,night)),(row.days,q,night),key=lambda one: one[0])
@@ -650,7 +651,8 @@ def archive_row(w,r,entry,f,folder=None):
     return r if engine is entry else run.with_replies(r,engine,count)
 
 
-def current(row,o):
+def current(row,o,given_up=False):
+    """Whether an order holds what its row asks for today. One that was given up may also hold files that their program cannot load."""
     import releases
     c = o["cause"]
     def today(w,r):
@@ -668,7 +670,7 @@ def current(row,o):
     if c["old"]:
         pair = c["runtime"],c["old"],c["new"]
         return saved==cells(row.trials.get(pair,row.trials.get(c["runtime"],{})).values())
-    return saved<=cells(row.cells.values())
+    return saved<=cells([*row.cells.values(),*(row.unread.values() if given_up else ())])
 
 
 def refused(o, scores):
@@ -707,7 +709,7 @@ def due(rows, orders, status, dates, latest, today, saved, failed, waiting, scop
     for o in orders:
         c, state = o["cause"], status(o)
         k = c.get("row")
-        if k is not None and (k not in rows or not current(rows[k],o)): continue
+        if k is not None and (k not in rows or not current(rows[k],o,state=="given_up")): continue
         job = (k,c["runtime"],c["old"],c["new"]) if c["old"] else k
         if state=="open":
             opened.append(("open",k,None,o))

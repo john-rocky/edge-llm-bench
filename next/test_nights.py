@@ -1483,6 +1483,34 @@ class Night(unittest.TestCase):
         self.assertEqual(["This phone refuses the program."],[x["why"] for x in self.answer["given_up"]])
         self.assertEqual(["qwen3-0.6b in mlx"],[x["what"] for x in self.answer["waiting"]])
 
+    def test_the_nights_after_a_refusal_still_name_it(self):
+        """The row stands without the file that cannot be loaded. The order that was given up had both programs and is still the last word about the other one."""
+        for first in (1,6):
+            with self.subTest(first=first), self.cannot_load("0.32.5"):
+                launch = run.launch
+                def refuse(place,doc,q,*args):
+                    if q["runtime"]==SWIFT: raise run.phone.Refused("This phone refuses the program.")
+                    return launch(place,doc,q,*args)
+                if first>1: self.night(first-5)
+                with patch.object(run,"launch",refuse): self.night(first,error=True)
+                for day in (first+1,first+3):
+                    self.starts.clear()
+                    self.assertEqual([],self.night(day,error=True))
+                    self.assertEqual(["failed, waiting for its next turn"],[x["why"] for x in self.answer["given_up"]])
+                    self.assertEqual((["qwen3-0.6b in mlx"],[]),([x["what"] for x in self.answer["waiting"]],self.starts))
+            self.tearDown(); self.setUp()
+
+    def test_a_disturbed_launch_beside_a_file_that_cannot_be_loaded(self):
+        """Only a launch that died gives its group a second try on the same day."""
+        with self.cannot_load("0.32.5"):
+            launch = run.launch
+            def disturbed(place,doc,q,*args):
+                result = launch(place,doc,q,*args)
+                if q["runtime"]==SWIFT: result[0].update(broken="Other programs took part of the processor.",crowded=True)
+                return result
+            with patch.object(run,"launch",disturbed): plans = self.night(1,error=True)
+        self.assertEqual([1,1],[len(plans),len(self.starts)])
+
     def test_another_program_of_the_row_died(self):
         """It has its second try of the day with its whole group. The file that cannot be loaded is a part of that, and the night names it once."""
         died = []
@@ -1521,7 +1549,7 @@ class Night(unittest.TestCase):
         for night,rows_left,trials_left,said in ((1,1,0,0),(2,0,0,1),(None,1,1,0)):
             with self.subTest(night=night):
                 asked = dict(model=MODEL,runtime="mlx",release="1",file="f",processor="gpu",task=CHAT,conditions={})
-                row = SimpleNamespace(days=7,guests=set(),cells={cell:(None,dict(asked=asked))},trials={pair:{(cell,"1"):1,(cell,"2"):2}},pair=lambda trial: trial)
+                row = SimpleNamespace(days=7,guests=set(),unread={},cells={cell:(None,dict(asked=asked))},trials={pair:{(cell,"1"):1,(cell,"2"):2}},pair=lambda trial: trial)
                 rows, waiting = {"k":row}, []
                 nights.without_unread(rows,{("mlx","1","f"):(date(2026,12,night),"no.")} if night else {},today,nights.defaultdict(set),waiting)
                 self.assertEqual((rows_left,trials_left,said),(len(rows),len(row.trials),len(waiting)))

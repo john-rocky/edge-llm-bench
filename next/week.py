@@ -873,11 +873,9 @@ def tick(a,ans,say,idle,moved,stack,night=None):
         return "open" if states & {"owed","busy"} and not o.get("stop") else "given_up"
     unlucky = []
     def died(o,folders):
-        """A launch ended badly in a run that went to its end. Other programs that kept the machine busy are no such reason, and neither is a file that the
-        program cannot load: it would say the same again."""
+        """A launch ended badly in a run that went to its end. Other programs that kept the machine busy are no such reason."""
         found = [scores[read(f/"plan.json")["sitting"]] for f in folders]
         return any(s["closed"]=="done" and s["rows"].get(r["id"],{}).get("state")=="short" and not s["groups"][r["group"]].get("crowded")
-                   and r["id"] not in s.get("unread",())
                    for s in found for r in o["wanted"]["rows"])
     def measure(o):
         if a.gone or a.stopped or status(o)!="open": return

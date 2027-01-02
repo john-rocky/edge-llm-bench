@@ -324,7 +324,7 @@ def _score(folder, answers=False):
         groups[g] = dict(state="open" if why else "whole",
                          why=why or "; ".join(dict.fromkeys(chip[r] for r in out)) or reading or "all passes present")
         needed = [r for r in doc["rows"] if r["id"] in ids or r["id"] in doc["base"]]
-        if why and not faults & {r["id"] for r in needed} and any(
+        if why and not (faults - unread.keys()) & {r["id"] for r in needed} and any(
                 ends.get(x["id"], {}).get("how") == "crowded" for r in needed for x in r["launches"]):
             groups[g]["crowded"] = True     # other programs alone stood in its way
     result = dict(rows=rows, groups=groups, base="open" if base else "whole", closed=closed, notes=notes)
