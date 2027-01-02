@@ -158,7 +158,7 @@
       "native": {
         "llama_bench": {"program": "llama-bench", "plain": "auto", "cpu": "none", "gpu": "GPUOpenCL", "npu": "HTP0"},
         "run": ["{program}", "-m", "{file}", "-o", "json"],
-        "settings": {"threads": ["-t", "{value}"]}
+        "settings": {"threads": ["-t", "{value}"], "rest": ["--delay", "{value}"]}
       },
       "program": "llama-server",
       "environment": {

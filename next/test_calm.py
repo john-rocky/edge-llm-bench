@@ -202,6 +202,30 @@ class Calm(unittest.TestCase):
         look.assert_not_called()
         held.assert_not_called()
 
+    def test_battery_before_each_launch(self):
+        def state(t):
+            # The first launch waits for the clock. Take its temperature when it starts.
+            if t < 10: return dict(clock_limit=.8, battery_c=31)
+            return dict(battery_c=28 if t < 20 else 29.5 if 35 <= t < 45 else 29.6)
+        starts = self.measured("android-arm64", "--rest", "0", launches=4, states=state)
+        self.assertEqual(starts, [1010,1035,1645,2255])
+        self.assertIn("10 minutes", self.said)
+        for i, record in enumerate(self.records()):
+            self.assertEqual(i >= 2, record["state"]["before"].get("battery_warmer", False))
+            self.assertEqual(i >= 2, any("Battery" in message for message in record["notes"]))
+
+    def test_battery_without_a_reading(self):
+        for platform, initial, later, delay in (("android-arm64", {}, {"battery_c":32}, 0),
+                                               ("android-arm64", {"battery_c":28}, {}, 0),
+                                               ("ios-arm64", {"battery_c":28}, {"battery_c":32}, 0),
+                                               ("android-arm64", {"battery_c":28}, {"battery_c":32}, 5)):
+            waited, phone = {}, Mock(platform=platform, processor="gpu")
+            phone.state.side_effect = [initial, later, {}]
+            start = self.clock.now
+            places.ready(phone, 5, waited, clock=self.clock)
+            places.ready(phone, 5, waited, clock=self.clock)
+            self.assertEqual(self.clock.now - start, delay)
+
     def test_clocks_of_a_phone(self):
         """The system lowers the highest clock of a warm phone. A launch waits until it is back: at 95 percent for the CPU and at most 20 minutes, at
         the whole for GPU and NPU and at most 5. Then it runs all the same, and its record says where the clock stood."""

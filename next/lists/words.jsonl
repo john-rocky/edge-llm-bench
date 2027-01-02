@@ -350,6 +350,8 @@
 {"text": "{runtime}: other programs kept the machine busy", "place": "head"}
 {"text": "the phone was warm when it started", "place": "head"}
 {"text": "{runtime}: the phone was warm when it started", "place": "head"}
+{"text": "the battery was over 1.5 °C warmer than at the first launch", "place": "head"}
+{"text": "{runtime}: the battery was over 1.5 °C warmer than at the first launch", "place": "head"}
 {"text": "the clock of the processor was held down when it started", "place": "head"}
 {"text": "{runtime}: the clock of the processor was held down when it started", "place": "head"}
 {"text": "different rests before the counted replies", "place": "head"}

@@ -189,7 +189,8 @@ def barriers(b, a, z, mode, m, strongest, informational, w):
         why.append("answers failed the check")
     for k in b.aside_order(set(a.asides) | set(z.asides)):
         line = b.aside(k)
-        if (line.get("compare") is False or line.get("wrong")) and m in line.get("measures",[m]):
+        alone = line.get("compare") == "both" and (k in a.asides) != (k in z.asides)
+        if (alone or line.get("compare") is False or line.get("wrong")) and m in line.get("measures",[m]):
             why.append(b.aside_text(k))
     if any(n.values[m].get("no_engine") for n in (a,z)):
         why.append("no measured prompt speed from the engine")

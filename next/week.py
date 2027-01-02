@@ -247,6 +247,9 @@ def validate(o):
 def neighbours(doc,r,same_task=False):
     q = r["asked"]
     here = doc["machine"],doc.get("unit"),q["processor"],q["settings"].get("build")
+    if doc.get("platform")=="android-arm64":
+        import engines
+        here += (engines.launch_timing(doc,q).pauses,)  # measured durations already include these waits
     yield here,plan._identity(r)
     yield here,q["file"],q["runtime"],q["task"]
     if not same_task:

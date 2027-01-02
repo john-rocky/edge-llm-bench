@@ -1,4 +1,4 @@
-"""One fixed-length run is two tests. The decode test needs a full prompt before its timer."""
+"""One fixed-length run starts twice. Each decode needs a full prompt before its timer."""
 import json
 import math
 import re
@@ -8,14 +8,22 @@ def prefill(base, prompt, repetitions):
     return base + ["-p", str(prompt), "-n", "0", "-r", str(repetitions)]
 
 
-def commands(base, prompt, tokens, replies, phone):
+def commands(base, prompt, tokens, replies, phone, rest=0):
     # Warm-up reads a whole prompt but writes only one token.
     n = max(2, replies)
-    return (prefill(base, prompt, n - 1 if phone else n),
-            base + ["-p", "0", "-n", str(tokens), "-d", str(prompt), "-r", str(n)])
+    pre = prefill(base, prompt, n - 1 if phone else n)
+    gen = base + ["-p", "0", "-n", str(tokens), "-d"]
+    if phone and rest:
+        return pre, gen + [",".join(map(str, depths(prompt, n))), "-r", "1", "--delay", f"{rest:g}"]
+    return pre, gen + [str(prompt), "-r", str(n)]
 
 
-def samples(done, counts, repetitions, device):
+def depths(prompt, n):
+    """A second test at the same depth restores the first one's prompt instead of reading it, so its decode would start on a cool phone."""
+    return range(prompt - n + 1, prompt + 1)
+
+
+def samples(done, counts, repetitions, device, separate=False):
     text = (done.out or done.err).decode("utf-8", "replace")
     # OpenCL can log between lines. Registry messages contain brackets too.
     text = re.sub(r"(?m)^.*ggml_opencl: (?:cache |fa_cache |compiling kernel_).*", "", text)
@@ -24,9 +32,20 @@ def samples(done, counts, repetitions, device):
         tests = json.loads(match[1]) if match else None
     except ValueError:
         tests = None
-    if not isinstance(tests, list) or len(tests) != 1 or not isinstance(tests[0], dict):
+    if not isinstance(tests, list) or len(tests) != (repetitions if separate else 1) or not all(isinstance(t, dict) for t in tests):
+        if separate: raise ValueError(f"Expected {repetitions} llama-bench decode tests with --delay.")
         raise ValueError("Expected one llama-bench test.")
-    row = tests[0]
+    rates, threads = [], None
+    for row, depth in zip(tests, depths(counts[2], repetitions) if separate else counts[2:]):
+        values, count = sample(row, (*counts[:2], depth), 1 if separate else repetitions, device)
+        if threads is not None and count != threads:
+            raise ValueError("The llama-bench thread counts do not match.")
+        rates.extend(values)
+        threads = count
+    return rates, threads
+
+
+def sample(row, counts, repetitions, device):
     got = row.get("n_prompt"), row.get("n_gen"), row.get("n_depth", 0)
     if got != counts or not all(type(v) is int for v in got):
         raise ValueError("The llama-bench token counts or depth were wrong.")
@@ -46,14 +65,16 @@ def samples(done, counts, repetitions, device):
     return rates, threads
 
 
-def passes(entry, cpu, tests, prompt, tokens, replies, threads=None):
+def passes(entry, cpu, tests, prompt, tokens, replies, threads=None, rests=0):
     if len(tests) != 2:
         raise ValueError("The prefill test failed.")
     n = max(replies, 2)
     device = entry["processors"][cpu]["device"]
     phone = "android-arm64" in entry["programs"]
     pre, pre_threads = samples(tests[0], (prompt, 0, 0), n - 1 if phone else n, device)
-    gen, gen_threads = samples(tests[1], (0, tokens, prompt), n, device)
+    if phone and tests[1].ended - tests[1].started < rests:
+        raise ValueError(f"llama-bench did not wait {rests:g} seconds for --delay.")
+    gen, gen_threads = samples(tests[1], (0, tokens, prompt), n, device, separate=phone and rests > 0)
     if isinstance(threads, str): threads = int(threads)
     if pre_threads != gen_threads or threads is not None and pre_threads != threads:
         raise ValueError("The llama-bench thread counts do not match.")

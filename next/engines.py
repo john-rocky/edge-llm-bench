@@ -166,9 +166,9 @@ def for_task(entry, task):
             add = [] if device == "auto" else ["--device", device, "-ngl", "0" if device == "none" else "99"]
             if device == "HTP0": add += ["-ub", "1024"]
             processors[cpu] = dict(spec, add=add, device=device, prepare=False)
-            processors[cpu].pop("proof", None)   # The two JSON tests prove the device.
+            processors[cpu].pop("proof", None)   # The JSON tests prove the device.
         entry.update(processors=processors, fixed={"sampler":"n/a (llama-bench)"},
-                     replies={"add":[], "anew":"Separate tests. Each decode starts at the requested prompt depth."},
+                     replies={"add":[], "anew":"Separate tests. Each decode starts at the requested prompt depth; with a rest before each, the first starts one token earlier, so the next prompt is read anew."},
                      reads={k:reads[k] for k in ("prefill_tps", "decode_tps")})
     return entry
 
@@ -1062,7 +1062,8 @@ def launch_timing(doc, q, entry=None):
     keep = doc.get("keep_litert", False)
     delay = doc.get("reply_wait", 0) if replies > 1 else 0
     extra = 0
-    if delay or keep:
+    gaps = replies - 1
+    if delay or keep or rest and doc.get("platform") == "android-arm64":
         lines, host = doc["lines"], doc["platform"]
         task = lines["tasks"][q["task"]]
         if entry is None:
@@ -1071,9 +1072,11 @@ def launch_timing(doc, q, entry=None):
         keep = keep and "{programs}/litert_lm_replies.py" in entry["run"]
         if task.get("family") == "native":
             delay = 0
+            if host == "android-arm64" and entry.get("llama_bench"):
+                gaps = max(2, replies)     # --delay precedes every decode, including the first
         if delay and can_wait(entry, entry["programs"][host], lines["machine"], q, rest + delay):
             extra = delay
-    return LaunchTiming(keep, delay, extra, rest, (replies - 1) * (float(rest) + extra))
+    return LaunchTiming(keep, delay, extra, rest, gaps * (float(rest) + extra))
 
 
 def start_asked(doc, q):

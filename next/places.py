@@ -648,11 +648,13 @@ def best_so_far(waited, state):
     for key in waited:
         if key[0] == "clock": waited[key] = max(waited[key], state.get("clock_limit", 0))
 
-def ready(place, wait, waited=None, say=None, clock=time):
+def ready(place, wait, waited=None, say=None, clock=time, launch=True):
     """Wait for heat, clock throttling and competing workloads to subside. Each cause has its own time limit.
-    Heat is checked afresh. The waited dictionary records CPU and GPU load timeouts until the load clears.
+    Heat and battery temperature are checked afresh. The battery reference is taken at the first launch.
+    The waited dictionary records CPU and GPU load timeouts until the load clears.
     For a clock limit that stayed constant throughout the wait, it stores the highest limit seen since."""
-    phone = str(place.platform).startswith(("android-", "ios-"))
+    android = str(place.platform).startswith("android-")
+    phone = android or str(place.platform).startswith("ios-")
     full = phone and place.processor in ("gpu", "npu")
     minutes = (5 if full else 20) if phone and wait else wait
     windows = str(place.platform).startswith("windows-")
@@ -661,8 +663,13 @@ def ready(place, wait, waited=None, say=None, clock=time):
     top = "clock", whole        # the two limits have nothing to say to each other
     most = most_beside(place)
     if waited is None: waited = {}
+    initial = waited.get("battery_c") if android and launch else None
+    limits = {top: minutes, "battery": 10 if wait else 0}
     while True:
         state, reasons = place.state(), {}
+        battery = state.get("battery_c")
+        if initial is not None and battery is not None and battery > initial + 1.5:
+            reasons["battery"] = f"Battery is at {battery:g} C, up from {initial:g} C before the first launch."
         if state.get("warm"): reasons["heat"] = state["warm"]
         if state.get("others") or place.processor and state.get("busy", 0) >= most:
             reasons["cpu"] = state.get("busy_with") or f"Other work uses {100 * state['busy']:g}% of the processor."
@@ -684,7 +691,7 @@ def ready(place, wait, waited=None, say=None, clock=time):
             spent[key] = spent.get(key, 0) + now - last
         last = now
         for key, message in reasons.items():
-            limit = minutes if key == top else wait
+            limit = limits.get(key, wait)
             rest = 60 * limit - spent.get(key, 0)
             if key in waited and (key != top or rate >= waited[key]):
                 continue
@@ -692,11 +699,14 @@ def ready(place, wait, waited=None, say=None, clock=time):
                 left = max(left, rest)
                 messages.setdefault(limit, [])
                 if key not in previous: messages[limit].append(message)
-            elif key != "heat" and (key != top or best == worst):
+            elif key not in ("heat", "battery") and (key != top or best == worst):
                 waited[key] = best
                 if wait and not phone and key in ("cpu", "gpu"):
                     waited["busy_timeout"] = True     # the load may clear before the sitting closes
         if not messages:
+            if android and launch:
+                waited.setdefault("battery_c", battery)
+                if "battery" in reasons: state = dict(state, battery_warmer=True)
             if say and previous.intersection(reasons): say("Going on.")
             return state, list(reasons.values())
         if say:

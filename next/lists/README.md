@@ -240,6 +240,12 @@ Mac or Windows computer, 0 on Linux). The corresponding command options override
 An engine without `replies` always answers once. Use `--fact reply=later` or `--fact reply=first`
 to select engines. Each selected program still gives all its replies.
 
+On Android the runner also checks the battery before every launch. It waits up to ten minutes
+for it to cool to within 1.5 °C of the temperature just before the first launch of the sitting.
+Without either reading it skips this check. `--wait 0` skips the wait. If the battery is still
+warmer, the record says so in `state.before.battery_warmer`. The page skips a comparison
+when only one of the two programs has a launch marked this way.
+
 When a nightly rule selects a machine by kind, it skips a whole row of that rule (model, bit width and processor)
 only if the smallest known size among the chosen files exceeds `max_file_bytes`.
 Platform limits apply per file and are the only limits for rules that name the machine and for manual runs.
@@ -317,7 +323,7 @@ Use a machine id in place of `kind:Mac` to override one setting for one machine.
 
 `{"machine":"kind:Mac","setting":"reply_wait","value":0.2}`
 
-Wait this many seconds in addition to any engine `rest` between replies in one launch, outside the reply clocks. Fixed-length tasks and launches that request just one reply need no wait.
+Wait this many seconds in addition to any engine `rest` between replies in one launch, outside the reply clocks. Fixed-length tasks and launches that request just one reply skip this extra wait.
 The plan and record keep `reply_wait` separate from `rest`. The page shows the pause beside later replies. Where a line of `cautions.jsonl` says so, their speeds have an order only among other paused replies.
 A new record of a Mac without the field had no pause. One of an iPhone had one of 0.2 seconds, because the app waited without writing it down; it gives 0 where there was none.
 If a program cannot wait, the record says so in its notes.
@@ -364,8 +370,9 @@ runner says so on the screen. That can show a program that lost the question, an
 `"answer":false` is for a task whose reply nobody reads: its launches are whole without one.
 `numbers` names the measures that a launch of the task has to give before it is whole. Without it that is the reply speed.
 
-Tasks with `"family":"native"` use fixed token counts and skip the default rest between replies for every program.
-On an Android CPU, LiteRT-LM still waits 120 seconds between text replies when its release calls for that wait. The rest between launches is a separate setting.
+Tasks with `"family":"native"` use fixed token counts. On an Android CPU, llama.cpp and LiteRT-LM
+(from v0.21.0) use the same 120-second rest between replies as for short chat. Set `--fact rest=SECONDS`
+to change it. The rest between launches is a separate setting.
 
 ## Facts, defaults and columns
 
@@ -402,6 +409,9 @@ to fill the input from the long text for that length. On an Android CPU, `--fact
 YNNPACK and `--fact ynnpack=0` turns it off. Each choice gets its own column.
 On Windows and Android, llama-bench starts twice. It reads the prompt, then times generation
 with that many tokens already in context. Its first timed decode has no matching prompt speed.
+With a rest on Android, the second command runs one test per reply. `--delay` waits before
+each test, including the first, with the model loaded. The depths are one token apart, the last at the full length,
+because llama-bench reads the prompt again only for a new depth.
 The later result uses the second decode on a phone and the median of decodes two through four on Windows.
 
 ## What the comparison reads
@@ -457,6 +467,7 @@ the publisher if necessary. Page builds work offline.
 
 A line of `asides` names a reason why a number stands behind others.
 An optional `machine` limits that preference to one machine or kind. The word stays visible on other machines.
+With `"compare":"both"`, a number with this word can be compared only with another that has it too.
 Its `id` is the word itself. One `*` in it stands for any text. `measures` keeps the word to some measures, and `"wrong":true`
 says that the value itself is wrong at these: it is shown with its word and compared with nothing. `also_at` shows the word at further measures,
 where it changes nothing. `"spoiled":true` says that the reply itself went wrong:

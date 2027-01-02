@@ -264,6 +264,33 @@ class Native(unittest.TestCase):
             self.assertIsNone(measure(entry,decode,repeats,tests=[prompt,decode],threads="4")["broken"])
             self.assertTrue(measure(entry,decode,repeats,tests=[prompt,decode],threads=12)["broken"])
 
+    def test_delayed_samples(self):
+        entry = mode("llama.cpp", "android-arm64", "snapdragon")
+        row = dict(n_prompt=0, n_gen=256, n_depth=1024, n_threads=4, samples_ts=[9], devices="none", n_gpu_layers=0)
+        prompt = done(json.dumps([dict(row, n_prompt=1024, n_gen=0, n_depth=0, samples_ts=[115])]).encode())
+        row, last = dict(row, n_depth=1023), dict(row, samples_ts=[12])
+        def result(*rows, seconds=300, exit=0):
+            decode = done(json.dumps(rows).encode())._replace(ended=seconds, exit=exit)
+            return measure(entry, decode, tests=[prompt, decode], rests=240, threads=4)
+        for rows in ([row], [dict(row, samples_ts=[9,12])], [row,last,row], [last,row], [last,last], [row,row],
+                     [dict(row, n_prompt=1),last], [row,dict(last, n_gen=255)], [dict(row, n_depth=0),last],
+                     [row,dict(last, devices="CUDA0")], [dict(row, n_threads=1),last],
+                     [row,dict(last, n_threads=True)], [row,dict(last, samples_ts=[12,13])]):
+            with self.subTest(rows=rows):
+                record = result(*rows)
+                self.assertTrue(record["broken"])
+                self.assertFalse(any(p["counts"] or p["values"] for p in record["passes"]))
+        for failed in (result(exit=1), result(row,last,seconds=239)):
+            with self.subTest(reason=failed["broken"]):
+                self.assertIn("--delay", failed["broken"])
+                self.assertFalse(any(p["counts"] for p in failed["passes"]))
+        record = result(row,last)
+        self.assertIsNone(record["broken"])
+        first, later = record["passes"]
+        self.assertEqual([9,12], [p["values"]["decode_tps"]["v"] for p in (first,later)])
+        self.assertNotIn("prefill_tps", first["values"])
+        self.assertEqual(115, later["values"]["prefill_tps"]["v"])
+
     def test_windows_samples(self):
         logs = HERE.parent / "scripts/testdata/windows-native"
         pre, gen = [done((logs / f"llama-{phase}.console.txt").read_bytes()) for phase in ("prefill", "decode")]
@@ -293,12 +320,13 @@ class LiteRT(unittest.TestCase):
             self.book["files"][key] = dict(id=key,kind="litertlm",model="qwen3-0.6b",facts=dict(bits="4"),**{"from":str(path)})
             self.book._locations["files",key] = "files.jsonl:1"
 
-    def run_litert(self, start, *args, android=False, code=0, platform="windows-x64", runtime="litert-lm",
-                   task="native-benchmark-1024x256", tag="0.21.0", processor="cpu"):
+    def run_litert(self, start, *args, android=False, code=0, platform="windows-x64",
+                   task="native-benchmark-1024x256", tag=None, processor="cpu", runtime="litert-lm", states=None):
         host = Mock(platform="android-arm64" if android else platform)
         system = {"mac-arm64":"macOS 27", "linux-x64":"Linux"}.get(platform, "Windows 11")
         host.facts.return_value = dict(machine="test",cores=4,system="Android 15" if android else system)
         host.state.return_value = {}
+        host.state.side_effect = states
         host.put.side_effect = lambda path: path
         host.apart.side_effect = lambda path, program, prepares: path
         host.start.side_effect = lambda argv, *rest: start(argv)
@@ -306,7 +334,7 @@ class LiteRT(unittest.TestCase):
         with patch.dict(os.environ,BENCH_CACHE=str(self.home/"cache")), \
                 patch.object(run,"Here",return_value=host), patch("iphone.phone",return_value=host), \
                 patch.object(places,"LOCKS",self.home/"locks"), patch.object(run.read_lists,"read",return_value=self.book), \
-                patch.object(run,"versions",return_value={"v0.21.0" if android else tag:None}), \
+                patch.object(run,"versions",return_value={tag or ("v0.21.0" if android else "0.21.0"):None}), \
                 patch.multiple(run.releases,needed=lambda *a:{},fetch=lambda *a:self.home,mark=lambda *a:"sha256:"+"b"*64,
                                program_of=lambda *a:self.home/("litert_lm_advanced_main" if android else "python")), \
                 contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
@@ -751,7 +779,7 @@ class LiteRT(unittest.TestCase):
         again = self.run_litert(start,"--plan",str(path))
         self.assertEqual(expected,{r["file"]["id"]:r["prompt_mark"] for r in again})
 
-    def test_android_wait_is_for_text_questions(self):
+    def test_android_native_rest(self):
         fixed = "native-benchmark-1024x256"
         questions = ["short-chat", fixed]
         ask = run.preview(runtime=["litert-lm"], processor=["cpu"], file=["one"], task=questions,
@@ -760,14 +788,40 @@ class LiteRT(unittest.TestCase):
         _, doc = run.make_plan(ask, facts, "android-arm64", self.book, {"litert-lm":{"v0.21.0":None}})
         self.assertEqual(doc["rest"], 17)
         waits = {q["task"]:q["settings"].get("rest") for q in (r["asked"] for r in doc["rows"])}
-        self.assertEqual(waits, {"short-chat":120, fixed:None})
-        commands = []
+        self.assertEqual(waits, {"short-chat":120, fixed:120})
+        for tag, seconds in (("v0.20.2",0), ("v0.21.0",120)):
+            # The start that prepares the engine heats the battery too, so the sitting's temperature is the one before it.
+            states = [dict(battery_c=c) for c in (26,27.5,30)]
+            record, = self.run_litert(lambda argv: done(ANDROID,CPU),"--file","one",android=True,tag=tag,states=states)
+            self.assertNotIn("battery_warmer", record["state"]["before"])
+            self.assertEqual(record["settings"]["rest"], seconds)
+            self.assertEqual(["--sleep_between_iterations=120s"] if seconds else [],
+                             [word for word in record["command"] if word.startswith("--sleep_between_iterations=")])
+
+    def test_android_bench(self):
+        self.book["files"]["one"]["kind"] = "gguf"
+        row = dict(n_threads=4, devices="auto", backends="CPU", n_gpu_layers=-1)
         def start(argv):
-            commands.append(argv)
-            return done(ANDROID,CPU)
-        record, = self.run_litert(start,"--file","one",android=True)
-        self.assertEqual(record["settings"]["rest"], 0)
-        self.assertTrue(all(not word.startswith("--sleep_between_iterations=") for cmd in commands for word in cmd))
+            tests = ([dict(row, n_prompt=0, n_gen=256, n_depth=d, samples_ts=[v]) for d,v in ((1023,9),(1024,12))]
+                     if "-d" in argv else [dict(row, n_prompt=1024, n_gen=0, samples_ts=[115])])
+            return done(json.dumps(tests).encode())
+        states = [dict(battery_c=26), dict(battery_c=30, warm="still hot"), dict(battery_c=30)]
+        with patch.object(run.time, "sleep") as sleep:
+            record, = self.run_litert(start,"--file","one","--rest","17",android=True,tag="b13642",runtime="llama.cpp",states=states)
+        sleep.assert_called_once_with(17)       # only before the launch
+        self.assertIn("still hot", record["notes"])
+        self.assertFalse(any("Battery" in message for message in record["notes"]))
+        command = record["command"]
+        at = command.index("&&")
+        self.assertEqual(command[at-6:at], ["-p","1024","-n","0","-r","1"])
+        self.assertNotIn("--delay", command[:at])
+        self.assertEqual(command[-10:], ["-p","0","-n","256","-d","1023,1024","-r","1","--delay","120"])
+        self.assertEqual(record["settings"]["rest"], 120)
+        self.assertEqual(record["passes"][1]["values"]["decode_tps"]["v"], 12)
+        for phone, suffix in ((True, ["-p","0","-n","256","-d","1022,1023,1024","-r","1","--delay","7"]),
+                              (False, ["-p","0","-n","256","-d","1024","-r","3"])):
+            _, decode = llama_bench.commands(["bench"],1024,256,3,phone,7)
+            self.assertEqual(decode, ["bench", *suffix])
 
     def test_delegation(self):
         fallback = b"WARNING: delegates/ynnpack/dispatch.cc:42: YNNPACK disabled\n"+CPU.splitlines()[1]

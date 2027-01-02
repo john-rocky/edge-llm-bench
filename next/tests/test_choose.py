@@ -739,6 +739,24 @@ class Days(Table):
 
 
 class Comparison(Table):
+    def test_only_one_program_started_warmer(self):
+        from next.check import stand_in
+        from next.read.new import listed_asides
+        self.lists["asides"] = read_lists.read(NEXT / "lists")["asides"]
+        def launch(i, runtime, warm):
+            x = run(i, runtime, asides=[], known={})
+            state = dict(before=dict(battery_warmer=warm))
+            listed_asides(x, dict(kind="Android",state=state), self.lists, by_measure=False)
+            return x
+        for left, right in ((True,False), (False,True), (True,True), (False,False)):
+            xs = [run("first"), launch("a","reed",left), launch("b","ash",right)]
+            self.table(*xs)
+            for pairs in (self.pairs, stand_in.produce(xs, self.lists)[1]):
+                self.assertTrue(pairs)
+                for pair in pairs:
+                    self.assertEqual(left == right, pair["may"])
+                    if left != right: self.assertIn("battery", pair["why"])
+
     def test_strict_boundary(self):
         # 105 equals the limit, 106 exceeds it. Smaller times win.
         self.table(run("a", speed=105, total=106), run("b", "ash", 100, 100))

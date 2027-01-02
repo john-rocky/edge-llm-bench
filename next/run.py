@@ -162,7 +162,7 @@ def measure(entry, cpu, done, tokens, notes, trial, changed=False, question="", 
     if tests:
         proof, parts = True, []
         try:
-            parts = llama_bench.passes(entry, cpu, tests, prompt_tokens, tokens, replies, threads)
+            parts = llama_bench.passes(entry, cpu, tests, prompt_tokens, tokens, replies, threads, rests)
         except ValueError as error:
             proof, broken = False, str(error)
         if trial and parts: print(parts)
@@ -176,10 +176,12 @@ def measure(entry, cpu, done, tokens, notes, trial, changed=False, question="", 
         notes.append(f"processor not proven: the entry of {entry.get('id', 'the engine')} has no proof for {cpu}")
     if proof is False and not broken and not extra:
         broken = f"Asked for {cpu}; the program does not say that it ran there."
-    elif done.ended - done.started < rests:
+    elif not broken and done.ended - done.started < rests:
         broken = f"it did not rest: told to rest {rests:g} seconds in all between its replies, it ended after {done.ended - done.started:.3g} seconds"
     if done.exit:
         broken = f"The program exited with code {done.exit}."
+        if tests and len(tests) == 2 and rests:
+            broken += " The decode command needs a llama-bench that supports --delay."
         if "{programs}/llama_server_replies.py" in entry.get("run", ()):
             reason = re.search(rb"llama-server (?:stream|reply|exited) [^\r\n]{1,100}\Z", done.err.rstrip())
             if reason:
@@ -922,7 +924,9 @@ def make_plan(a, facts, platform, book, releases_here=None, machine=None, catalo
         def proposal(engine, f, cpu, build, task, tag):
             native = task.get("family") == "native" and isinstance(engine.get("native"), dict)
             defaults, count = engines.defaults(engine, machine, cpu, build, f["model"], tag), facts.get("cores", 1)
-            if task.get("family") == "native":
+            # Native modes replace the usual settings. Only supported Android CPU modes inherit the chat rest.
+            if task.get("family") == "native" and not (platform == "android-arm64" and cpu == "cpu" and
+                                                        replies > 1 and "rest" in engine["settings"]):
                 defaults.pop("rest", None)
             if engine.get("llama_bench") and "context" in requested:
                 raise SelectionError("llama-bench sets its own context. Remove --fact context.")
@@ -1157,12 +1161,12 @@ def prepare(lines, todo, files, details, platform):
             q["file_mark"] = item[1]["mark"]
     return result
 
-def wait_for(place, a):
+def wait_for(place, a, launch=True):
     if seconds := getattr(a, "pause", 0):
         say(f"Resting for {seconds:g} seconds until {time.strftime('%H:%M:%S', time.localtime(time.time() + seconds))}.")
         time.sleep(seconds)
         a.pause = 0
-    return ready(place, a.wait, vars(a).setdefault("waited", {}), say, time)
+    return ready(place, a.wait, vars(a).setdefault("waited", {}), say, time, launch)
 
 def asked_context(entry, settings):
     """The length that the program was told, by its setting or by words that it always gets. None: nobody told it one."""
@@ -1359,10 +1363,12 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready, left_out=Non
         if "rest" not in entry.get("settings", {}):
             entry = dict(entry, settings={**entry.get("settings", {}), "rest": ["--rest", "{value}"]})
         measured = dict(settings, rest=timing.rest + extra)
+    if bench:
+        measured = {k: v for k, v in measured.items() if k != "rest"}     # --delay belongs to the decode command alone
     command, env = engines.command(entry, folder, values, measured, cpu)
     command = first + command
     if bench:
-        command, decode = llama_bench.commands(command, task["prompt_tokens"], tokens, replies, a.on)
+        command, decode = llama_bench.commands(command, task["prompt_tokens"], tokens, replies, platform == "android-arm64", timing.rest)
     if a.dry_run or a.trial:
         print(json.dumps(command, ensure_ascii=False), flush=True)
         if bench: print(json.dumps(decode, ensure_ascii=False), flush=True)
@@ -1410,10 +1416,10 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready, left_out=Non
     before, waits = settle()
     notes = []
     def pair(counted=False):
-        runs = [start_program(command, env, limit, counted)]
+        runs = [start_program(command, env, limit - pauses, counted)]
         if not runs[0].exit and not runs[0].killed:
-            a.pause = doc["rest"]
-            _, extra = wait_for(place, a)
+            a.pause = 0 if pauses else doc["rest"]    # --delay precedes even the first decode
+            _, extra = wait_for(place, a, False)     # still the same launch
             waits.extend(extra)
             runs.append(start_program(decode, env, limit, counted))
         return runs

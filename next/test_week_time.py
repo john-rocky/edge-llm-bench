@@ -101,6 +101,21 @@ class Estimates(unittest.TestCase):
             one = week.guess(doc,dict(q,tokens=1,replies=1))
             self.assertAlmostEqual(week.cost(doc,row,{}), 3*(week.guess(doc,q)+7)+one+7)
 
+    def test_android_native_pauses(self):
+        for name, pauses in (("litert-lm",120), ("llama.cpp",240)):
+            doc, row = self.order("android-arm64","Android",task="native-benchmark-1024x256")
+            doc["lines"]["runtimes"][name] = self.book["runtimes"][name]
+            q = row["asked"]
+            q.update(runtime=name, replies=2)
+            old = {key:[40] for key in week.neighbours(doc,row)}
+            q["settings"]["rest"] = 120
+            for times in ({}, old):
+                with self.subTest(runtime=name, history=bool(times)):
+                    self.assertEqual(week.cost(doc,row,times), 3*(40+pauses+7))
+                    self.assertEqual(week.cost(doc,row,times,minimum=True), 3*(pauses+7))
+            measured = {key:[35+pauses] for key in week.neighbours(doc,row)}
+            self.assertEqual(week.cost(doc,row,measured), 3*(35+pauses+7))
+
     def test_use_history_without_adding_the_wait_again(self):
         doc, row = self.order()
         doc["reply_wait"] = .2

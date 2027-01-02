@@ -354,7 +354,7 @@ class Table:
         if any(measurements.warning(n["values"][m], n["required"]) for n in ((a,) if strongest else (a, b))): yield "too few runs"
         if a["checked"] is False or b["checked"] is False: yield "answers failed the check"
         for word in self.words(a, b):
-            if not (word["compare"] and not word.get("wrong")) and m in word.get("measures", (m,)): yield word["label"]
+            if (not word["compare"] or word.get("wrong") or word["compare"] == "both" and not all(word["word"] in n["asides"] for n in (a, b))) and m in word.get("measures", (m,)): yield word["label"]
         yield from cautions.pause(self, a, b, m)
         if any(n["values"][m].get("no_engine") for n in (a, b)):
             yield "no measured prompt speed from the engine"
