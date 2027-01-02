@@ -49,10 +49,10 @@
 {"text": "a prompt of another length", "place": "head"}
 {"text": "measured to test a helper model", "place": "head"}
 {"text": "{runtime}: measured to test a helper model", "place": "head"}
-{"text": "the reply went round in circles", "place": "head"}
-{"text": "{runtime}: the reply went round in circles", "place": "head"}
-{"text": "the reply is garbled", "place": "head"}
-{"text": "{runtime}: the reply is garbled", "place": "head"}
+{"text": "the reply went round in circles", "place": "head", "letter": true, "short": "the reply repeats itself"}
+{"text": "{runtime}: the reply went round in circles", "place": "head", "letter": true, "short": "{runtime}: the reply repeats itself"}
+{"text": "the reply is garbled", "place": "head", "letter": true}
+{"text": "{runtime}: the reply is garbled", "place": "head", "letter": true}
 {"text": "state not recorded", "place": "head", "short": "the state of the engine was not recorded"}
 {"text": "not timed in the same state (*)", "place": "head", "short": "not timed in the same state of the engine"}
 {"text": "a reply ended before its token limit", "place": "head"}
@@ -180,10 +180,10 @@
 {"text": "{runtime}: how busy the computer was is not known", "place": "head"}
 {"text": "phone held back from the start", "place": "head"}
 {"text": "{runtime}: phone held back from the start", "place": "head"}
-{"text": "the reply repeats itself", "place": "head"}
-{"text": "{runtime}: the reply repeats itself", "place": "head"}
-{"text": "the reply never mentions what was asked", "place": "head"}
-{"text": "{runtime}: the reply never mentions what was asked", "place": "head"}
+{"text": "the reply repeats itself", "place": "head", "letter": true}
+{"text": "{runtime}: the reply repeats itself", "place": "head", "letter": true}
+{"text": "the reply never mentions what was asked", "place": "head", "letter": true}
+{"text": "{runtime}: the reply never mentions what was asked", "place": "head", "letter": true}
 {"text": "the reply does not answer the question", "place": "head"}
 {"text": "{runtime}: the reply does not answer the question", "place": "head"}
 {"text": "the reply uses almost no word of the question", "place": "head"}

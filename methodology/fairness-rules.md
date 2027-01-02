@@ -422,6 +422,9 @@ that passed every timing check.
   replies repeated one thought to the end of the budget. The second line lets through a list whose items share their
   beginning and end, code, and a poem with a refrain. A reply in Chinese that repeats itself is a loop, not an empty reply,
   although the runner's screen counts English words.
+- **A reply is garbled** when a small English word comes twice in a row at three places or more, as in "on on the box in in
+  room 9 is is" (`next/replies.py`, asked of the replies that `next/run.py` keeps). Its number is treated like one whose reply
+  goes round in circles: it stays, "the reply is garbled" stands beside it, and it is in no order.
 - **One word over and over** is no work of the model that a speed could be read from: the engine did not answer. A short right answer
   ("Yes.") has fewer than 32 tokens and is never meant. In a script without spaces each character counts as a word. One engine that
   answers the same prompt with any file of that model shows that the model can, and the others have no number.

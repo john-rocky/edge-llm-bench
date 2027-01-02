@@ -828,6 +828,18 @@ class Words(unittest.TestCase):
             self.assertEqual(cell["beside"]["newest"], [word])
             self.assertEqual(cell["beside_in"]["a~b"]["day"], [dict(word, measure="x")])
 
+    def test_a_spoiled_reply_has_a_letter(self):
+        """The star also stands for answers that nobody has checked yet. Who sees the table alone must read below it what is wrong with a reply."""
+        lines = list(read_lists.read(Path(for_page.__file__).parent / "lists")["words"].values())
+        for word in ("the reply is garbled", "the reply repeats itself", "the reply never mentions what was asked"):
+            with self.subTest(word):
+                both = [word, "C: " + word]        # the page moves the second one to C's number
+                self.assertEqual(self.placed(both, lines, None)["beside"]["newest"], [dict(text=x, head=True, letter=True) for x in both])
+        # A reply that repeats itself is told of a number twice, by its remark and by what holds its order back: one name, so the page shows one letter.
+        circles = "the reply went round in circles"
+        self.assertEqual(self.placed([circles, "C: " + circles], lines, None)["beside"]["newest"],
+                         [dict(text=who + circles, head=True, letter=True, short=who + "the reply repeats itself") for who in ("", "C: ")])
+
     def test_details_never_hold(self):
         words = ["note", dict(text="note", measure="x")]
         cell = self.placed(words, [dict(text="note", place="details", holds="always")], [self.pair("note")])
