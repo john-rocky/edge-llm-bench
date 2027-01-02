@@ -6,7 +6,8 @@
 What that list runs is what scripts/model_list.py's pick() answers for models/tracked-models.json: on Macs, iPhones and Android phones.
 Where all of these take the same files on a processor, Linux and Windows machines take them too, so that one file gives numbers everywhere.
 This writes `first_on` into lines of next/lists/files.jsonl and puts a line before the others of its model and kind where the order alone is
-enough. Keep manual selections for individual machines, Linux, Windows and particular runtimes. A file that its own page names for another processor
+enough. Keep manual selections for individual machines, Linux, Windows and particular runtimes. One exception: where Macs, iPhones and Android
+phones took different files and now take the same again, Linux and Windows follow them, and each place that changes its file is named. A file that its own page names for another processor
 (`made_for`) is left out there: it is named, and it is no difference. It ends with 0 when every place agrees, with 1 when some do not,
 which it names."""
 import argparse
@@ -128,6 +129,15 @@ def arranged(rows, bits, wanted):
     return result
 
 
+def turned(before, after, bits):
+    """The places on Linux and Windows that take another file now, in words."""
+    for place in itertools.product(OTHERS, PROCESSORS):
+        was, now = ({f["id"] for f in rows if f["id"] in run.first_of_each(rows, "", *place, None)} for rows in
+                    ([f for f in some if f.get("facts", {}).get("bits") == bits and not f.get("with")] for some in (before, after)))
+        if was != now:
+            yield f"{' '.join(place)} takes another file now: {', '.join(sorted(now))} instead of {', '.join(sorted(was))}"
+
+
 def disagreements(files, wanted):
     for (model, kind, bits), places in wanted.items():
         # What only stands beside them for a while (`beside_on`) is no difference.
@@ -160,12 +170,13 @@ def main():
         slots, groups = {key: int(book.where("files", key).rsplit(":", 1)[1]) - 1 for key in book["files"]}, collections.defaultdict(list)
         for f in book["files"].values():
             groups[f["model"], f["kind"]].append(f)
-        new, changed, moved = list(raw), [], []
+        new, changed, moved, told = list(raw), [], [], []
         for (model, kind), rows in groups.items():
             after = rows
             for (m, k, bits), places in wanted.items():
                 if (m, k) == (model, kind):
-                    after = arranged(after, bits, places)
+                    before, after = after, arranged(after, bits, places)
+                    told += turned(before, after, bits)
             for old, row in zip(rows, after):
                 line = raw[slots[row["id"]]]
                 if row != book["files"][row["id"]]:
@@ -181,7 +192,7 @@ def main():
         print("first_on:", key)
     for key in moved:
         print("goes first now:", key)
-    print(*out, *wrong, *(f"{place} has no line. Add it: python3 next/add.py file {place} --shared" for place in missing), sep="\n")
+    print(*told, *out, *wrong, *(f"{place} has no line. Add it: python3 next/add.py file {place} --shared" for place in missing), sep="\n")
     print(f"{sum(map(len, wanted.values()))} places of {len(wanted)} models and widths, {len(wrong) + len(missing)} do not agree. "
           f"{len(changed)} lines changed, {len(moved)} moved{'. Nothing written' if dry else ''}.")
     return int(bool(wrong or missing))

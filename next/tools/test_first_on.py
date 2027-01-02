@@ -83,6 +83,19 @@ class FirstOn(unittest.TestCase):
                         self.assertEqual({all_take}, tool.run.first_of_each(last, "", kind, one[1]) - {"new"}, (kind, all_take))
                     self.assertEqual(last, tool.arranged(last, "4", wanted))
 
+    def test_words_by_hand_stay_until_the_others_come_together(self):
+        """A word for Linux stays while phones and Macs agree. Once they differed on one processor and agree again it goes there, not on the other one, and the change is named."""
+        rows = [line("a"), line("b", first_on=[{"machine": "kind:Linux"}])]
+        same = {place: {"a"} for place in EVERY}
+        after = tool.arranged(rows, "4", same)
+        for cpu in tool.PROCESSORS:
+            self.assertEqual({"b"}, tool.run.first_of_each(after, "", "Linux", cpu))
+            self.assertEqual([], list(tool.turned(rows, after, "4")))
+        apart = tool.arranged(after, "4", {**same, ("Mac", "gpu"): {"b"}})
+        last = tool.arranged(apart, "4", same)
+        self.assertEqual([{"b"}, {"a"}], [tool.run.first_of_each(last, "", "Linux", cpu) for cpu in ("cpu", "gpu")])
+        self.assertEqual(["Linux gpu takes another file now: a instead of b"], list(tool.turned(apart, last, "4")))
+
     def test_machines_that_nobody_tracks(self):
         """Include files shared by all tracked machines on that processor and retain manual Linux and Windows selections."""
         for wants, other in (({"b"}, "a"), ({"b", "c"}, "a"), ({"a"}, "b")):
