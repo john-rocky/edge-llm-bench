@@ -255,6 +255,8 @@ def records(root, inputs, outside=lambda path: None):
             except (ValueError, RecursionError):
                 entry[WHY] = 'Invalid JSON value'
                 continue
+            # The first set of runs of a day has the same name on every machine, so its records have the same ids there.
+            if is_new(d): ref = ref, word(d.get('machine')), word(d.get('start'))
             if ref in seen:
                 entry.update({WENT: DUPLICATE, TO: seen[ref][TO], WHY: 'Duplicate of ' + seen[ref][SOURCE]})
                 continue

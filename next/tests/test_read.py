@@ -122,6 +122,17 @@ class Reader(unittest.TestCase):
         self.assertEqual(a['order'],[0,21,0])
         self.assertEqual(read(self.raw,{}),read(self.root,{}))
 
+    def test_one_name_for_the_first_sitting_of_two_machines(self):
+        """Each machine names its first set of runs of a day after the day alone. Only a record of the same launch is a copy."""
+        one=modern(id='2026-03-03-plan/0001',set='2026-03-03-plan')
+        for name,change in (('1-mac',{}),('2-copy',dict(notes=['added later'])),('3-phone',dict(machine='other')),
+                            ('4-twin',dict(start='2026-03-03T10:00:09Z')),('5-no-start',dict(start=None)),('6-no-start',dict(start=None,machine='other'))):
+            self.put(name+'.json',dict(one,**change))
+        launches,entries=read(self.raw,{})
+        self.assertEqual(['number','duplicate','number','number'],[x['went'] for x in entries][:4])
+        self.assertEqual(['Duplicate of '+entries[0]['source']],[x['why'] for x in entries if x['went']=='duplicate'])
+        self.assertEqual(5,len({x['id'] for x in launches}))
+
     def test_bad_line_duplicate_and_runner(self):
         text=json.dumps(record())
         (self.folder/'a.jsonl').write_text('\n'.join([text,'{"runtime":',text,json.dumps(record(task='long-context',timestamp=None))]))
