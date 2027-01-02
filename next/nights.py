@@ -680,9 +680,10 @@ def refused(o, scores):
 ADDED = 2      # so many models that add.py wrote share the half of a night that new rows have. The next ones follow when no row of these can run
 
 
-def early(book, rows, orders, status, view, latest):
+def early(book, rows, orders, status, view, latest, today):
     """The rows that wait for the file in front of theirs: it has been measured here, but not with the release that they would take.
-    The page shows the newest release, so it would show the slower file until the other one has its turn."""
+    The page shows the newest release, so it would show the slower file until the other one has its turn. One that had none for two
+    turns of the slower file, as it cannot be fetched any more, is waited for no longer."""
     import week
     had = {(o["cause"]["row"],q["runtime"],week.one(book,q["runtime"],q["release"]))
            for o in orders if "row" in o["cause"] and status(o) in ("done","given_up") for q in (r["asked"] for r in o["wanted"]["rows"])}
@@ -696,7 +697,7 @@ def early(book, rows, orders, status, view, latest):
     def waits(row):
         both = {n for n,_,_ in row.cells} & {n for n,_,_ in rows[row.shared].cells}
         return any((row.shared,n,week.one(book,n,next(iter(row.tags[n])))) not in had for n in both)
-    return {k for k,row in rows.items() if row.shared in rows and row.shared!=k and row.shared in latest and waits(row)}
+    return {k for k,row in rows.items() if row.shared in rows and row.shared!=k and row.shared in latest and (today-latest[row.shared]).days<2*row.days and waits(row)}
 
 
 def due(rows, orders, status, dates, latest, today, saved, failed, waiting, scope=id, scores=None, now=None, review=None, seen=(), behind=()):
@@ -1083,7 +1084,7 @@ def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, tim
     seen = {(k,n) for k,row in rows.items() for n in {n for n,_,_ in row.cells} if all((k,m,b) in latest for m,b,_ in row.cells if m==n)}
     state,saved = saved_queue(saved,say)
     pending,expected,late = due(rows,previous,status,dates,oldest,today,state,ans["given_up"],ans["waiting"],
-                                lambda tags:together[id(tags)],scores,a.start,review,seen,early(book,rows,made,status,view,oldest))
+                                lambda tags:together[id(tags)],scores,a.start,review,seen,early(book,rows,made,status,view,oldest,today))
     def opened():
         yield from getattr(a,"other_orders",())
         for group in orders.values():

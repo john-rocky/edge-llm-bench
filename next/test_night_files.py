@@ -170,11 +170,12 @@ class NightFiles(unittest.TestCase):
             [(doc,r)] = row.cells.values()
             return dict(cause=dict(row=key),wanted=dict(doc,rows=[dict(r,asked=dict(r["asked"],release=tag))]))
         def waits(latest, *orders, state="done", view=None):
-            return nights.early(self.book,{weekly:row,other:extra},orders,lambda o:state,view,latest)
+            return nights.early(self.book,{weekly:row,other:extra},orders,lambda o:state,view,latest,today)
         tag = next(iter(extra.tags["llama.cpp"]))
         for latest,orders,state,expected in (({},[],"done",set()),({weekly:today},[],"done",{other}),({weekly:today},[order(weekly,row,"b1")],"done",{other}),
                 ({weekly:today},[order(weekly,row,tag)],"done",set()),({weekly:today},[order(weekly,row,tag)],"given_up",set()),({weekly:today},[order(weekly,row,tag)],"open",{other}),
-                ({weekly:today},[order(other,extra,tag)],"done",{other})):
+                ({weekly:today},[order(other,extra,tag)],"done",{other}),
+                ({weekly:today-timedelta(days=55)},[],"done",{other}),({weekly:today-timedelta(days=56)},[],"done",set())):
             self.assertEqual(expected,waits(latest,*orders,state=state),(latest,orders and orders[0]["cause"],state))
         numbers = {"1":dict(runtime="llama.cpp",program="llama.cpp",release=tag,file=dict(mark=self.book["files"][model+"Q4_K_XL"]["mark"])),
                    "2":dict(runtime="llama.cpp",program="llama.cpp",release=tag,file=dict(mark=self.book["files"][model+"Q4_K_M"]["mark"]))}
