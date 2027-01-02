@@ -680,7 +680,26 @@ def refused(o, scores):
 ADDED = 2      # so many models that add.py wrote share the half of a night that new rows have. The next ones follow when no row of these can run
 
 
-def due(rows, orders, status, dates, latest, today, saved, failed, waiting, scope=id, scores=None, now=None, review=None, seen=()):
+def early(book, rows, orders, status, view, latest):
+    """The rows that wait for the file in front of theirs: it has been measured here, but not with the release that they would take.
+    The page shows the newest release, so it would show the slower file until the other one has its turn."""
+    import week
+    had = {(o["cause"]["row"],q["runtime"],week.one(book,q["runtime"],q["release"]))
+           for o in orders if "row" in o["cause"] and status(o) in ("done","given_up") for q in (r["asked"] for r in o["wanted"]["rows"])}
+    page = {r["id"]:r["cells"] for r in view["rows"]} if view else {}
+    for k in {row.shared for row in rows.values()} & rows.keys() & page.keys():
+        for name,_,file in rows[k].cells:
+            for i in (page[k].get(engines.runtime_of(book,name)) or {}).get("all",()):
+                n = view["numbers"][str(i)]
+                f = book.file_of(n["file"].get("mark")) if week.belongs(book,name,n["runtime"],[n]) else None
+                if f and f["id"]==file: had.add((k,name,week.one(book,name,n["release"])))
+    def waits(row):
+        both = {n for n,_,_ in row.cells} & {n for n,_,_ in rows[row.shared].cells}
+        return any((row.shared,n,week.one(book,n,next(iter(row.tags[n])))) not in had for n in both)
+    return {k for k,row in rows.items() if row.shared in rows and row.shared!=k and row.shared in latest and waits(row)}
+
+
+def due(rows, orders, status, dates, latest, today, saved, failed, waiting, scope=id, scores=None, now=None, review=None, seen=(), behind=()):
     """Keep the repeat of a comparison on its original files and settings."""
     import standard
     opened, trials, stopped, busy = [], defaultdict(list), {}, set()
@@ -716,7 +735,8 @@ def due(rows, orders, status, dates, latest, today, saved, failed, waiting, scop
         if k in stopped:
             failed.append(dict(what=label(stopped[k]["wanted"]),why="failed, waiting for its next turn"))
         elif k not in busy:
-            if k not in latest: new.append(("new",k,None,None))
+            if k not in latest:
+                if k not in behind: new.append(("new",k,None,None))
             else:
                 age = (today-latest[k]).days / row.days
                 if age >= .7: rest.append((age,("age",k,None,None)))
@@ -762,7 +782,7 @@ def due(rows, orders, status, dates, latest, today, saved, failed, waiting, scop
     new = added+new
     # Comparisons of releases, the first runs that they need, and the other new rows take turns: a long list holds up none of them.
     tests = [job for _,job in sorted(tests,key=lambda item:item[0])]      # the row with the fewest runs behind it first
-    jobs = [job for pair in zip_longest(tests,new) for job in pair if job]+[job for _,job in sorted(rest,key=lambda item:-item[0])]
+    jobs = [job for pair in zip_longest(tests,new) for job in pair if job]+[job for _,job in sorted(rest,key=lambda item:-item[0]) if job[1] not in behind]
     queue = saved.get("queue",[]) if isinstance(saved,dict) else [saved]
     for held in queue:
         if not held: continue
@@ -1063,7 +1083,7 @@ def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, tim
     seen = {(k,n) for k,row in rows.items() for n in {n for n,_,_ in row.cells} if all((k,m,b) in latest for m,b,_ in row.cells if m==n)}
     state,saved = saved_queue(saved,say)
     pending,expected,late = due(rows,previous,status,dates,oldest,today,state,ans["given_up"],ans["waiting"],
-                                lambda tags:together[id(tags)],scores,a.start,review,seen)
+                                lambda tags:together[id(tags)],scores,a.start,review,seen,early(book,rows,made,status,view,oldest))
     def opened():
         yield from getattr(a,"other_orders",())
         for group in orders.values():

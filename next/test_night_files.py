@@ -165,6 +165,24 @@ class NightFiles(unittest.TestCase):
         self.assertEqual([weekly,other],due({}))
         self.assertEqual([weekly],due({other:today}))
         self.assertEqual([other],due({weekly:today,other:today-timedelta(days=28)}))
+        # A release reaches the file that goes first before the other one: the page shows the newest release.
+        def order(key, row, tag):
+            [(doc,r)] = row.cells.values()
+            return dict(cause=dict(row=key),wanted=dict(doc,rows=[dict(r,asked=dict(r["asked"],release=tag))]))
+        def waits(latest, *orders, state="done", view=None):
+            return nights.early(self.book,{weekly:row,other:extra},orders,lambda o:state,view,latest)
+        tag = next(iter(extra.tags["llama.cpp"]))
+        for latest,orders,state,expected in (({},[],"done",set()),({weekly:today},[],"done",{other}),({weekly:today},[order(weekly,row,"b1")],"done",{other}),
+                ({weekly:today},[order(weekly,row,tag)],"done",set()),({weekly:today},[order(weekly,row,tag)],"given_up",set()),({weekly:today},[order(weekly,row,tag)],"open",{other}),
+                ({weekly:today},[order(other,extra,tag)],"done",{other})):
+            self.assertEqual(expected,waits(latest,*orders,state=state),(latest,orders and orders[0]["cause"],state))
+        numbers = {"1":dict(runtime="llama.cpp",program="llama.cpp",release=tag,file=dict(mark=self.book["files"][model+"Q4_K_XL"]["mark"])),
+                   "2":dict(runtime="llama.cpp",program="llama.cpp",release=tag,file=dict(mark=self.book["files"][model+"Q4_K_M"]["mark"]))}
+        for shown,expected in ((1,set()),(2,{other})):
+            self.assertEqual(expected,waits({weekly:today},view=dict(rows=[dict(id=weekly,cells={"llama.cpp":dict(all=[shown])})],numbers=numbers)))
+        last = {weekly:today,other:today-timedelta(days=30)}
+        jobs,_,late = nights.due({weekly:row,other:extra},[],None,{},last,today,[],[],[],behind={other})
+        self.assertEqual(([],1),(jobs,late))
 
     def test_same_file_on_two_clocks(self):
         machine, host = "Mac16,9", "mac-arm64"
