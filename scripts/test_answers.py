@@ -714,8 +714,18 @@ class Answers(unittest.TestCase):
         self.stop = None
         self.assertIn("short run", self.command(*args))
         self.assertEqual(self.prompts, [p for p, _ in self.pairs[:4]])
-        self.files[0]["sha256"] = "a" * 64
-        self.assertIn("sha256 changed", self.command(*args))
+        first = self.files[0]["sha256"]
+        for version, asked_by_now in ("a" * 64, 8), (first, 8):       # the replies of one version stay beside those of another
+            self.files[0]["sha256"] = version
+            self.assertNotIn("starting again", self.command(*args))
+            self.assertEqual(len(self.prompts), asked_by_now)
+        progress.rename(maths.progress_path(self.files[0], self.out).with_name(maths.name_of(self.files[0], 1) + ".work"))
+        self.command(*args)                                           # and replies saved before the mark was in the name go on
+        self.assertEqual(len(self.prompts), 8)
+        locked = self.root / "locked"
+        (locked / (maths.name_of(self.files[0], 1) + ".work")).mkdir(parents=True)
+        with self.assertRaises(OSError):                              # what is there but cannot be read stops the count
+            maths.progress_path(self.files[0], locked)
         self.version = "2.0"
         self.assertIn("engine changed", self.command(*args))
         self.assertIn("backend changed", self.command(*args, "--backend", "gpu"))

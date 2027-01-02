@@ -468,7 +468,7 @@ class Queue:
         previous = pointer.get("replies") if isinstance(pointer, dict) and pointer.get("proof") == PROOF else None
         replies = Path(tempfile.mkdtemp(prefix="replies-", dir=self.work))
         progress = maths.progress_path(job["file"], replies)
-        saved = self.work / previous / progress.name if previous else None
+        saved = maths.progress_path(job["file"], self.work / previous) if previous else None
         if saved and saved.exists():
             shutil.copyfile(saved, progress)
         job["replies"] = replies.name

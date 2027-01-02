@@ -202,8 +202,8 @@ class LaunchTest(unittest.TestCase):
         # Mac and Windows share the helper switches. Linux still sends --spec-type none and the same request.
         # The Python package on a Mac's GPU has a kind of conversation of its own. The one that Linux asks for is the same.
         # Adding the unit after measurement leaves the clocks and the engine calls unchanged.
-        # The answer check may ask llama-server for a longer log. Linux does not.
-        self.assertEqual((cpu.STAMP, found), ("2026-12-linux-alone-v4+cpu-weight-cache", "0cd723df9580"))
+        # The answer check asks llama-server for no prompt cache and may ask for a longer log. What Linux asks for is the same.
+        self.assertEqual((cpu.STAMP, found), ("2026-12-linux-alone-v4+cpu-weight-cache", "133f06de9317"))
 
     @unittest.skipUnless(sys.platform == "linux", "reads /proc")
     def test_other_work_on_this_host_is_seen(self):

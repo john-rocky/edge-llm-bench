@@ -160,6 +160,7 @@ def server(platform, model=None, host=None, port=None, threads=None, context=Non
         s.flag("-c", str((context or 2048) * together))
         s.flag("-np", str(together))
         s.flag("-t", str(threads))
+        s.flag("--cache-ram", "0")     # by default the server keeps up to 8 GiB of old prompts, and no question here comes twice
         s.flag("--jinja")
         s.flag("-ngl", "99" if gpu else "0")
         if log:

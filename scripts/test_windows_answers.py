@@ -534,6 +534,19 @@ windows_answers.main()
         self.assertEqual(len((self.work / "asked").read_bytes().splitlines()), 300)
         self.assertEqual(len(pc.export(self.work)["records"]), 1)
 
+    def test_replies_saved_before_the_version_was_in_the_name_go_on(self):
+        flag = self.work / "interrupt"
+        flag.write_text("299")
+        self.queue().run()
+        progress, = self.work.glob("replies-*/*.work")
+        name, _ = progress.stem.rsplit("__", 1)
+        progress.rename(progress.with_name(name + ".work"))
+        (self.work / "hold").unlink()
+        flag.unlink()
+        self.queue().run()
+        self.assertEqual(len((self.work / "asked").read_bytes().splitlines()), 300)
+        self.assertEqual(len(pc.export(self.work)["records"]), 1)
+
     def test_old_proofs_leave_their_replies_aside(self):
         flag = self.work / "busy"
         flag.touch()

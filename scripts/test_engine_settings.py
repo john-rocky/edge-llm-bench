@@ -310,6 +310,8 @@ class Rules(unittest.TestCase):
         self.assertNotIn("--no-warmup", matrix.args)
         for route in ("pc", "linux"):
             self.assertIn("--no-warmup", settings("server", route).args)
+        for route in ("pc", "linux", "mac", "check"):       # a server that keeps old prompts takes up to 8 GiB from what runs beside it
+            self.assertEqual(settings("server", route, threads=4).record["--cache-ram"], "0")
         timings = dict(prompt_ms=7, prompt_n=12, predicted_n=2, prompt_per_second=1700, predicted_per_second=50)
         answer = json.dumps(dict(timings=timings))
         self.assertEqual(parsers.parse_llama_server(answer)[0]["firstTokenLatencyMS"], timings["prompt_ms"])

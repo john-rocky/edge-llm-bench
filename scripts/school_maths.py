@@ -429,7 +429,14 @@ def name_of(file, together):
 
 
 def progress_path(file, out, together=1):
-    return out / (name_of(file, together) + ".work")
+    """Two versions of one file have the same name, so the mark of the version is in it. Replies saved without it go on where they are."""
+    name = name_of(file, together)
+    path, old = out / f"{name}__{file['sha256'][:12]}.work", out / f"{name}.work"
+    if not path.exists():
+        with contextlib.suppress(FileNotFoundError, ValueError), old.open("rb") as saved:
+            if json.loads(saved.readline()).get("sha256") == file["sha256"]:
+                return old
+    return path
 
 
 def previous(path, key, report=True):
