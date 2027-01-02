@@ -3,12 +3,15 @@ import math
 import os
 import re
 from collections import defaultdict
+from contextlib import contextmanager
+from functools import partial
 import sys
 from pathlib import Path
 from . import logs
 from .elapsed import finish_totals, remember, total, verified_rows
 from .fields import *
 from .records import put_away
+from .shares import together
 from .identity import mapping, word
 from .numbers import ONE_CLOCK, SPEEDS, UNCHECKED, memory, numbers, one_clock, say
 
@@ -177,6 +180,7 @@ class Public:
     """
     def __init__(self, root):
         self.batch, self.extra, self.screens, self.comparisons = [], [], {}, {}
+        self.raw = defaultdict(dict)
         self.root = root
         scripts = root.parent.parent/'scripts'
         if not (scripts/'build_summary.py').is_file():
@@ -194,13 +198,26 @@ class Public:
             self.builder=None
             return
         self.builder,self.page,self.clock=b,render_leaderboard,prompt_clock
-        self.raw = defaultdict(dict)
         self.ran = set()
         self.by_address = defaultdict(list)
         own = Path(b.ROOT)/'results/raw'
         self.public = one_folder(root, own)
         self.named = own if self.public else root           # The legacy scripts locate the run set relative to their checkout.
         self.paths = b.record_paths([root])
+
+    @contextmanager
+    def apart(self):
+        """Collect what the summary says of one record by itself, for take()."""
+        whole = self.batch, self.extra, self.raw
+        self.batch, self.extra, self.raw = found = [], [], defaultdict(dict)
+        try: yield found
+        finally: self.batch, self.extra, self.raw = whole
+
+    def take(self, found):
+        batch, extra, raw = found
+        self.batch.extend(batch)
+        self.extra.extend(extra)
+        for source, records in raw.items(): self.raw[source].update(records)
 
     def outside(self, path):
         """Return the reason to exclude a file before reading it, or None to continue.
@@ -359,8 +376,10 @@ class Public:
                 # Side captures outside the CSV still get both annotations.
                 # They cannot change a sitting or the prompts in the main pool.
                 current = rows if table is batch else Rows(r for _, _, r in table)
-                words.update(asides.of_records(self.root, current))
-                facts.update(way.of_records(self.root, current))
+                both = [partial(asides.of_records, self.root, current), partial(way.of_records, self.root, current)]
+                told, known = together(both) if len(current) > 1000 else [ask() for ask in both]
+                words.update(told)
+                facts.update(known)
                 # A rejected start has no counted record from which to attach these facts.
                 for a, _, _ in table:
                     item = facts.get(a[ID], {})

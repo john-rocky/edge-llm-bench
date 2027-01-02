@@ -1,5 +1,6 @@
 """Test small independent records. Run python3 -B -m unittest discover next/tests from the repository root."""
 import json
+import multiprocessing
 import os
 import shutil
 import subprocess
@@ -14,8 +15,9 @@ OUT = Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(OUT))
 from next.tests.support import LISTS
 from next import read_lists
+import next.read as next_read
 from next.read import read
-from next.read import numbers, tables
+from next.read import numbers, shares, tables
 from next.read.identity import content_key, release_order
 from next.read_lists import column_of as match_column
 
@@ -143,6 +145,61 @@ class Reader(unittest.TestCase):
         launches,entries=read(self.raw,{})
         self.assertEqual(['2026-03-03-plan']*2+['b/2026-03-03-plan']*2,[x['set'] for x in sorted(launches,key=lambda x:x['source'])])
         self.assertEqual(['c/2026-03-03-plan/0001.json','c/2026-03-03-plan/0002.json'],[x['source'] for x in entries if x['went']=='duplicate'])
+
+    def many(self):
+        """Ordinary launches, a second copy of some, files that are no records, and records that are left out, also twice."""
+        for n in range(60):
+            at=f'2026-03-03T{n//60+10}:{n%60:02}:00Z'
+            row=record(timestamp=at) if n%3 else modern(id=f'2026-03-03-plan/{n:04}',set='2026-03-03-plan',start=at)
+            if n%12==4: row['device']=dict(row['device'],systemName='macOS',systemVersion='Version 27.0 (Build 26A5378j)')
+            if n==31: row['conditions']=dict(row['conditions'],deep=json.loads('['*600+']'*600))      # too deep to be read, and no reason to stop
+            self.put(f'{n:03}.json',row)
+            if n%4==0: self.put(f'later/{n:03}.json',row)
+            if n%15==0: (self.folder/f'{n:03}.cut.json').write_bytes(b'{"metrics":\xff')
+
+    def test_several_processes_read_what_one_reads(self):
+        """The same launches and the same ledger, in the same order, to the last field."""
+        self.many()
+        small=lambda items,size: shares.parts(items,7)
+        started=[]
+        class Pool(shares.ProcessPoolExecutor):
+            def __init__(pool,count,*rest): started.append(count); super().__init__(count,*rest)
+        with mock.patch.object(next_read,'parts',small), mock.patch.object(numbers,'parts',small), mock.patch.object(shares,'ProcessPoolExecutor',Pool):
+            with mock.patch.object(shares,'cores',lambda: 1): one=read(self.raw,{})
+            self.assertEqual(started,[])
+            with mock.patch.object(shares,'cores',lambda: 3): several=read(self.raw,{})
+        if hasattr(os,'fork'): self.assertEqual(started[0],3)
+        self.assertEqual(repr(several),repr(one))
+        self.assertEqual({'number','left-out','duplicate','unreadable'},{x['went'] for x in one[1]})
+        if sys.version_info<(3,12): self.assertIn('Invalid record data (RecursionError)',{x['why'] for x in one[1]})
+        copies=[x for x in one[1] if x['went']=='duplicate']
+        self.assertTrue(any(x['to']==[] for x in copies),'a second copy of a record that is left out')
+        for x in copies: self.assertEqual(list(x),['source','record','went','to','why',*['set'][:not x['to']]])        # it says no more than whose copy it is
+
+    @unittest.skipUnless(hasattr(os,'sched_getaffinity'),'one process reads everything here')
+    def test_a_process_that_dies_is_no_record_less(self):
+        self.many()
+        parent,whole=os.getpid(),next_read.Alone.read
+        def die(*args):
+            if os.getpid()!=parent: os._exit(0)
+            return whole(*args)
+        with mock.patch.object(next_read,'parts',lambda items,size: shares.parts(items,7)), mock.patch.object(shares,'cores',lambda: 2), \
+                mock.patch.object(next_read.Alone,'read',die), self.assertRaises(shares.BrokenProcessPool):
+            read(self.raw,{})
+
+    @unittest.skipUnless(hasattr(os,'sched_getaffinity'),'one process reads everything here')
+    def test_an_error_ends_the_other_processes(self):
+        """Nobody waits for the files that are still to be read."""
+        self.many()
+        read_one=next_read.one
+        def one(path,*rest):
+            if path.name=='001.json': raise OSError(5,'the disk')
+            return read_one(path,*rest)
+        with mock.patch.object(next_read,'parts',lambda items,size: shares.parts(items,3)), mock.patch.object(shares,'cores',lambda: 2), \
+                mock.patch.object(next_read,'one',one):
+            try: read(self.raw,{})
+            except OSError as err: self.assertEqual(('the disk',[]),(err.strerror,multiprocessing.active_children()))
+            else: self.fail('no error')
 
     def test_bad_line_duplicate_and_runner(self):
         text=json.dumps(record())

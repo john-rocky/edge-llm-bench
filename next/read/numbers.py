@@ -3,10 +3,12 @@ import copy
 import re
 import statistics
 from collections import defaultdict
+from functools import partial
 from ..fields import driver
 from .fields import *
 from .identity import mapping
 from .records import HELPED, HELPER, compact, put_away
+from .shares import parts, together
 
 KEY = (MACHINE, UNIT, SYSTEM, PROCESSOR, MODEL, TASK, CONDITIONS, CONTEXT, RUNTIME, PROGRAM, RELEASE, DRAFT, SETTINGS, SET, 'apart', 'paused')
 OTHER_PROGRAMS = 'other programs ran beside it'
@@ -290,20 +292,30 @@ def own(page, rows):
     return facts
 
 
-def say(page, clock, launches, rows_of):
-    """Update contributing launches. rows_of returns legacy summary rows and is empty for new records."""
-    for part in numbers(x for x in launches if not x[BROKEN]):
-        # A first reply stands alone: what a later pass of the launch did is said of another number.
-        mine = [(x, rows_of(x, x[CONDITIONS].get('reply') != LATER)) for x in part]
-        for x in part:          # what ran and which attempt it was: all rows of the launch say it, also where this reply has none of its own
-            if every := rows_of(x, False): x.update(own(page, every))
-        rows = [r for _, rs in mine for r in rs]
-        if not rows: continue
-        if CACHED in part[0]['asides']: rows = page._allow_cache_builds(rows)
+def said_of(page, clock, part, rows_of):
+    """What say() adds to each launch of one number: (facts of the launch, warnings, facts of the number or None)."""
+    # A first reply stands alone: what a later pass of the launch did is said of another number.
+    mine = [rows_of(x, x[CONDITIONS].get('reply') != LATER) for x in part]
+    # What ran and which attempt it was: all rows of the launch say it, also where this reply has none of its own.
+    alone = [own(page, every) if (every := rows_of(x, False)) else {} for x in part]
+    rows = [r for rs in mine for r in rs]
+    if rows and CACHED in part[0]['asides']: rows = page._allow_cache_builds(rows)
+    said, facts = [], None
+    if rows:
         public = part[0][FILE].get('public') is True
         said, facts = words(page, clock, rows, public, part[0][CONDITIONS].get('reply') != LATER) if page._sets_in_use(rows, True) else ([], {})     # Skip warnings and comparison facts if the legacy leaderboard excludes these rows.
-        for x, rs in mine:
-            if not rs: continue
+    return [(one, said, facts if rs else None) for one, rs in zip(alone, mine)]
+
+
+def say(page, clock, launches, rows_of):
+    """Update contributing launches. rows_of returns legacy summary rows and is empty for new records."""
+    every = list(numbers(x for x in launches if not x[BROKEN]))
+    def some(these): return [said_of(page, clock, part, rows_of) for part in these]
+    found = (told for those in together([partial(some, these) for these in parts(every, 200)]) for told in those)
+    for part, told in zip(every, found):
+        for x, (alone, said, facts) in zip(part, told):
+            x.update(alone)
+            if facts is None: continue
             x['asides'] = sorted({*x['asides'], *said})
             x.update(facts)
             if start := mapping(facts.get('order_facts')).get('start_c'): x['notes'] = [*(x.get('notes') or ()), battery_note(start)]

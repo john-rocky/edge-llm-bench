@@ -225,9 +225,9 @@ def result(obj):
     return isinstance(obj,dict) and (is_new(obj) or {'runtime','task','metrics'} <= obj.keys())
 
 
-def records(root, inputs, outside=lambda path: None):
-    seen, sessions, paths = {}, {}, []
-    info = lru_cache(None)(session_info)
+def listed(root, inputs, outside=lambda path: None):
+    """The files that can hold records, in the order in which they count."""
+    paths = []
     for folder, dirs, names in os.walk(root):
         dirs.sort()
         if 'EXPORT.json' in names:        # it holds the records of a set once more
@@ -238,37 +238,64 @@ def records(root, inputs, outside=lambda path: None):
             if re.search(r'\.(?:ndjson|jsonl?)(?:\.|$)', name):
                 paths.append(Path(folder) / name)
     # The first copy of a record stands, so the places that count come first.
-    for path in sorted(paths, key=lambda p: (bool(outside(p)), p.suffix not in ('.json','.jsonl'), p.parent == root, p)):
-        rel = path.relative_to(root)
-        campaign = rel.parts[0] if len(rel.parts) > 1 else ''
-        for key, d, error in entries(path):
-            src = rel.as_posix()
-            entry = {SOURCE: src, RECORD: key, WENT: UNREADABLE, TO: [], WHY: error}
-            inputs.append(entry)
-            if error == PRIVATE_WORD or PRIVATE.search(word(mapping(d).get(ID))):
-                entry.update(went=LEFT, why=PRIVATE_WORD)
-                continue
-            if error:
-                if error==OTHER: entry.update({WENT:LEFT, CONTENT:d})
-                continue
+    return sorted(paths, key=lambda p: (bool(outside(p)), p.suffix not in ('.json','.jsonl'), p.parent == root, p))
+
+
+class Sessions(dict):
+    """What the folder of a file says about its set of runs. Each folder is read once."""
+    def __init__(self, root):
+        self.root, self.info = root, lru_cache(None)(session_info)
+
+    def __missing__(self, folder):
+        root, campaign = self.root, folder.relative_to(self.root).parts[:1]
+        campaign = campaign[0] if campaign else ''
+        # Only capture directories, not unrelated sets, inherit a note beside them.
+        direct = campaign in ('device-jsonl','device-jsonl-flagged','beside') or campaign.startswith('app-path')
+        boundary = root if direct else root / campaign
+        parent = next(p for p in (folder, *folder.parents)
+                      if p == boundary or (p / 'session_provenance.txt').is_file())
+        self[folder] = dict(self.info(root / campaign), system_builds=self.info(parent)['system_builds'])
+        return self[folder]
+
+
+def of_file(root, path):
+    """Each record of a file, its entry, and the name that a second copy of it has too. Without a name the entry says why it is left out."""
+    src = path.relative_to(root).as_posix()
+    for key, d, error in entries(path):
+        entry = {SOURCE: src, RECORD: key, WENT: UNREADABLE, TO: [], WHY: error}
+        ref = None
+        if error == PRIVATE_WORD or PRIVATE.search(word(mapping(d).get(ID))):
+            entry.update(went=LEFT, why=PRIVATE_WORD)
+        elif error:
+            if error==OTHER: entry.update({WENT:LEFT, CONTENT:d})
+        else:
             try: ref = word(d.get('id')) or digest(compact(d))
             except (ValueError, RecursionError):
                 entry[WHY] = 'Invalid JSON value'
-                continue
             # The first set of runs of a day has the same name on every machine, so its records have the same ids there.
-            if is_new(d): ref = ref, word(d.get('machine')), word(d.get('start'))
-            if ref in seen:
-                entry.update({WENT: DUPLICATE, TO: seen[ref][TO], WHY: 'Duplicate of ' + seen[ref][SOURCE]})
-                continue
+            if ref and is_new(d): ref = ref, word(d.get('machine')), word(d.get('start'))
+        yield d, entry, ref
+
+
+def first_copies(found, inputs):
+    """Put every entry in the ledger. Pass on each record the first time it comes."""
+    seen = {}
+    for item in found:
+        entry, ref = item[:2]
+        if ref is not None and ref in seen:       # whatever else its entry says by now
+            inputs.append({SOURCE: entry[SOURCE], RECORD: entry[RECORD], WENT: DUPLICATE, TO: seen[ref][TO], WHY: 'Duplicate of ' + seen[ref][SOURCE]})
+            continue
+        inputs.append(entry)
+        if ref is not None:
             seen[ref] = entry
-            if path.parent not in sessions:
-                # Only capture directories, not unrelated sets, inherit a note beside them.
-                direct = campaign in ('device-jsonl','device-jsonl-flagged','beside') or campaign.startswith('app-path')
-                boundary = root if direct else root / campaign
-                parent = next(p for p in (path.parent, *path.parent.parents)
-                              if p == boundary or (p / 'session_provenance.txt').is_file())
-                sessions[path.parent] = dict(info(root / campaign), system_builds=info(parent)['system_builds'])
-            yield path, d, entry, campaign, sessions[path.parent]
+            yield item
+
+
+def records(root, inputs, outside=lambda path: None):
+    sessions, paths = Sessions(root), listed(root, inputs, outside)
+    for entry, _, d, path in first_copies(((e, ref, d, path) for path in paths for d, e, ref in of_file(root, path)), inputs):
+        campaign = path.relative_to(root).parts[0] if path.parent != root else ''
+        yield path, d, entry, campaign, sessions[path.parent]
 RULES = dict(line.split('\t') for line in Path(__file__).with_name('known.tsv').read_text(encoding='utf-8').splitlines()[1:])
 ALIASES = {'cpuThreads':'threads','intraOpThreads':'threads','-t':'threads','--cpu_threads':'threads',
            'thread_count':'threads','-tb':'threadsPrompt','-ngl':'nGpuLayers','-ub':'ubatch','-fa':'flashAttn',

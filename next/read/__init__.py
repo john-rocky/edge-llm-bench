@@ -3,6 +3,8 @@ import json
 import re
 import importlib
 from collections import defaultdict
+from contextlib import closing
+from functools import partial
 from datetime import datetime, timezone
 from . import logs
 from pathlib import Path
@@ -11,10 +13,11 @@ from .tables import say_made_for, read_lists
 from .identity import (Files, label_facts, tables as lists_api, engine, hardware, mapping, annotate, release_order,
                        system_name, word, build_day, program_digest, release_and_build)
 from .records import command, flat, details, records, time_of, moment, date_of, put_away, HELPED, HELPER, SPEED_TASK, NOT_TAKEN
-from .records import PRIVATE, PRIVATE_WORD, safe
+from .records import PRIVATE, PRIVATE_WORD, safe, Sessions, first_copies, listed, of_file
 from .group import comparisons, join, selected, repeated
 from .new import mark_first, mark_pause, reply_pause
 from .checks import check
+from .shares import parts, together
 from . import wrong
 from .measure import Public, measurements, integer, total, keep_named, named_by, UNUSABLE, BUILT_MARK
 from .numbers import bring_back, without_cache
@@ -574,6 +577,74 @@ def current_launches(new, fresh, tables, groups=(), made_at=None):
     return sorted(recent,key=lambda x:x[ID]), originals
 
 
+class Got:
+    """What one record says by itself."""
+    named = whole = False      # named: it takes the next name of its file. whole: nothing in it stopped the reading
+    record = row = summary = error = None
+
+
+class Alone:
+    """The part of the reading in which no record depends on another one."""
+    def __init__(self, root, tables, files, new):
+        self.root, self.tables, self.files, self.new, self.sessions = root, tables, files, new, Sessions(root)
+
+    def read(self, path, d, e, campaign, session):
+        got = Got()
+        try: self._read(got, path, d, e, campaign, session)
+        except BAD as err:
+            e.update({WHY:'Invalid record data ('+type(err).__name__+')',CONTENT:[d]})
+        except Exception as err: got.error = err       # of a second copy it stops nothing
+        return got
+
+    def _read(self, got, path, d, e, campaign, session):
+        new, tables, public = self.new, self.tables, self.files.program
+        current=new.is_new(d) if new and hasattr(new,'is_new') else type(d.get('form')) is int and d['form']==1
+        if current:
+            if not new: e[WHY]='Missing next/read/new.py'; return
+            got.named = True
+            out,said,no_launch=wrong.mended(d)
+            if not public_names(out,e,flat(mapping(out.get(SETTINGS))),tables,session,out.get('way')): return
+            out = out.copy()
+            out.update({k:out[k].strip() for k in (MACHINE,SET) if isinstance(out.get(k),str)})       # as in the older form
+            if said: wrong.lost(d,out)
+            if not word(out.get(SET)):       # as a record of the older tools: without a name of its set it is one of its machine and date
+                out=dict(out,**{SET:' '.join(filter(None,(word(out.get(MACHINE)),word(out.get(START))[:10])))})
+            if why := lists_api.package_error(tables,out,d):
+                e.update({WENT:LEFT,WHY:why,CONTENT:[d]})
+                return
+            got.record = out,(list(said.values()),no_launch)
+            return
+        d,said,no_launch=wrong.mended(d)
+        row=one(path,d,e,campaign,session,self.files,self.root)
+        if not public_names(row,e,row[SETTINGS],tables,session,d.get('way')): return
+        if why := lists_api.package_error(tables,row,d):
+            e.update({WENT:LEFT,WHY:why,CONTENT:[d]})
+            return
+        row[NOTES].extend(said.values())
+        if no_launch: row[BROKEN]=no_launch
+        for p in row[PASSES]:
+            if said and not p[VALUES]: p['_failure']=next(iter(said.values()))
+        got.row = row
+        with public.apart() as got.summary:
+            for p in row[PASSES]:
+                wrong.remember_readings(p)
+            public.add(row,path,d)
+        got.whole = True
+
+    def of_files(self, paths):
+        """Every record of these files with its entry, the name that a second copy has too, and the notes of its set."""
+        return [(e, ref, *self._of(path, d, e, ref)) for path in paths for d, e, ref in of_file(self.root, path)]
+
+    def _of(self, path, d, e, ref):
+        if ref is None: return None, None
+        campaign = path.relative_to(self.root).parts[0] if path.parent != self.root else ''
+        session = self.sessions[path.parent]
+        return session, self.read(path, d, e, campaign, session)
+
+    def all(self, paths):
+        for found in together([partial(self.of_files, some) for some in parts(paths, 100)]): yield from found
+
+
 def _read(root, lists, public, originals, copies, made_at):
     tables=lists_api.index(lists)
     files=Files(tables)
@@ -587,50 +658,27 @@ def _read(root, lists, public, originals, copies, made_at):
             notice='Missing next/read/'+name+'.py'
             if notice not in tables['_notes']: tables['_notes'].append(notice)
     if new: new.asked.cache_clear()
-    stream = records(root, inputs, public.outside)
-    if originals is not None:
-        stream = distinct(stream, originals, copies)
-    for args in stream:
-        path,d,e,campaign,session=args
-        try:
-            current=new.is_new(d) if new and hasattr(new,'is_new') else type(d.get('form')) is int and d['form']==1
-            if current:
-                if not new: e[WHY]='Missing next/read/new.py'; continue
-                key=names.of(e[SOURCE])
-                out,said,no_launch=wrong.mended(d)
-                if not public_names(out,e,flat(mapping(out.get(SETTINGS))),tables,session,out.get('way')): continue
-                out = out.copy()
-                out.update({k:out[k].strip() for k in (MACHINE,SET) if isinstance(out.get(k),str)})       # as in the older form
-                if said: wrong.lost(d,out)
-                if not word(out.get(SET)):       # as a record of the older tools: without a name of its set it is one of its machine and date
-                    out=dict(out,**{SET:' '.join(filter(None,(word(out.get(MACHINE)),word(out.get(START))[:10])))})
-                if why := lists_api.package_error(tables,out,d):
-                    e.update({WENT:LEFT,WHY:why,CONTENT:[d]})
-                    continue
-                fresh.append((key,e,out,(list(said.values()),no_launch)))
-            else:
-                d,said,no_launch=wrong.mended(d)
-                row=one(path,d,*args[2:],files,root)
-                if not public_names(row,e,row[SETTINGS],tables,session,d.get('way')): continue
-                if why := lists_api.package_error(tables,row,d):
-                    e.update({WENT:LEFT,WHY:why,CONTENT:[d]})
-                    continue
-                row[NOTES].extend(said.values())
-                if no_launch: row[BROKEN]=no_launch
-                for p in row[PASSES]:
-                    if said and not p[VALUES]: p['_failure']=next(iter(said.values()))
-                key=row[ID]                # of one record, until its start has a name
-                while key in keys: key+='#'
-                keys.add(key)
-                ledger[key]=e
-                row[ID]=key
-                for p in row[PASSES]:
-                    wrong.remember_readings(p)
-                public.add(row,path,d)
-                sessions[row[SET]]=session
-                rows.append(row)
-        except BAD as err:
-            e.update({WHY:'Invalid record data ('+type(err).__name__+')',CONTENT:[d]})
+    alone = Alone(root, tables, files, new)
+    if originals is None:
+        found = first_copies(alone.all(listed(root, inputs, public.outside)), inputs)
+    else:
+        stream = distinct(records(root, inputs, public.outside), originals, copies)
+        found = ((e, None, session, alone.read(path, d, e, campaign, session)) for path, d, e, campaign, session in stream)
+    with closing(found):       # an error ends the other processes too
+        for e, _, session, got in found:
+            if got.error: raise got.error
+            if got.named: key=names.of(e[SOURCE])
+            if got.record: fresh.append((key,e,*got.record))
+            if not got.row: continue
+            key=got.row[ID]                # of one record, until its start has a name
+            while key in keys: key+='#'
+            keys.add(key)
+            ledger[key]=e
+            got.row[ID]=key
+            public.take(got.summary)
+            if got.whole:
+                sessions[got.row[SET]]=session
+                rows.append(got.row)
     words,facts=public.finish(asides,way)
     lost=sorted((words.keys()|facts.keys())-keys)
     if lost: raise LookupError(f'{len(lost)} records of the summary have no launch here, the first is {lost[0]}')
