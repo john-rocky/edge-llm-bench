@@ -478,7 +478,7 @@ def versions(book, host, name, builds, old, orders, today, dry, say, waiting, ca
             c = o["cause"]
             if len(together)>1 and c["new"]!=old and c["new"] not in available: continue
             # The days between trials do not hold back the release after one that gives way.
-            if c["old"] and not o.get("beaten"): starts.setdefault(c["new"], evening(o))
+            if c["old"] and not o.get("beaten") and not standard.withdrawn(book,name,c["new"]): starts.setdefault(c["new"], evening(o))
         new = top.name
         if starts and key(new)!=key(repeat):
             recent = max(starts,key=starts.get)

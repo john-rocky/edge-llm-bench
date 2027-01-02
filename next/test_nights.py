@@ -1193,6 +1193,14 @@ class Night(unittest.TestCase):
         tags.append("0.32.8")
         for day in (4,5): self.assertIn(("mlx","0.32.8"),[t for w in self.night(day) for t in self.tags(w)])
         self.assertIn("0.32.8 is the standard",self.said)
+        # A runtime that starts a trial only every seven days does not time the withdrawn release until then.
+        self.reload()
+        self.book["runtimes"]["mlx"]["every"] = 7
+        tags.append("0.32.9")
+        self.night(12)
+        self.book.setdefault("releases",{})["mlx","0.32.9"] = dict(runtime="mlx",release="0.32.9",order=None)
+        tags.append("0.33.2")
+        self.assertIn(("mlx","0.33.2"),[t for w in self.night(13) for t in self.tags(w)])
 
     def test_split_trial_goes_on_without_a_newer_release(self):
         self.book["nights"]["test"] = rule(runtime="mlx",task=[CHAT,LONG])
