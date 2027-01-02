@@ -53,7 +53,8 @@ To measure a model of your own and see it in the table, read [ADDING.md](ADDING.
   A later one does not take its place if it did less of its planned runs, has other settings, or has a warning such as “clock ceiling fell”, which **Details** names.
   Of two files, it shows the one whose reply comes first.
   **Fastest decode** shows, for each runtime, the set of runs with the highest Decode speed, among its complete sets whose answers were counted and
-  did not fail the check and, unless their answers failed the check, the set that Newest shows and the earlier ones whose place it took.
+  did not fail the check and, unless their answers failed the check, the set that Newest shows and the earlier ones by another program whose place it took.
+  Of repeats by one program only one takes part, usually the newest, so **Details** can hold a faster one.
   A speed with too few runs or passes, or marked as wrong, comes last. Apart from these sets, one with a warning takes part only where nothing better placed does. Where no release has a complete set, one with too few runs stands and says so. **Same day** shows the newest day
   on which at least two runtimes ran on one device. A run that was planned with one runtime alone counts towards the two only where no day in the 35
   days up to it has two runtimes without such runs. There a speed timed in an older way counts only if the same file and program has none timed as now,
