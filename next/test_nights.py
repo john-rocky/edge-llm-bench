@@ -796,7 +796,8 @@ class Night(unittest.TestCase):
         tags.append("0.32.6")
         self.night(2,*args,"build=cuda")
         tags.append("0.32.8")
-        for day in (3,4): self.assertEqual(2,len(self.night(day)))
+        # The two builds were timed on two nights, so their row goes whole too, before the first comparison.
+        for day,sittings in ((3,3),(4,2)): self.assertEqual(sittings,len(self.night(day)))
         self.assertIn("0.32.8 is the standard",self.said)
 
     def test_loss_in_a_failed_sitting(self):
@@ -826,7 +827,10 @@ class Night(unittest.TestCase):
             if day%2==0: tags.append(f"0.32.{5+day//2}")
             plans = self.night(day)
             if day>=3: self.reload()
-            if any((SWIFT,"0.33.0") in self.tags(w) for w in plans): refresh.append(day)
+            for w in plans:
+                if (SWIFT,"0.33.0") in self.tags(w):
+                    refresh.append(day)
+                    self.assertIn("mlx",dict(self.tags(w)))      # both, though a comparison timed MLX on most of these nights
         self.assertEqual([1,6,11],refresh)
 
     def one_per_window(self,file,*args,**kw):
@@ -843,7 +847,23 @@ class Night(unittest.TestCase):
         self.assertIn(("mlx","0.32.5"),self.tags(trial))
         refresh, = self.night(6,"--until","13:06")
         self.assertIn("1 held",self.said)
-        self.assertEqual([(SWIFT,"0.33.0")],self.tags(refresh))
+        # The numbers of a row come from one run. MLX goes again, though the comparison timed it on this night.
+        self.assertEqual([("mlx","0.32.5"),(SWIFT,"0.33.0")],self.tags(refresh))
+
+    def test_a_row_goes_whole_after_a_night_in_which_one_failed(self):
+        del self.lab.pages[SWIFT]["0.33.1"]
+        tags = self.publish()
+        both = {("mlx","0.32.5"),(SWIFT,"0.33.0")}
+        first, = self.night(1)
+        self.assertEqual(both,set(self.tags(first)))
+        with self.broken("0.33.0",CHAT): self.night(6,error=True)
+        whole = []
+        for day in range(7,20):
+            if day in (8,13): tags.append(f"0.32.{day}")      # a new release times MLX alone in between
+            for w in self.night(day):
+                if {name for name,_ in self.tags(w)}=={"mlx",SWIFT}: whole.append(day)
+        self.assertEqual(7,whole[0])
+        self.assertEqual([7,12,17],whole)
 
     def test_check_after_a_trial_that_also_refreshed_the_row(self):
         self.book["nights"]["test"] = rule(runtime="mlx")
@@ -2941,7 +2961,7 @@ class Plans(unittest.TestCase):
         with TemporaryDirectory() as folder, patch.object(fetch,"needed",return_value={}), patch.object(releases,"needed",needed), \
                 patch.object(week,"build_time"), patch.object(week,"machine"), patch.object(nights,"prepare",lambda w:w):
             nights.schedule(args,book,MAC,rows,[("age",key,None,None)],0,{},Path(folder)/"next",lambda o,opened:started.append(o) or True,
-                            answer,latest={(key,fresh,build):standard.night(now)})
+                            answer,latest={(key,fresh,build):standard.night(now)},whole={key:standard.night(now)})
         self.assertEqual([expected],[[(r["asked"]["runtime"],r["asked"]["file"]) for r in o["wanted"]["rows"]] for o in started],answer)
 
     def test_selected_trials_after_separating_files(self):

@@ -250,6 +250,7 @@ Use a name or list for each. The launch defaults below describe the optional `se
 To add a phone to a rule, put its id in the `machine` list, for example `["phone-a","phone-b"]`.
 To keep a rule for a whole kind except for machines with their own schedule, list their IDs in `except_machines` alongside `machine`.
 Without `runtime`, all runtimes that fit are measured. Overlapping rules share a sitting and take the shorter interval.
+When a row is due, all its runtimes are timed one after another, also those that a release comparison timed in between, so that their numbers can be compared.
 Give `file` in `when` (one file ID or a list) to measure each named file on its own interval, outside the shared row and its release trials.
 If `when` also names a `runtime`, only that program takes its turn separately. Another program can still use the same file in the shared row.
 Include a row with `"trial":true` for each runtime to compare new releases against the standard.

@@ -3,6 +3,7 @@ import io, json, os, sys, tempfile
 from collections import Counter, defaultdict
 from contextlib import redirect_stderr
 from dataclasses import dataclass, field
+from datetime import timedelta
 from itertools import product, zip_longest
 from pathlib import Path
 import add, engines, read_lists, run, standard
@@ -562,6 +563,26 @@ def evening(doc):
     return standard.night(plan._made(doc))
 
 
+def parts(w):
+    """The programs and builds that a plan asks for."""
+    return {(r["asked"]["runtime"],build_of(w,r["asked"])) for r in w["rows"] if r["id"] not in w["base"]}
+
+
+def turns(orders, status, latest, dates):
+    """The last night on which each row was asked for with all its programs at once. Only then do its numbers stand side by side, so a
+    comparison of one program's releases, a program timed alone and a later retry leave the turn of the row where it was."""
+    known, out = defaultdict(set), {}
+    for k,n,b in (key for key in latest if len(key)==3): known[k].add((n,b))
+    for o in orders:
+        c = o["cause"]
+        # A sitting that used up its tries counts too. Otherwise a program that always fails would ask for its row every night.
+        if "row" not in c or status(o) not in ({"done"} if c["old"] else {"done","given_up"}): continue
+        if c.get("whole") or parts(o["wanted"])>=known[c["row"]]:
+            when = dates.get(o["id"],evening(o))      # the night it was measured, which can be later than the night it was asked for
+            out[c["row"]] = max(when,out.get(c["row"],when))
+    return out
+
+
 def label(w):
     return label_of(w["rows"][0]["asked"])
 
@@ -903,7 +924,10 @@ def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, tim
     omitted,gaps = defaultdict(set),defaultdict(set)
     rows = table(book,facts,host,rules,tags,say,places,needed,catalogs,omitted,gaps,view)
     without_idle(rows,previous,status,dates,scores or {},today,say)
-    oldest = {k:min(latest[k,n,b] for n,b,_ in row.cells) for k,row in rows.items()
+    # Also the sittings with an earlier standard: a row keeps its turn when a program moves to another release.
+    whole = turns({o["id"]:o for group in (*orders.values(),previous) for o in group}.values(),status,latest,dates)
+    # A row whose programs were only ever timed in separate sittings is due now.
+    oldest = {k:whole.get(k) or min(today-timedelta(days=row.days),*(latest[k,n,b] for n,b,_ in row.cells)) for k,row in rows.items()
               if all((k,n,b) in latest for n,b,_ in row.cells) and not came(k,row,latest)}
     seen = {(k,n) for k,row in rows.items() for n in {n for n,_,_ in row.cells} if all((k,m,b) in latest for m,b,_ in row.cells if m==n)}
     state,saved = saved_queue(saved,say)
@@ -914,7 +938,7 @@ def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, tim
         for group in orders.values():
             for o in group:
                 if status(o)=="open": yield o["wanted"]
-    schedule(a,book,host,rows,pending,late,times,saved,start,ans,state.get("windows",{}),latest,retire,scores,opened)
+    schedule(a,book,host,rows,pending,late,times,saved,start,ans,state.get("windows",{}),latest,retire,scores,opened,whole)
     comparisons = []
     for (name,new,cpus),line in scopes.items():
         releases_here = {tag for (n,p,b),choices in places.items() if n==name and new in choices for tag in choices}
@@ -1029,12 +1053,12 @@ def failures(o,scores,ans):
     return set()
 
 
-def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=None, latest=None, retire=None, scores=None, opened=None):
+def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=None, latest=None, retire=None, scores=None, opened=None, whole=None):
     import fetch, releases, week
     waiting = ans["waiting"]
     total = max(0,(a.end-a.start).total_seconds())
     today = standard.night(a.start)
-    latest = dict(latest or {})
+    latest, whole, parted = dict(latest or {}), dict(whole or {}), set()
     age = lambda d: today.toordinal()-int(d)
     keep = max([7]+[row.days for row in rows.values()])
     windows = {d:w for d,w in (windows or {}).items() if age(d)<keep}
@@ -1112,12 +1136,19 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
         if retry and any(latest.get(part(k,prior["wanted"],r))==today for r in prior["wanted"]["rows"]):
             # A saved group goes whole. Plan its remaining programs after the other retries.
             if retire: retire(prior,"already measured tonight")
+            if prior["cause"].get("whole"):      # what is left of it stands for the whole sitting
+                parted.add(k)
+                whole[k] = today
             after_retry(k)
             continue
         if prior: w = prior["wanted"]
         else:
             row = rows[k]
-            def recent(): return {(n,b) for n,b,_ in row.cells if (k,n,b) in latest and (today-latest[k,n,b]).days/row.days < .7}-came(k,row,latest)
+            # When its turn has come, a row goes with all its programs, whatever was timed since. Between two turns only what is missing goes.
+            entire = k not in whole or (today-whole[k]).days/row.days >= .7
+            def recent():
+                if entire: return set()
+                return {(n,b) for n,b,_ in row.cells if (k,n,b) in latest and (today-latest[k,n,b]).days/row.days < .7}-came(k,row,latest)
             skip = recent()
             # After a failed trial, keep the full comparison if no other row is waiting.
             if k in failed and all(job[1]==k for job in jobs): skip.clear()
@@ -1210,6 +1241,7 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
                 old,new = tags[name] if name else (None,q.get("program_mark") or q["release"] or "local")
                 cause = dict(runtime=runtime,new=new,old=old,rank=list(week.place(book,runtime,new)),row=k)
                 if prior: cause["again"] = []
+                elif not name and (entire or k in parted) and not any(getattr(a,x,None) for x in ("runtime","model","task","processor","fact")): cause["whole"] = True
                 o = week.order(cause,title,w,[]) if not a.dry_run else None
             if len(first)<3: first.append(title)
             # A download can take the time that a row had. Then it waits for the next night, and the rows behind it have their turn.
@@ -1223,6 +1255,8 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
                 measured = True
                 for r in w["rows"]:
                     for cell in (part(k,w,r),(*part(k,w,r),r["asked"]["file"])): latest[cell] = today
+                # A comparison of the only program of a row is its turn as well.
+                if o and (o["cause"].get("whole") or k in rows and parts(w)>={(n,b) for n,b,_ in rows[k].cells}): whole[k] = today
                 if retry: after_retry(k)
             else:
                 failed.add(k)
