@@ -3586,11 +3586,16 @@ class PassingFolder(unittest.TestCase):
         """Windows refuses to take them away. The next start finds the folder again."""
         folder, unlink = self.old(run.PASSING + "held"), os.unlink
         (folder / "0abc-0").mkdir(); (folder / "weights").rename(folder / "0abc-0" / "weights")
-        def refuse(path, *args, **kw):
-            if os.fspath(path).endswith("weights"): raise PermissionError(13, "in use", path)
-            return unlink(path, *args, **kw)
-        with patch.object(os, "unlink", refuse): run.left_behind()
-        self.assertTrue((folder / "0abc-0" / "weights").exists())
+        for name in ("0abc-0/more", "1abc-0/more", "note.json"):
+            (folder / name).parent.mkdir(exist_ok=True)
+            (folder / name).write_bytes(b"1")
+        for name in ("weights", "note.json"):       # one in a folder and one beside it: whatever comes first, all others go
+            def refuse(path, *args, **kw):
+                if os.fspath(path).endswith(name): raise PermissionError(13, "in use", path)
+                return unlink(path, *args, **kw)
+            (folder / "note.json").write_bytes(b"1")
+            with patch.object(os, "unlink", refuse), patch.object(Path, "unlink", refuse): run.left_behind()       # Python 3.9 keeps its own hold of os.unlink
+            self.assertEqual({"in-use", name}, {p.name for p in folder.rglob("*") if p.is_file()})
         run.left_behind()
         self.assertFalse(folder.exists())
 
