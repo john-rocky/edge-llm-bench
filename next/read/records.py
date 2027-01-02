@@ -13,6 +13,7 @@ from .fields import *
 HOME = re.compile(r'(?i)(?:[a-z]:)?[/\\]+(?:home|users)[/\\]+[^/\\\s"\']+')
 # The publication check in check/plain.py keeps its own copy.
 PRIVATE = re.compile(r"(?i)([/\\](?:home|users)[/\\]|serial[ _-]*(?:number|no|num|id)?\s*['\"]?[:=]|s/n:)")
+PRIVATE_NEEDS = ('home/', 'home\\', 'users/', 'users\\', 'serial', 's/n:')     # one of these stands in every text that the pattern above finds
 OTHER_PRIVATE = re.compile(r'(?i)\b(?:ssh|scp|adb(?= -))\s|host(?:name)?=(?!127\.0\.0\.1|localhost|0\.0\.0\.0)|(?<=[\w-])\.(?:local|lan)\b(?!\.)|\b[\w-]{1,40}@[a-z][\w-]*\.[a-z]+')
 
 @lru_cache(maxsize=256)
@@ -22,6 +23,12 @@ def clean(text):
     return '[private]' if PRIVATE.search(text) else text
 
 def safe(text): return clean(text) if isinstance(text,str) else text
+
+def holds_private(text):
+    """Is there a match of PRIVATE in the text? The pattern is tried at every place of a long text, so the words it needs are looked for first."""
+    # Without its case the pattern takes three letters outside ASCII for an i or an s.
+    plain = text.replace('\u0130', 'i').replace('\u0131', 'i').replace('\u017f', 's').lower()
+    return any(word in plain for word in PRIVATE_NEEDS) and PRIVATE.search(text) is not None
 
 def command(d,c):
     cmd=d.get('command') or c.get('engineCommand') or mapping(d.get('provenance')).get('command')

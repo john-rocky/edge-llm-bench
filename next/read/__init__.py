@@ -13,7 +13,7 @@ from .tables import say_made_for, read_lists
 from .identity import (Files, label_facts, tables as lists_api, engine, hardware, mapping, annotate, release_order,
                        system_name, word, build_day, program_digest, release_and_build)
 from .records import command, flat, details, records, time_of, moment, date_of, put_away, HELPED, HELPER, SPEED_TASK, NOT_TAKEN
-from .records import PRIVATE, PRIVATE_WORD, safe, Sessions, first_copies, listed, of_file
+from .records import PRIVATE, PRIVATE_WORD, holds_private, safe, Sessions, first_copies, listed, of_file
 from .group import comparisons, join, selected, repeated
 from .new import mark_first, mark_pause, reply_pause
 from .checks import check
@@ -831,7 +831,7 @@ def publishable(row, entry, *evidence):
     fields = {k:v for k,v in row.items() if k != '_'}
     fields[PASSES] = [{k:v for k,v in p.items() if k != '_elapsed'} for p in row[PASSES]]
     if ('[private]' in mapping(row.get(SETTINGS)).values()
-            or PRIVATE.search(json.dumps((fields,evidence),ensure_ascii=False))):
+            or holds_private(json.dumps((fields,evidence),ensure_ascii=False))):
         return omit_private(row,entry)
     return True
 
