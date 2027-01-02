@@ -41,7 +41,7 @@ def counted(x):
 class Withheld(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.book = read_lists.read(support.LISTS)
+        cls.book = support.with_mac_firsts(read_lists.read(support.LISTS))
 
     def test_wait_files_and_order_are_independent(self):
         for wait, files, order in itertools.product((None, 0, .1, '0.2', .2), (None, 'made', 'none', 'read'), (None, 'other', 'same')):
@@ -59,6 +59,17 @@ class Withheld(unittest.TestCase):
                 self.assertEqual(set(counted(x)['values']), expected)
                 self.assertEqual(len(x['notes']), (x is first) + (x is first and not saved) + (not saved))        # one says what ran before the first reply
             self.assertEqual(d, before)
+
+    def test_shared_list_holds_back_the_first_reply_of_a_mac(self):
+        """Also after the same start. The speed of writing and the later replies go on."""
+        book = read_lists.read(support.LISTS)
+        for order in (None, "same"):
+            d = dict(question(runtime="mlx", asked_replies=2), reply_wait=.2, kept_files="read")
+            if order: d["start_before"] = order
+            later, first = new.launches([("x", "x.json", d)], book)
+            self.assertEqual(set(counted(first)["values"]), REST)
+            self.assertEqual(set(counted(later)["values"]), REST | PROMPT | {"total_ms"})
+            self.assertIn(book["withheld"]["mac-first-order"]["says"], first["notes"])
 
     def test_first_reply_on_a_mac_keeps_only_decode_for_every_runtime(self):
         for runtime in ('litert-lm', 'llama.cpp', 'mlx'):

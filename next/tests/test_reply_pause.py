@@ -30,7 +30,7 @@ def pauses(x):
 class Records(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.book = read_lists.read(support.LISTS)
+        cls.book = support.with_mac_firsts(read_lists.read(support.LISTS))
 
     def test_new_replies(self):
         for kind in ('Mac', 'Linux', 'iPhone'):

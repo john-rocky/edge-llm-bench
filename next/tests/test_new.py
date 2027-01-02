@@ -141,7 +141,7 @@ class NewRecords(unittest.TestCase):
         self.assertIsNone(pass_total(row['passes'][0]))
 
     def test_shipped_text_clocks(self):
-        book = support.read_lists.read(support.LISTS)
+        book = support.with_mac_firsts(support.read_lists.read(support.LISTS))
         for kind in ('Mac', 'iPhone', 'Linux'):
             data = record(kind=kind, reply_wait=.2, start_before='same')
             p = data['passes'][0]
