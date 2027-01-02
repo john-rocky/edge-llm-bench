@@ -444,6 +444,37 @@ class Verdict(unittest.TestCase):
                 self.assertEqual("v2" if speed else None,new)
                 if not speed: self.assertIn("missing numbers",why)
 
+    def test_more_memory(self):
+        """A release that needs more memory becomes the standard. Neither its reading, its change nor a request for it holds the release back."""
+        self.night(5)
+        self.night(6)
+        real = watch.watch
+        def report(view,book,call="small",changed=False,asked=()):
+            found = real(view,book)
+            speeds = list(found["pairs"])
+            for n in view["numbers"].values():
+                n["values"].update({m:dict(v=100 if n["release"]=="v1" else 130) for m in ("memory_mb","memory_steady_mb")})
+            for m in ("memory_mb","memory_steady_mb"):
+                found["pairs"] += [dict(p,measure=m,in_turns=False,call=call) for p in speeds]
+                if changed: found["changes"] = found["changes"]+[dict(measure=m,way="slower",to=p["new"]) for p in speeds]
+            if asked:
+                found["again"].append(dict(new=2,olds={m:1 for m in asked},row="main",runtime="rt"))
+                for p in speeds: p["call"] = "open"
+            return found
+        for why,said in (("a slower pair",dict(call="slower")),("a change",dict(changed=True)),("both",dict(call="slower",changed=True)),
+                         ("asked again",dict(asked=["memory_mb","memory_steady_mb"]))):
+            with self.subTest(why), patch.object(watch,"watch",lambda *a: report(*a,**said)): self.assertEqual("v2",self.decide()[0])
+        # The same request for a speed still asks for another run.
+        with patch.object(watch,"watch",lambda *a: report(*a,asked=["memory_mb",test_watch.SPEED])): self.assertIsNone(self.decide()[0])
+        self.assertIn("watch asks again",self.orders[0]["excluded"])
+
+    def test_the_words_for_memory(self):
+        change = dict(runtime="rt",percent=3.1,facts=dict(release=["v1","v2"]))
+        for way,m,words in (("slower","memory_mb","rt needs 3 percent more memory, memory_mb: v1, v2"),
+                            ("faster","memory_steady_mb","rt needs 3 percent less memory, memory_steady_mb: v1, v2"),
+                            ("slower","decode_tps","rt slower by 3 percent, decode_tps: v1, v2")):
+            self.assertEqual(words,week.sentence(dict(change,way=way,measure=m)))
+
     def test_a_missing_memory_reading(self):
         self.night(5)
         self.night(6)
@@ -454,7 +485,6 @@ class Verdict(unittest.TestCase):
             for n in view["numbers"].values(): n["values"]["memory_mb"] = dict(v=1)
             return found
         with patch.object(watch,"watch",report): self.assertEqual("v2",self.decide()[0])
-        with patch.object(watch,"watch",lambda *a: report(*a,call="slower")): self.assertIn("slower on main",self.decide()[1])
         def memory(*a):
             found = report(*a)
             return dict(found,pairs=[p for p in found["pairs"] if p["measure"]=="memory_mb"])

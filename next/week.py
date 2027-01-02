@@ -163,7 +163,8 @@ def checked(d):
     return d
 def sentence(c):
     said = [x for v in c["facts"].values() for x in (v if isinstance(v,list) else [v]) if x is not None]
-    return f"{c['runtime']} {c['way']} by {c['percent']:.0f} percent, {c['measure']}: "+", ".join(map(str,said))
+    what = f"needs {c['percent']:.0f} percent {'more' if c['way']=='slower' else 'less'} memory" if c["measure"].startswith("memory") else f"{c['way']} by {c['percent']:.0f} percent"
+    return f"{c['runtime']} {what}, {c['measure']}: "+", ".join(map(str,said))
 def shown(v): return f"{v:.0f}" if v>=99.95 else f"{v:.3g}"
 def belongs(lists,name,runtime,numbers):
     entries = getattr(lists,"_optional",{}) | lists.get("runtimes",{})

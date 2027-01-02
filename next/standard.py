@@ -260,6 +260,7 @@ def reliable(scores,sittings):
 
 
 SPEEDS = {"prefill_tps","decode_tps"}
+MEMORY = {"memory_mb","memory_steady_mb"}      # the page names a release that needs more, and no standard waits for it
 SHORT = "too few prompt tokens for a speed"      # a word of the list `asides`, beside the speed of a short prompt
 
 
@@ -303,7 +304,7 @@ def outcome(lists,machines,row,p,a,b,changes,again):
         # Another program beside the older release alone can hide a loss, and beside the newer one alone it can look like one.
         if disturbed(lists,a)!=disturbed(lists,b) and slow==disturbed(lists,b): return "another program ran beside one of the two releases"
     if lost: return "slower"
-    if m!="memory_mb" and (not p.get("in_turns") or a["day"]!=b["day"]): return "not in turns"
+    if not p.get("in_turns") or a["day"]!=b["day"]: return "not in turns"
     if not x or not y: return "missing numbers"
     if slow: return "slower"
     # The page also asks for another run after a fall from one day to the next. Runs in turns on that day already answered that.
@@ -317,11 +318,11 @@ def check(lists,scores,view,watch):
     rows = {r["id"]:r for r in view["rows"]}
     machines = {**lists.get("machines",{}),**{r["id"]:r for r in view.get("machines",[])}}
     changes = {(p["to"],p["measure"]) for p in watch["changes"] if p["way"]=="slower"}
-    again = {p["new"] for p in watch["again"] if any(speaks(m,view["numbers"][str(p["new"])]) for m in p["olds"])}
+    again = {p["new"] for p in watch["again"] if any(m not in MEMORY and speaks(m,view["numbers"][str(p["new"])]) for m in p["olds"])}
     for p in watch["pairs"]:
         a,b = (view["numbers"][str(p[k])] for k in ("old","new"))
         if a["session"]!=b["session"]: continue
-        if not speaks(p["measure"],a,b):
+        if p["measure"] in MEMORY or not speaks(p["measure"],a,b):
             p["refusal"] = None
             continue
         why = outcome(lists,machines,rows[p["row"]],p,a,b,changes,again)
