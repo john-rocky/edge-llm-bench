@@ -143,6 +143,18 @@ If a file fails the checks, the log names the sitting to review. After a failed 
 `mine/sent.txt` names what was sent. It is not sent again, also after you take it off the branch.
 To run once without changing the clock, start `python3 next/tools/night.py --at 23:30 --until 07:00` at 23:30 with the same options.
 
+Finished counts of right answers go from several machines to the repository with one command:
+
+```sh
+python3 next/tools/counts_home.py --repo ~/counts-clone --machines counts.tsv --hold hold.txt --log counts.log --dry-run
+```
+
+`counts.tsv` has one machine a line: a name, a tab, and the folder with its finished counts as `DATE/FILE.jsonl`, such as `me@box:/home/me/counts` or a folder on this machine.
+What the newest code of the repository accepts goes in one commit for each machine, together with `next/lists/answers.jsonl` made anew. Leave off `--dry-run` to push it. The log says sent once the commit was seen there.
+A count that looks broken waits. The log gives the reason, and the line for `hold.txt` that lets it go once you have read it. `hold.txt` also takes words that no count may say, such as the name of a private machine. It has to be there, and may be empty.
+A count that somebody took off the repository does not come back.
+Use a clone for this command alone, as each run, a dry one too, sets it to the newest state of the repository.
+
 ## When something is wrong
 
 | `make.py` ends with | What it means |
