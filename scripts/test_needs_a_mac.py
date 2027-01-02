@@ -41,7 +41,7 @@ class Push(unittest.TestCase):
                 path = Path(tmp, name)
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(name)
-                git("add", "-A")
+                git("add", name)
                 git("commit", "-qm", name)
                 return git("rev-parse", "HEAD")
             git("init", "-q")
@@ -49,12 +49,28 @@ class Push(unittest.TestCase):
             event, output, here = Path(tmp, "event.json"), Path(tmp, "output"), os.getcwd()
             os.chdir(tmp)
             try:
-                for before, after, want in ((tips[0], tips[2], "no"), (tips[0], tips[3], "yes"), (tips[2], tips[3], "yes"), ("0" * 40, tips[2], "yes")):
-                    event.write_text(json.dumps({"before": before, "after": after}))
+                def said(before, after, title="Add weekly measurements", runs=()):
+                    event.write_text(json.dumps({"before": before, "after": after, "head_commit": {"message": title}}))
                     output.write_text("")
-                    with patch.dict(os.environ, GITHUB_EVENT_NAME="push", GITHUB_EVENT_PATH=str(event), GITHUB_OUTPUT=str(output)), contextlib.redirect_stdout(io.StringIO()):
+                    reply = runs if isinstance(runs, Exception) else [runs] if isinstance(runs, str) else \
+                        [json.dumps({"workflow_runs": [{"head_sha": sha, "head_commit": {"message": of}} for sha, of in runs]})]
+                    with patch.dict(os.environ, GITHUB_EVENT_NAME="push", GITHUB_EVENT_PATH=str(event), GITHUB_OUTPUT=str(output), GITHUB_REPOSITORY="o/r"), \
+                            patch.object(needs_a_mac.ask_again.subprocess, "check_output", side_effect=reply) as asked, contextlib.redirect_stdout(io.StringIO()):
                         needs_a_mac.main()
-                    self.assertEqual(output.read_text(), f"mac={want}\n")
+                    self.assertEqual(["status=success" in str(call) for call in asked.call_args_list], [True] * (title not in needs_a_mac.ask_again.RECORDS))
+                    return output.read_text()
+                for before, after, want in ((tips[0], tips[2], "no"), (tips[0], tips[3], "yes"), (tips[2], tips[3], "yes"), ("0" * 40, tips[2], "yes")):
+                    self.assertEqual(said(before, after), f"mac={want}\n")
+                # A list after a program: the run of the program may have been stopped for it, so its files count until a run of theirs ended well.
+                tips.append(commit("docs/b.md"))
+                program, records = "Mend a program", "Add weekly measurements"
+                for runs, want in ([(tips[3], program), (tips[2], program)], "no"), ([(tips[2], program)], "yes"), \
+                        ([(tips[3], records), (tips[2], program)], "yes"), ([(tips[3], records)], "yes"), ([], "yes"), ([("0" * 40, program)], "yes"), \
+                        ("null", "yes"), ("{}", "yes"), ("not json", "yes"), (OSError(), "yes"), (subprocess.TimeoutExpired("gh", 30), "yes"), \
+                        (subprocess.CalledProcessError(1, "gh"), "yes"):
+                    with self.subTest(runs=runs):
+                        self.assertEqual(said(tips[3], tips[4], "Model list: add one", runs), f"mac={want}\n")
+                self.assertEqual(said(tips[3], tips[4], records), "mac=no\n")
                 event.write_text(json.dumps({"action": "synchronize", "before": tips[0], "after": tips[2]}))
                 for kind in ("pull_request", "workflow_dispatch", ""):
                     output.write_text("")

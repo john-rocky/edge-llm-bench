@@ -5,6 +5,7 @@ import datetime
 import io
 import json
 import os
+import re
 import tempfile
 import threading
 import time
@@ -114,20 +115,26 @@ class AskAgain(unittest.TestCase):
             for event in ("failure", "cancelled"):
                 replies = (first, dict(last, jobs=[unassigned]), dict(current, conclusion=event))
                 self.assertEqual(run(*map(json.dumps, replies), event=event)[0], 0)
-            # Records that main has since moved on from are checked by a later run. A failure is still tried again: it may have been chance.
+            # What a later push checks as well is not asked for again. A failure still is: it may have been chance.
             stopped = dict(last, jobs=[unassigned])
-            for event, title, tip, expected in (("cancelled", "Record counts of right answers", "new", 3), ("cancelled", "Add weekly measurements", "new", 3),
-                                                ("cancelled", "Add weekly measurements", "old", 0), ("cancelled", "Add weekly measurements", None, 0),
-                                                ("cancelled", "Mend a program", "new", 0), ("failure", "Add weekly measurements", "new", 0)):
-                with self.subTest(event=event, title=title, tip=tip):
-                    of_run = dict(current, conclusion=event, head_sha="old", head_commit=dict(message=title))
-                    code, text, paths = run(*map(json.dumps, (first, stopped, of_run, dict(object=dict(sha=tip)))), event=event)
+            records, counts, program = "Add weekly measurements", "Record counts of right answers", "Mend a program"
+            for event, mine, others, expected in (
+                    ("cancelled", records, [(18, counts)], 3), ("cancelled", counts, [(18, program)], 3), ("cancelled", program, [(18, program)], 3),
+                    ("cancelled", program, [(19, records), (18, program), (17, program)], 3),
+                    ("cancelled", program, [(19, records), (18, counts)], 0),       # the run of records may leave out the tests that need a Mac
+                    ("cancelled", program, [(17, program), (16, program)], 0), ("cancelled", records, [(17, records), (16, records)], 0),
+                    ("cancelled", program, [], 0), ("failure", records, [(18, records)], 0), ("failure", program, [(18, program)], 0)):
+                with self.subTest(event=event, mine=mine, others=others):
+                    of_run = dict(current, conclusion=event, workflow_id=5, head_commit=dict(message=mine))
+                    listed = dict(workflow_runs=[dict(id=n, head_commit=dict(message=message)) for n, message in others])
+                    code, text, paths = run(*map(json.dumps, (first, stopped, of_run, listed)), event=event)
                     self.assertEqual(code, expected)
-                    self.assertEqual("A later run checks these records" in text, expected == 3)
-                    self.assertEqual(paths[-1].endswith("/git/ref/heads/main"), event == "cancelled" and title in ask_again.RECORDS)
-            of_run = dict(current, conclusion="cancelled", head_sha="old", head_commit=dict(message="Add weekly measurements"))
-            for unread in (OSError(), subprocess.CalledProcessError(1, "gh"), subprocess.TimeoutExpired("gh", 30), "not json", "null", "[]", "{}"):
-                with self.subTest(tip=unread):
+                    self.assertEqual("The run of a later push checks the same" in text, expected == 3)
+                    self.assertEqual(paths[-1].endswith("/actions/workflows/5/runs?branch=main&event=push&per_page=100"), event == "cancelled")
+            of_run = dict(current, conclusion="cancelled", workflow_id=5, head_commit=dict(message=records))
+            for unread in (OSError(), subprocess.CalledProcessError(1, "gh"), subprocess.TimeoutExpired("gh", 30), "not json", "null", "[]", "{}",
+                           '{"workflow_runs": null}', '{"workflow_runs": [null]}', '{"workflow_runs": [{}]}', '{"workflow_runs": [{"id": "18"}]}'):
+                with self.subTest(runs=unread):
                     self.assertEqual(run(*map(json.dumps, (first, stopped, of_run)), unread, event="cancelled")[0], 0)
             for bad in ("not json", OSError(), json.dumps(dict(last, total_count=100)), json.dumps(dict(last, jobs=[]))):
                 code, text, _ = run(json.dumps(dict(first, jobs=[failed] + [GREEN] * 99)), bad)
@@ -148,7 +155,7 @@ class AskAgain(unittest.TestCase):
         workflow = (SCRIPT.parents[1] / ".github/workflows/ask-again-for-a-mac.yml").read_text()
         self.assertRegex(workflow, r"concurrency:\s+group: .*github.event.workflow_run.id")
         pipeline = (SCRIPT.parents[1] / ".github/workflows/data-pipeline.yml").read_text(encoding="utf-8")
-        self.assertIn(f"fromJSON('{json.dumps(ask_again.RECORDS)}')", pipeline)
+        self.assertEqual(2, pipeline.split("\njobs:")[0].count(f"contains(fromJSON('{json.dumps(ask_again.RECORDS)}'), github.event.head_commit.message)"))
         # Every workflow on main that asks for a Mac by the clock is watched, by the name that it has.
         macs = [p.read_text(encoding="utf-8") for p in sorted((SCRIPT.parents[1] / ".github/workflows").glob("*.yml"))]
         named = [t.split("name: ", 1)[1].splitlines()[0] for t in macs if "runs-on: xcode" in t and "  schedule:" in t]
@@ -254,6 +261,43 @@ class AskAgain(unittest.TestCase):
                 ask_again.report(datetime.date(2027, 1, 2))
             self.assertEqual("No named failures to count." in out.getvalue(), clean, out.getvalue())
             self.assertEqual("run 14 → not needed" in out.getvalue(), clean, out.getvalue())
+
+    def test_which_push_stops_which(self):
+        """The two lines of the workflow, read as GitHub reads them."""
+        head = (SCRIPT.parents[1] / ".github/workflows/data-pipeline.yml").read_text(encoding="utf-8").split("\njobs:")[0]
+        rules = re.search(r"\n  group: >-\s+data-pipeline-\$\{\{(.*?)\}\}\n  cancel-in-progress: \$\{\{(.*?)\}\}\n", head, re.S).groups()
+        def said(rule, kind, attempt, message):
+            rule = re.sub(r"contains\(fromJSON\('(.*?)'\), (\S+?)\)", r"(\2 in \1)", " ".join(rule.split())).replace("!(", "not (").replace("&&", "and").replace("||", "or")
+            for name, value in {"event.head_commit.message": message, "event_name": kind, "run_attempt": attempt, "run_id": 7}.items():
+                rule = rule.replace("github." + name, repr(value))
+            return eval(rule, {"__builtins__": {}})
+        for push, group, stops in ((("push", 1, "Mend a program"), "programs", True), *((("push", 1, title), "records", False) for title in ask_again.RECORDS)):
+            with self.subTest(push=push):
+                self.assertEqual((group, stops), tuple(said(rule, *push) for rule in rules))
+        for alone in (("push", 2, "Mend a program"), ("push", 2, ask_again.RECORDS[0]), ("pull_request", 1, None), ("workflow_dispatch", 1, None)):
+            with self.subTest(alone=alone): self.assertEqual(7, said(rules[0], *alone))
+
+    def test_a_run_that_was_stopped_for_a_later_one(self):
+        """It is nothing to look at, unless a test had failed, or only the Mac never came."""
+        waits = dict(NO_MAC, status="completed", conclusion="cancelled", run_attempt=1)
+        began = dict(GREEN, id=51, conclusion="cancelled", steps=[dict(name="step", conclusion="cancelled")])
+        red = dict(GREEN, id=52, name="tests", conclusion="failure", steps=[dict(name="widths", conclusion="failure")])
+        other = dict(waits, id=53, name="another job")
+        cut = dict(red, conclusion="cancelled", steps=[*red["steps"], dict(name="next", conclusion="cancelled")])       # red, and not at its end when it was stopped
+        for jobs, mine, later, clean in (([waits, other], "Mend", "Mend", True), ([waits, began, GREEN], "Mend", "Mend", True),
+                                         ([waits, other], "Mend", "Add weekly measurements", False), ([waits, other], "Add weekly measurements", "Mend", True),
+                                         ([waits, other], "Mend", None, False), ([waits, GREEN], "Mend", "Mend", False), ([waits, other, red], "Mend", "Mend", False),
+                                         ([waits, other, cut], "Mend", "Mend", False), ([began, GREEN], "Mend", "Mend", True)):
+            run = dict(id=14, run_attempt=1, conclusion="cancelled", created_at="2027-01-02T02:00:00Z", head_commit=dict(message=mine))
+            runs = [dict(run, id=15, conclusion="success", head_commit=dict(message=later))] * bool(later) + [run]
+            with self.subTest(jobs=[j["name"] for j in jobs], mine=mine, later=later), patch.object(ask_again, "test_paths", return_value={}), \
+                    patch.object(ask_again, "runs_since", return_value=iter(runs)), patch.object(ask_again, "api", return_value=jobs), \
+                    contextlib.redirect_stdout(io.StringIO()) as out:
+                ask_again.report(datetime.date(2027, 1, 2))
+                self.assertEqual("run 14 → not needed" in out.getvalue(), clean, out.getvalue())
+                self.assertEqual("No named failures to count." in out.getvalue(), clean, out.getvalue())
+                self.assertEqual("never got a runner in 1 run" in out.getvalue(), not clean, out.getvalue())
+                self.assertEqual("widths — 1 run" in out.getvalue(), red in jobs or cut in jobs, out.getvalue())
 
     def test_a_failed_run_without_a_failed_job_is_not_clean(self):
         run = dict(id=14, run_attempt=1, conclusion="failure", created_at="2026-12-25T02:00:00Z")

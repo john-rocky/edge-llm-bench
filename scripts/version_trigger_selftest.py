@@ -1779,7 +1779,16 @@ def summaries_and_mac_guard(temp):
         status, output = tree.run(number, version_trigger.STEP_LIMITS)
         assert status == "PASS", (status, output)
     assert not (temp / "outer").exists()
-    for changed in (workflow.replace("macos-selftest", "cells-valid"), workflow.replace("macos-15", "ubuntu-latest"),
+    key = """      - name: asks GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: "true"
+"""
+    path.write_text(workflow + key)
+    assert list(version_trigger.workflow_steps(path))[2:] == [("macos-selftest", "true")]
+    for changed in (workflow + key.replace("GH_TOKEN", "HF_TOKEN"), workflow + key.replace("github.token", "secrets.KEY"),
+                    workflow + key.replace("        run:", "          CI: no\n        run:"), workflow + key.replace("        run:", "        shell: sh\n        run:"),
+                    workflow.replace("macos-selftest", "cells-valid"), workflow.replace("macos-15", "ubuntu-latest"),
                     workflow.replace("    needs: which-files\n", ""), workflow.replace(guard, guard.splitlines()[0] + "\n")):
         path.write_text(changed)
         try:

@@ -133,16 +133,23 @@ def jobs_page(run, attempt, jobs):
     return None
 
 
-def overtaken(run):
-    """Whether a run was for records alone and main has moved on since: the run of a later push checks them as well.
-    When main's newest commit cannot be read, the run is asked for again."""
-    if (run.get("head_commit") or {}).get("message") not in RECORDS:
-        return False
+def title(run):
+    return (run.get("head_commit") or {}).get("message")
+
+
+def overtaken(run, runs):
+    """Whether the run of a later push checks what this one would have. That of records alone may leave out the tests that need a Mac,
+    so it stands in for another one of records only."""
+    return any(r["id"] > run["id"] and (title(run) in RECORDS or title(r) not in RECORDS) for r in runs)
+
+
+def later_runs(run):
+    """The newest runs of pushes to main. An empty list when they cannot be read: then the run is asked for again."""
     try:
-        tip = get(f"repos/{os.environ['GITHUB_REPOSITORY']}/git/ref/heads/main")["object"]["sha"]
-    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
-        return False
-    return bool(tip) and tip != run.get("head_sha")
+        runs = get(f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/workflows/{run['workflow_id']}/runs?branch=main&event=push&per_page=100")["workflow_runs"]
+        return [r for r in runs if type(r["id"]) is int and title(r)]
+    except (OSError, ValueError, LookupError, TypeError, AttributeError, subprocess.SubprocessError):
+        return []
 
 
 def retry(attempt, run_id=None):
@@ -163,8 +170,8 @@ def retry(attempt, run_id=None):
             elif (event not in ("failure", "cancelled") or current.get("conclusion") != event
                   or event == "cancelled" and any(j["conclusion"] == "failure" for j in jobs)):
                 code, reason = 3, "The run does not confirm the failure. No retry."
-            elif event == "cancelled" and overtaken(current):
-                code, reason = 3, "A later run checks these records. No retry."
+            elif event == "cancelled" and overtaken(current, later_runs(current)):
+                code, reason = 3, "The run of a later push checks the same. No retry."
     except (OSError, ValueError, subprocess.SubprocessError):
         code, reason = 3, INCOMPLETE
     try:
@@ -269,7 +276,8 @@ def report(start, cutoff=None, today=None):
     """Count first failures once per run, even across pages and attempts."""
     titles = test_paths()
     runs, missing = {}, []
-    for run in runs_since(start, today, missing):
+    pushes = list(runs_since(start, today, missing))
+    for run in pushes:
         if run["run_attempt"] == 1 and run.get("conclusion") in ("success", "skipped"):
             continue
         when = datetime.datetime.fromisoformat(run["created_at"].replace("Z", "+00:00"))
@@ -298,6 +306,12 @@ def report(start, cutoff=None, today=None):
             results.append(result)
         if not answers:
             errors.append(f"Run {run['id']} — not looked at: no attempts")
+        # Stopped for a later push. A test that had failed is still said: GitHub calls its job cancelled when that was not at its end.
+        # So is a single job that waited for a machine: GitHub may have had none.
+        ends = {part.get("conclusion") for jobs in answers for job in jobs for part in (job, *(job.get("steps") or []))}
+        if (run.get("conclusion") == "cancelled" and not errors and overtaken(run, pushes) and not {"failure", "timed_out"} & ends
+                and [unassigned(job) for job in answers[-1] if job.get("conclusion") == "cancelled"] not in ([], [True])):
+            return None
         return answers, results, errors
 
     wanted = [run for _, run in runs.values()]
@@ -305,7 +319,7 @@ def report(start, cutoff=None, today=None):
         replies = list(pool.map(asked, wanted))
     for (when, run), reply in zip(runs.values(), replies):
         if reply is None:
-            details.append(f'{run["created_at"]} run {run["id"]} → not needed, a later run has its records')
+            details.append(f'{run["created_at"]} run {run["id"]} → not needed, the run of a later push checks the same')
             continue
         answers, results, errors = reply
         attempts, label = run["run_attempt"], f'Run {run["id"]}'

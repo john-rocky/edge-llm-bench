@@ -10,15 +10,16 @@ on:
   push:
     branches: [main]
 
-# Each push starts about thirty jobs, and the page is published by the same few machines. The nights push records several times in a few
-# minutes: of those runs one runs and only the newest waits, which has the records of all of them. Every other push, a pull request
-# and a run that is asked for again keep a run of their own.
+# Each push starts about thirty jobs, and the page is published by the same few machines. A newer commit holds the older ones, so the
+# run of a push stops the older runs that it makes needless. Records come several times in a few minutes: of their runs one runs and
+# only the newest waits, and they stop no check of a program, which would never end on a day of many records. A pull request and a run
+# that is asked for again keep a run of their own.
 concurrency:
   group: >-
-    data-pipeline-${{ github.event_name == 'push' && github.run_attempt == 1
-    && contains(fromJSON('["Add weekly measurements", "Record counts of right answers"]'), github.event.head_commit.message)
-    && 'records' || github.run_id }}
-  cancel-in-progress: false
+    data-pipeline-${{ (github.event_name != 'push' || github.run_attempt != 1) && github.run_id
+    || contains(fromJSON('["Add weekly measurements", "Record counts of right answers"]'), github.event.head_commit.message)
+    && 'records' || 'programs' }}
+  cancel-in-progress: ${{ !contains(fromJSON('["Add weekly measurements", "Record counts of right answers"]'), github.event.head_commit.message) }}
 
 permissions:
   contents: read
@@ -1018,6 +1019,9 @@ jobs:
     name: whether this push needs a Mac
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      actions: read       # which push was the last whose run ended well
+      contents: read
     outputs:
       mac: ${{ steps.files.outputs.mac }}
     steps:
@@ -1025,10 +1029,14 @@ jobs:
         with:
           fetch-depth: 100
           filter: blob:none
-          sparse-checkout: scripts/needs_a_mac.py
+          sparse-checkout: |
+            scripts/needs_a_mac.py
+            scripts/ask_again.py
           sparse-checkout-cone-mode: false
       - name: the files of this push
         id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: python3 scripts/needs_a_mac.py
 
   macos-selftest:

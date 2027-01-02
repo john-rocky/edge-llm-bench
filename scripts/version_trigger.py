@@ -906,6 +906,8 @@ UNSUPPORTED_KEYS = ("working-directory", "shell", "env", "if", "continue-on-erro
                     "defaults", "container", "services", "strategy", "needs")
 # Except these: run_checks starts every step, after a failed one too, has a time limit of its own, and takes the Mac's steps for every push.
 APPLIED_ANYWAY = r"\s*(if: \$\{\{ !cancelled\(\) \}\}|timeout-minutes: \d+)\s*"
+# Nor the key with which a step asks GitHub: here gh has that of the person who signed in.
+GITHUB_KEY = ["        env:", "          GH_TOKEN: ${{ github.token }}"]
 MAC_GUARD = ["    needs: which-files", "    if: ${{ !cancelled() && needs.which-files.outputs.mac != 'no' }}"]
 
 
@@ -970,6 +972,9 @@ def workflow_steps(path):
             continue
         if in_jobs and job == "macos-selftest" and lines[i-1:i+2] == [*MAC_GUARD, "    runs-on: macos-15"]:
             i += 1  # consume the pair together, only on the expected runner
+            continue
+        if in_jobs and lines[i-1:i+1] == GITHUB_KEY and "".join(lines[i+1:i+2]).startswith("        run: "):
+            i += 1  # the key alone, just before the command
             continue
         if re.fullmatch(APPLIED_ANYWAY, line):
             continue
