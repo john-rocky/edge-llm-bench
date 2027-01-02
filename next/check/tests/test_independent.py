@@ -13,6 +13,7 @@ from next.check import plain, readings, table
 from next.check.diagnostics import Findings
 from next.choose import choose
 from next.read import new, wrong
+from next.tests.support import with_mac_firsts
 from next.tests.test_choose import LISTS, run, sample
 from next.tests.test_new import record, timed
 from next.tests.test_withheld import question
@@ -22,7 +23,7 @@ from next.watch import watch
 class Independent(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.book = read_lists.read()
+        cls.book = with_mac_firsts(read_lists.read())
 
     def test_open_loss_stays_with_the_alternating_file(self):
         book = read_lists.read(LISTS)
