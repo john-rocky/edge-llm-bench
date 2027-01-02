@@ -1,8 +1,10 @@
 """Contract checks with generated measurements. Run with NODE set to Node's path."""
 
+import contextlib
 from copy import deepcopy
 from html.parser import HTMLParser
 import importlib.util
+import io
 import json
 import re
 import os
@@ -2013,34 +2015,47 @@ class PageTests(unittest.TestCase):
 
     def test_the_file_begins_with_its_first_tables(self):
         view = overview()
-        view["machines"].append(dict(view["machines"][0], id="far", label="Far"))
-        view["rows"] = [dict(view["rows"][0], id=f"r{i}") for i in range(45)] + [dict(view["rows"][0], id="w", machine="far")]
-        whole, first, plain, linked = node(view, """
-            function open(hash) {
+        view["machines"] += [dict(view["machines"][0], id="old", label="Old", behind=view["machines"][0]["id"]), dict(view["machines"][0], id="far", label="Far")]
+        at = lambda id, machine, **more: dict(view["rows"][0], id=id, machine=machine, **more)
+        view["rows"] = [at(f"r{i}", view["machines"][0]["id"]) for i in range(44)] + [at("o", "old"), at("w", "far"), at("t", "old", task="t2")]
+        whole, first, plain, linked, again, back, later = node(view, """
+            function open(hash, type) {
                 const events={}, drawn=[], theme={}, seen=[], listen=(key, fn)=>{events[key]=fn;};
-                const main={addEventListener:listen, querySelector(){return theme;}, querySelectorAll(){return [];},
-                            set textContent(text){seen.push(text);}, set innerHTML(html){drawn.push(html);}};
+                // The fold that the file carries stands there when the page first draws itself.
+                const button={}, fold={dataset:{behind:"old"}, open:false};
+                let html=null;
+                const main={addEventListener:listen, querySelector(){return theme;},
+                            querySelectorAll(q){return html===null && q==="details" ? [fold] : q.includes("summary") ? [button] : [];},
+                            set textContent(text){seen.push(text);}, set innerHTML(text){html=text; drawn.push(text);}};
                 const root={dataset:{early:""}};
                 const document={documentElement:root, querySelector(){return main;}, addEventListener:listen,
                     getElementById(id){return ready && {textContent:JSON.stringify({view: carried, words}[id])};}};
                 let ready=false;
                 require("vm").runInNewContext(require("fs").readFileSync("page.js","utf8"), {
-                    document, window:{addEventListener:listen}, history:{}, location:new URL("file:///index.html"+hash), URL, URLSearchParams,
-                    localStorage:{getItem(){return "dark";}}
+                    document, window:{addEventListener:listen}, history:{pushState(){}}, location:new URL("file:///index.html"+hash), URL, URLSearchParams,
+                    localStorage:{getItem(){return "dark";}}, performance:{getEntriesByType(){return [{type}];}}
                 });
-                const early=[root.dataset.theme, main.inert, "early" in root.dataset, drawn.length, seen];
+                const early=[root.dataset.theme, button.inert, "early" in root.dataset, drawn.length, seen];
                 ready=true;
                 events.DOMContentLoaded();
-                return {early, inert:main.inert, drawn};
+                return {early, drawn, events};
             }
-            return [p.draw(view, {}, words), p.first(view, words), open(""), open("#open=w")];
+            const shown=({early, drawn})=>({early, drawn}), last=open("", "navigate");
+            last.events.change({target:{name:"task", value:"t2", dataset:{}, closest(){return null;}, querySelector(){return null;}, matches(){return true;}}});
+            return [p.draw(view, {}, words), p.first(view, words), shown(open("", "navigate")), shown(open("#open=w", "navigate")),
+                    shown(open("", "reload")), shown(open("", "back_forward")), [last.drawn[1], p.draw(view, {task:"t2"}, words)]];
         """)
         self.assertTrue(whole.startswith(first))
-        self.assertEqual(Parser(first).root.lines(), [f"r{i}" for i in range(45)])
-        self.assertEqual(plain, dict(early=["dark", True, False, 0, []], inert=False, drawn=[whole]))
-        # An address of its own shows nothing else first.
+        # The folded tables of an earlier machine count, and come with their machine.
+        self.assertEqual(Parser(first).root.lines(), [*(f"r{i}" for i in range(44)), "o"])
+        self.assertEqual(plain, dict(early=["dark", True, False, 0, []], drawn=[whole]))
+        # An address of its own, and a page that is opened again at its place, show nothing else first.
         self.assertEqual(linked["early"], ["dark", True, False, 0, [""]])
         self.assertIn("w", Parser(linked["drawn"][0]).root.lines())
+        self.assertEqual([again, back], [dict(early=linked["early"], drawn=[whole])] * 2)
+        # A fold that the file carried is no choice of the reader's.
+        self.assertIn("<details data-behind=\"old\" open>", later[1])
+        self.assertEqual(*later)
 
     def test_table_buttons_focus_and_theme(self):
         view = overview()
@@ -4502,7 +4517,19 @@ class BuildTests(unittest.TestCase):
         self.assertFalse(root.find("link") + root.find("script", "src"))
         start, end = page.index("<main>") + 6, page.index("</main>")
         self.assertEqual(page[start:end], node(dict(view, orders=False), "return p.first(view, words);"))
-        for missing in {"NODE": "", "PATH": ""}, {"NODE": shutil.which("false")}:          # no Node, and one that cannot draw the page
+        # A Node that dies once is asked again.
+        once = self.work / "once"
+        once.write_text(f'#!/bin/sh\n[ -e "$0.used" ] || {{ : > "$0.used"; exit 9; }}\nexec "{os.environ.get("NODE") or shutil.which("node")}" "$@"\n')
+        once.chmod(0o755)
+        with mock.patch.dict(os.environ, {"NODE": str(once)}):
+            self.assertEqual(self.build(view).returncode, 0)
+        self.assertEqual((self.out / "index.html").read_text(encoding="utf-8"), page)
+        # Windows turns the line ends of a text file around, and the check compares the program letter for letter.
+        words = ["build.py", "--view", str(self.work / "fixture.json"), "--out", str(self.out)]
+        with mock.patch.object(Path, "write_text", side_effect=AssertionError("written as text")), mock.patch.object(sys, "argv", words), \
+                mock.patch.object(build, "faults", lambda *a, **k: []), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(build.main(), 0)
+        for missing in {"NODE": "", "PATH": ""}, {"NODE": shutil.which("false")}, {"NODE": str(self.work / "nowhere")}:          # no Node, one that cannot draw the page, one that is not there
             with mock.patch.dict(os.environ, missing):
                 self.assertEqual(self.build(view).returncode, 0)
             self.assertEqual((self.out / "index.html").read_text(encoding="utf-8"), page[:start] + page[end:])

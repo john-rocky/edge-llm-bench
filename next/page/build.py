@@ -54,8 +54,14 @@ def first_tables(view, words):
         return ""
     script = """let text = ""; process.stdin.on("data", part => { text += part; }).on("end", () => {
         const { view, words } = JSON.parse(text); process.stdout.write(require(process.argv[1]).first(view, words)); });"""
-    done = subprocess.run([node, "-e", script, str(HERE / "page.js")], input=json.dumps(dict(view=view, words=words)).encode(), stdout=subprocess.PIPE)
-    return "" if done.returncode else done.stdout.decode()
+    for _ in range(2):          # a Node that dies once would leave a page that its check refuses
+        try:
+            done = subprocess.run([node, "-e", script, str(HERE / "page.js")], input=json.dumps(dict(view=view, words=words)).encode(), stdout=subprocess.PIPE)
+        except OSError:
+            return ""
+        if not done.returncode:
+            return done.stdout.decode()
+    return ""
 
 
 def check_pairs(view, path, folders):
@@ -135,7 +141,7 @@ def main():
 </html>
 """
     args.out.mkdir(parents=True, exist_ok=True)
-    (args.out / "index.html").write_text(page, encoding="utf-8")
+    (args.out / "index.html").write_bytes(page.encode())          # as text its lines would end in another way on some systems, and the check compares every letter
     (args.out / "view.json").write_bytes(raw)
     return 0
 

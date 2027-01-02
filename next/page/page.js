@@ -1655,17 +1655,16 @@ function daylight() {
   try { return localStorage.getItem("theme") !== "dark"; } catch { return true; }
 }
 
-// The file begins with its first tables, so that they stand on the screen while the data still comes. Nothing in them can be used yet.
+// The file begins with its first tables, so that they stand on the screen while the data still comes. They can be read and moved, but no control works yet.
 function welcome(main) {
-  if (location.hash) main.textContent = "";          // the address asks for something else
+  // The address asks for something else, or the browser brings the reader back to a place further down.
+  const back = ["reload", "back_forward"].includes(globalThis.performance?.getEntriesByType("navigation")[0]?.type);
+  if (location.hash || back) main.textContent = "";
   document.documentElement.dataset.theme = daylight() ? "light" : "dark";
-  main.inert = true;
+  for (const control of main.querySelectorAll("button, select, input, summary")) control.inert = true;          // until the page draws them anew
   fitting(main).fit();
   delete document.documentElement.dataset.early;          // now it may be seen: in its colours, its widths and at its own address
-  document.addEventListener("DOMContentLoaded", () => {
-    main.inert = false;
-    start();
-  });
+  document.addEventListener("DOMContentLoaded", start);
 }
 
 async function copyCommand(button, words) {
@@ -1827,7 +1826,8 @@ function start() {
   const preferences = new Map(), initial = new WeakMap();
   const comparedMore = Symbol("comparedMore");
   function rememberMachine(el) {
-    if (el.open !== initial.get(el)) preferences.set(el.dataset.behind, el.open);
+    // The tables that the file began with were not drawn here, and nobody could open or close one.
+    if (initial.has(el) && el.open !== initial.get(el)) preferences.set(el.dataset.behind, el.open);
     initial.set(el, el.open);
   }
 
