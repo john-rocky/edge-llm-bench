@@ -79,6 +79,15 @@ def fuller(n, others):
     return best[0] if len(of_one_round) == 1 else next((o for o in of_one_round if o["told"]["in_company"]), best[0])
 
 
+def measured_again(n, o):
+    """Is o a later measurement of what n measured, by whatever program: the same release, file, draft and settings, on a later day, with at least as many runs?"""
+    a, b = (engines.variant_settings(x["program"], x["settings"] or {}) for x in (n, o))
+    # Two programs can spell one release in two ways: 0.21.0 and v0.21.0.
+    same_release = o["release"] == n["release"] or n["order"] is not None and o["order"] == n["order"]
+    return (o["day"] > n["day"] and o["counted_by"] == n["counted_by"] and same_release and o["file"]["mark"] == n["file"]["mark"]
+            and key(F.draft_key(o)) == key(F.draft_key(n)) and engines.settings_alike(a, b) and completeness(o) >= completeness(n) and o["runs"] >= n["runs"])
+
+
 def completeness(n):
     return n["complete"], n["told"]["whole"]
 
@@ -209,6 +218,7 @@ class Choice:
             front += foremost(alike, lambda n: self.held(n, v))
             if by is None and front:
                 break
+        front = [n for n in front if not any(measured_again(n, o) for o in front)]
         return min((n for n in front if by in (None, n["counted_by"])), key=time, default=None)
 
     def candidates(self, v, by=None, m=None):

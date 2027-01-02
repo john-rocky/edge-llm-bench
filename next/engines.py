@@ -60,6 +60,13 @@ def variant_settings(program, settings):
     return settings
 
 
+def settings_alike(a, b):
+    """Two programs say only some of their settings. Where nobody set the sampler the file's own counts, and some programs write out what it is."""
+    def unset(sampler):
+        return sampler in ("engine-default", "as the file or the engine sets it") or str(sampler).startswith("model file: ")
+    return all(a[k] == b[k] or k == "sampler" and unset(a[k]) and unset(b[k]) for k in a.keys() & b.keys())
+
+
 def has_sets(spec):
     return len(packages(spec)) > 1 or bool(android_driver(spec))
 

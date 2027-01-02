@@ -451,6 +451,32 @@ class Choices(Table):
         self.assertEqual(self.shown()["purpose"], "trial")
         self.assertEqual(self.shown("fastest")["source"], "d.json")
 
+    def test_newest_takes_the_later_measurement_of_a_file(self):
+        """Another program measured the same release and file again, and the reply came later."""
+        def newest(*launches):
+            self.table(*launches, run("z", "ash"))
+            return self.shown()["source"][0], self.shown("fastest")["source"][0]
+        old = run("a", total=1, settings={"wind": 2, "sampler": "engine-default"})
+        again = lambda **more: run("b", **{**dict(day=D2, total=10, program="write", settings={"sampler": "as the file or the engine sets it"}), **more})
+        self.assertEqual(newest(old, again()), ("b", "a"))
+        self.assertEqual(newest(old, again(release="1", order=[1])), ("b", "a"))     # the same release, as another program writes it
+        self.assertEqual(newest(dict(old, settings={"sampler": "model file: top-k 20"}), again()), ("b", "a"))       # nobody set it: what the file says counts
+        for name, shown in (("x", "b"), ("y", "a")):        # two builds without a number, of one day
+            self.assertEqual(newest(dict(old, release="x", order=None, release_day=D1), again(release=name, order=None, release_day=D1))[0], shown)
+        # The same day, an older release, another file, another setting or fewer runs: the quicker reply stays.
+        for more in (dict(day=D1), dict(release=0), dict(mark="stem"), dict(settings={"wind": 3}), dict(settings={"sampler": "greedy"}), dict(settings={"sampler": []})):
+            self.assertEqual(newest(old, again(**more)), ("a", "a"), more)
+        self.assertEqual(newest(old, dict(old, id="c", source=["c.json"], hour=2), again())[0], "a")
+        # What ran beside it is said and holds nothing back, as with two sets of one program.
+        beside = "other programs ran beside it"
+        self.lists.setdefault("asides", {})[beside] = dict(id=beside, label=beside, views=[])
+        for program in ("write", old["program"]):
+            self.assertEqual(newest(old, again(asides=[beside], program=program, settings=old["settings"]))[0], "b", program)
+            self.assertIn(beside, self.words())
+        # Of two files the quicker one still stands, each with its later measurement.
+        self.assertEqual(newest(old, again(), run("d", mark="stem", total=5))[0], "d")
+        self.assertEqual(newest(old, again(), run("d", mark="stem", total=20))[0], "b")
+
     def test_offsets_and_ties(self):
         # 16:00 UTC follows 18:00+03. Set, mark and launch id break remaining ties.
         self.table(run("a", start=D1 + "T18:00:00+03:00", set="early", total=1),
