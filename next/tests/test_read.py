@@ -201,6 +201,15 @@ class Reader(unittest.TestCase):
             except OSError as err: self.assertEqual(('the disk',[]),(err.strerror,multiprocessing.active_children()))
             else: self.fail('no error')
 
+    def test_an_error_in_the_words_ends_the_other_processes(self):
+        """The same where the launches are told what their numbers say."""
+        self.many()
+        with mock.patch.object(numbers,'parts',lambda items,size: shares.parts(items,1)), mock.patch.object(shares,'cores',lambda: 3), \
+                mock.patch.object(numbers,'said_of',lambda *_: [(5,(),None)]):
+            try: read(self.raw,{})
+            except TypeError: self.assertEqual([],multiprocessing.active_children())
+            else: self.fail('no error')
+
     def test_bad_line_duplicate_and_runner(self):
         text=json.dumps(record())
         (self.folder/'a.jsonl').write_text('\n'.join([text,'{"runtime":',text,json.dumps(record(task='long-context',timestamp=None))]))
