@@ -294,7 +294,7 @@ class Table:
             several = self.catalog["machine"][row["machine"]].get("several")
             why[v] = F.FAILED if present else that_day if day else selection.no_day(ns, spec["apart"], self.ranks["runtime"], several)
         elif len(chosen) < len(self.catalog["measure"]):
-            why[v] = output.absent(chosen, self.catalog["measure"], late or ())
+            why[v] = output.absent(chosen, self.catalog["measure"], late or (), self.lists.get("withheld", ()))
 
     def rules(self, name, machine, processor, measure):
         kind = self.catalog["machine"].get(machine, {}).get("kind")

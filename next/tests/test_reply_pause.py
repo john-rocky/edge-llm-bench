@@ -48,13 +48,16 @@ class Records(unittest.TestCase):
                         self.assertEqual(pauses(later), [f'{said} s pause between replies'] if yes else [])
 
     def test_a_first_reply_of_a_fixed_length(self):
-        for kind, before, yes in (('Mac', None, True), ('Mac', 'same', False), ('Linux', None, False)):
+        for kind, before, timed in (('Mac', None, False), ('Mac', 'same', True), ('Linux', None, True)):
             d = dict(question(), kind=kind, task='native-benchmark-1024x256')
             if before: d['start_before'] = before
             later, first = new.launches([('x', 'x.json', d)], self.book)
-            self.assertEqual([new.FIRST_ON_A_MAC in x['asides'] for x in (first, later)], [yes, False])
+            self.assertEqual([new.FIRST_ON_A_MAC in x['asides'] for x in (first, later)], [False, False])
             self.assertEqual([new.AFTER_ITS_OWN in x['asides'] for x in (first, later)], [before == 'same', False])
-            self.assertIn('ttft_ms', counted(first)['values'])
+            for name in ('prefill_tps', 'ttft_ms', 'total_ms'):
+                self.assertEqual(name in counted(first)['values'], timed, name)
+                self.assertIn(name, counted(later)['values'])
+            self.assertIn('decode_tps', counted(first)['values'])
         for kind, before, words in (('Mac', 'same', [new.AFTER_ITS_OWN]), ('Mac', None, []), ('Linux', 'same', [])):
             d = dict(question(asked_replies=2), kind=kind)
             if before: d['start_before'] = before

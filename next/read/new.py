@@ -394,9 +394,9 @@ def converted(prepared, times, kinds, lists):
             whole_native(a, lists)
             made = list(split(a, use_first_text(a, lists)))
             mark_pause(a, reply_pause(a, d, lists))
-            # Without that start those of a text question are withheld (`mac-first-order`).
+            # Without that start the list `withheld` takes them away (`mac-first-order`).
             same = d.get('start_before') == 'same'
-            if same or str(a.get('task')).startswith('native-benchmark-'):
+            if same:
                 for x in made: mark_first(x, lists, same)
             # The full reader validates the launches once more before adding their totals.
             if not full_reader:

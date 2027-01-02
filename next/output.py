@@ -111,12 +111,15 @@ def page(view, names):
     return view
 
 
-def absent(chosen, measures, late=()):
-    """Why a cell shows nothing of these measures: one sentence, or one for each where they differ. late: those that were timed in the older way that day."""
+def absent(chosen, measures, late=(), withheld=()):
+    """Why a cell shows nothing of these measures: one sentence, or one for each where they differ. late: those that were timed in the older way that day. withheld: the lines that took a time away."""
     reasons = {m: F.NOT_PART for m in measures if m not in chosen}
     ran_on = next((n["ran_on"] for n in chosen.values() if n["ran_on"]), None)
     if ran_on and F.TOTAL in reasons:
         reasons[F.TOTAL] = F.RAN_ON[ran_on][0].upper() + F.RAN_ON[ran_on][1:]
+    notes = {note for n in chosen.values() for note in n.get("notes") or ()}
+    lines = withheld.values() if isinstance(withheld, dict) else withheld
+    reasons.update({m: line["says"] for line in lines if line["says"] in notes for m in line["measures"] if m in reasons})
     reasons.update({m: F.OLDER_DAY for m in late if m in reasons})
     return reasons if len(set(reasons.values())) > 1 else next(iter(reasons.values()))
 

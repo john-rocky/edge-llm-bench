@@ -503,6 +503,14 @@ class Placement(Table):
         self.table(run("a", passes=[sample(4, ttft_ms=1), sample(10, ttft_ms=40)]))
         self.assertEqual(self.shown()["values"][TOTAL]["v"], 370.5)
 
+    def test_a_withheld_time_says_why(self):
+        number = {"ran_on": None, "notes": ["the order is not even"]}
+        line = {"says": "the order is not even", "measures": ["ttft_ms", TOTAL]}
+        measures = [REPLY, "ttft_ms", TOTAL, "memory_mb"]
+        reasons = output.absent({REPLY: number}, measures, (), [line, {"says": "another rule", "measures": ["memory_mb"]}])
+        self.assertEqual(reasons, {"ttft_ms": line["says"], TOTAL: line["says"], "memory_mb": "Not part of this measurement"})
+        self.assertEqual(output.absent({REPLY: dict(number, notes=[])}, measures, (), [line]), "Not part of this measurement")
+
     def test_derived_ends(self):
         # 2 more tokens at 5..20/s with 10..20 ms startup take 110..420 ms.
         self.table(run("a", passes=[sample(estimate(10, 5, 20), ttft_ms=estimate(15, 10, 20))]))

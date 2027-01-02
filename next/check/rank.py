@@ -466,6 +466,11 @@ def absence(row, rt, ns, pool, day, picks, emptied):
         running = [n.unfinished for n in picks.values() if n.unfinished]
         if running and "total_ms" in missing:
             missing["total_ms"] = running[0][:1].upper() + running[0][1:]
+        # A rule of the list `withheld` that took a time away left its sentence in the notes.
+        told = {text for n in picks.values() for text in n.notes}
+        for rule in b.lines("withheld").values():
+            if rule["says"] in told:
+                missing.update(dict.fromkeys(missing.keys() & set(rule["measures"]), rule["says"]))
         for changed in emptied.get(rt,{}).values():
             for m in missing.keys() & changed:
                 missing[m] = OLDER
