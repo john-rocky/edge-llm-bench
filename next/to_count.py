@@ -1,4 +1,4 @@
-"""List the files whose missing checks hold back green on the public page."""
+"""List the files whose missing checks hold back a new file's turn on the public page, then those that hold back green."""
 import argparse
 from collections import defaultdict
 import json
@@ -33,6 +33,14 @@ def held(view):
             for v, n in speeds:
                 if "unchecked" in n.get("uncoloured", ()) and 100 * (best - v) <= 5 * best * (1 + 1e-12):
                     yield row, n
+
+
+def beside(lists):
+    """The files that a list has measured in turns with the one that goes first. None of them takes its place before its answers are checked."""
+    for line in lists.get("files", {}).values():
+        if line.get("beside_on"):
+            for runtime in lists.runtimes_for(line)[:1]:
+                yield dict(id=None, model=line["model"]), dict(file=line, runtime=runtime["id"])
 
 
 def pinned(f):
@@ -121,8 +129,8 @@ def plans(view, lists, models, bits, counts, devices):
     def lightest(other):
         return board._step_bits(bits[other["mark"][7:]], listed=False), other["mark"]
 
-    files, rows, pairs = {}, defaultdict(set), {}
-    for row, n in held(view):
+    files, rows, pairs, first = {}, defaultdict(set), {}, set()
+    for row, n in [*beside(lists), *held(view)]:
         mark = n.get("file", {}).get("mark")
         if not mark:
             continue
@@ -148,11 +156,13 @@ def plans(view, lists, models, bits, counts, devices):
                 else:
                     mate = candidate["mark"]
                     files[mate] = candidate
-                    rows[mate].add(row["id"])
+                    rows[mate] |= {row["id"]} - {None}
         if missing or not (compared or mate):
             if key not in files:
                 files[key] = plan(line, n["runtime"])
-            rows[key].add(row["id"])
+            rows[key] |= {row["id"]} - {None}
+            if row["id"] is None:
+                first.add(key)
             if mate:
                 pairs[key] = mate
                 # The PC can lose WSL at the program check. Send choices without queuing extra counts.
@@ -162,7 +172,7 @@ def plans(view, lists, models, bits, counts, devices):
                 files[key].update(systems=[], owner=None, waiting="no comparable MLX file of this model and size")
 
     def order(k):
-        return -len(rows[k]), files[k]["bytes"] or float("inf"), k
+        return k not in first, -len(rows[k]), files[k]["bytes"] or float("inf"), k
 
     # A shared reference can hold back more rows than any of its partners.
     seen, partner = set(), {}

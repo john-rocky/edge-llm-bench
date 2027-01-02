@@ -157,6 +157,25 @@ class Plans(unittest.TestCase):
         self.counts["sha256:" + "f" * 64] = {"ok": True}
         self.assertEqual(len(self.plans()), 3)
 
+    def test_a_file_that_is_measured_beside_another_comes_first(self):
+        """It has no place on the page yet, and gets none before its answers are checked."""
+        self.lists["runtimes"]["llama.cpp"] = {"id": "llama.cpp", "kinds": ["gguf"]}
+        new, mlx = file("b", 3e9), file("e", 6e9, "mlx")
+        for f in (new, mlx):
+            self.lists._marks[f["mark"]] = f
+        self.add(file("a", 1e9))
+        small, both = ("a", "linux-cpu", 1, mlx["mark"]), ("e", "wsl", 1, None)
+        found = lambda: [(f["sha256"][0], f["owner"], f["rows"], f["pair"]) for f in self.plans()]
+        self.assertEqual(found(), [small, both])
+        new["beside_on"] = [{"machine": "Mac17,14", "processor": "gpu"}]
+        self.assertEqual(found(), [("b", "linux-cpu", 0, mlx["mark"]), both, small])
+        self.counts[mlx["mark"]] = {"ok": True}
+        self.assertEqual(found(), [("b", "linux-cpu", 0, None), ("a", "linux-cpu", 1, None)])
+        self.counts[new["mark"]] = {"ok": True}
+        self.assertEqual(found(), [("a", "linux-cpu", 1, None)])
+        self.lists.pop("files")
+        self.assertEqual(list(count.beside(self.lists)), [])
+
     def test_counted_but_uncompared_and_only_the_model_list_knows_the_folder(self):
         f = file("a", 3)
         self.add(f, checked=True)
