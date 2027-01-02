@@ -39,8 +39,12 @@ class History:
 
     def __init__(self, work):
         self.path = work / "failures.json"
-        self.failures = json.loads(self.path.read_bytes()) if self.path.exists() else {}
         self.notes = []
+        try:
+            self.failures = dict(json.loads(self.path.read_bytes())) if self.path.exists() else {}
+        except (ValueError, TypeError):
+            self.failures = {}
+            self.notes.append("The list of failures was unreadable. It starts again.")
         self.fetched_path = work / "fetched.json"
         try:
             self.fetched = dict(json.loads(self.fetched_path.read_bytes())) if self.fetched_path.exists() else {}

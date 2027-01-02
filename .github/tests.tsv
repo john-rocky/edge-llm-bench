@@ -374,6 +374,7 @@ new-table-selftest-2	2	python next/tools/test_beside_on.py	A file added to a lis
 new-table-selftest-2	2	python next/tools/test_first_swings.py	The allowed speed variation for each machine agrees with the benchmark digest.
 new-table-selftest-2	2	python next/tools/test_set_lines.py	The tool that lays the cautions for other sets of runs beside the public tables names each line that differs.
 new-table-selftest-3	120	python next/tools/test_counts_home.py	Finished counts of right answers reach the repository once, and one that fails a check waits for a person.
+new-table-selftest-3	5	python next/tools/test_counts_make.py	A Linux computer counts the files that the page waits for, and a file that breaks costs the others nothing.
 new-table-selftest-2	1	python next/tools/test_after_page.py	After a new page: its new sets are whole, it shows what their records give, and numbers far from the last one of the same file and release are named.
 new-table-selftest-2	2	python next/test_week_time.py	The plan for a night counts the waits between replies and the one start that fills a folder.
 new-table-selftest-2	2	python next/tests/test_program_changes.py	A release is called faster or slower only when the same program measured both.

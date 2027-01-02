@@ -1530,6 +1530,9 @@ jobs:
       - name: Finished counts of right answers reach the repository once, and one that fails a check waits for a person.
         if: ${{ !cancelled() }}
         run: python next/tools/test_counts_home.py
+      - name: A Linux computer counts the files that the page waits for, and a file that breaks costs the others nothing.
+        if: ${{ !cancelled() }}
+        run: python next/tools/test_counts_make.py
       - name: Core AI bundles are built, launched and read back with their system release.
         if: ${{ !cancelled() }}
         run: python next/test_coreai.py

@@ -1,0 +1,119 @@
+"""Count the right answers that the public page waits for on this Linux computer, one file after the other until the time is up.
+
+counts_make.py --results DIR --hours N [--max-gb N] [--work DIR] [--view FILE] [--list]
+
+next/to_count.py says which files and in which order, the ones that are measured beside another file first.
+--results  a finished count is DIR/DATE/FILE.jsonl. next/tools/counts_home.py carries it from there to the repository.
+--hours    when it ends, whatever is running then. It starts no count that does not fit, and goes on with a smaller file.
+--work     the replies so far, from which the next run goes on, and what failed. A file that fails three times in the same way, without a new reply,
+           is left out until it or its program changes. While a file named stop lies in this folder, nothing is counted.
+--view     the page's view.json. Without it the public page is asked, and a copy of up to eight days serves when it does not answer.
+--list     only says which files wait for a count here.
+
+It counts files of llama.cpp and LiteRT-LM on the processor, where MLX would need days, and leaves out a file whose program is missing (docs/right-answers.md).
+It downloads what it counts, and removes what it downloaded once the count is whole or given up. The exit code is 1 when a count failed or another run is at work.
+"""
+import argparse, fcntl, json, shutil, sys, time
+from http.client import HTTPException
+from pathlib import Path
+import urllib.request
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
+import answers, linux_answers
+from next import to_count
+from next.make import unique_object
+from school_maths import atomic_write
+
+PAGE = "https://john-rocky.github.io/edge-llm-bench/view.json"
+
+
+def good(data):
+    """A page that has rows and every field that the choice needs."""
+    view = json.loads(data.decode("utf-8"), object_pairs_hook=unique_object); to_count.check_view(view)
+    if not view["rows"]: raise ValueError("it has no rows")
+    return data
+
+
+def page(work, url=PAGE):
+    """The public page's numbers, or the last good copy."""
+    path = work / "view.json"
+    try:
+        with urllib.request.urlopen(url, timeout=60) as answer: data = good(answer.read())
+        with atomic_write(path, "wb") as out: out.write(data)
+    except (OSError, HTTPException, ValueError, KeyError, TypeError, AttributeError) as e:
+        if not path.is_file() or time.time() - path.stat().st_mtime > 8 * 86400: raise ValueError(f"the page gives no usable view.json: {e}") from e
+        print(f"The page gives no usable view.json ({e}). The last copy is used.", flush=True)
+    return path
+
+
+def finished(results):
+    """The contents that have a count here already."""
+    found = set()
+    for path in results.glob("*/*.jsonl"):
+        try: found.add(json.loads(path.read_text(encoding="utf-8"))["sha256"])
+        except (OSError, ValueError, KeyError, TypeError) as e: print(f"{path}: no count ({type(e).__name__})", flush=True)
+    return found
+
+
+def due(view, results, max_gb):
+    """The files that this computer can ask, in the order of next/to_count.py."""
+    done = finished(results)
+    return [f for f in to_count.inventory({"linux-cpu": {"answers": {"max_gb": max_gb}}}, view)
+            if "linux-cpu" in f["systems"] and f["runtime"] in ("llama.cpp", "litert-lm") and f["sha256"] not in done]
+
+
+class History(linux_answers.History):
+    """What failed and what was downloaded, as scripts/linux_answers.py keeps it, and how often a run was killed while it asked a file."""
+    def __init__(self, work):
+        super().__init__(work); self.killed_path = work / "killed.json"; self.asking = None
+        try: self.killed = {key: int(n) for key, n in json.loads(self.killed_path.read_bytes()).items()} if self.killed_path.exists() else {}
+        except (ValueError, TypeError, AttributeError): self.killed = {}; self.notes.append("The list of files at which a run was killed was unreadable. It starts again.")
+
+    def last(self, files):
+        """A program that never answers holds its run until the time is over. Its file goes behind those that were not held, or they would get no turn."""
+        return sorted(files, key=lambda f: self.killed.get(self.key(f), 0))
+
+    def ask(self, key):
+        """Counted as killed before it is asked, and no longer once the next one is asked or the run ends."""
+        self.killed.pop(self.asking, None); self.asking = key
+        if key: self.killed[key] = self.killed.get(key, 0) + 1
+        self.write(self.killed_path, self.killed)
+
+    def blocked(self, file, engine):
+        self.ask(self.key(file)); return super().blocked(file, engine)
+
+
+def count(files, args, options, deadline):
+    """Whether a count failed."""
+    asked = answers.arguments(["--missing", "--together", "--backend", "cpu", "--out", str(args.work), *options]); asked.results = args.results; history = History(args.work)
+    programs = args.work / "programs"; shutil.rmtree(programs, ignore_errors=True); programs.mkdir()      # those of a run that was killed are still there
+    ready = list(answers.plan(history.last(files), asked)); history.expect(ready)
+    code = answers.run(ready, asked, deadline, programs, history) if ready else 0
+    history.settle(); history.ask(None); shutil.rmtree(programs, ignore_errors=True)
+    for note in history.notes: print(note, flush=True)
+    return code != 0
+
+
+def main():
+    started = time.monotonic(); p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); folder = lambda s: Path(s).expanduser().resolve()
+    p.add_argument("--results", type=folder, required=True); p.add_argument("--hours", type=float, required=True); p.add_argument("--max-gb", type=float, default=4)
+    p.add_argument("--work", type=folder); p.add_argument("--view", type=folder); p.add_argument("--list", action="store_true"); args = p.parse_args()
+    args.work = args.work or args.results.parent / "counts-work"; end, deadline = linux_answers.deadlines(started, args.hours)
+    for path in (args.results, args.work): path.mkdir(parents=True, exist_ok=True)
+    with open(args.work / "lock", "w") as lock:
+        try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError: print("Another run is at work in this folder."); return 1
+        if not args.list:
+            if end <= time.monotonic() or (args.work / "stop").exists(): print("No time, or a file named stop is there."); return 0
+            linux_answers.guard(args.work, end)
+        files = due(args.view or page(args.work), args.results, args.max_gb)
+        for f in files if args.list else (): print(f"{f['bytes'] / 1e9:6.2f} GB  {f['runtime']:10} {f['ref']}")
+        print(f"{len(files)} files wait for a count here.", flush=True)
+        if args.list: return 0
+        failed = count(files, args, ["--hours", str(args.hours), "--max-gb", str(args.max_gb)], deadline); left = {f["sha256"] for f in files} - finished(args.results)
+    print(f"{len({f['sha256'] for f in files}) - len(left)} counted, {len(left)} left.")
+    return int(failed)
+
+
+if __name__ == "__main__": sys.exit(main())

@@ -143,6 +143,14 @@ If a file fails the checks, the log names the sitting to review. After a failed 
 `mine/sent.txt` names what was sent. It is not sent again, also after you take it off the branch.
 To run once without changing the clock, start `python3 next/tools/night.py --at 23:30 --until 07:00` at 23:30 with the same options.
 
+A Linux computer counts the right answers that the public page waits for by itself, one file after the other until the time is up:
+
+```sh
+python3 next/tools/counts_make.py --results ~/counts --hours 3 --max-gb 4
+```
+
+It asks the public page which files wait, and begins with those that are measured beside another file. It counts files of llama.cpp and LiteRT-LM up to 4 GB on the processor, and ends after three hours at the latest. The next run goes on from the replies of the last one. What it downloads goes again with the end of the count. Add `--list` to see the files without counting. [docs/right-answers.md](../docs/right-answers.md) says which programs it needs.
+
 Finished counts of right answers go from several machines to the repository with one command:
 
 ```sh
