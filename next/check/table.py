@@ -785,7 +785,8 @@ class Audit:
             if isinstance(reason,dict) and isinstance(why,str):
                 why = {m:why for m in b.measures if m not in picks}
             self.check(place(rid,rt,v,missing or "*",ids),"why",reason,why)
-            self.check(loc,"beside",c.get("beside",{}).get(v,[]),page.beside[key,v,rt])
+            self.check(loc,"beside",c.get("beside",{}).get(v,[]),[
+                w for w in page.beside[key,v,rt] if isinstance(w,str) or w.get("number") not in self.removed])
             if not b.orders:
                 continue
             marks = [m for m,n in picks.items() if (v,m,n) in replay.winners]

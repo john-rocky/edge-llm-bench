@@ -27,6 +27,11 @@ def receipts(inputs, removed):
                     item["went"] = "left-out"
 
 
+def told_of(words, removed):
+    """The words beside a number, without those about another number that is left out."""
+    return [w for w in words if isinstance(w, str) or w.get("number") not in removed]
+
+
 class Journal:
     def __init__(self):
         self.passes = []
@@ -202,6 +207,11 @@ class Journal:
                         del cell["show"][mode]
                     elif self.numbers.intersection(picks.values()):
                         cell["show"][mode] = {m:i for m,i in picks.items() if i not in self.numbers}
+                # No word is left that tells of such a number.
+                if "beside" in cell:
+                    left = {mode: told_of(words, self.numbers) for mode, words in cell.pop("beside").items()}
+                    if left := {mode: words for mode, words in left.items() if words}:
+                        cell["beside"] = left
             if touched or any(None in c.get("all", ()) for c in self.names.get(row["id"],row)["cells"].values()):
                 cells = [c for rt,c in row["cells"].items() if rt not in unlisted]
                 for mode in row.get("coverage", {}):

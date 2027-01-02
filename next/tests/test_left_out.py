@@ -99,6 +99,39 @@ class Omission(unittest.TestCase):
         self.assertEqual(set(self.view["withheld"][0]), {"view", "row", "since"})
         self.assertIn("9876543", self.report.read_text())
 
+    def test_no_word_tells_of_a_number_that_is_left_out(self):
+        """Fastest shows a quicker file, and the words of Newest name its number. When a check leaves that number out, the page still comes out, without these words."""
+        src = next(self.raw.glob("2026-12-29-gpu-long/*-gpu-long-new-0.jsonl"))
+        r = json.loads(src.read_text())
+        r.update(id=r["id"] + "-quick", timestamp="2026-12-27T15:10:00Z", modelRevision="f2d6f9ca53a254cc379437c49e4b2eb447f779df",
+                 model=dict(sha256=mac.ALTERNATE, id="unsloth/Qwen3-0.6B-GGUF", hfRepoId="unsloth/Qwen3-0.6B-GGUF", primaryFile="Qwen3-0.6B-Q4_K_M.gguf"))
+        for p in r["passes"]:
+            p["decodeTokensPerSecond"] *= 1.5
+        mac.write(self.raw / "2026-12-27-gpu-long/quick.jsonl", json.dumps(r) + "\n")
+
+        def named(view):
+            return [(row["id"], rt, mode, w["number"]) for row in view["rows"] for rt, cell in row["cells"].items()
+                    for mode, words in cell.get("beside", {}).items() for w in words if isinstance(w, dict) and "number" in w]
+
+        def wrong(view):
+            (row, rt, _, self.bad), = [x for x in named(view) if x[2] == "newest"]
+            cell, = [r["cells"][rt] for r in view["rows"] if r["id"] == row]
+            self.assertIn(self.bad, cell["show"]["fastest"].values())
+            view["numbers"][str(self.bad)]["values"]["prefill_tps"]["v"] = 9876543
+            self.lost = {("fastest", row)}
+
+        self.build(wrong)
+        self.assertEqual(keys(self.view["withheld"]), self.lost)
+        self.assertEqual(self.audit["numbers"], [self.bad])
+        self.assertTrue(any(x[3] != self.bad for x in named(self.clean)))
+        self.assertEqual(named(self.view), [x for x in named(self.clean) if x[3] != self.bad])          # the words about another number stay
+        before = {(row["id"], rt): cell["show"]["newest"] for row in self.clean["rows"] for rt, cell in row["cells"].items() if cell["show"].get("newest")}
+        after = {(row["id"], rt): cell["show"]["newest"] for row in self.view["rows"] for rt, cell in row["cells"].items() if cell.get("show", {}).get("newest")}
+        self.assertEqual(before, after)
+        for row in self.view["rows"]:
+            for cell in row["cells"].values():
+                self.assertNotEqual(cell.get("beside"), {})
+
     def test_the_clock_of_a_row_follows_the_numbers_that_stay(self):
         """A row is named after the clocks of the numbers it shows. The one that a check leaves out names it no more, here and in the check."""
         from types import SimpleNamespace as Some
