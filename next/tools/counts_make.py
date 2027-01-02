@@ -12,17 +12,18 @@ next/to_count.py says which files and in which order, the ones that are measured
            Both kinds of run can share --results, at the same time too, but not --work. By itself each takes a folder of its own beside --results.
 --list     only says which files wait for a count here.
 
-It leaves out a file whose program is missing (docs/right-answers.md). It downloads what it counts, and removes what it downloaded once the count is
-whole or given up. The exit code is 1 when a count failed or another run is at work.
+The pinned programs of llama.cpp and LiteRT-LM are downloaded when this computer lacks them; --gpu needs mlx-lm (docs/right-answers.md), and leaves its files
+out without it. It downloads what it counts, and removes what it downloaded once the count is whole or given up. The exit code is 1 when a count failed,
+when a program did not come, or when another run is at work.
 """
-import argparse, fcntl, json, shutil, sys, time
+import argparse, fcntl, json, shutil, subprocess, sys, time
 from http.client import HTTPException
 from pathlib import Path
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
-import answers, linux_answers, model_bits
+import answers, linux_answers, linux_engines, model_bits
 from next import to_count
 from next.make import unique_object
 from school_maths import atomic_write
@@ -94,6 +95,16 @@ class History(linux_answers.History):
         self.fetched[key] = dict(repository=str(linux_answers.compare.hub_repo(file)), files=[p for p in names if p in ours or not Path(p).exists()]); self.write(self.fetched_path, self.fetched)
 
 
+def programs(files):
+    """Download the pinned programs that these files need and this computer lacks -> whether one did not come."""
+    fell = False
+    for runtime, asset in linux_engines.releases().items():
+        if not any(f["runtime"] == runtime for f in files) or not linux_engines.missing([asset]): continue
+        try: linux_engines.fetch([runtime], "this command", lambda line: print(line, flush=True))
+        except (ValueError, OSError, subprocess.SubprocessError) as e: print(f"{runtime}: {e}", flush=True); fell = True
+    return fell
+
+
 def count(files, args, options, deadline):
     """Whether a count failed."""
     asked = answers.arguments(["--missing", "--together", "--backend", "gpu" if args.gpu else "cpu", "--out", str(args.work), *options]); asked.results = args.results; history = History(args.work)
@@ -121,9 +132,10 @@ def main():
         for f in files if args.list else (): print(f"{f['bytes'] / 1e9:6.2f} GB  {f['runtime']:10} {f['ref']}")
         print(f"{len(files)} files wait for a count here.", flush=True)
         if args.list: return 0
+        lacking = programs(files)
         failed = count(files, args, ["--hours", str(args.hours), "--max-gb", str(args.max_gb)], deadline); left = {f["sha256"] for f in files} - finished(args.results)
     print(f"{len({f['sha256'] for f in files}) - len(left)} counted, {len(left)} left.")
-    return int(failed)
+    return int(failed or lacking)
 
 
 if __name__ == "__main__": sys.exit(main())

@@ -5,6 +5,7 @@ import io
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import time
@@ -24,9 +25,15 @@ class Made(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory(); self.addCleanup(folder.cleanup); self.box = Path(folder.name).resolve()
         self.results, self.work = self.box / "results", self.box / "work"; self.results.mkdir(); self.work.mkdir(); self.asked, self.ends, self.guarded, self.backend = [], {}, [], "cpu"
+        self.engines = {"llama.cpp": dict(tag="b1"), "litert-lm": dict(tag="v1")}; self.lacks, self.fetched, self.offline = set(), [], False
         self.files = [file("a", "linux-cpu", "windows"), file("b", "windows"), file("c", "linux-cpu", runtime="llama.cpp"), file("d"), file("e", "linux-cpu", "wsl", runtime="mlx-swift")]
-        for where, what, value in ((make.to_count, "inventory", self.inventory), (make.answers, "plan", lambda files, args: files), (make.answers, "run", self.answers), (make.linux_answers, "guard", lambda *a: self.guarded.append(a))):
+        for where, what, value in ((make.to_count, "inventory", self.inventory), (make.answers, "plan", lambda files, args: files), (make.answers, "run", self.answers), (make.linux_engines, "releases", lambda: self.engines), (make.linux_engines, "missing", lambda assets: [a for a in assets if a["tag"] in self.lacks]), (make.linux_engines, "fetch", self.fetch), (make.linux_answers, "guard", lambda *a: self.guarded.append(a))):
             p = patch.object(where, what, value); p.start(); self.addCleanup(p.stop)
+
+    def fetch(self, runtimes, again, say):
+        self.fetched += runtimes
+        if self.offline: raise self.offline
+        self.lacks -= {self.engines[r]["tag"] for r in runtimes}
 
     def inventory(self, devices, view):
         self.assertEqual(devices, {"linux-cpu": {"answers": {"max_gb": 4}}}); return self.files
@@ -56,6 +63,17 @@ class Made(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()) as out: self.assertEqual(refs(), ["org/c"])
         self.assertIn("half.jsonl: no count", out.getvalue())
         code, said = self.run_it("--list"); self.assertEqual((code, self.asked, self.guarded), (0, [], [])); self.assertIn("org/c", said); self.assertTrue(said.endswith("1 files wait for a count here.\n"), said)
+
+    def test_programs(self):
+        """A program that the lock file has pinned anew, or that a new computer never had, comes by itself. One that does not come makes the run fail, and the other files are still counted."""
+        self.lacks = {"b1"}; code, _ = self.run_it(); self.assertEqual((code, self.fetched, self.lacks, self.asked), (0, ["llama.cpp"], set(), ["org/a", "org/c"]))
+        self.fetched = []; self.run_it(); self.assertEqual(self.fetched, [])
+        for why in (ValueError("no network"), subprocess.TimeoutExpired("llama-server", 30)):
+            self.fetched, self.lacks, self.offline, self.asked = [], {"b1", "v1"}, why, []; code, said = self.run_it(); self.assertEqual((code, self.fetched, self.asked), (1, ["llama.cpp", "litert-lm"], ["org/a", "org/c"]))
+            self.assertIn(f"llama.cpp: {why}", said)
+        self.fetched, self.files = [], [f for f in self.files if f["runtime"] != "llama.cpp"]; self.run_it(); self.assertEqual(self.fetched, ["litert-lm"])     # only what the waiting files need
+        self.fetched = []; self.run_it("--list"); self.assertEqual(self.fetched, [])
+        self.backend = "gpu"; self.files = [file("e", "linux-cpu", runtime="mlx-swift")]; self.run_it("--gpu"); self.assertEqual((self.fetched, self.asked[-1]), ([], "org/e"))     # MLX is no published file
 
     def test_the_card(self):
         """MLX files go to the card, and only there."""
