@@ -32,11 +32,13 @@ jobs:
         with:
           ref: refs/heads/main
           persist-credentials: false
+          # the sets by the names of their files: one that a person began has no -week- in its folder's name
           sparse-checkout: |
             /next/tools/after_page.py
             /next/lists/swings.jsonl
             /next/lists/tasks.jsonl
-            /results/raw/*-week-*/*.json
+            /results/raw/*/plan.json
+            /results/raw/*/[0-9][0-9][0-9][0-9].json
           sparse-checkout-cone-mode: false
       - name: Check the sets that are new on the page
         id: look

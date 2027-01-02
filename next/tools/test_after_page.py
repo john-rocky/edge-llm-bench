@@ -6,7 +6,7 @@ import http.client
 import io
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import sys
 import tempfile
 import unittest
@@ -241,6 +241,15 @@ class AfterPage(unittest.TestCase):
         self.assertTrue(self.run_main(page, None, *more, "2027-01-02T02:59:00Z")[0].startswith(f"1 of 1 new sets differ\n- {NEW}\n  - the page has none of its records\n"))
         said = self.run_main(page, None, *more, "2027-01-02T03:01:00Z")[0]      # the address still gives the page before
         self.assertEqual(said, "The new sets were not checked: OlderPage\nThe address still gives the page before.\n")
+
+    def test_the_job_lays_every_set_with_a_plan(self):
+        """A set without its files here is passed over in silence, and the folder of one that a person began says no week."""
+        job = Path(__file__).resolve().parents[2] / ".github/workflows/after-page.yml"
+        lines = [line.strip() for line in job.read_text(encoding="utf-8").splitlines() if line.strip().startswith("/")]
+        for name in (NEW, "2027-01-02-again-101"):
+            for file in ("plan.json", "0001.json"):
+                with self.subTest(name=name, file=file):
+                    self.assertTrue(any(PurePosixPath("/results/raw", name, file).match(line) for line in lines))
 
     def test_files_of_two_builds(self):
         page = self.files(self.view, self.inputs)
