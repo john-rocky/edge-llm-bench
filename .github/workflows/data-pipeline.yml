@@ -1595,6 +1595,9 @@ jobs:
       - name: The exported records reproduce the benchmark summary and processor information.
         if: ${{ !cancelled() }}
         run: python next/test_export.py
+      - name: A launch on Windows records which graphics card did the work.
+        if: ${{ !cancelled() }}
+        run: python next/test_cards.py
       - name: Model file discovery finds compatible weights and their required companion files.
         if: ${{ !cancelled() }}
         run: python next/test_find_files.py

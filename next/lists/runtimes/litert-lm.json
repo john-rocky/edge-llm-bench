@@ -220,9 +220,7 @@
         "gpu"
       ],
       "proof": "\\A(?![\\s\\S]*with delegate \\((?!LITERT_(?:WEBGPU|METAL|CL))\\w+\\) node.*\\((?:prefill|decode)(?:_\\d+)?\\))[\\s\\S]*(?:with delegate \\((?:LITERT_(?:WEBGPU|METAL|CL))\\) node.*\\(decode\\)|decode profile summary: .*backend: GpuArtisan)",
-      "held": {
-        "windows-x64": "a Windows computer can have two GPUs, and this program does not say which one ran"
-      }
+      "seen": ["windows-x64"]
     }
   },
   "settings": {

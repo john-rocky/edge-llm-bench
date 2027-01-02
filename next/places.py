@@ -13,8 +13,8 @@ else:
 
 # pieces = (length, time) of each piece of standard output as it came, on the clock of started and ended. gpu_others = gpu_share() around the program.
 # clock_limit = the first and the lowest one while the program ran, of the cores that it could use. ran_on = (the cores that a phone let it use all the time, all its cores)
-Done = namedtuple("Done", "exit out err started pieces ended killed peak_mb gpu_others samples cores note windows clock_limit busy ran_on clock_mhz",
-                  defaults=[None, (), None, None, None, None, None, None, ()])
+Done = namedtuple("Done", "exit out err started pieces ended killed peak_mb gpu_others samples cores note windows clock_limit busy ran_on clock_mhz cards",
+                  defaults=[None, (), None, None, None, None, None, None, (), ()])
 MIB = 1024 ** 2
 
 def text(path):
@@ -72,21 +72,103 @@ class Counter(c.Structure):
     """One line of a table of Windows' counters (PDH_RAW_COUNTER_ITEM_W)."""
     _fields_ = [("name", c.c_wchar_p), ("status", c.c_uint32), ("time", c.c_uint32 * 2), ("first", c.c_int64), ("second", c.c_int64), ("many", c.c_uint32)]
 
-def card_users():
-    """The same look on a Windows computer, at every graphics card: {an engine of a card and the program on it: the seconds that it has used so far}."""
-    pdh, query, counter, size, count, used = c.windll.pdh, c.c_void_p(), c.c_void_p(), c.c_uint32(), c.c_uint32(), {}
+def counters(path):
+    """When, and {a name: its number} of one of Windows' counters, as the counter holds it. Empty where Windows does not answer."""
+    pdh, query, counter, size, count, found = c.windll.pdh, c.c_void_p(), c.c_void_p(), c.c_uint32(), c.c_uint32(), {}
     at = time.monotonic()
     if not pdh.PdhOpenQueryW(None, None, c.byref(query)):
-        if not (pdh.PdhAddEnglishCounterW(query, r"\GPU Engine(*)\Running Time", None, c.byref(counter)) or pdh.PdhCollectQueryData(query)):
+        if not (pdh.PdhAddEnglishCounterW(query, path, None, c.byref(counter)) or pdh.PdhCollectQueryData(query)):
             pdh.PdhGetRawCounterArrayW(counter, c.byref(size), c.byref(count), None)        # how much room the table needs
             table = c.create_string_buffer(size.value)
             if not pdh.PdhGetRawCounterArrayW(counter, c.byref(size), c.byref(count), table):
-                used = {line.name: line.first / 1e7 for line in c.cast(table, c.POINTER(Counter))[:count.value]}
+                found = {line.name: line.first for line in c.cast(table, c.POINTER(Counter))[:count.value]}
                 at = time.monotonic()
-                there = {pid: running(int(pid)) for pid in {name.split("_")[1] for name in used}}
-                used = {name: seconds for name, seconds in used.items() if there[name.split("_")[1]]}
         pdh.PdhCloseQuery(query)
-    return at, used
+    return at, found
+
+def card_engines():
+    """When, and {an engine of a graphics card of a Windows computer and the program on it: the seconds that it has used so far}."""
+    at, used = counters(r"\GPU Engine(*)\Running Time")
+    return at, {name: ticks / 1e7 for name, ticks in used.items()}
+
+def card_users():
+    """The same look on a Windows computer, at every graphics card and every program that runs."""
+    at, used = card_engines()
+    there = {pid: running(int(pid)) for pid in {name.split("_")[1] for name in used}}
+    return at, {name: seconds for name, seconds in used.items() if there[name.split("_")[1]]}
+
+def card_mark(name):
+    """The mark that Windows gives a graphics card until it starts again (a LUID), from the name of a counter."""
+    return "_".join(name.lower().partition("luid_")[2].split("_")[:2])
+
+def cards():
+    """The graphics cards that a Windows computer has now: {its mark: (its name, the MiB of memory of its own or None)}. The registry can also hold
+    cards that are gone. A mark with two names has none. The renderer that Microsoft makes in software is listed with no memory."""
+    import winreg
+    there, found = {card_mark(name) for name in counters(r"\GPU Adapter Memory(*)\Dedicated Usage")[1]}, {}
+    with suppress(OSError), winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\DirectX") as home:
+        for n in range(winreg.QueryInfoKey(home)[0]):
+            with suppress(OSError, TypeError, ValueError), winreg.OpenKey(home, winreg.EnumKey(home, n)) as card:
+                told = {winreg.EnumValue(card, k)[0]: winreg.EnumValue(card, k)[1] for k in range(winreg.QueryInfoKey(card)[1])}
+                luid, name, memory = told.get("AdapterLuid"), str(told.get("Description") or ""), told.get("DedicatedVideoMemory")
+                if type(luid) is not int: continue
+                mark = f"0x{luid >> 32:08x}_0x{luid & 0xffffffff:08x}"
+                if mark not in there: continue
+                one = name, 0 if told.get("VendorId") == 0x1414 else memory // MIB if type(memory) is int else None
+                found[mark] = one if found.get(mark, one) == one else ("", None)
+    return found
+
+@contextmanager
+def cards_at_work(used):
+    """Look again and again at the graphics cards that a program and what it starts use on a Windows computer. Its last quarter of a second can be
+    missing: Windows forgets a program that has ended. Gives {an engine of a card and the program on it: its seconds}, nothing after a look that failed."""
+    seen, stop = {}, threading.Event()
+    def sample():
+        try:
+            while not stop.wait(.25):       # one look takes 1 or 2 milliseconds
+                own, (_, now) = used.programs(), card_engines()
+                now = now or card_engines()[1]          # the seconds only grow, so nothing is lost when the next look sees them
+                if not now: raise OSError("Windows did not answer twice.")         # its own programs always use a card
+                seen.update((name, seconds) for name, seconds in now.items() if int(name.split("_")[1]) in own)
+        except Exception as error:
+            seen.clear()
+            print(f"Could not look at the graphics cards. {error}", file=sys.stderr, flush=True)
+    thread = threading.Thread(target=sample, daemon=True)
+    thread.start()
+    try: yield seen
+    finally:
+        stop.set()
+        thread.join()
+
+def most_used(rows):
+    return sorted(rows, key=lambda row: (-row["seconds"], -(row["memory_mb"] or 0), row["mark"]))
+
+def by_card(seen, known):
+    """[{a graphics card's mark, its name, its own memory, the seconds that its engines worked for the program}], the one that it used most first."""
+    seconds = dict.fromkeys(known, 0)
+    for name, used in seen.items():
+        seconds[card_mark(name)] = seconds.get(card_mark(name), 0) + used
+    return most_used(dict(mark=mark, name=known.get(mark, ("", None))[0], memory_mb=known.get(mark, ("", None))[1], seconds=round(used, 2)) for mark, used in seconds.items())
+
+def add_cards(*launches):
+    """by_card() of two programs that make one launch."""
+    found = {}
+    for row in sum(map(list, launches), []):
+        one = found.setdefault(row["mark"], dict(row, seconds=0))
+        one["seconds"] = round(one["seconds"] + row["seconds"], 2)
+    return most_used(found.values())
+
+def not_one_card(rows):
+    """Why this launch cannot count, from by_card(), or None: one card did the work, and no other card has more memory of its own."""
+    total = sum(row["seconds"] for row in rows)
+    if total < .1 or not rows[0]["name"]: return "Windows did not show which graphics card the program used."
+    if rows[0]["seconds"] < .95 * total:
+        return "The program used more than one graphics card: " + ", ".join(f"{row['name'] or 'one without a name'} {row['seconds']:g} s" for row in rows if row["seconds"]) + "."
+    for row in rows:
+        if row["memory_mb"] is None: return f"Windows did not say how much memory {row['name'] or 'one of its graphics cards'} has of its own."
+    if not rows[0]["memory_mb"]: return f"The program used {rows[0]['name']}, which has no memory of its own."
+    largest = max(rows, key=lambda row: row["memory_mb"])
+    if largest["memory_mb"] > rows[0]["memory_mb"]: return f"The program used {rows[0]['name']}, not {largest['name']}."
 
 def card_memory():
     """Return the largest memory usage in MiB across NVIDIA cards, or zero if unavailable."""
@@ -266,6 +348,13 @@ class Used:
         times = (c.c_int64 * 6)()       # JOBOBJECT_BASIC_ACCOUNTING_INFORMATION: user and kernel time, in steps of 100 ns, and four more fields
         if self.job and c.windll.kernel32.QueryInformationJobObject(c.c_void_p(self.job), 1, times, c.sizeof(times), None): return (times[0] + times[1]) / 1e7
 
+    def programs(self):
+        """The numbers of those that run now, on Windows."""
+        room = (c.c_size_t * 1025)()        # JOBOBJECT_BASIC_PROCESS_ID_LIST: two DWORDs, how many there are and how many follow, then the numbers
+        if self.job and c.windll.kernel32.QueryInformationJobObject(c.c_void_p(self.job), 3, room, c.sizeof(room), None):
+            return set(room[1:1 + (room[0] >> 32)])
+        return set()
+
     def close(self):
         if self.job: c.windll.kernel32.CloseHandle(c.c_void_p(self.job))
         self.job = None
@@ -442,6 +531,7 @@ class Here:
         with tempfile.TemporaryFile() as err, (tempfile.TemporaryDirectory() if server else nullcontext()) as tmp:
             if server: env["BENCH_SERVER_MEMORY"] = str(Path(tmp) / "memory")
             others = gpu_users()
+            looks = str(self.platform).startswith("windows-") and self.processor == "gpu"
             had, mine, looked = sum(os.times()[2:4]), time.process_time(), cpu_times()
             started = time.monotonic()
             process = subprocess.Popen(argv, cwd=folder, env={**env, **environment, **own},
@@ -452,7 +542,8 @@ class Here:
             killed, note = False, high_power(process)
             try:
                 threading.Thread(target=drain, daemon=True).start()
-                with nullcontext([]) if server else monitor(process) as readings, clocks(watched) as speeds:
+                with nullcontext([]) if server else monitor(process) as readings, clocks(watched) as speeds, \
+                        cards_at_work(used) if looks else nullcontext({}) as seen:
                     if not finished.wait(started + limit - time.monotonic()):
                         raise subprocess.TimeoutExpired(argv, limit)
                     process.wait(timeout=max(0, started + limit - time.monotonic()))
@@ -472,7 +563,7 @@ class Here:
             return Done(process.returncode, bytes(out), err.read(), started, pieces, ended, killed,
                         max((p for _, p, _ in readings), default=None), gpu_share(others, gpu_users()),
                         [(t, rss) for t, _, rss in readings], tied, note, [], busy=None if killed else busy_beside(looked, now, own, ended - started),
-                        clock_mhz=() if killed else tuple(speeds))
+                        clock_mhz=() if killed else tuple(speeds), cards=by_card(seen, cards()) if seen and not killed else ())
 
 def system_text(name, version, build=""):
     """One wording of a system for new and old records: its name, its version and, where it is told, its build in brackets."""

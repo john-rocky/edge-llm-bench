@@ -11,6 +11,7 @@
     "gpu": {
       "add": ["--provider", "dml"],
       "proof": "^\\[harness\\] model\\.device_type = DirectML\\r?$",
+      "seen": ["windows-x64"],
       "environment": {"ORT_DISABLE_TELEMETRY": "1"}
     }
   },

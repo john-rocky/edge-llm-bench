@@ -269,7 +269,11 @@ Platform limits apply per file and are the only limits for rules that name the m
 `"processors":{"npu":{"add":["--npu"],"chip":"^SM[0-9]"}}` is for a processor that only some chips have. The expression is looked for
 in the name of the chip, which an Android phone gives itself and which a line of `machines.jsonl` can say: `"chip":"SM8850"`.
 On another chip there is no run and one sentence why. Where nobody says the chip, it is tried.
-`"held":{"windows-x64":"nobody can tell which GPU ran"}` in the same place keeps a processor from being measured there, for that reason.
+`"held":{"windows-x64":"its driver stops the computer"}` in the same place keeps a processor from being measured there, for that reason.
+`"seen":["windows-x64"]` beside the words of a GPU is for a program that does not say which graphics card it uses. The tool then asks Windows,
+while the program runs, which cards work for it. The launch counts only where one card did at least 95% of that work and no other card of the
+computer has more memory of its own. The record of a launch on a Windows GPU that was not stopped names the cards, and for each the seconds of
+work that were seen, all its engines added.
 
 The order of the lines is the order of the machines on the page. When a newer machine takes the place of one that you measured
 until now, put its line first and add `"behind":"desk-2"` with its id to the line of the earlier one. The tables of the earlier

@@ -150,7 +150,7 @@ def read_pass(entry, done, part, texts, n, replies, notes, trial):
     return dict(fields, values=values, reply=text if "reply" in entry["reads"] else None)
 
 def measure(entry, cpu, done, tokens, notes, trial, changed=False, question="", answer=True, replies=1, chat=None, rests=0,
-            prompt_tokens=None, tests=None, threads=None, saved=None, weights=None):
+            prompt_tokens=None, tests=None, threads=None, saved=None, weights=None, platform=""):
     notes = list(notes)
     broken = None
     texts = (question,) if chat is None else (question, chat)
@@ -174,6 +174,8 @@ def measure(entry, cpu, done, tokens, notes, trial, changed=False, question="", 
         proof = engines.ran_on(entry, cpu, log, errors)
     if proof is None and "ios-arm64" not in entry.get("programs", {}):   # The app's runtime label was checked on every pass.
         notes.append(f"processor not proven: the entry of {entry.get('id', 'the engine')} has no proof for {cpu}")
+    if proof is not False and not broken and not extra and not done.killed and not done.exit and cpu == "gpu" and engines.card_seen(entry, platform):
+        if why := places.not_one_card(done.cards): proof, broken = False, why
     if proof is False and not broken and not extra:
         broken = f"Asked for {cpu}; the program does not say that it ran there."
     elif not broken and done.ended - done.started < rests:
@@ -1640,7 +1642,7 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready, left_out=Non
         record = measure(entry, cpu, done, tokens, waits + notes + [problem] * bool(problem), a.trial, changed=not fetch.same(stamps),
                          question=task["text"], chat=chat, answer=task.get("answer", True), replies=replies, rests=pauses,
                          prompt_tokens=task["prompt_tokens"] if native else None, tests=tests, threads=settings.get("threads"),
-                         saved=(kept, inside(cache)) if keep else None, weights=weights)
+                         saved=(kept, inside(cache)) if keep else None, weights=weights, platform=platform)
         record.update(previous_start(previous, done.started, expected, mode))
         weight_state = record.pop("weight_state", None)
         # Only a successful start that built files can take the place of preparation, once per folder.
@@ -1714,6 +1716,7 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready, left_out=Non
         beside["machine_threads"] = os.cpu_count()
     if done.ran_on: during["cores"], during["all_cores"] = done.ran_on
     if clock := clock_range(done.clock_mhz): during["clock_mhz"] = clock
+    if done.cards: during["cards"] = done.cards
     if during: beside["during"] = during
     versions = tag or ""
     if releases.android_driver(spec): versions += " " + spec["build"]

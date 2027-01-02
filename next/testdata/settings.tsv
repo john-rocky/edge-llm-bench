@@ -39,7 +39,7 @@ Another computer	linux-x64	litert-lm	0.21.0	cpu	qwen3-0.6b/litertlm/Qwen3-0.6B_d
 AMD Ryzen 7 5800X 8-Core Processor	linux-x64	litert-lm	0.21.0	cpu	qwen3-0.6b/litertlm/Qwen3-0.6B_dynamic_wi4b32_afp32	short-chat	threads=4				--threads 4				threads=4		
 Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)	windows-x64	llama.cpp	b13368	gpu	qwen3-0.6b/gguf/Q4_K_M	short-chat			*		-ngl 99|-fa on	--no-warmup					
 Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)	windows-x64	llama.cpp	b13368	cpu	qwen3-0.6b/gguf/Q4_K_M	short-chat			cpu			-fa|-t|--no-warmup			build=cpu		
-Another computer	windows-x64	litert-lm	0.21.0	gpu	qwen3-0.6b/litertlm/*	short-chat											litert-lm: .*two GPUs.*Try --processor cpu
+Another computer	windows-x64	litert-lm	0.21.0	gpu	qwen3-0.6b/litertlm/Qwen3-0.6B_dynamic_wi4b32_afp32	short-chat					--backend gpu	--threads					
 Pixel 11 Pro	android-arm64	llama.cpp	b13368	cpu	qwen3-0.6b/gguf/Q4_K_M	short-chat	build=plain		plain		-t 4|--rest 120	taskset	LD_LIBRARY_PATH={folder}	GGML_HEXAGON_DEVICES	threads=4|build=plain|rest=120	llama-{release}-bin-android-arm64.tar.gz	
 Pixel 8a	android-arm64	llama.cpp	b13368	cpu	qwen3-0.6b/gguf/Q4_K_M	short-chat	build=plain		plain	taskset f0	-t 4|--rest 120		LD_LIBRARY_PATH={folder}		threads=4|build=plain|rest=120	llama-{release}-bin-android-arm64.tar.gz	
 SM-S942Q	android-arm64	litert-lm	v0.20.2	cpu	qwen3.5-2b/litertlm/*	short-chat					--speculative_decoding=off	--sleep_between_iterations|--enable_thinking|--num_cpu_threads				litert-lm-{release}-android-arm64.tar.gz	

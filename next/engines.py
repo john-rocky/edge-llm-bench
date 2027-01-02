@@ -629,10 +629,13 @@ def faults_of(entry, place, source=""):
         for name, spec in items(row, "processors", prefix):
             path = prefix + "processors." + name
             if isinstance(spec, dict):
-                names(spec, ["add", "proof", "prepare", "chip", "environment", "held"], path + ".")
+                names(spec, ["add", "proof", "prepare", "chip", "environment", "held", "seen"], path + ".")
                 for where, why in items(spec, "held", path + "."):
                     if not string(why):
                         fault(f"{path}.held.{where}", "say in words why it is not measured there.")
+                seen = spec.get("seen", [])
+                if not isinstance(seen, list) or not all(isinstance(where, str) and where.startswith("windows-") for where in seen) or seen and name != "gpu":
+                    fault(path + ".seen", 'only a GPU has it, as a list of Windows platforms like ["windows-x64"].')
                 for var, word in items(spec, "environment", path + "."):
                     template(path + ".environment." + var, word)
                 if type(spec.get("prepare", False)) is not bool:
@@ -1268,6 +1271,12 @@ def held(entry, platform, processor):
     """Return the reason this processor is disabled on this platform, or None if it is allowed."""
     spec = entry.get("processors", {}).get(processor) if isinstance(entry.get("processors"), dict) else None
     return spec.get("held", {}).get(platform) if isinstance(spec, dict) else None
+
+
+def card_seen(entry, platform):
+    """Whether a launch on the GPU counts here only where Windows showed on which graphics card it ran."""
+    spec = entry.get("processors", {}).get("gpu")
+    return isinstance(spec, dict) and platform in spec.get("seen", [])
 
 
 def prepares(entry, processor):

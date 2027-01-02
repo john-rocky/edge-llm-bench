@@ -447,8 +447,7 @@ class LiteRT(unittest.TestCase):
         self.assertEqual([], self.run_litert(start, "--file", "one", platform="mac-arm64", task="short-chat", code=1))
 
     def test_desktop_cache(self):
-        # The Windows GPU is held on machines where the driver cannot tell which GPU answered.
-        self.book["runtimes"]["litert-lm"]["processors"]["gpu"].pop("held", None)
+        self.book["runtimes"]["litert-lm"]["processors"]["gpu"].pop("seen")       # which card of a Windows computer ran: test_which_card_ran
         home = self.home / ("Cache files" if os.name == "nt" else r"C:\Users\A B\AppData\Local\Temp")
         home.mkdir()
         def start(argv):
@@ -490,6 +489,21 @@ class LiteRT(unittest.TestCase):
                 else:
                     weights.Launch.assert_not_called()
                 if failed: self.assertIn("CPU weight cache",record["broken"])
+
+    def test_which_card_ran(self):
+        """On Windows a launch of a program that does not say which GPU it uses counts only where one card did the work, and its record names the cards."""
+        large, small = dict(name="Large", memory_mb=16000, seconds=3.5), dict(name="Small", memory_mb=128, seconds=0)
+        for platform, cards, why in (("windows-x64", [large, small], None), ("windows-x64", [], "did not show which graphics card"),
+                                     ("windows-x64", [large, dict(small, seconds=2)], "more than one graphics card: Large 3.5 s, Small 2 s."),
+                                     ("windows-x64", [dict(small, seconds=4), dict(large, seconds=0)], "used Small, not Large."), ("linux-x64", [], None)):
+            with self.subTest(platform=platform, cards=cards):
+                record, = self.run_litert(lambda argv: self.question(GPU)._replace(cards=cards), "--file", "one", platform=platform, processor="gpu",
+                                          task="short-chat", code=int(bool(why)))
+                self.assertEqual(cards, record["state"].get("during", {}).get("cards", []))
+                self.assertEqual([not why] * 2, [p["counts"] for p in record["passes"]])
+                self.assertEqual(None if why else "gpu", record["processor"])
+                if why: self.assertIn(why, record["broken"])
+                else: self.assertIsNone(record["broken"])
 
     def test_incomplete_folder(self):
         folder = self.home / "saved"

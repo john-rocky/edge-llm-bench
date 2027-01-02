@@ -403,6 +403,7 @@ new-table-selftest-2	15	python next/test_calm.py	Runs wait for a quiet machine a
 new-table-selftest-2	5	python next/test_chat_form.py	The runner formats the question for the model and the requested chat settings.
 new-table-selftest-2	2	python next/test_chip.py	The runner selects only processors supported on the current chip.
 new-table-selftest-2	41	python next/test_export.py	The exported records reproduce the benchmark summary and processor information.
+new-table-selftest-2	10	python next/test_cards.py	A launch on Windows records which graphics card did the work.
 new-table-selftest-2	3	python next/test_find_files.py	Model file discovery finds compatible weights and their required companion files.
 new-table-selftest-2	5	python next/test_first_user.py	The getting started guides work for a new user adding a model and running it.
 new-table-selftest-2	49	python next/test_phone.py	The simulated phone checks device state, model transfer and memory limits.

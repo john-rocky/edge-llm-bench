@@ -5,9 +5,9 @@ import json
 import math
 import re
 if __package__:
-    from .places import cores_of, window
+    from .places import add_cards, cores_of, window
 else:
-    from places import cores_of, window
+    from places import add_cards, cores_of, window
 
 
 def prefill(base, prompt, repetitions):
@@ -111,6 +111,6 @@ def together(first, last):
     return last._replace(out=first.out + b"\n" + last.out, err=first.err + b"\n" + last.err,
                          clock_limit=(limits[0][0], min(low for _, low in limits)) if limits else None,
                          gpu_others=max(others, default=None), ran_on=min(ran_on, key=lambda r: len(cores_of(r[0])), default=None),
-                         clock_mhz=(*first.clock_mhz, *last.clock_mhz),
+                         clock_mhz=(*first.clock_mhz, *last.clock_mhz), cards=add_cards(first.cards, last.cards),
                          busy=round((first.busy * times[0] + last.busy * times[1]) / sum(times), 3) if None not in (first.busy, last.busy) and sum(times) else None,
                          started=first.started, peak_mb=max(first.peak_mb or 0, last.peak_mb or 0) or None)
