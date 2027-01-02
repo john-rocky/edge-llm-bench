@@ -316,11 +316,11 @@ kill -9 "$watch" "$reader" 2>/dev/null       # with a softer signal the shell of
 wait "$watch" "$reader" 2>/dev/null
 stop
 printf '\n%s %s\n' "${samples##*/}" "$code" >&2
-cat "$samples" >&2
-rm -f "$samples"
-over=0
-{ read -r over _ </proc/uptime; } 2>/dev/null     # a phone that does not let the shell read it says so, and that may not stand in this line
-echo "over $over" >&2     # the last word, so that the computer can set its own clock beside that of the looks
+cat "$samples" >&2 2>/dev/null      # from here to the last word nothing else may speak: one strange word, and the launch counts as lost
+rm -f "$samples" 2>/dev/null
+over=
+{ read -r over _ </proc/uptime; } 2>/dev/null     # not every phone lets the shell read it
+echo "over ${over:-0}" >&2     # the last word, so that the computer can set its own clock beside that of the looks
 """
 
 

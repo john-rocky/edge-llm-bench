@@ -1277,9 +1277,20 @@ fi
 
     def test_a_phone_that_hides_its_clock(self):
         """The launch counts all the same. It only has no memory and no clock limit."""
-        with patch.object(phone, "RUN", phone.RUN.replace("/proc/uptime", "/proc/no such file")):
-            done = self.p.start(["sh", "-c", "echo here; exit 3"], {}, phone.ROOT, 60)
-        self.assertEqual((3, b"here\n", b"", None, []), (done.exit, done.out, done.err, done.peak_mb, done.samples))
+        nothing = self.root / "nothing"
+        nothing.touch()
+        for clock in ("/proc/none", str(nothing)):
+            with self.subTest(clock=clock), patch.object(phone, "RUN", phone.RUN.replace("/proc/uptime", clock)):
+                done = self.p.start(["sh", "-c", "echo here; exit 3"], {}, phone.ROOT, 60)
+                self.assertEqual((3, b"here\n", b"", None, []), (done.exit, done.out, done.err, done.peak_mb, done.samples))
+
+    def test_no_word_of_the_cleaning_ends_up_in_the_note(self):
+        """Somebody cleared the folder of the phone meanwhile, or the note cannot be taken away."""
+        for old, new, looks in (('cat "$samples"', 'rm "$samples"; cat "$samples"', False), ('rm -f "$samples"', 'rm -f "$samples" /proc/version', True)):
+            with self.subTest(new), patch.object(phone, "RUN", phone.RUN.replace(old, new)):
+                self.assertNotEqual(phone.RUN.count(new), 0)
+                done = self.p.start(["sh", "-c", "echo here; sleep .5; exit 3"], {}, phone.ROOT, 60)
+                self.assertEqual((3, b"here\n", b"", looks), (done.exit, done.out, done.err, bool(done.samples)))
 
     def test_a_program_that_ends_at_once(self):
         """The program can be over before the reader beside it has opened its file: a phone that is busy, or a program that finds no library."""
