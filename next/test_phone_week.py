@@ -202,7 +202,8 @@ class TwoNights(unittest.TestCase):
                         STANDIN_PHONE=str(root / "phone"), STANDIN_ADB="", STANDIN_COUNT=str(root / "count"),
                         PYTHONPATH=os.pathsep.join(map(str, (root, TOOLS.parent))), PATH=str(root) + os.pathsep + os.environ["PATH"])
         self.env.pop("BENCH_NIGHT", None)
-        self.noon = datetime.now().replace(hour=12, minute=0, second=0).timestamp()
+        # The second night is at noon today: the page leaves out a record that starts more than a day after it was built.
+        self.noon = datetime.now().replace(hour=12, minute=0, second=0).timestamp() - 86400
         model = root / "model"
         subprocess.run([sys.executable, TOOLS / "engine.py", "--make-model", model], check=True)
         self.put("models", dict(id="example-2b", label="Example"))
