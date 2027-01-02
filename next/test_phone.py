@@ -1087,7 +1087,26 @@ fi
         script = 'until [ -s count ] && [ "$(wc -l <count)" -ge 4 ]; do /bin/sleep .01; done'
         done = self.p.start(["sh", "-c", script], {}, phone.ROOT, 10)
         self.assertFalse(done.killed)
-        self.assertEqual([.15, 1, .5, 1], list(map(float, (self.root / "count").read_text().splitlines()[:4])))
+        self.assertEqual([.15, 1, .25, 1], list(map(float, (self.root / "count").read_text().splitlines()[:4])))
+
+    def test_a_shell_that_can_wait_starts_no_program_between_two_looks(self):
+        """The shell of a phone can. Here it is bash, where that is new enough."""
+        bash = shutil.which("bash")
+        with subprocess.Popen([bash or "false", "-c", "read -t 0.01 -r _; [ $? -gt 128 ]"], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL) as asked:
+            if asked.wait(): self.skipTest("no shell here can wait for a part of a second")
+        (self.host / "bin/sh").symlink_to(bash)
+        sleep = self.host / "bin/sleep"
+        sleep.write_text('#!/bin/sh\necho "$1" >>count\nexec /bin/sleep "$1"\n')
+        sleep.chmod(0o755)
+        done = self.p.start([sys.executable, "-c", LOOKS + "looks(6)"], {}, phone.ROOT, 60)
+        self.assertEqual((0, False), (done.exit, done.killed))
+        self.assertGreater(len(done.samples), 5)
+        self.assertLess(len(done.samples), 3 + (done.ended - done.started) / .2)
+        self.assertFalse((self.root / "count").exists())
+        # The end of the cable is still seen, and by the one that stops the program.
+        done = self.p.start(["/bin/sleep", "60"], {}, phone.ROOT, 1)
+        self.assertTrue(done.killed)
+        self.assertLess(done.ended - done.started, 30)
 
     def test_windows_adb_goes_offline_during_upload(self):
         run = subprocess.run
@@ -1225,11 +1244,42 @@ fi
             places.outside(done, numbers, 2, {}, (0, 3))
             if len(done.samples) > 2 and "memory_steady_mb" in numbers: break
         self.assertGreater(len(done.samples), 2)
-        self.assertLess(len(done.samples), 3 + (done.ended - done.started) / .5)       # a look each half second, and one at the end
+        self.assertLess(len(done.samples), 3 + (done.ended - done.started) / .2)       # a look each fifth of a second, and one at the end
         self.assertGreater(done.samples[-1][1], 32)
         self.assertGreater(max(size for _, size, *_ in done.samples), 32)
         self.assertGreater(numbers["memory_steady_mb"], 32)
         self.assertIsNone(done.gpu_others)       # a phone says something else of what runs beside
+
+    def test_memory_of_a_short_reply(self):
+        """A reply of one second has its steady memory: three looks fall into it. What the program held before and gave back is in its peak alone.
+        A computer that is busy just then is asked again."""
+        script = "import time; held = bytearray(96 << 20); del held; held = bytearray(32 << 20); print('a', flush=True); time.sleep(1); print('b', flush=True)"
+        for _ in range(8):
+            done = self.p.start([sys.executable, "-c", script], {}, phone.ROOT, 60)
+            numbers = {}
+            places.outside(done, numbers, 2, {}, (0, 3))
+            if "memory_steady_mb" in numbers: break
+        self.assertTrue(32 < numbers["memory_steady_mb"] < 96 < numbers["memory_mb"], numbers)
+
+    def test_a_phone_that_starts_late(self):
+        """A launch can take most of a second until the phone begins it. The looks are still held against the reply that they saw: this program is large during its
+        reply, and small before and after it."""
+        script = ("import time; print('a', flush=True); held = bytearray(96 << 20); time.sleep(1.2); print('b', flush=True); del held; time.sleep(1.2)")
+        for wait in ("", "sleep 0.9\n"):
+            with self.subTest(wait=wait), patch.object(phone, "RUN", wait + phone.RUN):
+                for _ in range(4):
+                    done = self.p.start([sys.executable, "-c", script], {}, phone.ROOT, 60)
+                    numbers = {}
+                    places.outside(done, numbers, 2, {}, (0, 3))
+                    if numbers.get("memory_steady_mb", 0) > 96: break       # a computer that is busy just then is asked again
+                self.assertGreater(numbers["memory_steady_mb"], 96)
+                self.assertTrue(all(done.started < at < done.ended for at, _ in done.samples))
+
+    def test_a_phone_that_hides_its_clock(self):
+        """The launch counts all the same. It only has no memory and no clock limit."""
+        with patch.object(phone, "RUN", phone.RUN.replace("/proc/uptime", "/proc/no such file")):
+            done = self.p.start(["sh", "-c", "echo here; exit 3"], {}, phone.ROOT, 60)
+        self.assertEqual((3, b"here\n", b"", None, []), (done.exit, done.out, done.err, done.peak_mb, done.samples))
 
     def test_a_program_that_ends_at_once(self):
         """The program can be over before the reader beside it has opened its file: a phone that is busy, or a program that finds no library."""
@@ -1249,10 +1299,10 @@ for now in (1200000, 1400000, 2000000):
     Path(sys.argv[1]).write_text(f"{now}\\n")
     looks(2)        # the first one can have read the clocks before they changed
 """
-        # This test waits for the looks, however late they come. That the phone looks soon after the start and then twice a second is written here.
-        for wait in ("sleep 0.15 ", "sleep 0.5 "):
+        # This test waits for the looks, however late they come. That the phone looks soon after the start and then each fifth or quarter of a second is written here.
+        for wait in ("pause 0.15 0.15 ", "pause 0.2 0.25 "):
             self.assertEqual(1, phone.RUN.count(wait), wait)
-        often = phone.RUN.replace("/sys/devices/system/cpu/cpufreq", str(clocks)).replace("sleep 0.5 ", "sleep 0.05 ")
+        often = phone.RUN.replace("/sys/devices/system/cpu/cpufreq", str(clocks)).replace("pause 0.2 0.25 ", "pause 0.05 0.05 ")
         def run(files, *before):
             for name, text in files.items():
                 (clocks / name).parent.mkdir(parents=True, exist_ok=True)

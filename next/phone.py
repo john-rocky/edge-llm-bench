@@ -267,8 +267,6 @@ lock=$root/lock/$3
 cd "$1" || exit 125
 shift 3
 exec 3<&0
-zero=0
-read -r zero _ </proc/uptime 2>/dev/null
 setsid "$@" </dev/null 3<&- &
 pid=$!
 stop() { kill -9 -"$pid" 2>/dev/null || kill -9 "$pid" 2>/dev/null; }
@@ -276,6 +274,9 @@ trap stop HUP INT TERM
 (read -r line <&3; stop) >/dev/null 2>&1 &
 watch=$!
 : >"$samples"       # the program can end before the reader has opened it
+# The shell of a phone waits by itself. `sleep` is a program, and starting one costs a phone far more than a look. Nothing is ever written to fd 3, so that the
+# time runs out there. A shell that cannot do this starts `sleep`.
+pause() { read -t "$1" -r _ <&3; [ $? -gt 128 ] || sleep "$2" || sleep 1; }
 (
     clocks=
     for group in /sys/devices/system/cpu/cpufreq/policy*; do
@@ -284,11 +285,18 @@ watch=$!
         read -r cores <"$group/related_cpus"
         echo "cores $cores"
     done
-    sleep 0.15 || sleep 1 || exit
+    pause 0.15 0.15 || exit
     while read -r at _ </proc/uptime; do
-        set -- $(grep -E '^(VmHWM|VmRSS|Cpus_allowed_list):' /proc/$pid/status)
-        [ "$#" = 8 ] || break
-        line="$at $2 $5 $8"
+        most= size= allowed=        # read here and not by grep: starting a program takes a phone longer than the rest of a look
+        while read -r name value _; do
+            case $name in
+                VmHWM:) most=$value ;;
+                VmRSS:) size=$value ;;
+                Cpus_allowed_list:) allowed=$value; break ;;
+            esac
+        done < /proc/$pid/status
+        [ "$most" ] && [ "$size" ] && [ "$allowed" ] || break
+        line="$at $most $size $allowed"
         set -- $clocks
         while [ $# -gt 1 ]; do      # in percent, because the numbers of this shell have 32 bits
             read -r now <"$1/scaling_max_freq" && now=$((100 * now / $2)) || now=-      # a group that is switched off gives nothing
@@ -296,7 +304,7 @@ watch=$!
             shift 2
         done
         echo "$line"
-        sleep 0.5 || sleep 1 || break
+        pause 0.2 0.25 || break     # three looks have to fall into a reply of one second
     done
 ) >>"$samples" 2>/dev/null &
 reader=$!
@@ -307,9 +315,12 @@ code=$?
 kill -9 "$watch" "$reader" 2>/dev/null       # with a softer signal the shell of a phone can end its whole group
 wait "$watch" "$reader" 2>/dev/null
 stop
-printf '\n%s %s %s\n' "${samples##*/}" "$code" "$zero" >&2
+printf '\n%s %s\n' "${samples##*/}" "$code" >&2
 cat "$samples" >&2
 rm -f "$samples"
+over=0
+{ read -r over _ </proc/uptime; } 2>/dev/null     # a phone that does not let the shell read it says so, and that may not stand in this line
+echo "over $over" >&2     # the last word, so that the computer can set its own clock beside that of the looks
 """
 
 
@@ -1259,13 +1270,13 @@ class Phone:
                 raise RuntimeError(f"phone.py:1: the phone needs setsid to stop a launch. Check {self._command} which setsid.")
             if proc.returncode == 125:
                 raise RuntimeError(f"phone.py:1: cannot enter the program folder. Check {self._command} ls {ROOT}.")
-            if proc.returncode or not re.fullmatch(rb"\d+ [\d.]+\n(?:cores[ \d]*\n)*(?:[\d.]+ \d+ \d+ [\d,-]+(?: (?:\d+|-))*\n)*", footer):
+            if proc.returncode or not re.fullmatch(rb"\d+\n(?:cores[ \d]*\n)*(?:[\d.]+ \d+ \d+ [\d,-]+(?: (?:\d+|-))*\n)*over [\d.]+\n", footer):
                 if killed:
                     raise CableError(f"phone.py:1: no reply after the time limit. Check {self._command} ps")
                 if not marker and not out:
                     self._refusal(proc.returncode, told.decode("utf-8", "replace").strip())
                 raise CableError(LOST)
-        (code, zero), *readings = map(bytes.split, footer.splitlines())
+        (code,), *readings, (_, over) = map(bytes.split, footer.splitlines())
         self._held.clear()     # Keep the hashes and link checks for repeated starts, but allow eviction.
         try:
             note(killed or int(code) != 0)
@@ -1274,7 +1285,8 @@ class Phone:
         groups = [set(map(int, words)) for name, *words in readings if name == b"cores"]
         readings = readings[len(groups):]
         peak = max((int(high) / 1024 for _, high, *_ in readings), default=None)
-        samples = [(started + (float(at) - float(zero)), int(rss) / 1024) for at, _, rss, *_ in readings]
+        # The reply is timed as it arrives here. The end of a launch arrives as soon as that, and its start can take the phone most of a second.
+        samples = [(ended - (float(over) - float(at)), int(rss) / 1024) for at, _, rss, *_ in readings]
         # A group of cores that the program could never use slowed nothing down.
         allowed = [cores_of(reading[3].decode()) for reading in readings]
         used, every = set().union(*allowed), set().union(*groups)
