@@ -316,6 +316,8 @@ def fake_git(argv, root, tag, failure):
             print("d"*40 if failure == "rev" else rev)
         else:
             print(BENCH)
+    elif cmd in ("sparse-checkout", "checkout"):
+        assert where.name == "bench"
     elif cmd == "remote":
         print(rr.REMOTE)
     elif cmd == "describe":

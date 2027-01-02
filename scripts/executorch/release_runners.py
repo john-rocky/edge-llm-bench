@@ -240,6 +240,14 @@ def undo_mlx_patches(src, commit):
             run(common.git(mlx, "apply", "--reverse", patch))
 
 
+def own_source(bench, head):
+    """The benchmark at this commit without its records. They take over 1 GB and no build reads them."""
+    clone(["git", "clone", "--no-hardlinks", "--no-checkout", TOP, bench])
+    run(common.git(bench, "sparse-checkout", "set", "--no-cone", "/*", "!/results/"))
+    run(common.git(bench, "checkout"))
+    pack.clean(bench, head)
+
+
 def sources(root, tag, host, ndk, mlx=False):
     src, bench = root/"src/executorch", root/"bench"
     with step(root, "source"):
@@ -254,8 +262,7 @@ def sources(root, tag, host, ndk, mlx=False):
             require(read_json(target) == facts, "Different tag, platform, backend, benchmark or NDK. Use a fresh root.")
         else:
             write_json(target, facts)
-        clone(["git", "clone", "--no-hardlinks", TOP, bench])
-        pack.clean(bench, head)
+        own_source(bench, head)
         require((bench/"scripts/executorch/release_runners.py").is_file(), "Commit the release scripts before building")
         github_read(clone, common.clone_command(tag, src, REMOTE))
         require(pack.git(src, "rev-parse", f"refs/tags/{tag}^{{commit}}") == commit, f"Wrong tag {tag}")

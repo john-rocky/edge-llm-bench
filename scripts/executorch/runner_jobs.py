@@ -440,9 +440,11 @@ def build():
         previous = rr.TOP/"environment.lock.json"
     root = temp/"job"
     rr.prepare_root(root)
+    free = shutil.disk_usage(temp).free/1024**3
+    print(f"{free:.1f} GiB free, {'with the' if (rr.TOP/'results').exists() else 'no'} results folder", flush=True)
     with rr.step(root, "setup"):
         print(f"Preparing {label} at {rev}", flush=True)
-        require(shutil.disk_usage(temp).free >= 11*1024**3, "Need 11 GiB free. Check df -h")
+        require(free >= 11, f"Need 11 GiB free, found {free:.1f}. Check df -h")
         require(rr.resolve_tag(tag) == rev, "Upstream tag moved")
         require(host != "macos" or run("xcodebuild", "-version").startswith("Xcode 27."), "Select Xcode 27 for macOS 27")
         home = ndk(temp) if android else None

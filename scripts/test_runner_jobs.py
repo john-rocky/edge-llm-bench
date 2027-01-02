@@ -418,6 +418,44 @@ class Privacy(unittest.TestCase):
                 rr.public("release notes", b"/home/runner/work", args)
 
 
+class Checkout(unittest.TestCase):
+    def test_without_records(self):
+        """With the real git: neither the checkout of a build nor the copy that it makes holds the records."""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        base = Path(tmp.name).resolve()
+        origin, top, bench = base/"origin", base/"top", base/"root/bench"
+        def git(where, *args):
+            return subprocess.check_output(["git", "-C", where, "-c", "user.name=a", "-c", "user.email=a@b.c", *args],
+                                           text=True, stderr=subprocess.STDOUT).strip()
+        write(origin/"scripts/build.py", "build")
+        write(origin/"results/raw/one/0001.json", "a record")
+        write(origin/"next/results/list.txt", "no record")
+        subprocess.check_call(["git", "init", "-q", origin])
+        git(origin, "config", "uploadpack.allowFilter", "true")
+        git(origin, "add", ".")
+        git(origin, "commit", "-q", "-m", "one")
+        head = git(origin, "rev-parse", "HEAD")
+        # What actions/checkout does with these inputs.
+        step = WORKFLOW.read_text().split("- &checkout")[1].split("      - ")[0]
+        self.assertIn("sparse-checkout-cone-mode: false", step)
+        rows = re.search(r"sparse-checkout: \|\n((?: {12}\S+\n)+)", step)[1].split()
+        blobs = re.search(r"^ +filter: (\S+)$", step, re.M)
+        subprocess.check_call(["git", "init", "-q", top])
+        git(top, "remote", "add", "origin", f"file://{origin}")
+        git(top, "sparse-checkout", "set", "--no-cone", *rows)
+        git(top, "fetch", "-q", "--depth=1", "--filter="+(blobs[1] if blobs else "blob:none"), "origin", head)
+        git(top, "checkout", "-q", "--detach", head)
+        with patch.object(rr, "TOP", top), (base/"log").open("w") as log, redirect_stdout(log):
+            for _ in range(2):      # the second time is a restart
+                rr.own_source(bench, head)
+        for copy in (top, bench):
+            with self.subTest(copy=copy.name):
+                self.assertEqual(sorted(str(p.relative_to(copy)) for p in copy.rglob("*") if p.is_file()
+                                        and ".git" not in p.relative_to(copy).parts),
+                                 ["next/results/list.txt", "scripts/build.py"])
+
+
 class Runs(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -505,6 +543,12 @@ if os.environ["FAULT"] in ("replace", "edit"):
             return json.loads(subprocess.check_output(["ruby", "-ryaml", "-rjson", "-e",
                 "puts JSON.generate(YAML.safe_load(STDIN.read, aliases: true))"], input=self.workflow, text=True))
         return yaml.safe_load(self.workflow)
+
+    def test_little_space(self):
+        write(Path("scripts/executorch/release_runners.py"),
+              Path("scripts/executorch/release_runners.py").read_text().replace("free=20*", "free=10.5*"))
+        self.assertRegex(self.step("build", code=1), r"(?m)^10\.5 GiB free, (no|with the) results folder$")
+        self.assertIn("Need 11 GiB free, found 10.5.", self.logs())
 
     def test_matrix_jobs(self):
         workflow = self.expanded()

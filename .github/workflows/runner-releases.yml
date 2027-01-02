@@ -29,7 +29,15 @@ jobs:
         id: checkout
         timeout-minutes: 5
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with: {persist-credentials: false}
+        with:
+          persist-credentials: false
+          # The records take over 1 GB and no job here reads them. By itself a sparse checkout also leaves their blobs
+          # at GitHub, and then a build cannot clone it. So the filter asks for every blob.
+          filter: blob:limit=1g
+          sparse-checkout: |
+            /*
+            !/results/
+          sparse-checkout-cone-mode: false
       - id: look
         env:
           GH_TOKEN: ${{ github.token }}
