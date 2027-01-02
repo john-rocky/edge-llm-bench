@@ -4339,6 +4339,37 @@
    }
   }
  },
+ "2c08db093bc57c2c77222d27ffe8d41cb0b5648e66ba84e5fb9ceab429f6735c": {
+  "read_from": "bartowski/Qwen_Qwen3-4B-Thinking-2507-GGUF/Qwen_Qwen3-4B-Thinking-2507-Q8_0.gguf",
+  "format": "gguf",
+  "bpw": 8.5,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 3633315840,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 388956160,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   }
+  },
+  "embedding_length": 2560
+ },
  "2d2c70d21239ba8f3816c05d6275ea6d9771b434fdbd8fe93cbb1b50bb089d27": {
   "read_from": "mlx-community/LFM2-2.6B-8bit",
   "format": "mlx",
@@ -7997,6 +8028,49 @@
   "embedding_length": 2560,
   "helper": "inside"
  },
+ "4bd9eded4f673ee819badc0189491a657398e1757326fb4b95c1c60e2deef477": {
+  "read_from": "litert-community/Qwen3-4B-Thinking-2507/model_long_prompt_fix.litertlm",
+  "format": "litertlm",
+  "bpw": 4.474,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 3634364416,
+    "bpw": 4.133,
+    "width": "4",
+    "widths": {
+     "4": 0.9997,
+     "32": 0.0003
+    },
+    "forms": {
+     "INT4 block 128": 0.9997,
+     "FLOAT32": 0.0003
+    }
+   },
+   "embedding": {
+    "weights": 388956160,
+    "bpw": 8.012,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 388956160,
+    "bpw": 4.125,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 128": 1.0
+    }
+   }
+  }
+ },
  "4bf215d898a15780b611e9c497fdfbfc78228a6b86560a4e421a245632cb5586": {
   "read_from": "mlx-community/gemma-4-12B-it-4bit",
   "format": "mlx",
@@ -8143,6 +8217,37 @@
    }
   },
   "model_type": "qwen3_5"
+ },
+ "4cb8e1bbf8eb98f23523d317f982f0c52f21b7ea1120095bc5f2ab70aacb48e5": {
+  "read_from": "mlx-community/Qwen3-4B-Thinking-2507-8bit",
+  "format": "mlx",
+  "bpw": 8.5,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 3633315840,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 64": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 388956160,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 64": 1.0
+    }
+   }
+  },
+  "model_type": "qwen3"
  },
  "4d1777e5954e46fd129d7374db11797499b43395ede79dba83325d3f7930bd03": {
   "read_from": "own-export/Qwen3-0.6B-ET1.5.1-mlx-4w-emb8-ctx2048/Qwen3-0.6B-ET1.5.1-mlx-4w-emb8-ctx2048.pte",
@@ -11623,6 +11728,37 @@
   },
   "embedding_length": 2560
  },
+ "6c4d809f5aa81463300b39608853690cb811f5fef0b35035a7033f494b73d645": {
+  "read_from": "mlx-community/Qwen3-4B-Thinking-2507-4bit",
+  "format": "mlx",
+  "bpw": 4.5,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 3633315840,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "4-bit group 64": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 388956160,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "4-bit group 64": 1.0
+    }
+   }
+  },
+  "model_type": "qwen3"
+ },
  "6d0bacd5913e925d5b91fcee9addfeb993b7b214f5224d73ed343ecc465e08a5": {
   "read_from": "bartowski/granite-4.2-8b-GGUF/granite-4.2-8b-Q4_0.gguf",
   "format": "gguf",
@@ -12413,6 +12549,36 @@
   },
   "embedding_length": 2048,
   "vocab_size": 65536
+ },
+ "7552c685cecd29145f92e7ba3b0f075eecdc5d2c5c15f45fda1e7bc9bda7d183": {
+  "read_from": "litert-community/Qwen3-4B-Thinking-2507/Qwen3_4b_thinking_dynamic_wi4b32_afp32.litertlm",
+  "format": "litertlm",
+  "bpw": 4.5,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 3633315840,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 388956160,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
+    }
+   }
+  }
  },
  "75d4effc50f04b6684ebdb42b98d227dac2677503414aba8acffafafc0cfa69d": {
   "read_from": "LiquidAI/LFM2.5-2.6B-MLX-4bit",
@@ -13930,6 +14096,38 @@
   },
   "embedding_length": 4096,
   "vocab_size": 100352
+ },
+ "82d03153a3a58235f23e9c9e3b53a0b2f4abdebbaf31b1aefd90827cfa6194af": {
+  "read_from": "bartowski/Qwen_Qwen3-4B-Thinking-2507-GGUF/Qwen_Qwen3-4B-Thinking-2507-Q4_0.gguf",
+  "format": "gguf",
+  "bpw": 4.712,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 3633315840,
+    "bpw": 4.514,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 0.9726,
+     "Q4_1": 0.0274
+    }
+   },
+   "embedding": {
+    "weights": 388956160,
+    "bpw": 6.562,
+    "width": "6",
+    "widths": {
+     "6": 1.0
+    },
+    "forms": {
+     "Q6_K": 1.0
+    }
+   }
+  },
+  "embedding_length": 2560
  },
  "82fb2908775746754020a79f8a2a6cf8f806fbb7757c5e1d2ccdb3cf729d99a6": {
   "read_from": "litert-community/NVIDIA-Nemotron-Nano-9B-v2/NVIDIA-Nemotron-Nano-9B-v2_int4.litertlm",
@@ -15629,6 +15827,38 @@
    }
   },
   "embedding_length": 3840
+ },
+ "92af8141b088e900961ccd1c269d5aaa20caceb5cfc8091ec0afeae7d3d74ef9": {
+  "read_from": "unsloth/Qwen3-4B-Thinking-2507-GGUF/Qwen3-4B-Thinking-2507-Q4_0.gguf",
+  "format": "gguf",
+  "bpw": 4.712,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 3633315840,
+    "bpw": 4.514,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 0.9726,
+     "Q4_1": 0.0274
+    }
+   },
+   "embedding": {
+    "weights": 388956160,
+    "bpw": 6.562,
+    "width": "6",
+    "widths": {
+     "6": 1.0
+    },
+    "forms": {
+     "Q6_K": 1.0
+    }
+   }
+  },
+  "embedding_length": 2560
  },
  "92d7d2e57b9d9bf9b3cba2cdcb2434578a0168721c06fa224dc75755701aad2a": {
   "read_from": "litert-community/MiniCPM-V-4.7-1B/MiniCPM-V-4.7-1B_int8.litertlm",
@@ -19235,6 +19465,37 @@
   },
   "embedding_length": 2048
  },
+ "b15c7bf6f44fae7573595ffd5ae2ceebcbb26df904fe6d98b8c9a2f9ee8967b2": {
+  "read_from": "unsloth/Qwen3-4B-Thinking-2507-GGUF/Qwen3-4B-Thinking-2507-Q8_0.gguf",
+  "format": "gguf",
+  "bpw": 8.5,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 3633315840,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 388956160,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   }
+  },
+  "embedding_length": 2560
+ },
  "b2021742dad920260eea1a2fe3f7ebacc6f4963b4242ea3211f6bdb46e494a8e": {
   "read_from": "bartowski/google_gemma-4-31B-it-GGUF/google_gemma-4-31B-it-Q8_0.gguf",
   "format": "gguf",
@@ -19617,6 +19878,47 @@
     },
     "forms": {
      "IQ4_NL": 1.0
+    }
+   }
+  }
+ },
+ "b752f3da6cb445e65ff12829319a620f4309f21775a6353e985bb8321551b5b8": {
+  "read_from": "litert-community/Qwen3-4B-Thinking-2507/model.litertlm",
+  "format": "litertlm",
+  "bpw": 4.468,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 3633315840,
+    "bpw": 4.125,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 128": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 388956160,
+    "bpw": 8.012,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 388956160,
+    "bpw": 4.125,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 128": 1.0
     }
    }
   }
@@ -22873,6 +23175,37 @@
   },
   "embedding_length": 2048,
   "vocab_size": 65536
+ },
+ "d63fdf3d6cc7019610d089cb6d1d5779a6aa7337e16313a389099aace29dd22a": {
+  "read_from": "lmstudio-community/Qwen3-4B-Thinking-2507-GGUF/Qwen3-4B-Thinking-2507-Q8_0.gguf",
+  "format": "gguf",
+  "bpw": 8.5,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 3633315840,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 388956160,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   }
+  },
+  "embedding_length": 2560
  },
  "d6702088983b3a997db5299558a37d2fd924a94daf2b09bd42c4e618c6f694a4": {
   "read_from": "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_int8.litertlm",

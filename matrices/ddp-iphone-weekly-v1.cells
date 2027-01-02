@@ -233,5 +233,6 @@ ios llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf
 #   LFM2-2.6B: not chosen for the weekly run yet; give it a place with `week`
 #   granite-4.0-micro: not chosen for the weekly run yet; give it a place with `week`
 #   NVIDIA Nemotron Nano 9B V2: its files with the same bits are 6.1 GB; this run takes files of up to 3.6 GB
+#   Qwen3-4B-Thinking-2507: the answer check of its LiteRT-LM files has not run yet
 #   LFM2-700M: not chosen for the weekly run yet; give it a place with `week`
 #   SmolLM3-3B: the answer check of its LiteRT-LM files has not run yet

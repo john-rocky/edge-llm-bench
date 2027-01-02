@@ -85,3 +85,4 @@
 {"id":"granite-4.2-30b","label":"Granite 4.2 30B","base":"ibm-granite/granite-4.2-30b"}
 {"id":"granite-4.1-3b","label":"Granite 4.1 3B","base":"ibm-granite/granite-4.1-3b"}
 {"id":"smollm3-3b","label":"SmolLM3-3B","base":"HuggingFaceTB/SmolLM3-3B"}
+{"id":"qwen3-4b-thinking-2507","label":"Qwen3-4B-Thinking-2507","base":"Qwen/Qwen3-4B-Thinking-2507"}
