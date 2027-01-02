@@ -1763,7 +1763,8 @@ function start() {
     });
     days();          // a taller line can bring the bar
     const bars = boxes.map(box => box.offsetWidth - box.clientWidth);
-    boxes.forEach((box, i) => { box.style.setProperty("--bar", `${bars[i]}px`); });
+    // Without a bar the style sheet's own 0 stands: a value on the box would style all of its cells once more.
+    boxes.forEach((box, i) => { bars[i] ? box.style.setProperty("--bar", `${bars[i]}px`) : box.style.removeProperty("--bar"); });
     fitted = size();
   }
 
