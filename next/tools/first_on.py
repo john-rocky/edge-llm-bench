@@ -7,9 +7,10 @@ What that list runs is what scripts/model_list.py's pick() answers for models/tr
 Where all of these take the same files on a processor, Linux and Windows machines take them too, so that one file gives numbers everywhere.
 This writes `first_on` into lines of next/lists/files.jsonl and puts a line before the others of its model and kind where the order alone is
 enough. Keep manual selections for individual machines, Linux, Windows and particular runtimes. One exception: where Macs, iPhones and Android
-phones took different files and now take the same again, Linux and Windows follow them, and each place that changes its file is named. A file that its own page names for another processor
-(`made_for`) is left out there: it is named, and it is no difference. It ends with 0 when every place agrees, with 1 when some do not,
-which it names."""
+phones took different files and now take the same again, Linux and Windows follow them, and each place that changes its file is named.
+A file that its own page names for another processor (`made_for`) is left out there. One that its page names for this processor alone, and that a run
+takes now, stays, unless it failed its check in next/lists/answers.jsonl. Both are named, and are no difference. It ends with 0 when every place agrees,
+with 1 when some do not, which it names."""
 import argparse
 import collections
 import itertools
@@ -48,18 +49,39 @@ def tracked(files):
     return wanted, missing
 
 
-def fitting(files, wanted):
-    """What is wanted without the files that their own pages name for another processor there, and a sentence for each of those."""
-    files, fit, out = {f["id"]: f for f in files}, {}, []
+def checks(row, answers):
+    return [answers[mark] for mark in (row.get("mark"), *row.get("also", [])) if mark in answers]
+
+
+def fitting(files, wanted, answers=()):
+    """What is wanted without the files that their own pages name for another processor there, and with those that a run takes because their pages
+    name them for this one alone. A sentence for each of them."""
+    files, alike, fit, kept, out = {f["id"]: f for f in files}, collections.defaultdict(list), {}, {}, []
+    for f in files.values():
+        if not f.get("with"):
+            alike[f["model"], f["kind"], f.get("facts", {}).get("bits")].append(f)
+    def alone(name, cpu):
+        return {p.get("processor") for p in files[name].get("made_for", [])} == {cpu}
     for key, places in wanted.items():
         for place, ids in places.items():
             kind, cpu = place[:2]
+            taken = {name for name in run.first_of_each(alike[key], "", *place) if not read_lists.stands_beside(files[name], "", *place)}
+            stay = {name for name in taken if all(c["ok"] for c in checks(files[name], answers))}
+            if stay and all(alone(name, cpu) for name in taken) and not any(alone(name, cpu) for name in ids):
+                fit.setdefault(key, {})[place] = stay
+                for name in stay:
+                    kept.setdefault((name, cpu), []).append(kind)
+                continue
             for name in sorted(ids):
                 if instead := read_lists.left_out(files[name], "", *place):
                     out.append(f"{key[0]} {key[1]} {key[2] or 'no width'} on {kind} {cpu}: {name} is left out, its page names it for the "
                                f"{' or the '.join(instead)}.")
                 else:
                     fit.setdefault(key, {}).setdefault(place, set()).add(name)
+    for (name, cpu), kinds in kept.items():
+        told = [c["text"].split(";")[0] for c in checks(files[name], answers)]
+        out.append(f"{name} stays on {', '.join(dict.fromkeys(kinds))} {cpu}, it is made for the {cpu} alone. "
+                   + (f"Its answers: {told[0]}." if told else "Nobody has checked its answers."))
     return fit, out
 
 
@@ -80,6 +102,8 @@ def named(at, every):
 
 def arranged(rows, bits, wanted):
     """The lines of one model and kind, changed so that each place takes the files that are wanted there. wanted: of the files of one width."""
+    if not any(disagreements(rows, {(rows[0]["model"], rows[0]["kind"], bits): wanted})):
+        return rows
     # The tracked list supplies the general places. Choices for one program are written by hand.
     general = collections.defaultdict(set)
     for place, ids in wanted.items():
@@ -110,7 +134,8 @@ def arranged(rows, bits, wanted):
         return kept
     alone = collections.Counter(min(ids) for ids in wanted.values() if len(ids) == 1)
     # The file that most places take needs no word, unless it stands beside another one somewhere.
-    quiet = next((key for key, n in alone.most_common() if n == len(at[key]) and all(run.unassigned(by_hand(r)) for r in rows if r["id"] == key)), None)
+    quiet = next((key for key, n in alone.most_common() if n == len(at[key])
+                  and all(run.unassigned(by_hand(r)) and not r.get("beside_on") for r in rows if r["id"] == key)), None)
     result = []
     for row in rows:
         if row.get("facts", {}).get("bits") == bits and not row.get("with"):
@@ -140,8 +165,7 @@ def turned(before, after, bits):
 
 def disagreements(files, wanted):
     for (model, kind, bits), places in wanted.items():
-        # What only stands beside them for a while (`beside_on`) is no difference.
-        some = [{k: v for k, v in f.items() if k != "beside_on"} for f in files if (f["model"], f["kind"], f.get("facts", {}).get("bits")) == (model, kind, bits) and not f.get("with")]
+        some = [f for f in files if (f["model"], f["kind"], f.get("facts", {}).get("bits")) == (model, kind, bits) and not f.get("with")]
         asked = dict(places)
         for way in dict.fromkeys(p[1:] for p in places):
             there = [ids for place, ids in places.items() if place[1:] == way]
@@ -152,7 +176,9 @@ def disagreements(files, wanted):
                               and not any(read_lists.left_out(f, "", kind_of, *way) for f in some if f["id"] in there[0])})
         for place, ids in asked.items():
             machine, cpu = place[:2]
-            if (taken := run.first_of_each(some, "", *place)) != ids:
+            # What only stands beside them for a while (`beside_on`) is no difference. Once it is the one that is wanted, it is.
+            beside = {f["id"] for f in some if f["id"] not in ids and read_lists.stands_beside(f, "", *place)}
+            if (taken := run.first_of_each(some, "", *place) - beside) != ids:
                 yield f"{model} {kind} {bits or 'no width'} on {machine} {cpu}: a run takes {sorted(taken)}, the tracked models {sorted(ids)}"
 
 
@@ -165,7 +191,7 @@ def main():
     with read_lists._locked(folder):
         book = read_lists.read(folder)
         wanted, missing = tracked(book["files"].values())
-        wanted, out = fitting(book["files"].values(), wanted)
+        wanted, out = fitting(book["files"].values(), wanted, book.get("answers", {}))
         raw = path.read_bytes().splitlines(keepends=True)
         slots, groups = {key: int(book.where("files", key).rsplit(":", 1)[1]) - 1 for key in book["files"]}, collections.defaultdict(list)
         for f in book["files"].values():

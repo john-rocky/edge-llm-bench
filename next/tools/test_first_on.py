@@ -112,14 +112,78 @@ class FirstOn(unittest.TestCase):
                 self.assertIn("d", tool.run.first_of_each(by_hand, "", "Linux", "cpu"))
 
     def test_a_file_that_its_page_names_for_another_processor(self):
-        """The list of tracked models runs it on a CPU all the same: no line is written for that place, and it is named."""
-        rows = [line("a", made_for=[{"processor": "gpu"}]), line("b"), line("c")]
+        """The list of tracked models runs it on a CPU all the same: no line is written for that place, and it is named. On a Mac's GPU that list takes
+        another one that is made for it as well."""
+        rows = [line("a", made_for=[{"processor": "gpu"}]), line("b"), line("c", made_for=[{"processor": "gpu"}])]
         fit, out = tool.fitting(rows, {("m", "gguf", "4"): {place: {"c"} if place == ("Mac", "gpu") else {"a"} for place in EVERY}})
         self.assertEqual({("m", "gguf", "4"): {place: {"c"} if place == ("Mac", "gpu") else {"a"} for place in EVERY if place[1] == "gpu"}}, fit)
         self.assertEqual([f"m gguf 4 on {kind} cpu: a is left out, its page names it for the gpu." for kind, cpu in EVERY if cpu == "cpu"], out)
         after = tool.arranged(rows, "4", fit["m", "gguf", "4"])
         self.assertEqual([], list(tool.disagreements(after, fit)))
         self.assertNotIn("a", tool.run.first_of_each(after, "", "Mac", "cpu"))
+
+    def test_a_file_that_its_page_names_for_this_processor_alone(self):
+        """A run takes it there without a word in its line. It stays, and the list of tracked models has its say on the other processor."""
+        key = "m", "gguf", "4"
+        rows = [line("a", made_for=[{"processor": "gpu"}], also=["old name"]), line("b"), line("c")]
+        wanted = {key: {(*place, "one"): {"c"} for place in EVERY}}
+        takes = lambda files, *here: tool.run.first_of_each(files, *here)
+        for text, answers in (("Nobody has checked its answers.", {}),
+                              ("Its answers: 9 of 10 right.", {"old name": {"ok": True, "text": "9 of 10 right; 1 reply hits the limit"}})):
+            with self.subTest(text):
+                fit, out = tool.fitting(rows, wanted, answers)
+                self.assertEqual(["a stays on Android, Mac, iPhone gpu, it is made for the gpu alone. " + text], out)
+                after = tool.arranged(rows, "4", fit[key])
+                self.assertEqual([], list(tool.disagreements(after, fit)))
+                self.assertEqual([{"a"}, {"c"}], [takes(after, "", "Mac", cpu, "one") for cpu in ("gpu", "cpu")])
+                self.assertIs(after, tool.arranged(after, "4", fit[key]))
+        # Its answers are bad: the tracked choice is written.
+        fit, out = tool.fitting(rows, wanted, {"old name": {"ok": False, "text": "1 of 10 right"}})
+        self.assertEqual((wanted, []), (fit, out))
+        self.assertEqual({"c"}, takes(tool.arranged(rows, "4", fit[key]), "", "Mac", "gpu", "one"))
+        # Somebody named another file for a machine, or for the place.
+        mine = [rows[0], dict(rows[1], first_on=[{"machine": "my phone"}]), rows[2]]
+        fit, out = tool.fitting(mine, wanted)
+        after = tool.arranged(mine, "4", fit[key])
+        self.assertEqual([{"b"}, {"a"}], [takes(after, name, "Android", "gpu", "one") for name in ("my phone", "")])
+        mine = [rows[0], rows[1], dict(rows[2], first_on=[{"processor": "gpu"}])]
+        self.assertEqual((wanted, []), tool.fitting(mine, wanted))
+        # It only stands beside the first one for a while.
+        self.assertEqual((wanted, []), tool.fitting([dict(rows[0], beside_on=[{"processor": "gpu"}]), *rows[1:]], wanted))
+
+    def test_a_file_beside_the_others(self):
+        """While it only stands beside them no line changes for it. Once the list of tracked models takes it, it is measured alone."""
+        gpu = [{"processor": "gpu"}]
+        key = "m", "gguf", "4"
+        for cpu, made in (("gpu", {}), ("gpu", {"made_for": gpu}), ("cpu", {})):
+            for order in (1, -1):
+                with self.subTest(cpu=cpu, made=made, order=order):
+                    rows = [line("a"), line("new", beside_on=[{"processor": cpu}], **made)][::order]
+                    wanted = {place: {"a"} for place in EVERY}
+                    fit, out = tool.fitting(rows, {key: wanted})
+                    self.assertEqual(({key: wanted}, []), (fit, out))
+                    if made or order == 1:
+                        self.assertIs(rows, tool.arranged(rows, "4", wanted))
+                    wanted = {place: {"new"} if place[1] == cpu else {"a"} for place in EVERY}
+                    after = tool.arranged(rows, "4", tool.fitting(rows, {key: wanted})[0][key])
+                    for place in EVERY:
+                        self.assertEqual(wanted[place], tool.run.first_of_each(after, "", *place), place)
+                    self.assertEqual([], list(tool.disagreements(after, {key: wanted})))
+                    self.assertEqual(after, tool.arranged(after, "4", wanted))
+
+        # Both are for the GPU alone: the first one stays, and the new one still stands beside it.
+        rows = [line("a", made_for=gpu), line("new", made_for=gpu, beside_on=gpu), line("c")]
+        fit, out = tool.fitting(rows, {key: {place: {"c"} for place in EVERY}})
+        self.assertEqual({place: {"a"} if place[1] == "gpu" else {"c"} for place in EVERY}, fit[key])
+
+    def test_both_are_named(self):
+        """Somebody names the general file where the list had named the one for the GPU, and the list of tracked models takes it too."""
+        gpu = [{"processor": "gpu"}]
+        rows = [line("a", made_for=gpu, first_on=gpu), line("b"), line("c", first_on=gpu)]
+        key, wanted = ("m", "gguf", "4"), {place: {"c"} for place in EVERY}
+        fit, out = tool.fitting(rows, {key: wanted})
+        self.assertEqual(({key: wanted}, []), (fit, out))
+        self.assertEqual({"c"}, tool.run.first_of_each(tool.arranged(rows, "4", wanted), "", "Mac", "gpu"))
 
     def test_manual_programs(self):
         hand = [dict(runtime=["one", "two"], processor="gpu"), dict(runtime="one", machine="kind:Mac")]
@@ -188,6 +252,15 @@ class FirstOn(unittest.TestCase):
             self.assertEqual(1, code)
             self.assertIn("python3 next/add.py file hf:org/repo/new.gguf --shared", out)
             self.assertIn("0 lines changed", out)
+            # What the list says of the answers is heard.
+            lines = [line("b"), line("a", made_for=[{"processor": "gpu"}])]
+            wanted["m", "gguf", "4"].update({(kind, "gpu"): {"b"} for kind in tool.PLATFORMS})
+            wanted["m", "gguf", "4"].update({(kind, "cpu"): {"b"} for kind in tool.PLATFORMS})
+            (lists / "files.jsonl").write_text("".join(json.dumps(r) + "\n" for r in lines), encoding="utf-8")
+            for ok in (True, False):
+                (lists / "answers.jsonl").write_text(json.dumps({"mark": lines[1]["mark"], "ok": ok, "text": "5 of 10 right"}) + "\n", encoding="utf-8")
+                code, out = call([], "--dry-run")
+                self.assertEqual((0, ok, not ok), (code, "a stays on Android, Mac, iPhone gpu" in out, "first_on: b" in out), out)
 
 
 class OfASample(unittest.TestCase):
