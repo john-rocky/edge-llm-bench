@@ -139,8 +139,10 @@ python3 next/tools/clock.py off
 Run `on` again to change the time or the options. Use local time. An end earlier than the start means the next morning.
 The clock uses your launchd agent, systemd user timer, crontab or Windows task. On Windows an administrator's clock starts with nobody signed in, anybody else stays signed in.
 On a Mac the clock starts only while you are signed in to its desktop, so sign in there once after a restart. A login over ssh is not enough.
+Keep the clone outside Desktop, Documents and Downloads on a Mac. macOS can keep the clock from reading files there.
 On Linux the systemd timer starts only while you are signed in. Run `loginctl enable-linger` once, and it starts with nobody signed in.
 A Windows laptop has to be on its charger.
+The clock does not wake a sleeping computer, and once a night has begun only a Mac is kept awake. Turn sleep off for those hours.
 Choose hours in which the computer has no other work. On Linux and Windows, a measurement on the CPU does not count if other programs kept more than about 0.3 of a core busy beside it. The records of that night in `mine/results` say so.
 It runs `next/tools/night.py` with the Python that set the clock, and with `BENCH_CACHE`, `BENCH_MINE`, `BENCH_KEEP_FREE`, `BENCH_KEEP_FILES`, `BENCH_SWIFT_RESOLVE`, `BENCH_IOS_SIGNING`, `BENCH_IOS_APPS`, `HF_HOME` and `ANDROID_NDK_HOME` as they were then. See `mine/logs/YYYY-MM-DD.log` the next day.
 Add `--wait-with "program arguments"` before `--` to wait for other work. Give a program that exits with 0 when
@@ -159,6 +161,8 @@ The command updates a clean clone by fast forward. It keeps measurements here un
 That publishes **all** finished sittings of completed or given-up weekly orders in the results folder,
 including earlier nights, to the branch this clone follows. Check `git branch -vv`, your Git name and email,
 and the contents of the records first. The checks can miss private information. Git must be able to push unattended.
+If you cannot push to this repository, fork it on GitHub and send there: `git remote set-url origin https://github.com/YOUR-NAME/edge-llm-bench`.
+The clone then gets new lists and programs from your fork, so press **Sync fork**, then **Update branch** on GitHub from time to time.
 If a file fails the checks, the log names the sitting to review. After a failed push the next night tries again.
 `mine/sent.txt` names what was sent. It is not sent again, also after you take it off the branch.
 To run once without changing the clock, start `python3 next/tools/night.py --at 23:30 --until 07:00` at 23:30 with the same options.
