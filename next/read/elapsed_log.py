@@ -115,7 +115,7 @@ def consoles(path):
         text = Path(path).read_text(encoding='utf-8', errors='replace')
         marker = 'LITERTLM_RUN '
         runs = []
-        for line in text.splitlines():
+        for line in text.splitlines() if marker in text else ():
             if line.startswith(marker):
                 try:
                     runs.append(mapping(json.loads(line[len(marker):])))

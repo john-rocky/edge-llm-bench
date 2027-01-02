@@ -64,7 +64,7 @@ def reading():
     import stored_reply
     import cpu_library
     import fastest_forms
-    from . import wrong
+    from . import elapsed, wrong
     with _lock:
         # The ledger and launches live until the end of the read. Repeatedly
         # tracing them as old garbage costs a full walk of a growing raw tree.
@@ -88,6 +88,7 @@ def reading():
                 (fastest_forms, 'one_model', 1024),
                 (fastest_forms, 'engine', 1024),
                 (wrong, 'at_path', 8192),
+                (elapsed, 'consoles', 8),           # the records of one launch share its log
             ):
                 fn = saved[module, name] = getattr(module, name)
                 setattr(module, name, lru_cache(size)(fn))
