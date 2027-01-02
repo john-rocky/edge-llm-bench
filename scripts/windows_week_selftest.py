@@ -45,7 +45,9 @@ SLOW = float(os.environ.get("BENCH_TEST_SLOW") or (2 if os.environ.get("GITHUB_A
 # the waits of the scratch copy: what takes minutes on a real host takes seconds here
 FASTER = {
     "scripts/windows_week.py": [("ASK_AGAIN = 60 ", "ASK_AGAIN = 0.3 "), ("GRACE = 45 ", f"GRACE = {0.2 * SLOW} "), ("LAST_WORD = 5 ", f"LAST_WORD = {SLOW} "), ("LEAST = 20 ", "LEAST = 0.05 "),
-                                ("TAIL = 10 ", "TAIL = 0 "), ("FETCH = 3 ", "FETCH = 0 "), ("\"-WindowsWaitMinutes\", \"45\"", f"\"-WindowsWaitMinutes\", \"{0.1 * SLOW}\"")],
+                                ("TAIL = 10 ", "TAIL = 0 "), ("FETCH = 3 ", "FETCH = 0 "),
+                                ("limit = max(left, 60) if seen else min(max(left, 60), ", f"limit = max(left, {10 * SLOW}) if seen else min(max(left, {10 * SLOW}), "),
+                                ("\"-WindowsWaitMinutes\", \"45\"", f"\"-WindowsWaitMinutes\", \"{0.1 * SLOW}\"")],
     "scripts/windows_ssh_executor.py": [("WAIT_RECONNECT_SECONDS = 30", "WAIT_RECONNECT_SECONDS = 0.5"),
                                         ("UNREACHABLE_LIMIT_SECONDS = 600", f"UNREACHABLE_LIMIT_SECONDS = {20 * SLOW}")],
     # The nightly helper reads all its imports before it can even ask the PC for an answer.
@@ -1429,7 +1431,7 @@ Get-GpuEngineUsers"""
         self.assertFalse(self.hold.exists())
 
     def test_the_pc_stays_away(self):
-        end = datetime.datetime.now() + datetime.timedelta(seconds=75 * SLOW)
+        end = datetime.datetime.now() + datetime.timedelta(seconds=45 * SLOW)     # its first run has to be there by then
         self.schedule["devices"][KEY]["release_by"] = f"{end + datetime.timedelta(seconds=59):%H:%M}"
         self.write()
         job = self.pause_at("r00_run2")
