@@ -835,6 +835,27 @@ llama-server --host=127.0.0.1, loading model.local.gguf on Windows 10.0.26200.43
         self.assertFalse(self.names())
         self.assertIn(self.seats()[0].name,(self.one/"mine/sent.txt").read_text())
 
+    def test_sending_fetches_no_files(self):
+        """A clone made with --filter=blob:none and without the folder of the records sends its own, and the files of the others stay where they are."""
+        other = self.two/night.RAW/"of-another-computer"
+        other.mkdir(parents=True)
+        (other/"plan.json").write_text("{}")
+        git("add","-f",other,cwd=self.two)
+        git("commit","-qm","records",cwd=self.two)
+        git("push","-q",cwd=self.two)
+        git("config","uploadpack.allowFilter","true",cwd=self.remote)
+        part = self.root/"part"
+        git("clone","-q","--filter=blob:none","--no-checkout","-b","bench/daily",self.remote.as_uri(),part)
+        git("sparse-checkout","set","--no-cone","/*","!/results/raw/",cwd=part)
+        git("checkout","-q","bench/daily",cwd=part)
+        missing = lambda: [s for s in git("rev-list","--objects","--missing=print","HEAD",cwd=part).splitlines() if s.startswith("?")]
+        before = missing()
+        self.assertEqual(1,len(before))
+        self.fire(clone=part)
+        self.assertEqual(2,len(self.names()))
+        self.assertEqual(before,missing())
+        self.assertEqual(self.public("rev-parse",REF),git("rev-parse","HEAD"))
+
     def test_withdrawn_on_the_other_side_of_a_merge(self):
         """A branch takes in the main branch, on which a set came and went. Its own records are as before, so git would not look at the other side."""
         repo = self.root/"merged"

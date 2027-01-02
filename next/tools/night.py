@@ -310,13 +310,15 @@ def publish(ready,branch,tip,hold,send_tasks=(),log=print):
                     n += 1
                     path = f"{base}-{n}"
                 git("read-tree",tree,index=index)
-                git("read-tree","--prefix="+path+"/",oid,index=index)
-                after = git("write-tree",index=index)
+                # Neither read-tree --prefix nor a plain write-tree: both would fetch every file of the branch into a clone made without them.
+                lines = "".join(s.replace("\t","\t"+path+"/",1)+"\0" for s in git("ls-tree","-r","-z",oid).split("\0") if s)
+                git("update-index","-z","--index-info",index=index,data=lines.encode())
+                after = git("write-tree","--missing-ok",index=index)
                 why = other_repository.guard(ROOT,tree,after,MESSAGE)
                 if not why:
                     try: hook("pre-commit",index=index)
                     except ValueError as exc: why = str(exc)
-                    else: why = why or git("write-tree",index=index)!=after and "The pre-commit hook changed the files"
+                    else: why = why or git("write-tree","--missing-ok",index=index)!=after and "The pre-commit hook changed the files"
                 if why: hold(f"{local} held. {why}")
                 else:
                     tree = after
