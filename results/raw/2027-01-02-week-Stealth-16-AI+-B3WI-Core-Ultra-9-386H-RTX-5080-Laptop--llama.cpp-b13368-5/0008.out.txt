@@ -1,0 +1,30 @@
+<<< reply 1 >>>
+<think>
+Okay, the user is asking me to explain what on-device AI means in simple terms. Let me start by recalling what I know about on-device AI. From what I remember, on-device AI refers to AI models that run directly on a user's device, like a smartphone or a computer, rather than relying on cloud servers. But I need to make sure I'm not mixing up any concepts here.
+
+So, the key points here are that the AI processing happens locally on the device, not on a remote server. That means the device handles the computations without sending data to the cloud. This is different from off-device AI,
+{"prompt_tokens": 19, "reply_tokens": 128, "prefill_tps": 170.94786090242476, "decode_tps": 27.082084518707642, "ttft_ms": 111.145, "outside": {"first_text_ms": 112.31709999265149, "last_text_ms": 4801.625500025693, "texts": 128, "end_ms": 4801.67660000734}}
+<<< reply 2 >>>
+<think>
+Okay, the user is asking me to explain what on-device AI means in simple terms. Let me start by recalling what I know about on-device AI. From what I remember, on-device AI refers to AI models that run directly on a user's device, like a smartphone or a computer, rather than relying on cloud servers. But I need to make sure I'm not mixing up any concepts here.
+
+So, the key points here are that the AI processing happens locally on the device, not on a remote server. That means the device handles the computations without sending data to the cloud. This is different from off-device AI,
+{"prompt_tokens": 19, "reply_tokens": 128, "prefill_tps": 172.48422677136762, "decode_tps": 26.47435583410376, "ttft_ms": 110.155, "outside": {"first_text_ms": 127.4439999833703, "last_text_ms": 4924.455399974249, "texts": 128, "end_ms": 4924.502699985169}}
+<<< reply 3 >>>
+<think>
+Okay, the user is asking me to explain what on-device AI means in simple terms. Let me start by recalling what I know about on-device AI. From what I remember, on-device AI refers to AI models that run directly on a user's device, like a smartphone or a computer, rather than relying on cloud servers. But I need to make sure I'm not mixing up any concepts here.
+
+So, the key points here are that the AI processing happens locally on the device, not on a remote server. That means the device handles the computations without sending data to the cloud. This is different from off-device AI,
+{"prompt_tokens": 19, "reply_tokens": 128, "prefill_tps": 169.48094231403928, "decode_tps": 27.183830116044987, "ttft_ms": 112.107, "outside": {"first_text_ms": 133.0242999829352, "last_text_ms": 4804.859099967871, "texts": 128, "end_ms": 4804.910800012294}}
+<<< reply 4 >>>
+<think>
+Okay, the user is asking me to explain what on-device AI means in simple terms. Let me start by recalling what I know about on-device AI. From what I remember, on-device AI refers to AI models that run directly on a user's device, like a smartphone or a computer, rather than relying on cloud servers. But I need to make sure I'm not mixing up any concepts here.
+
+So, the key points here are that the AI processing happens locally on the device, not on a remote server. That means the device handles the computations without sending data to the cloud. This is different from off-device AI,
+{"prompt_tokens": 19, "reply_tokens": 128, "prefill_tps": 163.37902213355807, "decode_tps": 27.23434770198933, "ttft_ms": 116.294, "outside": {"first_text_ms": 134.9767000065185, "last_text_ms": 4798.138200014364, "texts": 128, "end_ms": 4798.184500017669}}
+<<< reply 5 >>>
+<think>
+Okay, the user is asking me to explain what on-device AI means in simple terms. Let me start by recalling what I know about on-device AI. From what I remember, on-device AI refers to AI models that run directly on a user's device, like a smartphone or a computer, rather than relying on cloud servers. But I need to make sure I'm not mixing up any concepts here.
+
+So, the key points here are that the AI processing happens locally on the device, not on a remote server. That means the device handles the computations without sending data to the cloud. This is different from off-device AI,
+{"prompt_tokens": 19, "reply_tokens": 128, "prefill_tps": 169.58986031150982, "decode_tps": 27.05199499942808, "ttft_ms": 112.035, "outside": {"first_text_ms": 134.76829999126494, "last_text_ms": 4829.384699987713, "texts": 128, "end_ms": 4829.432800004724}}
