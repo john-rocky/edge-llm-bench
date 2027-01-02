@@ -2349,12 +2349,17 @@ def _repairs(path):
     return sorted(lines, key=lambda x: x["moved"] != "yes")     # those first, so that a number is never named by a smaller one
 
 
+def _repairs_named(platform, runtime, task, model_id):
+    """The lines of REPAIRS_TSV whose forms fit a row of these four values, in the table's order."""
+    named = (("platforms", platform), ("engines", runtime), ("tasks", task), ("models", model_id))
+    return tuple(x for x in _repairs(REPAIRS_TSV) if all(any(fnmatch.fnmatchcase(value.lower(), form) for form in x[k]) for k, value in named))
+
+
 def before_repair(r):
     """The name of the first repair in REPAIRS_TSV that a row of the summary is older than, "" = none."""
-    stamp, named = r.get("harness_stamp") or "", (("platforms", "platform"), ("engines", "runtime"), ("tasks", "task"), ("models", "model_id"))
-    return next((x["name"] for x in _repairs(REPAIRS_TSV)
-                 if all(any(fnmatch.fnmatchcase((r.get(field) or "").lower(), form) for form in x[k]) for k, field in named)
-                 and (not x["before"] or r["timestamp"] < x["before"]) and (not x["stamp_has"] or x["stamp_has"] in stamp)
+    stamp = r.get("harness_stamp") or ""
+    return next((x["name"] for x in _repairs_named(*(r.get(field) or "" for field in ("platform", "runtime", "task", "model_id")))
+                 if (not x["before"] or r["timestamp"] < x["before"]) and (not x["stamp_has"] or x["stamp_has"] in stamp)
                  and (not x["stamp_lacks"] or x["stamp_lacks"] not in stamp)), "")
 
 

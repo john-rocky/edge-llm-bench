@@ -84,6 +84,7 @@ def reading():
                 (board, 'place', 1024),
                 (board, 'form_model', 1024),
                 (board, '_one_model', 1024),
+                (board, '_repairs_named', 4096),
                 (fastest_forms, 'one_model', 1024),
                 (fastest_forms, 'engine', 1024),
                 (wrong, 'at_path', 8192),
