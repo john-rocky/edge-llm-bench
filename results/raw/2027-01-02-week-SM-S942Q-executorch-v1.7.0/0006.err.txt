@@ -1,0 +1,42 @@
+I tokenizers:regex.cpp:40] Registering override fallback regex
+I 00:00:00.002534 executorch:main.cpp:159] Resetting threadpool with num threads = 8
+I 00:00:00.002557 executorch:cpuinfo_utils.cpp:81] Reading file /sys/devices/soc0/image_version
+I 00:00:00.002582 executorch:cpuinfo_utils.cpp:97] Failed to open midr file /sys/devices/soc0/image_version
+I 00:00:00.002595 executorch:cpuinfo_utils.cpp:110] Reading file /sys/devices/system/cpu/cpu0/regs/identification/midr_el1
+I 00:00:00.002628 executorch:cpuinfo_utils.cpp:110] Reading file /sys/devices/system/cpu/cpu1/regs/identification/midr_el1
+I 00:00:00.002656 executorch:cpuinfo_utils.cpp:110] Reading file /sys/devices/system/cpu/cpu2/regs/identification/midr_el1
+I 00:00:00.002681 executorch:cpuinfo_utils.cpp:110] Reading file /sys/devices/system/cpu/cpu3/regs/identification/midr_el1
+I 00:00:00.002709 executorch:cpuinfo_utils.cpp:110] Reading file /sys/devices/system/cpu/cpu4/regs/identification/midr_el1
+I 00:00:00.002734 executorch:cpuinfo_utils.cpp:110] Reading file /sys/devices/system/cpu/cpu5/regs/identification/midr_el1
+I 00:00:00.002757 executorch:cpuinfo_utils.cpp:110] Reading file /sys/devices/system/cpu/cpu6/regs/identification/midr_el1
+I 00:00:00.002781 executorch:cpuinfo_utils.cpp:110] Reading file /sys/devices/system/cpu/cpu7/regs/identification/midr_el1
+I 00:00:00.003236 executorch:threadpool.cpp:91] Resetting threadpool to 8 threads.
+I 00:00:00.003268 executorch:runner.cpp:69] Creating LLaMa runner: model_path=/data/local/tmp/edge-llm-bench/c66e6ca376f72f44.2517e337fbe6da08/Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte, tokenizer_path=/data/local/tmp/edge-llm-bench/c66e6ca376f72f44.aeb13307a71acd8f/tokenizer.json
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+E0000 00:00:1798871558.274173   24906 re2.cc:237] Error parsing '((?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s...': invalid perl operator: (?!
+I tokenizers:re2_regex.cpp:27] Re2 failed to compile regex: ((?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+), error: invalid perl operator: (?!
+This may be ok if a fallback regex is used.
+I tokenizers:regex_lookahead.cpp:26] Creating PCRE2 regex
+I 00:00:00.288715 executorch:llm_runner_helper.cpp:58] Loaded json tokenizer
+I 00:00:00.288825 executorch:llm_runner_helper.cpp:265] Reading metadata from model
+I 00:00:00.288895 executorch:llm_runner_helper.cpp:144] Metadata: use_sdpa_with_kv_cache = 1
+I 00:00:00.288906 executorch:llm_runner_helper.cpp:144] Metadata: use_kv_cache = 1
+I 00:00:00.288913 executorch:llm_runner_helper.cpp:144] Metadata: get_max_context_len = 2048
+I 00:00:00.288922 executorch:llm_runner_helper.cpp:144] Metadata: get_max_seq_len = 2048
+I 00:00:00.288930 executorch:llm_runner_helper.cpp:144] Metadata: enable_dynamic_shape = 1
+I 00:00:00.288940 executorch:llm_runner_helper.cpp:186] eos_id = 151645
+I 00:00:00.288949 executorch:llm_runner_helper.cpp:301] Using method: forward
+I 00:00:00.288957 executorch:text_llm_runner.cpp:61] Metadata get_is_ring_only absent; inferring ring-only = 0 from max_seq_len < max_context_len for this runner load
+I 00:00:00.653633 executorch:text_llm_runner.cpp:105] RSS after loading model: 1028.316406 MiB (0 if unsupported)
+I 00:00:00.697772 executorch:text_prefiller.cpp:126] Prefill token result numel(): 151936
+I 00:00:00.698003 executorch:text_llm_runner.cpp:216] Max new tokens resolved: 128, given pos_ 19, num_prompt_tokens 19, max_context_len 2048
+I 00:00:00.698057 executorch:text_llm_runner.cpp:239] RSS after prompt prefill: 1029.421875 MiB (0 if unsupported)
+I 00:00:01.721420 executorch:text_llm_runner.cpp:269] RSS after finishing text generation: 1029.421875 MiB (0 if unsupported)
+I 00:00:01.721436 executorch:text_llm_runner.cpp:272] Max new tokens 128 reached!
+I 00:00:01.721464 executorch:stats.h:179] 	Prompt Tokens: 19    Generated Tokens: 127
+I 00:00:01.721471 executorch:stats.h:185] 	Model Load Time:		0.364000 (seconds)
+I 00:00:01.721478 executorch:stats.h:194] 	Total inference time:		1.068000 (seconds)		 Rate: 	118.913858 (tokens/second)
+I 00:00:01.721487 executorch:stats.h:203] 		Prompt evaluation:	0.045000 (seconds)		 Rate: 	422.222222 (tokens/second)
+I 00:00:01.721500 executorch:stats.h:215] 		Generated 127 tokens:	1.023000 (seconds)		 Rate: 	124.144673 (tokens/second)
+I 00:00:01.721507 executorch:stats.h:223] 	Time to first generated token:	0.045000 (seconds)
+I 00:00:01.721514 executorch:stats.h:230] 	Sampling time over 146 tokens:	0.018000 (seconds)
