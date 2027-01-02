@@ -99,7 +99,7 @@ def faster_set(replay, key, n, names):
     ground = [f"{version} on {MONTHS[day.month-1]} {day.day}, {day.year}", *burden(z, REPLY, measure_only=True)]
     if z.uncompared:
         ground.append(UNCOMPARED)
-    return dict(text=text, measure=REPLY, ground="; ".join(ground))
+    return dict(text=text, measure=REPLY, ground="; ".join(ground), number=z.id)
 
 
 def untimed(replay):

@@ -52,8 +52,10 @@ class Untimed(Witness):
                 self.spoil(lambda d: words(d)[0].update(change), "shows beside")
 
 
-def faster(with_what, speed="20.0", ground="v1 on Mar 2, 2026"):
-    return dict(text=f"decoded faster in another set of runs: {speed} t/s with {with_what}", measure=RATE, ground=ground)
+def faster(with_what, speed="20.0", ground="v1 on Mar 2, 2026", number=2):
+    """number: here launch 2, the faster one, has the id 2 in the table."""
+    return dict(text=f"decoded faster in another set of runs: {speed} t/s with {with_what}", measure=RATE, ground=ground,
+                number=number)
 
 
 class Faster(Witness):
@@ -242,7 +244,9 @@ class Faster(Witness):
         self.spoil(lambda d: words(d).pop(0), "shows beside")
         self.spoil(lambda d: words(d).append(word), "shows beside")
         self.spoil(lambda d: cell(d[0])["beside"]["fastest"].append(word), "view fastest")
-        for change in (faster("small", "21.0"), faster("large"), dict(ground="here"), dict(measure=TOTAL)):
+        self.assertEqual(number(self.view, 2), word["number"])
+        for change in (faster("small", "21.0"), faster("large"), dict(ground="here"), dict(measure=TOTAL),
+                       dict(number=number(self.view, 1))):
             with self.subTest(change=change):
                 self.spoil(lambda d: words(d)[0].update(change), "shows beside")
 

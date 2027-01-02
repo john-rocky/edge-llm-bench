@@ -1624,10 +1624,130 @@ class SameDay(unittest.TestCase):
 
     def test_old_words(self):
         shorter = re.sub(r"(?<= checked), and where .*", ".", self.words["aboutColour"])
-        for key, text in (("aboutColour", shorter), ("lessGreen", "faster in {view}"), ("plainToo", "always plain")):
+        for key, text in (("aboutColour", shorter), ("lessGreen", "faster in {view}"), ("plainToo", "always plain"),
+                          ("lessGreenFaster", "faster elsewhere")):
             with self.subTest(key=key), patch.dict(self.words, {key: text}):
                 report = self.inspect(self.draw(view="latest", colour=True))
                 self.assertEqual(report.kinds, {"meaning of " + key: 1})
+
+
+class FasterSet(unittest.TestCase):
+    """A word that tells of a faster set of runs takes the green of the other runtimes."""
+    draw, inspect = SameDay.draw, SameDay.inspect
+
+    def setUp(self):
+        view = self.view = plain_table()
+        view["views"] = fixture()["views"]
+        view["views"][0]["pick"] = "newest"
+        view["rows"] = view["rows"][:1]
+        self.row = view["rows"][0]
+        self.cells = self.row["cells"]
+        for cell in self.cells.values():
+            cell["show"]["same"] = cell["show"]["latest"].copy()
+        self.words = json.loads(CHECK.with_name("words.json").read_bytes())
+        self.speeds(b=100, a=99, c=98)              # Bolt, Arc and Core, in the order of the runtimes
+
+    def speeds(self, **speeds):
+        for t, speed in speeds.items():
+            self.view["numbers"][str(self.cells[t]["all"][0])]["values"]["decode_tps"]["v"] = speed
+
+    def tell(self, t, speed, mode="latest", **fields):
+        """A word beside the runtime's reply speed, about another set of runs with this speed."""
+        ref = len(self.view["numbers"]) + 1
+        number = copy.deepcopy(self.view["numbers"][str(self.cells[t]["all"][0])])
+        number["values"]["decode_tps"]["v"] = speed
+        self.view["numbers"][str(ref)] = dict(number, **fields)
+        self.cells[t]["all"].append(ref)
+        self.cells[t].setdefault("beside", {}).setdefault(mode, []).append(dict(
+            text=f"decoded faster in another set of runs: {speed} tokens/s", measure="decode_tps", number=ref))
+
+    def drawn(self, **choices):
+        """The page, once the checker has found nothing, its green runtimes and the line below the table."""
+        html = self.draw(**dict(dict(view="latest", colour=True, measure="decode_tps"), **choices))
+        report = self.inspect(html)
+        self.assertEqual(report.count, 0, report.first)
+        green = {e.ancestor("td").attrs["data-runtime"] for e in checker.Document(html).best}
+        return html, green, re.findall(r"<p data-less>(.*?)</p>", html), report
+
+    def shows(self, green, named=None, **choices):
+        _, got, line, _ = self.drawn(**choices)
+        self.assertEqual(got, set(green))
+        want = [f"{self.words['lessGreenFaster']}: Edge Quantized: {named} tokens/s"] if named else []
+        self.assertEqual(line, want)
+
+    def test_five_percent(self):
+        self.tell("b", 104)
+        for speed, green, named in ((98.8, "bac", None), (98.7999, "bc", "Bolt, 104.0")):
+            with self.subTest(speed=speed):
+                self.speeds(a=speed, c=99)
+                self.shows(green, named)
+
+    def test_own_runtime_keeps_green_and_none_is_given(self):
+        self.tell("c", 130)
+        self.shows("c", "Core, 130.0")
+        self.speeds(c=90)
+        self.shows("", "Core, 130.0")
+
+    def test_two_words_in_a_row(self):
+        for words, named in (((("b", 110), ("a", 120)), "Arc, 120.0"), ((("b", 120), ("a", 110)), "Bolt, 120.0"),
+                             ((("b", 120), ("a", 120)), "Bolt, 120.0"), ((("a", 120), ("b", 120)), "Bolt, 120.0")):
+            with self.subTest(words=words):
+                self.setUp()
+                for t, speed in words:
+                    self.tell(t, speed)
+                self.shows("", named)
+
+    def test_only_a_word_that_took_green_is_named(self):
+        self.speeds(a=90, c=89)
+        self.tell("b", 130)                         # beside the only green one
+        self.shows("b")
+        self.tell("a", 110)
+        self.shows("", "Arc, 110.0")
+
+    def test_a_number_with_reasons_takes_too(self):
+        self.tell("c", 130, uncoloured=["passes"])
+        self.shows("c", "Core, 130.0")
+
+    def test_only_chosen_and_shown_speeds(self):
+        self.tell("c", 130)
+        self.shows("ba", compare="ab")
+        del self.cells["c"]["show"]["latest"]["decode_tps"]
+        self.cells["c"]["why"] = {"latest": {"decode_tps": "No reading"}}
+        self.shows("ba")
+
+    def test_another_view_of_several_days(self):
+        self.tell("a", 130, mode="fast")
+        self.shows("a", "Arc, 130.0", view="fast")
+        self.shows("bac")
+
+    def test_one_day_view_as_before(self):
+        # Core has no speed for the day, so the row loses green in the one-day way alone.
+        del self.cells["c"]["show"]["same"]["decode_tps"]
+        self.cells["c"]["why"] = {"same": {"decode_tps": "Not measured that day"}}
+        self.speeds(c=105)
+        before = self.drawn(view="same")[1:3]
+        self.assertEqual(before[0], {"b"})
+        self.assertIn(self.words["lessGreen"].format(view="Latest"), before[1][0])
+        self.tell("a", 130, mode="same")
+        self.assertEqual(self.drawn(view="same")[1:3], before)
+
+    def test_broken_pages(self):
+        self.tell("c", 130)
+        html, _, (line,), report = self.drawn()
+        claim = "edge", "c", "latest", "all"
+        self.assertEqual(report.asked["less green"], {claim})
+        self.assertIn(claim, checker.census(checker.Catalogue(self.view))["less green"])
+        old = 'class="n"><b class="v">99.0'
+        self.assertEqual(html.count(old), 1)
+        still = self.inspect(html.replace(old, old.replace('"n"', '"n best"')))
+        self.assertIn("green number", still.kinds, still.first)
+        box = f"<p data-less>{line}</p>"
+        self.assertIn(box, html)
+        self.assertIn("data-less count", self.inspect(html.replace(box, "")).kinds)
+        day = self.words["lessGreen"].format(view="Latest")
+        for old, new in (("Core, 130.0", "Bolt, 130.0"), ("130.0", "130.1"), (self.words["lessGreenFaster"], day)):
+            with self.subTest(change=new):
+                self.assertIn("data-less text", self.inspect(html.replace(line, line.replace(old, new))).kinds)
 
 
 class DecodeStars(unittest.TestCase):

@@ -978,9 +978,9 @@ def census(cat, words=None):
                     if not cat.orders and DECODE in groups:
                         if not grid.pair:
                             claims["colour tables"].add(key(row) + (mode,))
-                        green, lost_to, _ = green_and_loss(cat, row, mode, grid.runtimes)
-                        if lost_to:
-                            claims["less green"].add((line, lost_to, mode, cid))
+                        green, lost, _ = green_and_loss(cat, row, mode, grid.runtimes)
+                        if lost:
+                            claims["less green"].add((line, lost[0], mode, cid))
                         for t in green:
                             claims["marks"].add((line, t, mode, DECODE, cid))
                     for t in grid.runtimes:
@@ -1831,13 +1831,16 @@ PLAIN_WORDS = dict(
     unusual="not one of the usual ones", sortHere="Sort by this column", reset="Restore list order",
     lessGreen="less green, or none, where a runtime without a Decode speed for that day has one in {view}"
               " that matches or beats the best of the row",
+    lessGreenFaster="less green, or none, where another runtime decoded faster in another set of runs",
     plainToo="stays plain itself, so the row does too",
     aboutColour="In a row with two or more Decode speeds, green marks the fastest and any within 5% of it before rounding. A speed with"
                 " too few runs or passes, a broken reply, failed answers or an estimate stays plain; if it is the fastest, so does the"
                 " row. The row also stays plain while the answers of the fastest file, or of one within 5% of it, are still to be"
                 " checked, and where only some of its speeds were measured with a pause between replies that changes them."
                 " In Same day, a chosen runtime without a Decode speed for that day still counts with the one in Newest,"
-                " but only in the search for the fastest, so green can be missing from a row.")
+                " but only in the search for the fastest, so green can be missing from a row."
+                " In Newest, where a letter says that a runtime decoded faster in another set of runs, the other runtimes are"
+                " green only within 5% of that speed too.")
 
 
 def plain_controls(report, doc, words, switches, available, on):
@@ -2562,10 +2565,14 @@ def green_runtimes(cat, row, mode, runtimes):
 
 
 def green_and_loss(cat, row, mode, runtimes):
-    """Return the green runtimes, the one to name below the table and whether to explain its reason."""
+    """Return the green runtimes, what to name below the table and whether to explain its reason.
+
+    What to name is None, or a runtime and the number whose speed took green from another one.
+    """
     speeds, excluded, waiting, paused = {}, set(), set(), set()
     absent = {}
-    newest = cat.newest if cat.modes[mode].get("one_day") else None
+    one_day = cat.modes[mode].get("one_day")
+    newest = cat.newest if one_day else None
     for t in runtimes:
         ref = shown(row, t, mode, DECODE)
         if ref is not None:
@@ -2592,19 +2599,35 @@ def green_and_loss(cat, row, mode, runtimes):
     if any(speeds[t] >= threshold for t in waiting):
         return set(), None, False
     green = {t for t, speed in speeds.items() if t not in excluded and speed >= threshold}
+    if not one_day:
+        # A word may tell of a faster set of runs. It takes green from the other runtimes only, whatever is wrong with that set.
+        takers, lost = [], set()
+        for t in speeds:            # in the order of the runtimes
+            for word in row["cells"][t].get("beside", {}).get(mode, ()):
+                if isinstance(word, dict) and word.get("measure") == DECODE and "number" in word:
+                    speed = cat.speeds[str(word["number"])]
+                    taken = {other for other in green - {t} if speeds[other] < speed * edge}
+                    if taken:
+                        lost |= taken
+                        takers.append((speed, t, word["number"]))
+        if not takers:
+            return green, None, False
+        _, first, ref = max(takers, key=lambda x: x[0])
+        return green - lost, (first, ref), False
     if not absent:
         return green, None, False
     # On a tie prefer a reason, then keep the order of the runtimes.
     first = max(absent, key=absent.get)
     speed, plain = absent[first]
+    named = first, shown(row, first, newest, DECODE)
     if speed < fastest:
         return green, None, False
     threshold = speed * edge
     kept = {t for t in green if speeds[t] >= threshold}
     if plain:
         # Mention the reason only if speed alone would leave some green.
-        return set(), first, bool(kept)
-    return kept, first if kept != green else None, False
+        return set(), named, bool(kept)
+    return kept, named if kept != green else None, False
 
 
 def outline(root, blocks):
@@ -2709,11 +2732,11 @@ class Grid:
         self.green_by_row, self.less = {}, {}
         for row in rows:
             if self.colour and row["id"] not in self.withheld:
-                green, lost_to, plain_too = green_and_loss(self.cat, row, self.v, self.runtimes)
+                green, lost, plain_too = green_and_loss(self.cat, row, self.v, self.runtimes)
                 self.green_by_row[row["id"]] = green
-                if lost_to:
+                if lost:
+                    lost_to, ref = lost
                     model, condition = (self.labels[k][row[k]] for k in ("model", "condition"))
-                    ref = shown(row, lost_to, self.cat.newest, DECODE)
                     claim = row["id"], lost_to, self.v, self.s["compare"]
                     self.less[claim] = (f"{model} {condition}: {self.labels['runtime'][lost_to]}, "
                                         f"{self.newest_value(ref, DECODE)}")
@@ -2744,7 +2767,8 @@ class Grid:
         self.releases = {col: frequent(values) for col, values in releases.items()}
         self.words_at(numbers, uncoloured)
         if self.less:
-            why = self.words["lessGreen"].replace("{view}", self.labels["view"][self.cat.newest])
+            why = (self.words["lessGreen"].replace("{view}", self.labels["view"][self.cat.newest]) if self.one_day
+                   else self.words["lessGreenFaster"])
             self.said.append(("data-less", "", why + ": " + "; ".join(self.less.values()), None))
 
     def words_at(self, numbers, uncoloured=None):
