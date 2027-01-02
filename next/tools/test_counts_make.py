@@ -23,7 +23,7 @@ def file(letter, *systems, runtime="litert-lm"):
 class Made(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory(); self.addCleanup(folder.cleanup); self.box = Path(folder.name).resolve()
-        self.results, self.work = self.box / "results", self.box / "work"; self.results.mkdir(); self.work.mkdir(); self.asked, self.ends, self.guarded = [], {}, []
+        self.results, self.work = self.box / "results", self.box / "work"; self.results.mkdir(); self.work.mkdir(); self.asked, self.ends, self.guarded, self.backend = [], {}, [], "cpu"
         self.files = [file("a", "linux-cpu", "windows"), file("b", "windows"), file("c", "linux-cpu", runtime="llama.cpp"), file("d"), file("e", "linux-cpu", "wsl", runtime="mlx-swift")]
         for where, what, value in ((make.to_count, "inventory", self.inventory), (make.answers, "plan", lambda files, args: files), (make.answers, "run", self.answers), (make.linux_answers, "guard", lambda *a: self.guarded.append(a))):
             p = patch.object(where, what, value); p.start(); self.addCleanup(p.stop)
@@ -33,7 +33,7 @@ class Made(unittest.TestCase):
 
     def answers(self, files, args, deadline, directory, history):
         """A stand-in for the run of scripts/answers.py: what it does with each file is in self.ends."""
-        self.assertEqual((args.missing, args.together, args.backend, args.out, args.results), (True, True, "cpu", self.work, self.results)); self.deadline = deadline; self.assertEqual(list(directory.iterdir()), []); failed = False
+        self.assertEqual((args.missing, args.together, args.backend, args.out, args.results), (True, True, self.backend, self.work, self.results)); self.deadline = deadline; self.assertEqual(list(directory.iterdir()), []); failed = False
         for f in files:
             if history.blocked(f, "engine 1"): continue
             self.asked.append(f["ref"]); end = self.ends.get(f["sha256"][0])
@@ -56,6 +56,36 @@ class Made(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()) as out: self.assertEqual(refs(), ["org/c"])
         self.assertIn("half.jsonl: no count", out.getvalue())
         code, said = self.run_it("--list"); self.assertEqual((code, self.asked, self.guarded), (0, [], [])); self.assertIn("org/c", said); self.assertTrue(said.endswith("1 files wait for a count here.\n"), said)
+
+    def test_the_card(self):
+        """MLX files go to the card, and only there."""
+        self.files.append(file("f", "windows", runtime="mlx-swift")); self.backend = "gpu"; self.ends = {"e": "count"}
+        self.assertEqual(self.run_it("--gpu"), (0, "1 files wait for a count here.\n1 counted, 0 left.\n")); self.assertEqual(self.asked, ["org/e"])
+
+    def test_the_folder_of_mlx_goes_too(self):
+        """An MLX folder is written down as its turn comes, for the run that is killed too. What lay in it before stays."""
+        class Killed(BaseException): pass
+        hub = self.box / "hub"; place = hub / "snapshots/1"; place.mkdir(parents=True); (place / "config.json").write_text("mine"); self.backend = "gpu"; e = self.files[-1]; e.update(file="", repo="org/e", revision="1"); del e["source_directory"]
+        there = dict.fromkeys(("config.json", "model-00001-of-00002.safetensors", "model-00002-of-00002.safetensors", "tokenizer.json", "README.md")); real = self.answers; left = lambda: sorted(p.name for p in place.iterdir())
+        def run(files, args, deadline, directory, history):
+            def fetched(f, engine):
+                code = make.History.blocked(history, f, engine)
+                for name in ("model-00001-of-00002.safetensors", "tokenizer.json"): (place / name).write_text("fetched")
+                if self.ends["e"] == "kill": raise Killed
+                return code
+            history.blocked = fetched; return real(files, args, deadline, directory, history)
+        with patch.object(make.linux_answers.compare, "snapshot", lambda f: place), patch.object(make.linux_answers.compare, "hub_repo", lambda f: hub), patch.object(make.model_bits, "hub_files", lambda repo, revision: (revision, there)), patch.object(make.answers, "run", run):
+            self.ends = {"e": "kill"}
+            with self.assertRaises(Killed): self.run_it("--gpu")
+            self.assertEqual(left(), ["config.json", "model-00001-of-00002.safetensors", "tokenizer.json"]); self.ends = {"e": "count"}; self.run_it("--gpu"); self.assertEqual(left(), ["config.json"])
+        self.assertEqual(json.loads((self.work / "fetched.json").read_text()), {})
+
+    def test_the_card_has_a_work_folder_of_its_own(self):
+        """A run on the processor and one on the card, at the same time, with the same --results."""
+        seen = []
+        for more in ((), ("--gpu",)):
+            with patch.object(sys, "argv", ["counts_make.py", "--results", str(self.results), "--hours", "2", "--list", "--view", "v", *more]), contextlib.redirect_stdout(io.StringIO()), patch.object(make.fcntl, "flock", lambda lock, how: seen.append(Path(lock.name).parent.name)): make.main()
+        self.assertEqual(seen, ["counts-work", "counts-work-gpu"])
 
     def test_one_after_the_other(self):
         """A file that fails costs the others nothing. After the third time in the same way it is left out."""
