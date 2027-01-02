@@ -125,9 +125,8 @@ class Omission(unittest.TestCase):
         self.assertEqual(self.audit["numbers"], [self.bad])
         self.assertTrue(any(x[3] != self.bad for x in named(self.clean)))
         self.assertEqual(named(self.view), [x for x in named(self.clean) if x[3] != self.bad])          # the words about another number stay
-        before = {(row["id"], rt): cell["show"]["newest"] for row in self.clean["rows"] for rt, cell in row["cells"].items() if cell["show"].get("newest")}
-        after = {(row["id"], rt): cell["show"]["newest"] for row in self.view["rows"] for rt, cell in row["cells"].items() if cell.get("show", {}).get("newest")}
-        self.assertEqual(before, after)
+        newest = lambda view: {(row["id"], rt): cell["show"]["newest"] for row in view["rows"] for rt, cell in row["cells"].items() if cell.get("show", {}).get("newest")}
+        self.assertEqual(newest(self.clean), newest(self.view))
         for row in self.view["rows"]:
             for cell in row["cells"].values():
                 self.assertNotEqual(cell.get("beside"), {})
