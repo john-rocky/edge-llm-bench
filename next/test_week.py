@@ -183,6 +183,8 @@ stop()
 '''
 RUN = '''
 import json, os
+LAUNCH = ()
+def launch_settings(*given): return {}
 def find_again(doc, book):
     rules = json.loads(os.environ["RULES"]); gone = rules.get("gone", {})
     if "local" in rules:

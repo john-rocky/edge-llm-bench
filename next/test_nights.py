@@ -1,6 +1,6 @@
 """Short nights with the local publishers, clocks and engines of test_source."""
 import hashlib, io, json, os, shutil, sys, unittest
-from contextlib import ExitStack, redirect_stdout, redirect_stderr
+from contextlib import ExitStack, nullcontext, redirect_stderr, redirect_stdout
 from datetime import date, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -2041,6 +2041,19 @@ class Night(unittest.TestCase):
         self.assertFalse(any("reply_wait" in doc for doc in again))
         self.assertFalse(self.night(3))
 
+    def test_an_open_comparison_keeps_both_releases_without_the_pause(self):
+        ask = "--runtime","mlx","--task",CHAT,"--processor","gpu"
+        tags = self.publish()
+        with self.with_reply_wait():
+            old, = self.night(1,*ask)
+            tags.append("0.32.6")
+            self.night(2,*ask,"--until","12:01",error=True)          # too late for it today: the order waits
+            self.assertEqual(self.answer["orders"]["open"],1)
+        new, = self.night(3,*ask)
+        self.assertEqual((old.get("reply_wait"),new.get("reply_wait")),(.2,None))
+        self.assertEqual(set(self.tags(new)),{("mlx","0.32.5"),("mlx","0.32.6")})
+        self.assertEqual(self.answer["orders"]["open"],0)
+
     def test_trial_after_a_reply_wait(self):
         self.book["nights"]["test"] = rule(runtime="mlx")
         tags = self.publish()
@@ -2055,6 +2068,143 @@ class Night(unittest.TestCase):
             self.assertNotIn("reply_wait",again)
             self.assertEqual(self.tags(again),self.tags(waited))
             self.assertEqual("0.32.6 is the standard" in self.said,day==4)
+
+    def test_an_open_trial_of_the_list_keeps_both_releases_without_the_pause(self):
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        tags = self.publish()
+        with self.with_reply_wait():
+            self.night(1)
+            tags.append("0.32.6")
+            old, = self.night(2)
+        shutil.rmtree(self.root/old["sitting"])      # its launches are owed again
+        new = self.night(3)
+        self.assertEqual([doc["week"] for doc in new if len({t for _,t in self.tags(doc)})==2],[old["week"]])
+        self.assertFalse(any("reply_wait" in doc for doc in new))
+
+    def test_a_trial_counts_only_nights_that_start_the_same_way(self):
+        before = dict(machine="kind:Mac",setting="start_before",value="same")
+        for name,change in (("wait",self.with_reply_wait),("start",lambda: patch.dict(self.book["platforms"],{read_lists.key_of("platforms",before):before}))):
+            with self.subTest(name):
+                self.setUp()
+                self.book["nights"]["test"] = rule(runtime="mlx")
+                tags = self.publish()
+                self.night(1)
+                tags.append("0.32.6")
+                self.night(2)
+                with change():
+                    for day,judged in ((3,False),(4,True)):
+                        self.night(day)
+                        self.assertEqual("0.32.6 is the standard" in self.said,judged)
+
+    def test_a_finished_run_is_sent_after_the_lists_drop_its_pause(self):
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        self.publish()
+        with self.with_reply_wait(): first, = self.night(1)
+        self.lab.now = "2026-12-02T12:00:00Z"
+        night = dict(new=[],ready=[],finished=set(),end=self.lab.clock()+timedelta(minutes=400))
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            week.main(["--results",str(self.root),"--page",str(self.lab.root/"page")],night)
+        waits = [json.loads((f/"plan.json").read_text()).get("reply_wait") for f,_ in night["ready"]]
+        self.assertEqual(sorted(waits,key=str),[.2,None])
+        self.assertIn(first["sitting"],[f.name for f,_ in night["ready"]])
+
+    def test_a_release_out_on_the_day_that_the_pause_goes_is_compared(self):
+        ask = "--runtime","mlx","--task",CHAT,"--processor","gpu"
+        for args in ((),ask):
+            with self.subTest(args):
+                self.setUp()
+                self.book["nights"]["test"] = rule(runtime="mlx")
+                tags = self.publish()
+                with self.with_reply_wait(): self.night(1,*args)
+                tags.append("0.32.6")
+                docs = [*self.night(2,*args),*self.night(3,*args)]          # the nightly list measures the row anew first
+                self.assertIn({("mlx","0.32.5"),("mlx","0.32.6")},[set(self.tags(doc)) for doc in docs])
+                self.assertFalse(any("reply_wait" in doc for doc in docs))
+
+    def test_the_last_release_with_the_pause_is_the_one_to_compare_with(self):
+        ask = "--runtime","mlx","--task",CHAT,"--processor","gpu"
+        tags = self.publish()
+        with self.with_reply_wait():
+            self.night(1,*ask)
+            for day,tag in enumerate(("0.32.6","0.32.7","0.32.8"),2):
+                tags.append(tag)
+                self.night(day,*ask)
+        tags.append("0.32.9")
+        doc, = self.night(5,*ask)
+        self.assertEqual(set(self.tags(doc)),{("mlx","0.32.8"),("mlx","0.32.9")})
+
+    def owed_order(self, before, after):
+        """An order is made under one list and measured under another. It keeps its place and starts as the second list asks."""
+        self.book["nights"]["test"] = rule(runtime="mlx",trial=False)
+        with before: first, = self.night(1)
+        shutil.rmtree(self.root/first["sitting"])      # its launches are owed again
+        with after: again, = self.night(2)
+        self.assertEqual((again["week"],self.tags(again)),(first["week"],self.tags(first)))
+        with after: self.assertFalse(self.night(3))
+        return first,again
+
+    def test_an_open_order_loses_a_pause_that_the_lists_dropped(self):
+        first,again = self.owed_order(self.with_reply_wait(),nullcontext())
+        self.assertEqual((first.get("reply_wait"),again.get("reply_wait")),(.2,None))
+
+    def test_an_open_order_takes_a_setting_that_it_never_had(self):
+        before = dict(machine="kind:Mac",setting="start_before",value="same")
+        first,again = self.owed_order(nullcontext(),patch.dict(self.book["platforms"],{read_lists.key_of("platforms",before):before}))
+        self.assertEqual((first.get("start_before"),again.get("start_before")),(None,"same"))
+
+    def test_an_open_order_with_another_setting_is_made_anew(self):
+        self.book["nights"]["test"] = rule(runtime="mlx",trial=False)
+        first, = self.night(1)
+        shutil.rmtree(self.root/first["sitting"])
+        self.book["nights"]["test"]["set"] = dict(environment=dict(MLX_TEST="1"))
+        again, = self.night(2)
+        self.assertEqual([r["asked"]["settings"].get("MLX_TEST") for doc in (first,again) for r in doc["rows"]],[None,"1"])
+        self.assertNotEqual(again["week"],first["week"])
+        self.assertFalse(self.night(3))
+
+    def test_half_an_order_from_before_a_change_is_measured_in_full(self):
+        self.book["nights"]["test"] = rule(runtime="mlx",trial=False)
+        with self.with_reply_wait():
+            with patch.object(self.lab,"launch",side_effect=self.lab.launch) as launch: first, = self.night(1)
+        events = self.root/first["sitting"]/"events.jsonl"
+        kept = [e for e in map(json.loads,events.read_text().splitlines()) if e.get("launch")!=first["rows"][0]["launches"][-1]["id"]]
+        events.write_text("".join(json.dumps(e)+"\n" for e in kept))
+        again, = self.night(2)
+        self.assertEqual(again["week"],first["week"]); self.assertNotIn("reply_wait",again)
+        self.assertEqual(len(again["rows"][0]["launches"]),3)
+        self.assertFalse(self.night(3))
+
+    def lose_the_last_launches(self, doc):
+        """The last launch of each row never ended, as in a night that was cut off."""
+        events, lost = self.root/doc["sitting"]/"events.jsonl", {r["launches"][-1]["id"] for r in doc["rows"]}
+        events.write_text("".join(line+"\n" for line in events.read_text().splitlines() if json.loads(line).get("launch") not in lost))
+
+    def test_a_trial_cut_off_before_and_after_a_change_goes_on(self):
+        """What started the old way fills no place of the half night after it, and is no try of its own."""
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        tags = self.publish()
+        with self.with_reply_wait():
+            self.night(1)
+            tags.append("0.32.6")
+            doc, = [doc for doc in self.night(2) if len(set(self.tags(doc)))==2]
+            self.lose_the_last_launches(doc)
+        for doc in self.night(3): self.lose_the_last_launches(doc)
+        for day in (4,5):
+            self.night(day)
+            self.assertFalse(self.answer["given_up"])
+            self.assertEqual("0.32.6 is the standard" in self.said,day==5)
+
+    def test_half_a_run_is_sent_once_its_order_is_complete(self):
+        self.book["nights"]["test"] = rule(runtime="mlx",trial=False)
+        self.publish()
+        with self.with_reply_wait(): first, = self.night(1)
+        self.lose_the_last_launches(first)
+        for day,minutes,sent in ((2,1,False),(3,400,True)):        # the first of these nights has no room for the order
+            self.lab.now = f"2026-12-{day:02}T12:00:00Z"
+            night = dict(new=[],ready=[],finished=set(),end=self.lab.clock()+timedelta(minutes=minutes))
+            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                week.main(["--results",str(self.root),"--page",str(self.lab.root/"page")],night)
+            self.assertEqual(first["sitting"] in [f.name for f,_ in night["ready"]],sent)
 
     def test_trial_gives_up_after_two_nights_without_speeds(self):
         self.book["nights"]["test"] = rule(runtime="mlx")

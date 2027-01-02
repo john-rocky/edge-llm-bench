@@ -1076,6 +1076,12 @@ def launch_timing(doc, q, entry=None):
     return LaunchTiming(keep, delay, extra, rest, (replies - 1) * (float(rest) + extra))
 
 
+def start_asked(doc, q):
+    """What a saved plan asks of a launch besides its command: the pause between replies, the kept files and the start before it."""
+    timing = launch_timing(doc, q)
+    return timing.extra, timing.keep, doc.get("start_before")
+
+
 def one_token(values):
     """The start that fills the folder has a single reply and no wait between replies."""
     return dict(values, tokens=1, replies=1)

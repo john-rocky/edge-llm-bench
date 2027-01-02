@@ -730,6 +730,15 @@ def machine_of(book, name):
     return book.get("machines", {}).get(name, dict(id=name))
 
 
+LAUNCH = "reply_wait", "keep_litert", "start_before"
+
+
+def launch_settings(book, machine, platform, kind=None, trial=False):
+    """What the lists ask of every launch on this machine. A plan keeps it outside the row identity used for retries and trials."""
+    options = read_lists.platform_settings(book, machine, kind or KINDS.get(platform.split("-")[0]))
+    return {k: options[k] for k in LAUNCH if options.get(k) and (k != "start_before" or not trial and not platform.startswith(("android-", "ios-")))}
+
+
 def make_plan(a, facts, platform, book, releases_here=None, machine=None, catalogs=None):
     if catalogs is None: catalogs = {}
     if a.wait is None: a.wait = WAIT
@@ -1093,13 +1102,9 @@ def make_plan(a, facts, platform, book, releases_here=None, machine=None, catalo
     stamp = now()
     label = re.sub(r"[^\w.-]+", "-", "-".join(a.name)) or stamp[11:26].replace(":", "")
     folder = fresh(a.into, label, stamp)
-    # Keep these defaults with the plan, outside the row identity used for retries and trials.
-    options = read_lists.platform_settings(book, name, machine.get("kind") or KINDS.get(platform.split("-")[0]))
-    launch = {k: options[k] for k in ("reply_wait", "keep_litert") if options.get(k)}
+    launch = launch_settings(book, name, platform, machine.get("kind"), a.trial)
     if releases_here is None and not local and (a.runtime or a.trial) and any(x.get("optional") for x in entries):
         launch["named"] = [a.trial] if a.trial else a.runtime
-    if not phone and not a.trial and "start_before" in options:
-        launch["start_before"] = options["start_before"]
     doc = dict(form=2, sitting=folder.name, made=stamp, why="compare", machine=name, rows=rows, base=[],
                lines=lines, platform=platform, unit=facts.get("unit"), wait=a.wait, limit=a.limit, rest=rest(platform, a.rest, machine), days=days, **launch)
     return folder, plan.for_machine(doc)

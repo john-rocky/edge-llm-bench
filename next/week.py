@@ -697,8 +697,9 @@ def tick(a,ans,say,idle,moved,stack,night=None):
             host, a.on = iphone.PLATFORM, device
     on = ["--on",a.on] if a.on else []
     cleanup = ["--make-room-on-iphone"] if host=="ios-arm64" and night and night.get("make_room_on_iphone") else []
+    paused,whose = defaultdict(list),{}      # paused: finished with a pause that the lists no longer ask for
     removed,a.gone = [],False      # gone: nothing more can be measured on the iPhone, so the rest waits for the next night
-    seats,times,orders,seen,fresh = {},defaultdict(list),defaultdict(list),set(),set()
+    seats,asked,times,orders,seen,fresh = {},{},defaultdict(list),defaultdict(list),set(),set()
     rules = ()      # the nightly list alone has some
     dates,scores,latest,report,evenings,past = {},{},{},[],defaultdict(list),defaultdict(set)
     measured = defaultdict(dict)
@@ -733,12 +734,18 @@ def tick(a,ans,say,idle,moved,stack,night=None):
             if name in a.local or w["lines"].get("runtimes",{}).get(name,{}).get("optional"):
                 if not any(v.name==q["release"] for v in a.local.get(name,())): return False
         return True
+    def today(doc,of=None):
+        """The same plan with what the lists, or another plan, ask of every launch."""
+        import run
+        asked = of or run.launch_settings(lists,doc["machine"],doc.get("platform",host),lists.get("machines",{}).get(doc["machine"],{}).get("kind"))
+        return {**{k:v for k,v in doc.items() if k not in run.LAUNCH},**{k:asked[k] for k in run.LAUNCH if k in asked}}
+    def another(doc,of=None):
+        """Would one of its rows be started another way then?"""
+        other = today(doc,of)
+        return any(engines.start_asked(doc,r["asked"])!=engines.start_asked(other,r["asked"]) for r in doc["rows"])
     def waited(doc,r):
-        """Was this row, or would it be, measured with a pause between replies that the lists no longer ask for? Then it is measured anew."""
-        if not doc.get("reply_wait"): return False
-        machine = lists.get("machines",{}).get(doc["machine"],{})
-        kind = machine.get("kind") or read_lists.KINDS.get(host.split("-")[0])
-        return not read_lists.platform_settings(lists,doc["machine"],kind).get("reply_wait") and engines.launch_timing(doc,r["asked"]).extra > 0
+        """Was this row measured with a pause between replies that the lists no longer ask for? Then it is measured anew."""
+        return bool(doc.get("reply_wait")) and engines.start_asked(doc,r["asked"])[0]>0==engines.start_asked(today(doc),r["asked"])[0]
 
     short_wait,a.stopped = False,False
     def scan(current=None,timed_out=None):
@@ -787,14 +794,16 @@ def tick(a,ans,say,idle,moved,stack,night=None):
                         place = q["processor"],k[2],q["model"],q["task"],q["conditions"].get("bits")
                         here[place] = max(evening,here.get(place,evening))
                 if a.end: durations(f,doc,times)
-                if oid not in seats: continue
+                if oid in seats and night is not None and scores[sid]["closed"]=="done":      # also one that no longer counts for its order is sent
+                    night["finished"].add(f)
+                    whose[f] = oid
+                if oid not in seats or oid in asked and another(doc,asked[oid]): continue
                 evenings[oid].append(evening)
                 dates[oid] = max(evening,dates.get(oid,evening))
                 closed = scores[sid]["closed"]; seats[oid].append(f)
                 if not initial and oid==current["id"] and not a.on and closed=="done":
                     events = plan._objects(f/"events.jsonl",[],plan._event)
                     short_wait |= next((e.get("busy_timeout") is True for e in events if e["what"]=="closed"),False)
-                if night is not None and closed=="done": night["finished"].add(f)
                 if not initial: ans["measured"].append(doc["sitting"]); fresh.add(doc["week"])
                 elif not closed:
                     if dry:
@@ -919,8 +928,7 @@ def tick(a,ans,say,idle,moved,stack,night=None):
                 if host=="ios-arm64" and o["wanted"]["unit"]!=iphone.unit(a.on): continue
                 if not listed and "row" in o["cause"]: continue
                 validate(o)
-                if any(waited(o["wanted"],r) for r in o["wanted"]["rows"]): continue
-                seats[o["id"]] = []
+                seats[o["id"]], asked[o["id"]] = [],o["wanted"]
                 paths[o["id"]] = p
                 orders[o["cause"]["runtime"]].append(o)
             except Exception as exc: errors.append(f"{p}: {exc}")
@@ -928,7 +936,18 @@ def tick(a,ans,say,idle,moved,stack,night=None):
         for group in orders.values():
             for o in group[:]:
                 try:
-                    if "platform" not in o["wanted"] or status(o)!="open": continue
+                    if "platform" not in o["wanted"]: continue
+                    if status(o)!="open":
+                        # The nightly list still learns from it which release came last.
+                        if not listed and any(waited(o["wanted"],r) for r in o["wanted"]["rows"]):
+                            group.remove(o)
+                            paused[o["cause"]["runtime"]].append(o)
+                        continue
+                    if another(o["wanted"]):
+                        # An order keeps its place, but its launches start as the lists ask today. Those that started another way do not count.
+                        o["wanted"] = asked[o["id"]] = today(o["wanted"])
+                        seats[o["id"]] = []; evenings.pop(o["id"],None); o.pop("debt")
+                        if not dry: replace_note(paths[o["id"]],json.dumps(dict(read(paths[o["id"]]),wanted=o["wanted"])))
                     doc = checked(plan.again(o["wanted"],seats[o["id"]],tries(o)))
                     if "rows" not in doc: continue
                     if not available(doc):
@@ -1036,6 +1055,10 @@ def tick(a,ans,say,idle,moved,stack,night=None):
             pending = len(ans["waiting"])
             o = baseline and second(name,line,group,status,scores,lists,view,watch,
                                     past[group[-1]["wanted"]["machine"]],(host,a.facts,processors)) if group else None
+            # A release measured with the dropped pause is still the one to compare a newer one with. Without a newer one it is measured anew.
+            before = max((p for p in paused[name] if "again" not in p["cause"] and status(p)=="done"),key=lambda p:stamp(p["made"]),default=None)
+            if before and last and stamp(last["made"])>=stamp(before["made"]): before = None
+            if not o and before: o = discover(name,entry,before,group,cutoff,args,lists,[],a,host,ans["waiting"],builds,status,say,baseline)
             if not o: o = discover(name,entry,last,group,cutoff,args,lists,idle,a,host,ans["waiting"],builds,status,say,baseline)
             if "built_from" in entry["programs"][host] and len(ans["waiting"])>pending: continue
             # a wish takes the place of no order that waits, and what this start measured is not in the page yet
@@ -1086,8 +1109,8 @@ def tick(a,ans,say,idle,moved,stack,night=None):
         except (OSError,ValueError) as exc: errors.append(f"{name}: {exc}")
     # Older orders can still have sittings waiting to be sent.
     if night is not None and not dry:
-        night["ready"] = [(f,o) for group in orders.values() for o in group
-                          if status(o)!="open" for f in seats[o["id"]] if f in night["finished"]]
+        known = {o["id"]:o for group in (*orders.values(),*paused.values()) for o in group}
+        night["ready"] = [(f,known[i]) for f,i in whose.items() if i in known and status(known[i])!="open"]
     built = False
     try:
         if not dry and (not rebuilt or fresh):

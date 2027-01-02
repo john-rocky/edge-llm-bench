@@ -339,7 +339,7 @@ def build_of(doc, q):
 
 
 def launch(doc,r):
-    """The runner's request and the inputs it uses, apart from the release."""
+    """The runner's request, the inputs it uses and the way it starts a launch, apart from the release."""
     import fetch
     from plan import plan
     q,lines,host = r["asked"],doc["lines"],doc["platform"]
@@ -367,7 +367,7 @@ def launch(doc,r):
               None if "before" in settings else lines["machine"].get("before"),engines.arguments_for(entry,cpu),
               engines.environment(entry,program,cpu,settings),
               {k:engines.words_for(entry,k,v) for k,v in asked["settings"].items()},
-              entry.get("replies",{}).get("add") if q.get("replies") else None]
+              entry.get("replies",{}).get("add") if q.get("replies") else None,engines.start_asked(doc,q)]
     return plan._identity(dict(r,asked=asked)),json.dumps(inputs,sort_keys=True)
 
 
