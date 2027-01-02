@@ -691,6 +691,22 @@ llama-server --host=127.0.0.1, loading model.local.gguf on Windows 10.0.26200.43
         self.fire()
         self.assertEqual(1,len(self.names()))
 
+    def test_nothing_old_stays_loaded_before_the_update(self):
+        # A wait on Windows needs one function of week.py, and the clone is updated after that wait.
+        code = """import sys; sys.path.insert(0,sys.argv[1]); import night
+of_clone = lambda: {n for n,m in sys.modules.items() if any(str(p).startswith(str(night.ROOT)) for p in (getattr(m,"__file__",None),*getattr(m,"__path__",())))}
+first = of_clone(); job = night.borrowed("week","windows_job")
+assert callable(job) and of_clone()==first, of_clone()-first
+sys.modules["week"] = None      # what stays of the old code would be found without it
+from plan import plan
+assert plan is sys.modules["plan.plan"], "the old plan.py"
+del sys.modules["week"]
+import week
+assert job is not week.windows_job
+night.borrowed("week","windows_job"); assert sys.modules["week"] is week"""
+        done = sp.run([sys.executable,"-B","-c",code,str(Path(night.__file__).parent)],capture_output=True,text=True)
+        self.assertEqual((done.returncode,done.stderr),(0,""))
+
     def test_the_wait_ends_when_its_command_fails(self):
         words = (sp.list2cmdline if os.name=="nt" else shlex.join)([sys.executable,"-c","exit(3)"])
         self.assertIn("Wait command exited 3. Check --wait-with. Retry tomorrow",self.fire("12-04","--wait-with",words,code=1))

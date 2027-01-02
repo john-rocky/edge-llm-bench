@@ -3,6 +3,7 @@ import argparse, getpass, hashlib, io, json, os, platform, re, shlex, subprocess
 from contextlib import contextmanager, redirect_stdout, redirect_stderr, suppress
 from datetime import datetime, timedelta
 from fnmatch import fnmatchcase
+from importlib import import_module
 from pathlib import Path
 from time import sleep
 
@@ -60,13 +61,23 @@ def advance(tip,branch):
         git("-c","merge.autoStash=false","merge","--ff-only","--no-overwrite-ignore",tip)
     return "Using "+tip[:10]
 
+def borrowed(module,name):
+    """One thing of the clone's code, before the clone is updated. What it loads does not stay, or the night would mix old and new code."""
+    already = set(sys.modules)
+    found = getattr(import_module(module),name)
+    for new in set(sys.modules)-already:
+        # A folder without __init__.py, such as plan, has no file of its own. It would hand out the old module that it keeps.
+        places = [getattr(sys.modules[new],"__file__",None) or os.devnull,*getattr(sys.modules[new],"__path__",())]
+        if any(Path(p).is_relative_to(ROOT) for p in places): del sys.modules[new]
+    return found
+
 def wait(command,end,*,once=False):
     left = end.timestamp()-datetime.now().timestamp()
     if left<=0: return False
     if command is None: return True
     windows = os.name=="nt"
     if not command.strip(): raise ValueError("Give a command with --wait-with")
-    if windows: from week import windows_job
+    if windows: windows_job = borrowed("week","windows_job")
     with sp.Popen(command if windows else shlex.split(command),stdin=sp.DEVNULL,stdout=sp.DEVNULL,
                   stderr=sp.DEVNULL,start_new_session=not windows) as p:
         if windows: close = windows_job(p)
