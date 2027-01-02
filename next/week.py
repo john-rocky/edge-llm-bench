@@ -724,8 +724,8 @@ def tick(a,ans,say,idle,moved,stack,night=None):
     rules = ()      # the nightly list alone has some
     dates,scores,latest,report,evenings,past = {},{},{},[],defaultdict(list),defaultdict(set)
     measured = defaultdict(dict)
-    def tries(o):      # several starts in one night are one try
-        return TRIES+len(evenings[o["id"]])-len(set(evenings[o["id"]]))
+    def tries(o):      # several starts in one night are one try, and a second try of one start is none, also when it is noon by then
+        return TRIES+len(evenings[o["id"]])-len(set(evenings[o["id"]])-{None})
     try:
         lists = read_lists.read(); runtimes = lists.get("runtimes",{})
         for fault in getattr(lists,"faults",[]):
@@ -819,7 +819,7 @@ def tick(a,ans,say,idle,moved,stack,night=None):
                     night["finished"].add(f)
                     whose[f] = oid
                 if oid not in seats or oid in asked and another(doc,asked[oid]): continue
-                evenings[oid].append(evening)
+                evenings[oid].append(None if doc.get("second_try") else evening)
                 dates[oid] = max(evening,dates.get(oid,evening))
                 closed = scores[sid]["closed"]; seats[oid].append(f)
                 if not initial and oid==current["id"] and not a.on and closed=="done":
@@ -845,7 +845,7 @@ def tick(a,ans,say,idle,moved,stack,night=None):
                     o["stop"] = why
                     if listed and "row" in o["cause"]: retire(o,why)      # what a person asked for waits for --again
                     break
-        if len(fs)>=6: o["stop"] = "6 sittings"
+        if len(fs)-evenings[o["id"]].count(None)>=6: o["stop"] = "6 sittings"
         if stamp(o["made"])<=cutoff: o["stop"] = "28 days old"
         return "open" if states & {"owed","busy"} and not o.get("stop") else "given_up"
     unlucky = []
@@ -902,6 +902,7 @@ def tick(a,ans,say,idle,moved,stack,night=None):
             if o["cause"]["runtime"] in a.local: job.pop("named",None)
             if dry: say.append("would measure "+o["why"]+" if its files can be had"); return
             if short_wait: job["wait"] = .5
+            if any(x is o for x in unlucky): job["second_try"] = True
             had = len(fs)
             stream = tempfile.NamedTemporaryFile("w",encoding="utf8",dir=store,suffix=".part",delete=False)
             path,said,timed_out,lost_phone = Path(stream.name),[],None,False
@@ -1106,7 +1107,7 @@ def tick(a,ans,say,idle,moved,stack,night=None):
             a.gone = host=="ios-arm64" and iphone.over(str(exc))
     # A launch that died can have been bad luck. When everything else had its turn and time is left, its group is measured once more today. The first try stays on record.
     for o in list(unlucky):
-        tonight = evenings[o["id"]]
+        tonight = [e for e in evenings[o["id"]] if e]
         if a.gone or a.stopped or status(o)!="open" or tonight.count(tonight[-1])>1: continue      # an earlier start of today had its second try
         before,cannot,first = len(seats[o["id"]]),o.get("cannot"),o.pop("told",None)
         measure(o)

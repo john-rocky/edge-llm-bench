@@ -258,7 +258,7 @@ if "--results" in args: sys.exit("use --into")
 root = Path(arg("--into"))
 sid = "s%03d" % len(list(root.glob("s*/plan.json")))
 folder = root / sid
-doc.update(sitting=sid, made=stamp(-cfg.get("skew",0)))
+doc.update(sitting=sid, made=stamp(cfg.get("long",0)*Path("died").exists()-cfg.get("skew",0)))
 if cfg.get("change"): doc["rows"][-1]["asked"]["processor"] = "other"
 if cfg.get("before"): os._exit(9)
 if cfg.get("refuse"):
@@ -321,6 +321,7 @@ for n, x, row in sorted((x["at"],x,r) for r in doc["rows"] for x in r["launches"
     elapsed += cfg.get("times",{}).get(str(n)) or cfg.get("seconds", 4)
     broken = "no reply" if cfg.get("short") == n and not (cfg.get("luck") and Path("died").exists()) else None
     if broken: Path("died").touch()
+    if cfg.get("crowd") == n: broken = "Other programs"
     bad |= bool(broken)
     rec = dict(a, form=1, id=sid+"/"+lid, set=sid, launch=lid, start=stamp(), machine="bench",
                unit="0123456789", system="test", asked_processor="core", asked_tokens=a["tokens"], program="engine",
@@ -333,7 +334,7 @@ for n, x, row in sorted((x["at"],x,r) for r in doc["rows"] for x in r["launches"
                exit=0,reply="OK")
     filename = "%04d.json" % n
     (folder / filename).write_text(json.dumps(rec))
-    event(what="ended", launch=lid, at=stamp(elapsed), exit=0, how="finished", records=[filename])
+    event(what="ended", launch=lid, at=stamp(elapsed), exit=0, how="crowded" if broken == "Other programs" else "finished", records=[filename])
 finish()
 event(what="closed", how="done", at=stamp(elapsed))
 sys.exit(int(bad))
@@ -829,6 +830,33 @@ class Cases(Garden):
         first,second = sorted(self.seats(),key=lambda f: (f/"plan.json").stat().st_mtime_ns)
         self.assertEqual(["short","whole"],[max(r["state"] for r in plan.state(f)["rows"].values()) for f in (first,second)])
         self.assertIn("was measured again after a launch had died",self.msg)
+
+    def test_a_second_try_is_no_second_night(self):
+        """A start that goes on over noon reaches another evening, and there it gives up nothing that one start alone has tried."""
+        self.now -= 3600        # eleven
+        self.go(short=1,long=7200,code=1)
+        self.assertEqual(len(self.seats()),2)
+        self.counts(pending=1)
+        self.now += 7*86400
+        (self.home/"died").unlink()
+        self.go(short=1,code=1)
+        self.counts(lost=1)
+
+    def test_second_tries_bring_the_end_no_nearer(self):
+        """Six tries are six starts. Each day one launch dies once, and the window holds a few of the rows."""
+        self.rules.update(groups=8)
+        for day in range(3):
+            self.go("--until","12:04",short=1,luck=True,seconds=10,code=1)
+            self.assertEqual(len(self.seats()),2*day+2)
+            self.counts(pending=1)
+            (self.home/"died").unlink()
+            self.now += 86400
+
+    def test_no_second_try_on_a_busy_machine(self):
+        """Other programs stood in its way, and a second try would only meet them again."""
+        self.go(crowd=1,code=1)
+        self.assertEqual(len(self.seats()),1)
+        self.counts(pending=1)
 
     def test_no_second_try_without_time(self):
         """What is said stays the launch that died, not the time that is missing."""
