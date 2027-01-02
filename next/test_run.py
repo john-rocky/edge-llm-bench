@@ -3145,6 +3145,125 @@ if os.path.exists(sys.argv[1]):
         self.assertIn(b"L\xffcal", (self.folder() / "0001.out.txt").read_bytes())
 
 
+class ExecuTorchClock(unittest.TestCase):
+    """The program prints ET_PASS, loads the model once, notes its start, splits the prompt into tokens, echoes it, reads it and writes."""
+    chat = "Q: café?\nA:\n"
+    step = 50       # ms a token
+
+    def pieces(self, replies, words=("<think>", "Hello", "\n")):
+        for n in range(1, replies + 1):
+            if replies > 1:
+                yield .1, f"ET_PASS pass={n} passes={replies} rest_s=0 process_started_at=0.100\n"
+            yield 31 if n == 1 else 1, self.chat
+            yield 39.25, words[0]
+            yield self.step, words[1]
+            yield self.step, words[2]
+            stats = dict(prompt_tokens=8, generated_tokens=2, prefill_token_per_sec=200, decode_token_per_sec=1000 / self.step,
+                         inference_start_ms=1000, first_token_ms=1040, inference_end_ms=1040 + 2 * self.step)
+            report = "\nPyTorchObserver " + json.dumps(stats) + "\n"
+            if replies > 1:
+                report += f"ET_PASS_END pass={n} started_at=1.000 first_token_at=1.040 ended_at={1.04 + self.step / 500:.3f}\n"
+                if n == replies: report += f"ET_PASSES_END passes={n}\n"
+            yield .25, report
+
+    def measure(self, done, replies, mlx=False, host="mac-arm64"):
+        name = "executorch-mlx" if mlx else "executorch"
+        entry = engines.on(load(ENGINE.parents[1] / f"lists/runtimes/{name}.json"), host)
+        entry = engines.for_file(entry, {"from":"Qwen3.pte"}, "v1.7.0", several=replies > 1)
+        record = run.measure(entry, "gpu" if mlx else "cpu", done, 3, [], False, replies=replies, chat=self.chat)
+        self.assertFalse(record["broken"], record)
+        self.assertTrue(all("decode_tps" in p["values"] for p in record["passes"] if p["counts"]))
+        return record
+
+    def capture(self, replies, join=(), late={}, **words):
+        """join: the writes that arrive with the one before, late: more ms for one. Each marked pass has six writes."""
+        out, pieces, now = bytearray(), [], 1
+        for i, (ms, text) in enumerate(self.pieces(replies, **words)):
+            now += ms / 1000
+            data = text.encode()
+            out.extend(data)
+            pieces.append((len(data) + (pieces.pop()[0] if i in join else 0), now + late.get(i, 0) / 1000))
+        return places.Done(0, bytes(out), b"", 0, pieces, 10, False, None)
+
+    def test_pipe(self):
+        # A stand-in with real pauses and its own clock in whole milliseconds, as the real one.
+        program = f"""import json, sys, time
+def say(text):
+    sys.stdout.buffer.write(text.encode()); sys.stdout.flush(); return time.monotonic()
+def ms(): return int(time.time() * 1000)
+asked = []
+for n in (1, 2):
+    a = say(f"ET_PASS pass={{n}} passes=2 rest_s=0 process_started_at=0.100\\n")
+    if n == 1: time.sleep(.05); a = time.monotonic()
+    start = ms(); time.sleep(.003); say({self.chat!r}); time.sleep(.037); token = ms()
+    first = say("<think>"); time.sleep(.05); say("Hello"); time.sleep(.05); say(" you"); end = ms(); time.sleep(.02)
+    say("\\nPyTorchObserver " + json.dumps(dict(prompt_tokens=8, generated_tokens=2, prefill_token_per_sec=200, decode_token_per_sec=20,
+               inference_start_ms=start, first_token_ms=token, inference_end_ms=end)) +
+               f"\\nET_PASS_END pass={{n}} started_at={{start/1000:.3f}} first_token_at={{token/1000:.3f}} ended_at={{end/1000:.3f}}\\n" + "ET_PASSES_END passes=2\\n" * (n == 2))
+    asked.append(1000 * (first - a))
+print(json.dumps(asked), file=sys.stderr)
+"""
+        for _ in range(12):         # again when the computer was too busy for one of the reads
+            done = places.Here().start([sys.executable, "-c", program], {}, None, 10)
+            passes = self.measure(done._replace(err=b""), 2)["passes"]
+            if all("outside" in p for p in passes): break
+        for p, want in zip(passes, json.loads(done.err)):
+            self.assertEqual(["first_text_ms"], list(p["outside"]))
+            self.assertAlmostEqual(want, p["outside"]["first_text_ms"], delta=3)
+
+    def test_start(self):
+        from check.readings import readings
+        for mlx in (False, True):
+            p, = self.measure(self.capture(1), 1, mlx)["passes"]
+            plain = {k: v for k, v in p.items() if k != "outside"}
+            self.assertEqual(readings(plain, None), readings(p, None))
+            # The model loads after the first ET_PASS, so the program's own clock says where every reply began.
+            for p in [p, *self.measure(self.capture(2), 2, mlx)["passes"]]:
+                self.assertEqual(dict(first_text_ms=40), p["outside"])
+
+    def test_reads(self):
+        # A late read changes nothing. Where writes came together, it is not known which token brought the first text.
+        for join, late, kept in (((6,), {}, [1, 2, 3]), ((7,), {}, [1, 2, 3]), ((), {8:5}, [1, 2, 3]), ((), {1:60, 2:60, 3:10, 5:60}, [1, 2, 3]),
+                                 ((8,), {}, [1, 3]), ((9,), {}, [1, 3]), ((9, 10), {}, [1, 3]), ((11,), {}, [1, 3])):
+            with self.subTest(join=join, late=late):
+                record = self.measure(self.capture(3, join, late), 3)
+                self.assertEqual([p["n"] for p in record["passes"] if "outside" in p], kept)
+                self.assertEqual(sum("outside: " in s for s in record["notes"]), len(kept) < 3)
+                for p in record["passes"]:
+                    self.assertEqual(20, p["values"]["decode_tps"]["v"])
+                    if "outside" in p: self.assertEqual(dict(first_text_ms=40), p["outside"])
+
+    def test_first_token_without_text(self):
+        p, = self.measure(self.capture(1, words=("", "Hello", "!")), 1)["passes"]
+        self.assertNotIn("outside", p)
+
+    def test_first_character(self):
+        whole = self.capture(1, words=("é", "!", "?"))
+        p, = self.measure(whole, 1)["passes"]
+        self.assertEqual(dict(first_text_ms=40), p["outside"])
+        # The same bytes, where the first token holds half of the character and the second the rest.
+        pieces, at = [], 0
+        for n, t in whole.pieces:
+            pieces += [(1, t), (1, t + .001)] if whole.out[at:at+n] == "é".encode() else [(n, t)]
+            at += n
+        i = next(i for i, (n, _) in enumerate(pieces) if sum(m for m, _ in pieces[:i]) == whole.out.index(b"!"))
+        pieces[i:i+2] = [(2, pieces[i+1][1])]
+        p, = self.measure(whole._replace(pieces=pieces), 1)["passes"]
+        self.assertNotIn("outside", p)
+
+    def test_quoted_report(self):
+        quoted = self.capture(1, words=("a", "b", 'PyTorchObserver {"x":1}'))
+        name = engines.on(load(ENGINE.parents[1] / "lists/runtimes/executorch-mlx.json"), "mac-arm64")
+        entry = engines.for_file(name, {"from":"Qwen3.pte"}, "v1.7.0", several=False)
+        record = run.measure(entry, "gpu", quoted, 3, [], False, replies=1, chat=self.chat)
+        self.assertFalse(any("outside" in p for p in record["passes"]))
+
+    def test_other_computers(self):
+        for host in ("android-arm64", "linux-x64"):
+            for p in self.measure(self.capture(2), 2, host=host)["passes"]:
+                self.assertNotIn("outside", p)
+
+
 class Reading(unittest.TestCase):
     def test_complete_needs_each_requested_reading(self):
         good = dict(counts=True, values=dict(decode_tps=dict(v=1)))
@@ -3204,6 +3323,8 @@ class Reading(unittest.TestCase):
         record = run.measure(entry,"cpu",done,128,[],False,chat="<|im_start|>assistant\n")
         self.assertTrue(record["reply"].startswith("TTFT: 9.999 s"))
         self.assertEqual(46, record["passes"][0]["values"]["ttft_ms"]["v"])
+        self.assertNotIn("outside", record["passes"][0])
+        self.assertEqual(sum("outside: " in s for s in record["notes"]), 1)
 
     def test_one_gemma_report_within_budget(self):
         cpu = engines.on(load(ENGINE.parents[1] / "lists/runtimes/executorch.json"), "mac-arm64")

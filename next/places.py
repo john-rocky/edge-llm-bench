@@ -511,6 +511,7 @@ class Here:
 
         def drain():
             with process.stdout:
+                # With bufsize=0 each read returns as soon as there are bytes. Several flushes can still arrive together.
                 while data := process.stdout.read(65536):
                     pieces.append((len(data), time.monotonic()))
                     out.extend(data)
@@ -866,6 +867,20 @@ def put_program(place, folder, path, phone, own):
     program = place.put(path)
     return PurePosixPath(program).parent if phone else folder, program
 
+def llama_clock(done, first, character, end, stats):
+    """The time to the first text of a reply of ExecuTorch's program, or why there is none.
+    The program itself times its first token, in whole milliseconds, and writes the text of each token at once.
+    As many writes as tokens: each token brought text, so the first one did.
+    first: where the reply begins in the output, character: where its first character ends, end: where the reply ends."""
+    ends = list(itertools.accumulate(length for length, _ in done.pieces if length))
+    if not ends or ends[-1] != len(done.out):
+        return "the output has no complete record of arrival times"
+    writes = ends[bisect.bisect_right(ends, first):bisect.bisect_right(ends, end)]
+    if first not in ends or end not in ends or len(writes) != stats["generated_tokens"] + 1 or writes[0] < character:
+        return "the output does not show that the first token brought text"
+    return dict(first_text_ms=stats["first_token_ms"] - stats["inference_start_ms"])
+
+
 def outside(done, numbers, count, reads, span):
     """Adds what only the clock out here can tell, from where the reply stands in standard output (engines.where).
     Gives the measures that stand for a number of the engine, and why there is no time of the reply."""
@@ -881,6 +896,8 @@ def outside(done, numbers, count, reads, span):
             window(done, numbers, count, None, done.pieces[bisect.bisect_left(ends, offset[0])][1])
         return set(), span
     begin, end = span
+    if not ends or ends[-1] < end:
+        return set(), "the reply has no arrival time"
     first, last = (bisect.bisect_right(ends, at) for at in (begin, end - 1))
     begun, over = done.pieces[first][1], done.pieces[last][1]
     if done.samples: window(done, numbers, count, begun if first != last else None, over)

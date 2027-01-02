@@ -149,6 +149,26 @@ def read_pass(entry, done, part, texts, n, replies, notes, trial):
     values = {k: dict(v, how="estimate") if isinstance(v, dict) else dict(v=v, how="outside" if k in clock else "timed") for k, v in numbers.items()}
     return dict(fields, values=values, reply=text if "reply" in entry["reads"] else None)
 
+def llama_clocks(done, parts, passes, chat, notes):
+    """The program prints ET_PASS, loads the model before the first reply, reads the prompt, echoes it and writes."""
+    starts = [done.out.rfind(b"\n", 0, at - 1) + 1 if at else 0 for at, _, _ in parts]
+    echo = chat.encode()
+    for (at, _, _), p, stop in zip(parts, passes, starts[1:] + [len(done.out)]):
+        reply = (p["reply"] or "").encode()
+        first = at + len(echo)
+        end = first + len(reply)
+        report = re.match(rb"\r?\n(PyTorchObserver [^\r\n]+)", done.out[end:stop])
+        stats = report and engines.llama_stats(report[1])
+        if not reply or not done.out.startswith(echo + reply, at) or not stats or done.out.count(b"PyTorchObserver ", first, stop) != 1:
+            clock = "could not separate the echo, reply and observer report"
+        else:
+            clock = places.llama_clock(done, first, first + len(p["reply"][0].encode()), end, stats)
+        if isinstance(clock, dict):
+            p["outside"] = clock
+        elif "outside: " + clock not in notes:
+            notes.append("outside: " + clock)
+
+
 def measure(entry, cpu, done, tokens, notes, trial, changed=False, question="", answer=True, replies=1, chat=None, rests=0,
             prompt_tokens=None, tests=None, threads=None, saved=None, weights=None, platform=""):
     notes = list(notes)
@@ -239,6 +259,9 @@ def measure(entry, cpu, done, tokens, notes, trial, changed=False, question="", 
             one["why"] = broken or why
         passes.append(one)
 
+    if (chat and not tests and len(parts) == replies and spec.get("program") in ("et_llama_passes", "llama_main")
+            and len(entry["programs"]) == 1 and next(iter(entry["programs"])).startswith("mac-")):
+        llama_clocks(done, parts, passes, chat, notes)
     length = prompt_tokens + tokens if tests and proof else None
     for one in passes:
         length = one.pop("context_tokens", length)
