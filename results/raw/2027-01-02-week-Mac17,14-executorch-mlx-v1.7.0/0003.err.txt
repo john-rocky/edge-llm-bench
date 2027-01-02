@@ -1,0 +1,97 @@
+I tokenizers:regex.cpp:40] Registering override fallback regex
+I 00:00:00.000987 executorch:cpuinfo_utils.cpp:185] Number of efficient cores 0
+I 00:00:00.000998 executorch:et_llama_passes.cpp:58] Resetting threadpool with num threads = 18
+I 00:00:00.001002 executorch:cpuinfo_utils.cpp:185] Number of efficient cores 0
+I 00:00:00.001111 executorch:threadpool.cpp:91] Resetting threadpool to 18 threads.
+I 00:00:00.001115 executorch:runner.cpp:69] Creating LLaMa runner: model_path=cache/files/hf-mlboydaisuke-edge-llm-bench-executorch-Qwen3-0.6B-Qwen3-0.6B-ET1.5.1-mlx-4w-g64-bf16-ctx2048.pte--2d416cd203df86f6/Qwen3-0.6B-ET1.5.1-mlx-4w-g64-bf16-ctx2048.pte, tokenizer_pa
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+E0000 00:00:1798875971.659163 50645461 re2.cc:237] Error parsing '((?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s...': invalid perl operator: (?!
+I tokenizers:re2_regex.cpp:27] Re2 failed to compile regex: ((?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+), error: invalid perl operator: (?!
+This may be ok if a fallback regex is used.
+I tokenizers:regex_lookahead.cpp:26] Creating PCRE2 regex
+I 00:00:00.124976 executorch:llm_runner_helper.cpp:58] Loaded json tokenizer
+I 00:00:00.125010 executorch:llm_runner_helper.cpp:265] Reading metadata from model
+I 00:00:00.125148 executorch:llm_runner_helper.cpp:144] Metadata: use_sdpa_with_kv_cache = 1
+I 00:00:00.125153 executorch:llm_runner_helper.cpp:144] Metadata: use_kv_cache = 1
+I 00:00:00.125156 executorch:llm_runner_helper.cpp:144] Metadata: get_max_context_len = 2048
+I 00:00:00.125159 executorch:llm_runner_helper.cpp:144] Metadata: get_max_seq_len = 2048
+I 00:00:00.125162 executorch:llm_runner_helper.cpp:144] Metadata: enable_dynamic_shape = 1
+I 00:00:00.125167 executorch:llm_runner_helper.cpp:186] eos_id = 151645
+I 00:00:00.125176 executorch:llm_runner_helper.cpp:301] Using method: forward
+I 00:00:00.125183 executorch:text_llm_runner.cpp:61] Metadata get_is_ring_only absent; inferring ring-only = 0 from max_seq_len < max_context_len for this runner load
+ET_PASS pass=1 passes=5 rest_s=0 process_started_at=1798875971.567
+I 00:00:00.179030 executorch:text_llm_runner.cpp:105] RSS after loading model: 0.000000 MiB (0 if unsupported)
+I 00:00:00.197229 executorch:text_prefiller.cpp:126] Prefill token result numel(): 151936
+I 00:00:00.197394 executorch:text_llm_runner.cpp:216] Max new tokens resolved: 128, given pos_ 19, num_prompt_tokens 19, max_context_len 2048
+I 00:00:00.197416 executorch:text_llm_runner.cpp:239] RSS after prompt prefill: 0.000000 MiB (0 if unsupported)
+I 00:00:00.490431 executorch:text_llm_runner.cpp:269] RSS after finishing text generation: 0.000000 MiB (0 if unsupported)
+I 00:00:00.490450 executorch:text_llm_runner.cpp:272] Max new tokens 128 reached!
+I 00:00:00.490459 executorch:stats.h:179] 	Prompt Tokens: 19    Generated Tokens: 127
+I 00:00:00.490462 executorch:stats.h:185] 	Model Load Time:		0.054000 (seconds)
+I 00:00:00.490465 executorch:stats.h:194] 	Total inference time:		0.311000 (seconds)		 Rate: 	408.360129 (tokens/second)
+I 00:00:00.490467 executorch:stats.h:203] 		Prompt evaluation:	0.018000 (seconds)		 Rate: 	1055.555556 (tokens/second)
+I 00:00:00.490470 executorch:stats.h:215] 		Generated 127 tokens:	0.293000 (seconds)		 Rate: 	433.447099 (tokens/second)
+I 00:00:00.490472 executorch:stats.h:223] 	Time to first generated token:	0.018000 (seconds)
+I 00:00:00.490474 executorch:stats.h:230] 	Sampling time over 146 tokens:	0.018000 (seconds)
+ET_PASS_END pass=1 started_at=1798875971.745 first_token_at=1798875971.763 ended_at=1798875972.056
+ET_PASS pass=2 passes=5 rest_s=0 process_started_at=1798875971.567
+I 00:00:00.490488 executorch:text_llm_runner.cpp:105] RSS after loading model: 0.000000 MiB (0 if unsupported)
+I 00:00:00.495127 executorch:text_prefiller.cpp:126] Prefill token result numel(): 151936
+I 00:00:00.495274 executorch:text_llm_runner.cpp:216] Max new tokens resolved: 128, given pos_ 19, num_prompt_tokens 19, max_context_len 2048
+I 00:00:00.495287 executorch:text_llm_runner.cpp:239] RSS after prompt prefill: 0.000000 MiB (0 if unsupported)
+I 00:00:00.786309 executorch:text_llm_runner.cpp:269] RSS after finishing text generation: 0.000000 MiB (0 if unsupported)
+I 00:00:00.786325 executorch:text_llm_runner.cpp:272] Max new tokens 128 reached!
+I 00:00:00.786333 executorch:stats.h:179] 	Prompt Tokens: 19    Generated Tokens: 127
+I 00:00:00.786335 executorch:stats.h:185] 	Model Load Time:		0.054000 (seconds)
+I 00:00:00.786337 executorch:stats.h:194] 	Total inference time:		0.296000 (seconds)		 Rate: 	429.054054 (tokens/second)
+I 00:00:00.786339 executorch:stats.h:203] 		Prompt evaluation:	0.005000 (seconds)		 Rate: 	3800.000000 (tokens/second)
+I 00:00:00.786341 executorch:stats.h:215] 		Generated 127 tokens:	0.291000 (seconds)		 Rate: 	436.426117 (tokens/second)
+I 00:00:00.786343 executorch:stats.h:223] 	Time to first generated token:	0.005000 (seconds)
+I 00:00:00.786345 executorch:stats.h:230] 	Sampling time over 146 tokens:	0.017000 (seconds)
+ET_PASS_END pass=2 started_at=1798875972.056 first_token_at=1798875972.061 ended_at=1798875972.352
+ET_PASS pass=3 passes=5 rest_s=0 process_started_at=1798875971.567
+I 00:00:00.786355 executorch:text_llm_runner.cpp:105] RSS after loading model: 0.000000 MiB (0 if unsupported)
+I 00:00:00.790931 executorch:text_prefiller.cpp:126] Prefill token result numel(): 151936
+I 00:00:00.791077 executorch:text_llm_runner.cpp:216] Max new tokens resolved: 128, given pos_ 19, num_prompt_tokens 19, max_context_len 2048
+I 00:00:00.791081 executorch:text_llm_runner.cpp:239] RSS after prompt prefill: 0.000000 MiB (0 if unsupported)
+I 00:00:01.082045 executorch:text_llm_runner.cpp:269] RSS after finishing text generation: 0.000000 MiB (0 if unsupported)
+I 00:00:01.082055 executorch:text_llm_runner.cpp:272] Max new tokens 128 reached!
+I 00:00:01.082061 executorch:stats.h:179] 	Prompt Tokens: 19    Generated Tokens: 127
+I 00:00:01.082063 executorch:stats.h:185] 	Model Load Time:		0.054000 (seconds)
+I 00:00:01.082065 executorch:stats.h:194] 	Total inference time:		0.296000 (seconds)		 Rate: 	429.054054 (tokens/second)
+I 00:00:01.082068 executorch:stats.h:203] 		Prompt evaluation:	0.005000 (seconds)		 Rate: 	3800.000000 (tokens/second)
+I 00:00:01.082070 executorch:stats.h:215] 		Generated 127 tokens:	0.291000 (seconds)		 Rate: 	436.426117 (tokens/second)
+I 00:00:01.082072 executorch:stats.h:223] 	Time to first generated token:	0.005000 (seconds)
+I 00:00:01.082073 executorch:stats.h:230] 	Sampling time over 146 tokens:	0.018000 (seconds)
+ET_PASS_END pass=3 started_at=1798875972.352 first_token_at=1798875972.357 ended_at=1798875972.648
+ET_PASS pass=4 passes=5 rest_s=0 process_started_at=1798875971.567
+I 00:00:01.082083 executorch:text_llm_runner.cpp:105] RSS after loading model: 0.000000 MiB (0 if unsupported)
+I 00:00:01.086642 executorch:text_prefiller.cpp:126] Prefill token result numel(): 151936
+I 00:00:01.086786 executorch:text_llm_runner.cpp:216] Max new tokens resolved: 128, given pos_ 19, num_prompt_tokens 19, max_context_len 2048
+I 00:00:01.086790 executorch:text_llm_runner.cpp:239] RSS after prompt prefill: 0.000000 MiB (0 if unsupported)
+I 00:00:01.377636 executorch:text_llm_runner.cpp:269] RSS after finishing text generation: 0.000000 MiB (0 if unsupported)
+I 00:00:01.377652 executorch:text_llm_runner.cpp:272] Max new tokens 128 reached!
+I 00:00:01.377660 executorch:stats.h:179] 	Prompt Tokens: 19    Generated Tokens: 127
+I 00:00:01.377663 executorch:stats.h:185] 	Model Load Time:		0.054000 (seconds)
+I 00:00:01.377665 executorch:stats.h:194] 	Total inference time:		0.295000 (seconds)		 Rate: 	430.508475 (tokens/second)
+I 00:00:01.377667 executorch:stats.h:203] 		Prompt evaluation:	0.005000 (seconds)		 Rate: 	3800.000000 (tokens/second)
+I 00:00:01.377669 executorch:stats.h:215] 		Generated 127 tokens:	0.290000 (seconds)		 Rate: 	437.931034 (tokens/second)
+I 00:00:01.377671 executorch:stats.h:223] 	Time to first generated token:	0.005000 (seconds)
+I 00:00:01.377673 executorch:stats.h:230] 	Sampling time over 146 tokens:	0.017000 (seconds)
+ET_PASS_END pass=4 started_at=1798875972.648 first_token_at=1798875972.653 ended_at=1798875972.943
+ET_PASS pass=5 passes=5 rest_s=0 process_started_at=1798875971.567
+I 00:00:01.377691 executorch:text_llm_runner.cpp:105] RSS after loading model: 0.000000 MiB (0 if unsupported)
+I 00:00:01.382270 executorch:text_prefiller.cpp:126] Prefill token result numel(): 151936
+I 00:00:01.382478 executorch:text_llm_runner.cpp:216] Max new tokens resolved: 128, given pos_ 19, num_prompt_tokens 19, max_context_len 2048
+I 00:00:01.382482 executorch:text_llm_runner.cpp:239] RSS after prompt prefill: 0.000000 MiB (0 if unsupported)
+I 00:00:01.673403 executorch:text_llm_runner.cpp:269] RSS after finishing text generation: 0.000000 MiB (0 if unsupported)
+I 00:00:01.673416 executorch:text_llm_runner.cpp:272] Max new tokens 128 reached!
+I 00:00:01.673424 executorch:stats.h:179] 	Prompt Tokens: 19    Generated Tokens: 127
+I 00:00:01.673426 executorch:stats.h:185] 	Model Load Time:		0.054000 (seconds)
+I 00:00:01.673428 executorch:stats.h:194] 	Total inference time:		0.296000 (seconds)		 Rate: 	429.054054 (tokens/second)
+I 00:00:01.673431 executorch:stats.h:203] 		Prompt evaluation:	0.005000 (seconds)		 Rate: 	3800.000000 (tokens/second)
+I 00:00:01.673433 executorch:stats.h:215] 		Generated 127 tokens:	0.291000 (seconds)		 Rate: 	436.426117 (tokens/second)
+I 00:00:01.673435 executorch:stats.h:223] 	Time to first generated token:	0.005000 (seconds)
+I 00:00:01.673436 executorch:stats.h:230] 	Sampling time over 146 tokens:	0.019000 (seconds)
+ET_PASS_END pass=5 started_at=1798875972.943 first_token_at=1798875972.948 ended_at=1798875973.239
+ET_PASSES_END passes=5
