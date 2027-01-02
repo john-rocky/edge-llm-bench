@@ -1021,6 +1021,10 @@ class Answers(unittest.TestCase):
             run(file)
             self.assertEqual(measure.call_count, 5)
 
+    def test_the_names_of_virtual_machines(self):
+        for name, known in (("Apple M1 (Virtual)", True), ("Intel Xeon Processor (Skylake, IBRS)", True), ("Apple M4 Max", True), ("Apple M1 (Mine)", False), ("(Virtual)", False)):
+            self.assertEqual(bool(re.fullmatch(maths.WORDS["machine"], name)), known, name)
+
     def test_only_a_gpu_count_on_linux_asks_for_a_card(self):
         args = SimpleNamespace(backend="cpu", engine="litert-lm 1.0")
 

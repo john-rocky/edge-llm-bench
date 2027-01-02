@@ -52,7 +52,7 @@ _CHIP = (r"(AMD|Apple|Intel(\(R\))?|Core(\((TM|tm)\))?|Xeon(\(R\))?|Atom(\(TM\))
          r"PRO|Pro|Max|MAX\+?|Ultra|AI|HX|Gen|Gold|Silver|Bronze|Platinum|Extreme|CPU|Processor|w/|with|Radeon|Graphics|@|(Neoverse|Cortex)-[A-Z]\d{1,3}|"
          r"i[3579]-(\d{3,5}[A-Z]{0,2}|\d{4}G\d|N\d{3})|[EWDNw][357]?-?\d{3,5}[A-Z]{0,2}|v\d|\d\dth|\d{1,3}-Cores?|\d\.\d{1,2}GHz|[A-Z]?\d{1,5}[A-Z]?(\d{1,2}|[A-Z])?[A-Z]?(-C)?)")
 # How a virtual machine names its processor, and how Windows does.
-_VIRTUAL = r"( \((Haswell|Broadwell|Skylake|Cascadelake|Icelake|SapphireRapids)(, (no )?(IBRS|TSX))*\))?"
+_VIRTUAL = r"( \((Virtual|(Haswell|Broadwell|Skylake|Cascadelake|Icelake|SapphireRapids)(, (no )?(IBRS|TSX))*)\))?"
 _WINDOWS = r"(Intel64|AMD64|ARMv8 \(64-bit\)) Family \d{1,3} Model [0-9A-F]{1,4} +(Stepping|Revision) +[0-9A-F]{1,4}(, (GenuineIntel|AuthenticAMD|Qualcomm Technologies Inc))?"
 _CARD = (r"(NVIDIA|Tesla) [ABGHKLMPTV][0-9]{1,3}S?(-(SXM[2-6]?|PCIE)(-[0-9]{1,3}GB)?| (PCIe|NVL|[0-9]{1,3}GB( HBM[23]e?| PCIe)?))?|"
          r"NVIDIA (A10G|GH200 480GB|RTX 4000 SFF Ada Generation)|"
