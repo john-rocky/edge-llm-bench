@@ -135,11 +135,12 @@ class Morning(unittest.TestCase):
         with at(self.now):
             code, public = run_page(site or self.site, url, skip)
         self.assertEqual(code != 0, failed, public)
-        self.assertNotRegex(public, r"reader|measurement|812|Traceback|/|again|Monday|121|100")
         public, *parts = public.splitlines()
-        self.assertEqual(parts[0], "    0 s reading the page that is out")
         for line in parts:
-            self.assertRegex(line, r"^ {4}\d s [a-z ]+$")
+            self.assertRegex(line, r"^ *\d+ s [a-z ]+$")          # whatever the seconds: the computer can be busy
+        names = [line.split(" s ", 1)[1] for line in parts]
+        self.assertEqual(names[0], "reading the page that is out")
+        self.assertNotRegex("\n".join([public, *names]), r"reader|measurement|812|Traceback|/|again|Monday|121|100")
         if failed:
             self.assertRegex(public, r"lists.*log.txt|log.txt.*lists")
         return public
