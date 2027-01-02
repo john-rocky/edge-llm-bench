@@ -168,6 +168,17 @@ If a file fails the checks, the log names the sitting to review. After a failed 
 `mine/sent.txt` names what was sent. It is not sent again, also after you take it off the branch.
 To run once without changing the clock, start `python3 next/tools/night.py --at 23:30 --until 07:00` at 23:30 with the same options.
 
+To get a page from your fork, allow workflows in its **Actions** tab and choose **GitHub Actions** under **Settings > Pages > Source**.
+GitHub keeps workflows with a schedule switched off in a fork. With [`gh`](https://cli.github.com), GitHub's own program, signed in, switch this one on:
+
+```sh
+gh workflow enable page.yml --repo YOUR-NAME/edge-llm-bench
+gh variable set PUBLISH_PAGE --body on --repo YOUR-NAME/edge-llm-bench
+gh workflow run page.yml --repo YOUR-NAME/edge-llm-bench
+```
+
+The last line builds the page now. Later, new records build it. Set the variable to any other word than `on` to stop this. The page that is out stays.
+
 A Linux computer counts the right answers that the public page waits for by itself, one file after the other until the time is up:
 
 ```sh

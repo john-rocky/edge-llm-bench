@@ -4,6 +4,7 @@ name: page
 # It does nothing until it is switched on, here or in a fork:
 #   1. Settings > Pages > Source: GitHub Actions
 #   2. gh variable set PUBLISH_PAGE --body on        (any other word switches it off, and the page that is out stays)
+#   In a fork first: allow workflows in the Actions tab, then gh workflow enable page.yml        (a fork gets workflows with a schedule switched off)
 # Now:             gh workflow run page.yml
 # An earlier page: gh workflow run page.yml -f commit=SHA
 #                  It stays until the next run, which the next set of records starts.
