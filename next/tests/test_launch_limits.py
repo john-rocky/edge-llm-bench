@@ -11,6 +11,7 @@ from next import cautions, measurements, read_lists, selection
 from next.check import table
 from next.choose import choose
 from next.read import went
+from next.tests.support import with_mac_firsts
 from next.tests.test_company import number, told
 from next.tests.test_not_a_number import launches, read_records
 from next.tests.test_read import modern, record
@@ -30,7 +31,7 @@ def outlier():
 class Reading(unittest.TestCase):
     @patch("next.check.diagnostics.STOP_ON_RECORD_CHECKS", True)
     def test_limit_on_the_engine_clock(self):
-        lists = read_lists.read(ROOT / "next/lists")
+        lists = with_mac_firsts(read_lists.read(ROOT / "next/lists"))
         d = modern(kind="Mac", task="short-chat", reply_wait=.2, start_before="same")
         p = d["passes"][0]
         p.update(outside=dict(first_text_ms=100), reply_tokens=64)
