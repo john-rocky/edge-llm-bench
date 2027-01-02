@@ -114,6 +114,21 @@ class AskAgain(unittest.TestCase):
             for event in ("failure", "cancelled"):
                 replies = (first, dict(last, jobs=[unassigned]), dict(current, conclusion=event))
                 self.assertEqual(run(*map(json.dumps, replies), event=event)[0], 0)
+            # Records that main has since moved on from are checked by a later run. A failure is still tried again: it may have been chance.
+            stopped = dict(last, jobs=[unassigned])
+            for event, title, tip, expected in (("cancelled", "Record counts of right answers", "new", 3), ("cancelled", "Add weekly measurements", "new", 3),
+                                                ("cancelled", "Add weekly measurements", "old", 0), ("cancelled", "Add weekly measurements", None, 0),
+                                                ("cancelled", "Mend a program", "new", 0), ("failure", "Add weekly measurements", "new", 0)):
+                with self.subTest(event=event, title=title, tip=tip):
+                    of_run = dict(current, conclusion=event, head_sha="old", head_commit=dict(message=title))
+                    code, text, paths = run(*map(json.dumps, (first, stopped, of_run, dict(object=dict(sha=tip)))), event=event)
+                    self.assertEqual(code, expected)
+                    self.assertEqual("A later run checks these records" in text, expected == 3)
+                    self.assertEqual(paths[-1].endswith("/git/ref/heads/main"), event == "cancelled" and title in ask_again.RECORDS)
+            of_run = dict(current, conclusion="cancelled", head_sha="old", head_commit=dict(message="Add weekly measurements"))
+            for unread in (OSError(), subprocess.CalledProcessError(1, "gh"), subprocess.TimeoutExpired("gh", 30), "not json", "null", "[]", "{}"):
+                with self.subTest(tip=unread):
+                    self.assertEqual(run(*map(json.dumps, (first, stopped, of_run)), unread, event="cancelled")[0], 0)
             for bad in ("not json", OSError(), json.dumps(dict(last, total_count=100)), json.dumps(dict(last, jobs=[]))):
                 code, text, _ = run(json.dumps(dict(first, jobs=[failed] + [GREEN] * 99)), bad)
                 self.assertEqual(code, 3)
@@ -132,6 +147,8 @@ class AskAgain(unittest.TestCase):
                 self.assertEqual(ask_again.decide("1", dict(total_count=2, jobs=[failed, extra]))[0], 3)
         workflow = (SCRIPT.parents[1] / ".github/workflows/ask-again-for-a-mac.yml").read_text()
         self.assertRegex(workflow, r"concurrency:\s+group: .*github.event.workflow_run.id")
+        pipeline = (SCRIPT.parents[1] / ".github/workflows/data-pipeline.yml").read_text(encoding="utf-8")
+        self.assertIn(f"fromJSON('{json.dumps(ask_again.RECORDS)}')", pipeline)
         # Every workflow on main that asks for a Mac by the clock is watched, by the name that it has.
         macs = [p.read_text(encoding="utf-8") for p in sorted((SCRIPT.parents[1] / ".github/workflows").glob("*.yml"))]
         named = [t.split("name: ", 1)[1].splitlines()[0] for t in macs if "runs-on: xcode" in t and "  schedule:" in t]

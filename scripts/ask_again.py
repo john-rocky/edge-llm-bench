@@ -21,6 +21,7 @@ WEEK = datetime.timedelta(days=7)
 ROOT = Path(__file__).resolve().parents[1]
 INCOMPLETE = "Incomplete evidence. No retry."
 ATTEMPTS = 6        # in all, for a job that never got a runner: each waits a quarter of an hour for one
+RECORDS = "Add weekly measurements", "Record counts of right answers"      # pushes of records alone, named as in the data pipeline's concurrency
 
 
 def named(item):
@@ -132,6 +133,18 @@ def jobs_page(run, attempt, jobs):
     return None
 
 
+def overtaken(run):
+    """Whether a run was for records alone and main has moved on since: the run of a later push checks them as well.
+    When main's newest commit cannot be read, the run is asked for again."""
+    if (run.get("head_commit") or {}).get("message") not in RECORDS:
+        return False
+    try:
+        tip = get(f"repos/{os.environ['GITHUB_REPOSITORY']}/git/ref/heads/main")["object"]["sha"]
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+        return False
+    return bool(tip) and tip != run.get("head_sha")
+
+
 def retry(attempt, run_id=None):
     run = f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{run_id}" if run_id else None
     jobs = []
@@ -150,6 +163,8 @@ def retry(attempt, run_id=None):
             elif (event not in ("failure", "cancelled") or current.get("conclusion") != event
                   or event == "cancelled" and any(j["conclusion"] == "failure" for j in jobs)):
                 code, reason = 3, "The run does not confirm the failure. No retry."
+            elif event == "cancelled" and overtaken(current):
+                code, reason = 3, "A later run checks these records. No retry."
     except (OSError, ValueError, subprocess.SubprocessError):
         code, reason = 3, INCOMPLETE
     try:
