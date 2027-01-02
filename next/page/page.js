@@ -208,7 +208,7 @@ function fitsChoice(row, mode, measures, pair) {
 }
 
 function groupRows(rows, { mode, measures, pair, conditions, matches, expanded, others }) {
-  // The search changes the lines and counts, never the columns or sort choices.
+  // The search changes the lines and counts, but not the runtime columns.
   const parts = new Map();
   // A left-out line decides nothing about the others: no column, no fold, no line beside which another one stands.
   const own = row => !row.withheld && conditions.get(row.condition).listed !== false && fitsChoice(row, mode, measures, pair);
@@ -1092,7 +1092,8 @@ function elsewhere(part, empty, { view, mode, measures }) {
 }
 
 function earlierAddress({ at, processor, task }, models, { view, state }) {
-  const target = prepare(view, { ...state, machine: at, processor, task });
+  const there = { ...state, machine: at, processor, task };
+  let target = prepare(view, there);
   const rows = target.tables.flatMap(part => part.rows);
   // A visible condition may show only another measure of the same runtime.
   const all = [...target.byRow.values()];
@@ -1100,8 +1101,11 @@ function earlierAddress({ at, processor, task }, models, { view, state }) {
     const has = row => row.model === model && shown(lookup(row.cells, rt.id), target.mode.id, measure.id) != null;
     return !rows.some(has) && all.some(has);
   }
-  if (models.some(({ id, missing }) => missing.some(rt =>
-    target.measures.some(m => onlyFolded(id, rt, m))))) target.state.others = true;
+  if (!target.others && models.some(({ id, missing }) => missing.some(rt =>
+    target.measures.some(m => onlyFolded(id, rt, m))))) {
+    // Opening these lines may make the requested gap sort available.
+    target = prepare(view, { ...there, others: true });
+  }
   const params = new URLSearchParams(fragment(target).slice(1));
   for (const key of filters) params.set(key, target.state[key]);
   return "#" + params;

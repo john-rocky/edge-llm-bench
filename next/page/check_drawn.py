@@ -2910,7 +2910,7 @@ class Grid:
 
     def notice_address(self, href, entry, models):
         target = entry["at"], entry["processor"], entry["task"]
-        offered, groups = self.cat.options(target, self.v)
+        offered, _ = self.cat.options(target, self.v)
         # Reapply choices in the destination's catalogue, independently of
         # both the address writer and the reader used to follow the link.
         state = self.cat.base(target, self.v)
@@ -2923,31 +2923,32 @@ class Grid:
             state[k] = self.s[k]
         rows = self.cat.pools[target]
         state["open"] = [i for i in self.s["open"] if i in self.opened and key(self.cat.rows[i]) == target]
-        pair = self.cat.pairs.get(state["compare"])
-        mids = groups.get(state["measure"], [])
-        sort = self.s["sort"]
-        by = mids
-        if sort == "*":
-            by = [m for m in mids if any(m in r.get("gap", {}).get(state["compare"], {}).get(self.v, {})
-                                         for r in rows)]
-        if by and (sort == "*" or sort in (pair or runtimes(self.view, rows))):
-            state.update(sort=sort, by=self.s["by"] if self.s["by"] in by else by[0])
 
         destination = Report()
         destination.state = state
         grid = Grid(destination, self.cat, self.words)
         eligible = [r for r in rows if grid.eligible(r)]
         hidden, _ = grid.visibility(eligible)
+        hidden -= grid.opened
         # One visible match for a model cannot stand in for another runtime or measure.
         promised, visible = set(), set()
         for r in eligible:
-            found = {(r["model"], t, m) for t in models.get(r["model"], ()) for m in mids
+            found = {(r["model"], t, m) for t in models.get(r["model"], ()) for m in grid.mids
                      if shown(r, t, self.v, m) is not None}
             promised |= found
-            if r["id"] not in hidden or r["id"] in grid.opened:
+            if r["id"] not in hidden:
                 visible |= found
         if promised - visible:
             state["others"] = True
+
+        sort = self.s["sort"]
+        by = grid.mids
+        if sort == "*":
+            # Only gaps on matching lines visible after following the link count.
+            lines = [r for r in eligible if r["model"] in grid.found and (state["others"] or r["id"] not in hidden)]
+            by = [m for m in by if any(grid.gap(r, m) for r in lines)]
+        if by and (sort == "*" or sort in (grid.pair or runtimes(self.view, rows))):
+            state.update(sort=sort, by=self.s["by"] if self.s["by"] in by else by[0])
 
         pairs = parse_qsl(href[1:], keep_blank_values=True)
         params = dict(pairs)

@@ -3936,13 +3936,17 @@ console.log(JSON.stringify([check(true),check(false),check(true,true),check(fals
             ('(data-not-yet.*?find=)Model', r'\1missing', 'not-yet address'),
         ], data, machine="desk", find="Model 6")
 
-    def test_not_yet_measures(self):
-        # The line that fits the pair lacks one of the two speeds: only a folded line has it.
+    def two_speeds(self):
         data = replacement()
         data["measures"].append(dict(data["measures"][0], id="read", label="Reading"))
         data["together"] = [dict(id="speeds", label="Speeds", measures=["rate", "read"])]
         for n in data["numbers"].values():
             n["values"]["read"] = dict(n["values"]["rate"])
+        return data
+
+    def test_not_yet_measures(self):
+        # The line that fits the pair lacks one of the two speeds: only a folded line has it.
+        data = self.two_speeds()
         row = data["rows"][3]
         other = copy.deepcopy(row)
         other.update(id="fits", condition="first")
@@ -3952,6 +3956,32 @@ console.log(JSON.stringify([check(true),check(false),check(true,true),check(fals
         data["rows"].append(other)
         data["not_yet"][0]["views"] = {v: {"1": ["b"]} for v in ("latest", "fast")}
         self.plant([("others=1", "others=0", "not-yet address")], data, compare="ab", machine="desk", measure="speeds")
+
+    def test_not_yet_gap(self):
+        from types import SimpleNamespace
+        data = self.two_speeds()
+        data["models"][0]["label"] = "Model 10"
+        data["not_yet"][0]["views"]["latest"].pop("0")
+        desk, arc, _, match, phone = data["rows"][:5]
+        desk["cells"]["a"] = match["cells"]["a"] = arc["cells"]["a"]
+        phone["cells"]["a"] = dict(all=[31], why={"*": "No other run"})
+        for row in (desk, phone):
+            row["cells"]["b"]["show"]["latest"]["read"] = 12
+            gap = dict(to=31, pct=3.797468)
+            row["gap"] = {c: {"latest": dict(rate=gap, read=gap)} for c in ("all", "ab")}
+
+        args = SimpleNamespace(page=CHECK.parent, jobs=1)
+        words = json.loads(CHECK.with_name("words.json").read_bytes())
+        cat = checker.Catalogue(data)
+        # Model 2 has the only gaps. The first search skips it. The pair folds its line.
+        for find, compare, expected in (("Model 1", "all", (False, "", "")), ("Model", "ab", (True, "*", "read"))):
+            with self.subTest(find=find):
+                state = dict(cat.default, machine="desk", find=find, compare=compare, sort="*", by="read")
+                report = checker.Report()
+                checker.execute(args, report, cat, words, [(state, state)], [], [], None)
+                self.assertEqual(report.count, 0, report.first)
+                target, = report.destinations.values()
+                self.assertEqual((target["others"], target["sort"], target["by"]), expected)
 
     def test_follow_notice(self):
         self.view = replacement()
