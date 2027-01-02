@@ -636,6 +636,17 @@ windows_answers.main()
         self.use(patch.object(pc, "VERIFY", .08))
         self.assertIn("1 waiting (record refused)", self.queue().run())
 
+    def test_the_words_of_a_program_do_not_count_before_it_is_ready(self):
+        def early(action, plan, *args):
+            if action != "ask":
+                return fake(action, plan, *args)
+            replies = self.work / json.loads(plan.read_bytes())["replies"]
+            return [sys.executable, "-c", "import pathlib, sys, time; print(sys.argv[2], flush=True); r = pathlib.Path(sys.argv[1]); (r / 'loading').touch(); "
+                    "next((1 for _ in range(6000) if (r / 'confirmed').exists() or time.sleep(.01)), 0)", str(replies), CUDA]
+        self.use(patch.object(pc, "command", side_effect=early))
+        self.use(patch.object(pc, "VERIFY", .2))
+        self.assertIn("1 waiting (GPU use not confirmed)", self.queue().run())
+
     def test_time_runs_out(self):
         self.stall()
         self.job["until"] = time.time() + .5
