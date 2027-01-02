@@ -298,6 +298,11 @@ def cut_sample(sample):
     """Whether an outputSample may be only the beginning of the reply: it is as long as a runner cuts it, in code points
     (the Python runners) or in the characters a reader sees (the app: a combining mark, a joiner and what it joins, a
     skin tone or the line feed of a CR LF adds none)."""
+    if isinstance(sample, str):     # the count of characters below is never more than the length, and of ASCII only a CR LF makes it less
+        if len(sample) <= SAMPLE or len(sample) >= KEPT:
+            return len(sample) == SAMPLE or len(sample) >= KEPT
+        if sample.isascii():
+            return len(sample) - sample.count("\r\n") == SAMPLE
     seen = sum(not (unicodedata.category(ch) in ("Mn", "Me", "Mc") or ch in "\u200c\u200d" or "\U0001f3fb" <= ch <= "\U0001f3ff"
                     or before == "\u200d" or before + ch == "\r\n")
                for before, ch in zip(" " + sample, sample))
