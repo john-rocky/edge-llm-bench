@@ -201,8 +201,14 @@ def plan(todo, tags, wanted, linux, matrix, red, keep):
             # Keep history for all tags, but build only the oldest eligible MLX and Linux package.
             told = len(red)
             ready = schedule(label, rev, runs, artifacts, red, keep)
-            idle = [n for n in runs if any(k == label and v == "no runner" for (k, _), v in builds(n).items())]
-            keep.update(idle)
+            idle = []
+            for n in sorted(runs, reverse=True):
+                results = {v for (k, _), v in builds(n).items() if k == label}
+                if results - {"no runner"}:
+                    break       # it got a machine here, so what came before is over
+                if results:
+                    idle.append(n)
+            keep.update(idle[:3])       # enough to tell, and older failures keep their place
             if len(idle) >= 3:
                 red.append(f"{label} got no machine in {len(idle)} runs")
             later = host == "linux" and linux and tag != linux[0]

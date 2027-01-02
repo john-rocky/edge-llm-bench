@@ -850,6 +850,14 @@ if os.environ["FAULT"] in ("replace", "edit"):
                 self.assertEqual("no machine" in self.outputs()["red"], red)
                 self.assertIn(MAC, self.labels())
                 self.assertEqual(self.outputs()["previous"], " ".join(reversed(runs)))
+        # The last attempt of one run got a machine.
+        save("jobs", {"9": asked, "8": [*asked[:5], dict(waiting, conclusion="failure", run_attempt=6)], "7": asked})
+        self.step("look")
+        self.assertNotIn("no machine", self.outputs()["red"])
+        # A machine came in between, so the count begins anew.
+        save("jobs", {"12": asked, "9": asked, "8": [dict(waiting, conclusion="failure", run_attempt=1)], "7": asked})
+        self.step("look")
+        self.assertNotIn("no machine", self.outputs()["red"])
 
     def test_log_without_times(self):
         """The smoke test of a shared runner is no measurement, so its speeds stay out of what the public can open."""
