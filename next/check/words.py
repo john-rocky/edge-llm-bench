@@ -123,13 +123,12 @@ def aside_texts(b, n, asides, ms, details):
 def render(b, picks, section):
     # Within a single kind of warning, read across the measures in list
     # order even when the first and last belong to the same program.
-    result = {}
+    result = []
     for (slot,w),ms in section.items():
         if isinstance(w,tuple):
-            result[slot,b.ranks["measure"][w[1]]] = dict(text=w[0],measure=w[1])
+            result.append(((slot,b.ranks["measure"][w[1]]),dict(text=w[0],measure=w[1])))
         elif len(ms) == len(picks):
-            result[slot,-1] = w
+            result.append(((slot,-1),w))
         else:
-            for m in ms:
-                result[slot,b.ranks["measure"][m]] = dict(text=w,measure=m)
-    return [result[k] for k in sorted(result)]
+            result.extend(((slot,b.ranks["measure"][m]),dict(text=w,measure=m)) for m in ms)
+    return [item for _,item in sorted(result,key=lambda entry:entry[0])]

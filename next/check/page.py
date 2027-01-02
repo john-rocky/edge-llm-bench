@@ -260,8 +260,8 @@ def sections(replay, key, ref, mixed):
             pool.newer_set(n),
             failed and "a newer release is not shown: its file failed the check of its answers",
             newer and not complete and "a newer release has no complete set yet"], ms)
-        for i, word in enumerate(n.companions, 1):
-            releases[i / (len(n.companions) + 1),word].extend(ms)
+        for word in n.companions:
+            releases[0.5,word].extend(ms)      # one place for all packages: programs of one cell can have different numbers of them
         collect_details(b,n,view,ref,mixed,asides,ms,details)
         if not b.orders:
             continue

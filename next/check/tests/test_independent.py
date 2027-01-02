@@ -47,6 +47,26 @@ class Independent(unittest.TestCase):
         loss.update(from_value=1040, changed="file")
         self.assertTrue(list(review.check_watch(doc)))
 
+    def test_notes_of_programs_with_different_packages(self):
+        """Two programs of a runtime share a cell, each with its better measure. However many packages each brings along, the notes stand in the order of the measures."""
+        for mine, other in (["gpu"],["core","web"]), (["gpu"],["gpu","web"]), (["core"],["gpu","core"]), (["gpu","core"],["web"]):
+            with self.subTest(mine=mine, other=other):
+                book = read_lists.read(LISTS)
+                book["runtimes"]["reed"]["counted_apart"] = ["read","write"]
+                starts = [run("other", runtime="ash", passes=[sample(15, prefill_tps=9)])]
+                for program, names, speeds in ("read",mine,(20,5)), ("write",other,(10,50)):
+                    names = ["reed",*names]
+                    book["runtimes"][program] = dict(id=program, runtime="reed", programs={"linux-x64":dict(python=names)})
+                    starts.append(run(program, program=program, packages=dict.fromkeys(names,"1"), passes=[sample(speeds[0], prefill_tps=speeds[1])]))
+                view,pairs,where = choose(starts, book, made=dict(at="2027-01-01T00:00:00Z", source="demo"))
+                inputs = [dict(source=x["source"][0], record=None, went="number", to=where[x["id"]], why=None) for x in starts]
+                cell, = (row["cells"]["reed"] for row in view["rows"])
+                self.assertEqual(len(set(cell["show"]["newest"].values())), 2)
+                with patch.object(read_lists, "system_file"):
+                    self.assertEqual(table.faults(starts, book, view, pairs, inputs, where=where), [])
+                    cell["beside"]["newest"].reverse()
+                    self.assertTrue(table.faults(starts, book, view, pairs, inputs, where=where))
+
     def check(self, *records, edit=None):
         originals, sources, errors = {}, {}, Findings()
         for i,d in enumerate(records):
