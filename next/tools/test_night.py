@@ -436,6 +436,46 @@ llama-server --host=127.0.0.1, loading model.local.gguf on Windows 10.0.26200.43
         self.assertNotIn("personal",self.public("ls-tree","--name-only",REF))
         self.assertEqual(1,len(self.names()))
 
+    def again(self,*left_out):
+        """The branch takes what we sent in a commit of its own, on top of new code."""
+        git("pull","-q","--ff-only",cwd=self.two)
+        git("reset","-q","--soft","HEAD~1",cwd=self.two)
+        for path in left_out: git("rm","-rqf",path,cwd=self.two)
+        (self.two/"notes").write_text("new")
+        git("commit","-qam","their own commit",cwd=self.two)
+        git("push","-qf",cwd=self.two)
+
+    def test_sent_records_in_another_commit_do_not_hold_the_copy_back(self):
+        self.fire()
+        sent, = self.names()
+        self.again()
+        self.assertNotIn("Local commits",self.fire("12-05"))
+        self.assertEqual(self.public("rev-parse",REF),git("rev-parse","HEAD"))
+        self.assertEqual("new",Path("notes").read_text())
+        self.assertEqual([sent],self.names())
+        self.assertTrue(Path(sent,"plan.json").exists())
+        # Somebody's own work stays, whatever its message says, and so does the copy.
+        for path in ("personal",night.RAW+"README.md",sent+"/plan.json"):
+            before = git("rev-parse","HEAD")
+            Path(path).write_text("never share")
+            git("add","-f",path)
+            git("commit","-qm",night.MESSAGE if path!=night.RAW+"README.md" else "mine")
+            own = git("rev-parse","HEAD")
+            self.rival("newer than "+path)
+            self.assertIn("Local commits",self.fire("12-05"))
+            self.assertEqual((own,"never share"),(git("rev-parse","HEAD"),Path(path).read_text()))
+            git("reset","-q","--hard",before)
+
+    def test_sent_records_that_were_left_out_stay_in_mine(self):
+        self.fire()
+        sent, = self.names()
+        self.again(sent)
+        self.assertNotIn("Local commits",self.fire("12-05"))
+        self.assertEqual(self.public("rev-parse",REF),git("rev-parse","HEAD"))
+        self.assertFalse(Path(sent).exists())
+        self.assertFalse(self.names())
+        self.assertEqual(1,len(self.seats()))
+
     @unittest.skipIf(os.name=="nt","Windows keeps no such mark")
     def test_a_file_marked_as_a_program_does_not_hold_the_copy_back(self):
         Path(".gitignore").chmod(0o755)

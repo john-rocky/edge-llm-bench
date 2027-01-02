@@ -42,11 +42,19 @@ def fetch(remote,ref,track):
     git("fetch","--no-tags","--no-prune","--no-recurse-submodules","--no-write-fetch-head",remote,ref)
     return git("rev-parse",track)
 
+def records(commit):
+    """Made by this program: new files of finished sittings and nothing else."""
+    lines = git("diff-tree","-r","--no-commit-id","--name-status",commit).splitlines()
+    return bool(lines) and git("log","-1","--format=%s",commit)==MESSAGE and all(s.startswith("A\t"+RAW) for s in lines)
+
 def advance(tip,branch):
     if git("-c","core.fileMode=false","status","--porcelain","--untracked-files=normal") or upstream()!=branch:      # a copy from a Windows disk can be marked as a program
         return "Local changes. Using this copy. Check git status"
     if git("rev-parse","HEAD")!=tip:
-        if git("rev-list","-1",tip+"..HEAD"): return "Local commits. Check git status"
+        ahead = git("rev-list",tip+"..HEAD").split()
+        if not all(map(records,ahead)): return "Local commits. Check git status"
+        # The branch can hold what we sent in a commit of its own. Ours goes then. mine/ keeps the sittings.
+        if ahead: git("reset","-q","--keep",git("merge-base",tip,"HEAD"))
         git("-c","merge.autoStash=false","merge","--ff-only","--no-overwrite-ignore",tip)
     return "Using "+tip[:10]
 
