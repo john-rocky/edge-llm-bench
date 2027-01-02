@@ -1871,6 +1871,16 @@ class Night(unittest.TestCase):
             self.assertIn("0.32.6 is the standard",self.nights_([5,6,7]))
         self.assertNotIn(("new","0.32.6"),ran)
 
+    def test_a_program_without_a_standard_when_another_one_moves(self):
+        """Its next release is compared with the one that it had, also after another program of the row has a new standard."""
+        self.standards(dict(runtime="mlx",machine="kind:Mac",program="mlx-lm",release="0.32.5"))
+        tags = self.publish()
+        self.nights_(range(1,7))
+        tags.append("0.32.6")
+        self.assertIn("mlx 0.32.6 is the standard",self.nights_([7,8]))
+        self.reload()
+        self.assertIn("mlx-swift 0.33.1 is the standard",self.nights_(range(9,13)))
+
     def test_only_the_file_beside_the_other_one_rests(self):
         # When the file that the row had gave no number either, neither of them is at fault.
         new, old = [("mlx",None,name) for name in ("new","old")]

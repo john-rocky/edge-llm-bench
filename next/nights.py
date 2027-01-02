@@ -881,8 +881,10 @@ def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, tim
         standard.comparison(book,name,line.get("release"),new,group,scores,view,watch,
                             past=scores,since=line.get("since",""),cpus=cpus,
                             trials=trials or {o["cause"]["row"] for o in group})
+    # Also the sittings with an earlier standard: when a program moves to another release, a row keeps its turn, a file its rest, and the other programs the release that they had.
+    made = {o["id"]:o for group in (*orders.values(),previous) for o in group}.values()
     last, cache, places, tags, scopes = {}, {}, {}, {}, {}
-    for o in previous:
+    for o in made:
         c = o["cause"]
         if c["old"] and "row" in c or status(o)!="done": continue
         when = dates[o["id"]],week.stamp(o["made"])
@@ -942,8 +944,6 @@ def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, tim
     ans["given_up"].extend(gone.values())
     omitted,gaps = defaultdict(set),defaultdict(set)
     rows = table(book,facts,host,rules,tags,say,places,needed,catalogs,omitted,gaps,view)
-    # Also the sittings with an earlier standard: a row keeps its turn, and a file its rest, when a program moves to another release.
-    made = {o["id"]:o for group in (*orders.values(),previous) for o in group}.values()
     without_idle(rows,made,status,dates,scores or {},today,say)
     whole = turns(made,status,latest,dates)
     # A row whose programs were only ever timed in separate sittings is due now.
