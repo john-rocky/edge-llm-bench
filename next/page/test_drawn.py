@@ -1340,6 +1340,12 @@ def stalled_inspection(job):
 
 
 class PrintedTest(unittest.TestCase):
+    def test_a_name_that_another_one_begins_with(self):
+        packages = {"runner-extra": "0.20.0", "runner": "1.32.0", "runner-extra-web": "0.6.0"}
+        line = ": " + ", ".join(f"{k} {v}" for k, v in packages.items())
+        self.assertTrue(checker.shows_value(line, packages, "—"))
+        self.assertFalse(checker.shows_value(line, dict(packages, runner="0.20.0"), "—"))
+
     def test_heading_uses_shown_prompt_clocks(self):
         for orders in (True, False):
             view = dict(fixture(), orders=orders)

@@ -4854,7 +4854,7 @@ def shows_value(text, value, dash):
         # borrow each other's values. Object field order is immaterial.
         positions = []
         for path, leaf in leaves(value):
-            match = re.search(r"(?<![\w.])" + re.escape(clean(path)) + r"(?![\w.])", text)
+            match = re.search(r"(?<![\w.-])" + re.escape(clean(path)) + r"(?![\w.-])", text)
             if not match:
                 return False
             positions.append((match.start(), match.end(), leaf))
