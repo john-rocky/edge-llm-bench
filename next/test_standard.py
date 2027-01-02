@@ -416,9 +416,13 @@ class Verdict(unittest.TestCase):
         new = releases.describe("v2","2026-10-08")._replace(state="pinned")
         rank = week.place(self.book,"rt","v2")
         self.assertEqual(week.release_order(self.book,"rt",new),list(rank))
+        old = releases.describe("v1","2026-10-07")._replace(state="pinned")      # no order of its own: its day is its place
+        self.assertEqual(week.release_order(self.book,"rt",old),list(week.place(self.book,"rt","v1")))
         for day in (5,6): self.night(day)["cause"]["rank"] = list(rank)
         self.assertEqual("v2",self.decide()[0])
         for order in self.orders: order["cause"]["rank"] = [2]      # as it was written before the dates counted
+        self.assertEqual("v2",self.decide()[0])
+        self.book["releases"]["rt","v2"] = dict(order=None)          # as the shipped list writes a pinned release
         self.assertEqual("v2",self.decide()[0])
 
     def test_only_a_compared_speed_counts(self):

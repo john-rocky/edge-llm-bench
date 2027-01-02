@@ -1527,13 +1527,16 @@ class Night(unittest.TestCase):
         mark = fetch.mark_of(other)
         self.book["files"]["listed"] = self.book._marks[mark] = dict(first,id="listed",mark=mark,first_on=[dict(machine="Mac16,9")])
         self.book._locations["files","listed"] = "files.jsonl:2"
-        def plan():
-            row, = nights.table(self.book,self.lab.facts,MAC,[rule(runtime="mlx")],
-                                {"mlx":{"0.32.4":None,"0.32.5":None}},[],view=self.lab.view).values()
+        def plan(*more):
+            row, = [row for row in nights.table(self.book,self.lab.facts,MAC,[rule(runtime="mlx"),*more],
+                                                {"mlx":{"0.32.4":None,"0.32.5":None}},[],view=self.lab.view).values() if row.trials]
             self.assertEqual(["listed"],list(row.plan()["lines"]["files"]))
             return set(row.plan("mlx")["lines"]["files"])
         self.assertEqual({"listed",first["id"]},plan())
         with patch.dict(first,made_for=[dict(processor="cpu")]): self.assertEqual({"listed"},plan())
+        alone = dict(rule(runtime="mlx"),trial=False)
+        alone["when"] = dict(alone["when"],file=first["id"])
+        self.assertEqual({"listed"},plan(alone))      # a turn of its own keeps it out of the trial
         for n in self.lab.view["numbers"].values(): n["program"] = SWIFT
         self.assertEqual({"listed"},plan())
         with patch.object(fetch,"fetch",lambda f,**kw: dict(file=other if f["id"]=="listed" else self.lab.model)):
@@ -1684,8 +1687,8 @@ class Night(unittest.TestCase):
         self.night(1)
         tags.append("0.32.6")
         self.night(2)
-        self.book.setdefault("releases",{})["mlx","0.32.6"] = dict(runtime="mlx",release="0.32.6",order=None)
-        self.night(3)
+        self.book.setdefault("releases",{})["mlx","v0.32.6"] = dict(runtime="mlx",release="v0.32.6",order=None)     # another spelling of the same release
+        self.assertNotIn("0.32.6",[tag for w in self.night(3) for _,tag in self.tags(w)])
         tags.append("0.32.8")
         for day in (4,5): self.assertIn(("mlx","0.32.8"),[t for w in self.night(day) for t in self.tags(w)])
         self.assertIn("0.32.8 is the standard",self.said)
@@ -2817,6 +2820,18 @@ class Night(unittest.TestCase):
         self.assertFalse(self.night(1,error=True))
         self.assertIn("no trial row for mlx",self.said)
 
+    def test_a_trial_whose_file_has_a_turn_of_its_own(self):
+        alone = dict(rule(runtime="mlx"),trial=False)
+        alone["when"] = dict(alone["when"],file=self.lab.file["id"])
+        self.book["nights"] = dict(trial=rule(),alone=alone)
+        plans = self.night(1)
+        self.assertEqual({"mlx",SWIFT},{name for w in plans for name,_ in self.tags(w)})
+        self.assertIn("mlx: no trial row, so its release stays. The file of its trial has a turn of its own",self.said)
+        # A slip in the trial's own range is still told as what it is.
+        self.book["nights"]["trial"]["when"]["from"] = "9.0"
+        self.assertFalse(self.night(2,error=True))
+        self.assertIn("nights.jsonl: no trial row for",self.said)
+
     def test_stopped_archive_leaves_the_other_build_and_runtime(self):
         entry = self.book["runtimes"]["mlx"]
         entry["programs"][MAC].update(python=["mlx"],build="vulkan",builds=dict(cuda={}))
@@ -3422,7 +3437,11 @@ class Plans(unittest.TestCase):
             for k,row in shared.items():
                 saved = json.loads(json.dumps(row.plan()))
                 with self.subTest(machine=machine,row=saved["rows"][0]["asked"]["model"]):
-                    self.assertTrue(nights.current(row,dict(wanted=saved,cause=dict(runtime=name,old=None,new="1.0.0",row=k))))
+                    o = dict(wanted=saved,cause=dict(runtime=name,old=None,new="1.0.0",row=k))
+                    self.assertTrue(nights.current(row,o))
+                    for model in saved["lines"]["models"].values():
+                        if "chat" in model: model["chat"] = "another template"
+                    self.assertFalse(nights.current(row,o))
 
     def test_executorch_exports(self):
         for name, backend in (("executorch","xnnpack"),("executorch-mlx","mlx")):

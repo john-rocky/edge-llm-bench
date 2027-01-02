@@ -199,13 +199,8 @@ def runnable(lists,name,group,host,facts,cpus):
     return {(p,b) for p,b in ways if engines.COMES.intersection(engines.on(entry,host,b)["programs"][host])}
 
 
-def withdrawn(lists,name,release):
-    """`"order":null` in the list `releases` says that this is no release. Its trial ends there, and a later one takes its turn."""
-    return lists.get("releases",{}).get((read_lists.release_id(lists,name),release),{}).get("order",()) is None
-
-
 def judge(lists,line,orders,scores,view,watch,name=None,required=(),selector=None,past=(),cpus=(),omitted=None):
-    from week import one, place
+    from week import one, place, withdrawn
     name,host,old = name or line["runtime"],line["machine"],line["release"]
     key = lambda t: one(lists,name,t)
     before = {key(t):place(lists,name,t) for t in ([old] if old else {o["cause"]["old"] for o in orders})}

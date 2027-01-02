@@ -383,6 +383,13 @@ def one(lists,name,text):   # one release may be written in two ways, and with i
     return text and release_of(lists,name,text)[0]
 def pin_order(day,line):
     return [*map(int,day.split("-")), *((line or {}).get("order") or [])]
+def withdrawn(lists,name,text):
+    """`"order":null` in the list `releases` says that this is no release. Its trial ends there, and a later one takes its turn."""
+    from read_lists import release_id
+    runtime, pins = release_id(lists,name), lists.get("packages",{})
+    pin = pins.get((name,text)) or pins.get((name,one(lists,name,text)),{})
+    if pin.get("state")=="pinned": return False      # its day is its place, so its line has no order
+    return any(line.get("order",()) is None and r==runtime and one(lists,name,tag)==one(lists,name,text) for (r,tag),line in lists.get("releases",{}).items())
 def place(lists,name,text):   # which of two releases is the later one
     from read_lists import release_id
     line = lists.get("releases",{}).get((release_id(lists,name),text))
@@ -506,8 +513,9 @@ def build_time(a,entry,host,tag):
 def release_order(lists,name,r):
     from read_lists import release_id
     line = lists.get("releases",{}).get((release_id(lists,name),r.name))
-    if getattr(r,"state",None) == "pinned":
+    if getattr(r,"state",None) == "pinned":      # its day is its place, and its line in `releases` has no order
         return pin_order(r.day,line)
+    if withdrawn(lists,name,r.name): return
     return line.get("order") if line else r.order       # what a list says goes before the name
 
 def published(entry,host,builds,lists,dry,tell,also=()):

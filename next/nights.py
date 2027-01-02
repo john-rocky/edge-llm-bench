@@ -151,7 +151,7 @@ def within(limit, doc, mine, notice):
     return [r for r in doc["rows"] if row(r) not in gone]
 
 
-def plans(book, facts, host, rules, tags, say, catalogs=None, gaps=None, report=None):
+def plans(book, facts, host, rules, tags, say, catalogs=None, gaps=None, report=None, apart=None):
     """Use the runner's file choices, chip checks, defaults and grouping before joining rules."""
     def notice(text):
         if text not in say: say.append(text)
@@ -187,6 +187,8 @@ def plans(book, facts, host, rules, tags, say, catalogs=None, gaps=None, report=
         doc["lines"]["machine"] = local
         for r in doc["rows"]:
             if mine(r["asked"]): yield rule, doc, r
+            elif apart is not None and rule.get("trial") and (r["asked"]["release"] is ... or engines.in_range(when, r["asked"]["release"])):
+                apart.add(r["asked"]["runtime"])
 
 
 def fastest(book,view,cell,name):
@@ -203,9 +205,9 @@ def fastest(book,view,cell,name):
 
 
 def table(book, facts, host, rules, tags, say, places=None, needed=None, catalogs=None, omitted=None, gaps=None, view=None):
-    rows, trials = {}, set()
+    rows, trials, apart = {}, set(), set()
     page = {r["id"]:r["cells"] for r in view["rows"]} if view else {}
-    for rule, doc, r in plans(book, facts, host, rules, tags, say, catalogs, gaps):
+    for rule, doc, r in plans(book, facts, host, rules, tags, say, catalogs, gaps, apart=apart):
         q = r["asked"]
         name, tag, build = q["runtime"], q["release"], build_of(doc,q)
         own = (name,build) in tags
@@ -239,7 +241,7 @@ def table(book, facts, host, rules, tags, say, places=None, needed=None, catalog
             f = fastest(book,view,page[k].get(engines.runtime_of(book,name)),name)
             if not f or f["model"]!=q["model"] or ((name,build,f["id"]),tag) in items: continue
             kind = doc["lines"]["machine"].get("kind") or run.KINDS[host.split("-")[0]]
-            if not run.file_fits(f,doc["machine"],kind,q["processor"],name): continue
+            if not run.file_fits(f,doc["machine"],kind,q["processor"],name) or separate(rules,dict(q,file=f["id"])): continue
             # Replan the extra file under the same rule, for this comparison alone.
             when = dict(rule["when"],file=f["id"],runtime=name,processor=q["processor"],task=q["task"])
             for _,w,x in plans(book,facts,host,[dict(rule,when=when)],{name:{tag:releases[tag]}},[],catalogs):
@@ -255,11 +257,12 @@ def table(book, facts, host, rules, tags, say, places=None, needed=None, catalog
     trials.update(n for n,_,_,listed in gaps or () if listed)
     missing = {n for row in rows.values() for n,_,_ in row.cells}-trials
     for name in sorted(missing):
-        # An ONNX file says which program can read it, so a slip in one line can take the trial away. The other rows stay.
+        # An ONNX file says which program can read it, so a slip in one line can take the trial away. So can a turn of its own. The other rows stay.
         # A rule from before an optional program need not name it.
-        if "onnx" in book["runtimes"][name]["kinds"] or book["runtimes"][name].get("optional"):
+        if "onnx" in book["runtimes"][name]["kinds"] or book["runtimes"][name].get("optional") or name in apart:
             missing.remove(name)
             why = f"{name}: no trial row, so its release stays"
+            if name in apart: why += ". The file of its trial has a turn of its own"
             if why not in say: say.append(why)
     if missing: raise ValueError("nights.jsonl: no trial row for "+", ".join(sorted(missing)))
     for row in rows.values():
@@ -541,7 +544,7 @@ def versions(book, host, name, builds, old, orders, today, dry, say, waiting, ca
             c = o["cause"]
             if len(together)>1 and c["new"]!=old and c["new"] not in available: continue
             # The days between trials do not hold back the release after one that gives way.
-            if c["old"] and not o.get("beaten") and not standard.withdrawn(book,name,c["new"]): starts.setdefault(c["new"], evening(o))
+            if c["old"] and not o.get("beaten") and not week.withdrawn(book,name,c["new"]): starts.setdefault(c["new"], evening(o))
         new = top.name
         if starts and key(new)!=key(repeat):
             recent = max(starts,key=starts.get)
@@ -911,7 +914,7 @@ def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, tim
                 for b in some:
                     old = line["release"] if line else max(last.get((name,p,kind(b)),((),None)) for p in processors[b])[1]
                     choices = versions(book,host,name,{b},old,orders[name],today,a.dry_run,say,ans["waiting"],cache,teller,
-                                       repeat([o for o in group if not standard.withdrawn(book,name,o["cause"]["new"])],old,status,dates,lambda t: week.one(book,name,t),
+                                       repeat([o for o in group if not week.withdrawn(book,name,o["cause"]["new"])],old,status,dates,lambda t: week.one(book,name,t),
                                               lambda new,tried: review((name,new,cpus),tried,line or {}),scores),some,catalogs)
                     if "releases" not in teller:
                         tags[name,kind(b)] = choices
