@@ -11,6 +11,7 @@ from pathlib import Path
 import contextlib
 import io
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -2888,6 +2889,43 @@ const document = {querySelector: selector => ({click: () => console.log(selector
             self.assertIn("browser portion 1", out)
             self.assertIn("seconds reached", out)
             self.assertEqual(marker.read_text(), "xxbb")
+
+    def test_portions_at_once(self):
+        """Several processes find the same faults, in the same order, and one that dies is no clean page."""
+        from multiprocessing import parent_process
+        from unittest.mock import patch
+        subprocess.run([sys.executable, "-B", str(CHECK.with_name("build.py")), "--view", str(self.samples / "32-variant.json"),
+                        "--out", str(self.folder)], check=True, stdout=subprocess.DEVNULL)
+        for name in ("words.json", "page.css", "page.js"):
+            (self.folder/name).write_bytes(CHECK.with_name(name).read_bytes())
+
+        def run(*extra):
+            args = ["check", "--page", str(self.folder), "--dist", str(self.folder), *extra]
+            with patch.object(sys, "argv", args), contextlib.redirect_stdout(io.StringIO()) as log:
+                return checker.main(), log.getvalue()
+
+        whole = run("--findings")
+        self.assertEqual(json.loads(whole[1].splitlines()[-1]), {"ran": True, "findings": []})
+        self.assertEqual(run("--findings", "--jobs", "3"), whole)
+        inspect, real = checker.inspect_state, os.getpid()
+
+        def die(job):
+            if parent_process():
+                os.kill(os.getpid(), signal.SIGKILL)
+            return inspect(job)
+
+        with patch.object(checker, "inspect_state", die):
+            code, out = run("--findings", "--jobs", "2")
+        self.assertEqual((code, '"ran"' in out), (2, False), out)
+        self.assertIn("could not check", out)
+        page = self.folder/"page.js"
+        source = page.read_text(encoding="utf-8")
+        self.assertEqual(source.count("return value.toFixed(digits);"), 1)
+        page.write_text(source.replace("return value.toFixed(digits);", "return value.toFixed(digits) + '0';"), encoding="utf-8")
+        broken = run("--findings")
+        self.assertGreater(len(json.loads(broken[1].splitlines()[-1])["findings"]), 100)
+        self.assertEqual(run("--findings", "--jobs", "4"), broken)
+        self.assertEqual(run("--jobs", "4")[0], 1)
 
     def test_partial_draw_retry(self):
         self.view = json.loads((self.samples / "27-links.json").read_bytes())

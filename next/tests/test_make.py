@@ -398,7 +398,7 @@ from pathlib import Path
 _, dist, folder, jobs, count, flag = sys.argv
 assert flag == "--findings"
 print('{"ran":true,"findings":[]}')
-assert (dist, jobs, count) == ("--dist", "--jobs", "1")
+assert (dist, jobs) == ("--dist", "--jobs") and count in "1234"
 assert all((Path(folder) / name).is_file() for name in ("index.html", "view.json"))
 """)
         self.records = self.root / "records"

@@ -988,6 +988,12 @@ def write(stage, path, data):
             stream.write(encode(data) + "\n")
 
 
+def cores():
+    """How many processes may draw and inspect the page at the same time: the program takes four at the most."""
+    free = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 1
+    return min(4, free)
+
+
 def build_page(stage, scratch, folder, lists):
     """Take only the HTML from scratch. Findings travel on a separate channel."""
     dest = scratch.mkdir(folder / PAGE)
@@ -1657,7 +1663,7 @@ def build(args, out, before, began):
                     if not (HERE / DRAWN).is_file():
                         raise BadInput(f"{DRAWN}: the checker is missing")
                     if os.environ.get("NODE") or shutil.which("node"):
-                        drawn = page([f"next/{DRAWN}", "--dist", str(folder), "--jobs", "1", "--findings"], drawn=True)
+                        drawn = page([f"next/{DRAWN}", "--dist", str(folder), "--jobs", str(cores()), "--findings"], drawn=True)
                         run_check(findings, DRAWN, drawn)
                         checks[DRAWN] = "ran"
                     else:

@@ -7,7 +7,6 @@ number, highlighting, precision and day) are computed here in Python.
 import argparse
 import collections
 import contextlib
-import multiprocessing
 import signal
 import datetime
 import gc
@@ -23,6 +22,7 @@ import sys
 import tempfile
 import time
 import unicodedata
+from concurrent.futures import ProcessPoolExecutor
 from decimal import Decimal, ROUND_HALF_UP, localcontext
 from fractions import Fraction
 from functools import lru_cache
@@ -6003,23 +6003,6 @@ def retry(label, operation):
             tell(detail + " (retrying)")
 
 
-def inspect_portion(report, work, lines, pool, start):
-    tasks = ((state, data) for (state, _), data in zip(work, lines))
-    results = pool.imap(inspect_state, tasks) if pool else map(inspect_state, tasks)
-    for i, (state, _) in enumerate(work, start+1):
-        try:
-            if pool:
-                result = results.next(INSPECT_SECONDS)
-            else:
-                with deadline(INSPECT_SECONDS, "inspection"):
-                    result = next(results)
-            report.merge(result)
-        except (multiprocessing.TimeoutError, TimeoutError) as exc:
-            raise RuntimeError(f"inspection timed out at draw {i} {short(state)}") from exc
-        except Exception as exc:
-            raise RuntimeError(f"inspection failed at draw {i} {short(state)}: {exc}") from exc
-
-
 @contextlib.contextmanager
 def deadline(seconds, label):
     # Keep the outer deadline running while a serial inspection is timed.
@@ -6053,42 +6036,72 @@ def draw_portion(page, cat, words, portion, cases, prefix, script, main):
     return lines[:-1], json.loads(lines[-1])
 
 
+def portion_init(progress, page, cat, words, *rest):
+    global PROGRESS, worker_draw
+    PROGRESS, worker_draw = progress, (page, cat, words, *rest)
+    worker_init(cat, words)
+
+
+def portion(job):
+    """Draw some tables and inspect them in the same process: together they are too large to send from one to another."""
+    label, start, work, browser, cases = job
+    page, cat, words, prefix, script, main = worker_draw
+    tell(label)
+    lines, answers = retry(label, lambda: draw_portion(page, cat, words, work + browser, cases, prefix, script, main))
+    reports = []
+    for i, ((state, _), data) in enumerate(zip(work, lines), start+1):
+        try:
+            with deadline(INSPECT_SECONDS, "inspection"):
+                reports.append(inspect_state((state, data)))
+        except TimeoutError as exc:
+            raise RuntimeError(f"inspection timed out at draw {i} {short(state)}") from exc
+        except Exception as exc:
+            raise RuntimeError(f"inspection failed at draw {i} {short(state)}: {exc}") from exc
+    seen = [(inspect_state((state, data)), Document(json.loads(data)).root.text())
+            for (state, _), data in zip(browser, lines[len(work):])]
+    return None if start else lines[0], reports, seen, answers if cases else None
+
+
+def portions(pool, work, browser, sample, kind):
+    """What portion() found, in the order of the work. Even a page with no work is drawn once."""
+    total = len(work) + len(browser)
+    jobs = []
+    for start in range(0, total or 1, PORTION_SIZE):
+        end = min(start + PORTION_SIZE, total)
+        label = f"Node portion {start//PORTION_SIZE+1}, {kind} {start+1}-{end} of {total}"
+        jobs.append((label, start, work[start:end], browser[max(0, start-len(work)):max(0, end-len(work))],
+                     sample if end == total else []))
+    return (pool.map if pool else map)(portion, jobs)
+
+
 def execute(args, report, cat, words, work, sample, browser, script, main):
     # Serialise the large, immutable input only once for all Node processes.
     prefix = json.dumps(dict(view=cat.source, words=words), separators=(",", ":")).encode()[:-1]
-    worker_init(cat, words)
-    pool = (multiprocessing.Pool(args.jobs, initializer=worker_init, initargs=(cat, words))
-            if args.jobs > 1 else contextlib.nullcontext())
-    plan = work + [(state, state) for state in browser]
-    texts, following, start = [], False, 0
-    with pool as workers:
-        while True:
-            end = min(start + PORTION_SIZE, len(plan))
-            kind = "links" if following else "draws"
-            label = f"Node portion {start//PORTION_SIZE+1}, {kind} {start+1}-{end} of {len(plan)}"
-            if len(plan) > PORTION_SIZE:
-                tell(label)
-            cases = sample if end == len(plan) else []
-            lines, answers = retry(label, lambda: draw_portion(
-                args.page, cat, words, plan[start:end], cases, prefix, script, main))
-            if not start and not following:
-                check_main(report, main, json.loads(lines[0]), cat)
-            portion = work[start:end]
-            inspect_portion(report, portion, lines, workers, start)
-            for (state, _), data in zip(plan[start+len(portion):end], lines[len(portion):]):
-                reference = inspect_state((state, data))
-                report.merge(reference)
-                texts.append((Document(json.loads(data)).root.text(), reference.asked["numbers"],
-                              reference.asked["marks"]))
-            if cases:
-                addresses(report, cases, answers, cat)
-            start = end
-            if end == len(plan):
-                if following or not report.destinations:
-                    break
-                # Each link selects an earlier machine with no onward notice.
-                work = plan = [(state, href) for href, state in report.destinations.items()]
-                following, sample, start = True, [], 0
+    setup = PROGRESS, args.page, cat, words, prefix, script, main
+    portion_init(*setup)
+    texts = []
+    with (ProcessPoolExecutor(args.jobs, initializer=portion_init, initargs=setup)
+          if args.jobs > 1 else contextlib.nullcontext()) as pool:
+        try:
+            for first, reports, seen, answers in portions(pool, work, [(s, s) for s in browser], sample, "draws"):
+                if first is not None:
+                    check_main(report, main, json.loads(first), cat)
+                for result in reports:
+                    report.merge(result)
+                for reference, text in seen:
+                    report.merge(reference)
+                    texts.append((text, reference.asked["numbers"], reference.asked["marks"]))
+                if answers is not None:
+                    addresses(report, sample, answers, cat)
+            # Each link selects an earlier machine with no onward notice.
+            if links := [(state, href) for href, state in report.destinations.items()]:
+                for _, reports, _, _ in portions(pool, links, [], [], "links"):
+                    for result in reports:
+                        report.merge(result)
+        except BaseException:
+            if pool:
+                pool.shutdown(cancel_futures=True)
+            raise
     return texts
 
 

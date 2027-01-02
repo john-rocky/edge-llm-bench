@@ -56,7 +56,7 @@ import json, sys
 from pathlib import Path
 _, dist, folder, jobs, n, flag = sys.argv
 assert flag == "--findings"
-assert (dist, jobs, n) == ("--dist", "--jobs", "1")
+assert (dist, jobs) == ("--dist", "--jobs") and n in "1234"
 path = Path(folder)
 speed = json.loads((path / "view.json").read_bytes())["numbers"]["1"]["speed"]
 shown = (path / "index.html").read_text(encoding="utf-8")
