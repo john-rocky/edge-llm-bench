@@ -187,6 +187,39 @@ class Added(unittest.TestCase):
         self.assertEqual(rows,self.order(rows))
 
 
+class LeftAlone(unittest.TestCase):
+    """A made-up page and list, so that no new record and no new line of the real ones turns this red."""
+    def said(self, when, shown=("one","two"), row=None, **rule):
+        cell = lambda i: dict(all=[i],show=dict(day=dict(decode_tps=i)))
+        view = dict(numbers={str(i):dict(conditions=dict(bits="4",reply="later")) for i in (1,2,3)},
+                    rows=[dict(dict(machine="M",model="small",processor="gpu",task=CHAT,condition="4bit",
+                                    cells={n:cell(i) for i,n in enumerate(("one","two","three"),1)}),**(row or {}))])
+        for n,c in view["rows"][0]["cells"].items():
+            if n not in shown: c["show"] = dict(fastest=c["show"]["day"])
+        book = dict(runtimes={"two-cuda":dict(runtime="two")})
+        rules = [dict(when=dict(dict(model=["small","large"],processor=["cpu","gpu"],task=CHAT,bits="4"),**w),**rule) for w in when]
+        return nights.left_alone(book,rules,"M",view)
+
+    def test_named(self):
+        said, = self.said([dict(runtime="one")])
+        self.assertEqual(said,f"small gpu {CHAT} 4 bit: the page shows two on the same day as the rest, and the nightly list leaves it out")
+
+    def test_nothing_to_say(self):
+        for what,when,more in (("both",[dict(runtime=["one","two"])],{}),("in two lines",[dict(runtime="one"),dict(runtime="two-cuda")],{}),
+                               ("a line for every program",[dict()],{}),("no line for this row",[dict(runtime="one",model="large")],{}),
+                               ("shown on an older day alone",[dict(runtime="one")],dict(shown=("one",))),
+                               ("another machine",[dict(runtime="one")],dict(row=dict(machine="N")))):
+            with self.subTest(what): self.assertEqual([],self.said(when,**more))
+
+    def test_each_row_once(self):
+        """A row and the one with its first replies are the same hole."""
+        cell = lambda i: dict(all=[i],show=dict(day=dict(decode_tps=i)))
+        row = dict(machine="M",model="small",processor="gpu",task=CHAT,cells=dict(one=cell(1),two=cell(2)))
+        view = dict(rows=[dict(row,condition="4bit"),dict(row,condition="4bit+first")],numbers={k:dict(conditions=dict(bits="4")) for k in "12"})
+        self.assertEqual(1,len(nights.left_alone(dict(runtimes={}),[dict(when=dict(runtime="one"))],"M",view)))
+        self.assertEqual([],nights.left_alone(dict(runtimes={}),[],"M",None))
+
+
 class OldDownloads(unittest.TestCase):
     def exercise(self,case,short=6,remove=()):
         with ExitStack() as stack:

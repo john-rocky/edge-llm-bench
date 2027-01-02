@@ -308,6 +308,21 @@ def without_unread(rows, unread, today, omitted, waiting):
         if (note := not_asked(q,night,days,why)) not in waiting: waiting.append(note)
 
 
+def left_alone(book, rules, machine, view):
+    """What the page shows side by side on one day while the nightly list measures a part of it. The next day with two of the others empties the column of the rest, and with one of them alone the row stays on its old day."""
+    found = {}
+    for row in (view or {}).get("rows",()):
+        shown = {n:next(iter(c["show"]["day"].values()),None) for n,c in row["cells"].items() if "day" in c.get("show",{})} if row["machine"]==machine else {}
+        for i in shown.values():
+            q = view["numbers"].get(str(i),{}).get("conditions",{})
+            here = {k:v for k,v in dict(model=row["model"],processor=row["processor"],task=row["task"],bits=q.get("bits")).items() if v is not None}
+            fits = [r["when"] for r in rules if engines.matches(r["when"],here)]
+            if not fits or any("runtime" not in w for w in fits): continue
+            listed = {engines.runtime_of(book,n) for w in fits for n in engines.choices(w["runtime"])}
+            if rest := shown.keys()-listed: found.setdefault(label_of(dict(here,conditions=dict(bits=here.get("bits")))),set()).update(rest)
+    return [f"{what}: the page shows {' and '.join(sorted(rest))} on the same day as the rest, and the nightly list leaves it out" for what,rest in sorted(found.items())]
+
+
 def unavailable(gaps,name,tags,cpus):
     return {why for (n,t,p,_),reasons in gaps.items() if n==name and t in tags and (not cpus or p in cpus)
             for why in reasons}
@@ -1037,6 +1052,7 @@ def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, tim
     omitted,gaps = defaultdict(set),defaultdict(set)
     rows = table(book,facts,host,rules,tags,say,places,needed,catalogs,omitted,gaps,view)
     if unread: without_unread(rows,unread,today,omitted,ans["waiting"])
+    if alone := left_alone(book,rules,run.machine_of(book,facts.get("machine",host))["id"],view): ans.setdefault("notes",[]).extend(alone)
     without_idle(rows,made,status,dates,scores or {},today,say)
     whole = turns(made,status,latest,dates)
     # A row whose programs were only ever timed in separate sittings is due now.
