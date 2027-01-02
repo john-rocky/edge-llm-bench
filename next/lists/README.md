@@ -493,7 +493,8 @@ A line of `answers` gives the verdict `ok` for one file `mark`, with the score i
 The optional `count` is the path from the repository root to the count in `results/school-maths`.
 Where a file was held against an MLX file, `against` is the path to that MLX count.
 Older marks may have neither path. Neither path appears on the page.
-`uncompared` means the file was counted, but no MLX file of its model and size was, or nobody knows its width.
+`uncompared` means the file was counted, but no MLX file of its model and size was, or nobody knows its width,
+or the count of the MLX file cannot judge a lighter file: fewer than 60 right answers, or another token limit.
 Run `python3 next/answers_list.py` to renew the list, or add `--check` to check it without writing.
 Both commands report damaged counts and exit with status 1 before writing anything.
 If a count was deleted, renewal leaves lines that still depend on it intact.

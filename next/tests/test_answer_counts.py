@@ -60,6 +60,17 @@ class Published(unittest.TestCase):
                     expected["uncompared"] = True
                 self.assertEqual(line, expected)
 
+    def test_a_count_that_cannot_judge_a_lighter_file_is_no_comparison(self):
+        """Below 60 right answers of the MLX file, or with another token limit, its count says nothing of a lighter file."""
+        file = next(f for f in answers_list.right_answers.cpu_files(ROOT) if f["runtime"] == "executorch")
+        mlx = json.loads(next(COUNTS.glob("*/mlx-swift*Qwen3-0.6B-MLX-4bit__gpu.jsonl")).read_bytes())
+        for theirs, mine, limit, ok, unsure in ((59, 12, 2048, True, True), (59, 59, 2048, True, True), (60, 12, 2048, False, False), (60, 60, 2048, True, False), (132, 131, 1024, True, True)):
+            with self.subTest(theirs=theirs, mine=mine, limit=limit):
+                other = dict(mlx, path="mlx", right=("1" * theirs).ljust(300, "0"))
+                own = dict(mlx, runtime=file["runtime"], engine="executorch 1.5.1", sha256=file["sha256"], path="pte", right=("1" * mine).ljust(300, "0"), token_limit=limit)
+                line, = [line for line in answers_list.verdicts({r["runtime"]: [dict(sha256=r["sha256"], record=r)] for r in (own, other)}) if line["count"] == "pte"]
+                self.assertEqual((line["ok"], line.get("uncompared", False)), (ok, unsure))
+
     def test_onnx_counts_keep_the_folder_mark_and_use_the_graph_width(self):
         files = [f for f in answers_list.right_answers.cpu_files(ROOT) if "graph" in f]
         stored = answers_list.right_answers.counted(ROOT)
@@ -312,7 +323,7 @@ class Samples(unittest.TestCase):
 
     def test_newer_counts_replace_the_missing_evidence(self):
         lists = self.granite()
-        mlx = self.replace(self.own, "2027-01-03", right="1".ljust(300, "0"))
+        mlx = self.replace(self.own, "2027-01-03", right=("1" * 60).ljust(300, "0"))
         own = self.replace(self.root / lists["answers"][self.passed]["count"], "2027-01-03", right="1" * 300)
         live = read_lists.answers(lists)
         self.assertTrue(live[self.failed]["ok"])

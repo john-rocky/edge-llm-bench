@@ -79,8 +79,8 @@ def verdicts(stored=None, records=None):
         if record["runtime"] != "mlx-swift":
             if mlx and step:
                 line["against"] = mlx[2]["path"]
-            # no MLX file of its size counted, no known width, or a gap that its shorter room alone could explain
-            if reason is None or not (step and (model, size) in lightest):
+            # no MLX file of its size counted, no known width, an MLX count that cannot judge it, or a gap that its shorter room alone could explain
+            if reason != "" and not failed or not (step and (model, size) in lightest):
                 line["uncompared"] = True
         yield line
 
