@@ -1,0 +1,70 @@
+<<< reply 1 >>>
+Imagine your smartphone or laptop is like a small, smart assistant.
+
+**On-device AI** simply means that the "brain" of that assistant (the Artificial Intelligence) is running **directly inside your device**, rather than sending all the information to a giant computer far away (like Google's or OpenAI's servers) to be processed.
+
+Here’s a simple breakdown using an analogy:
+
+---
+
+### 🧠 The Old Way (Cloud AI) vs. The New Way (On-Device AI)
+
+**1. The Old Way (Cloud AI - Like calling a remote expert):**
+* **What happens
+{"prompt_tokens": 20, "reply_tokens": 128, "prefill_tps": 119.85593316833167, "decode_tps": 12.03503084758458, "ttft_ms": 166.867, "outside": {"first_text_ms": 172.4401528481394, "last_text_ms": 10720.459447009489, "texts": 128, "end_ms": 10722.34533703886}}
+<<< reply 2 >>>
+Imagine your smartphone or laptop is like a small, smart assistant.
+
+**On-device AI** simply means that the "brain" of that assistant (the Artificial Intelligence) is running **directly inside your device**, rather than sending all the information to a giant computer far away (like Google's or OpenAI's servers) to be processed.
+
+Here’s a simple breakdown using an analogy:
+
+---
+
+### 🧠 The Old Way (Cloud AI) vs. The New Way (On-Device AI)
+
+**1. The Old Way (Cloud AI - Like calling a remote expert):**
+* **What happens
+{"prompt_tokens": 20, "reply_tokens": 128, "prefill_tps": 128.5818069601332, "decode_tps": 12.03352103099418, "ttft_ms": 155.543, "outside": {"first_text_ms": 163.10891695320606, "last_text_ms": 10711.829300038517, "texts": 128, "end_ms": 10712.052518967539}}
+<<< reply 3 >>>
+Imagine your smartphone or laptop is like a small, smart assistant.
+
+**On-device AI** simply means that the "brain" of that assistant (the Artificial Intelligence) is running **directly inside your device**, rather than sending all the information to a giant computer far away (like Google's or OpenAI's servers) to be processed.
+
+Here’s a simple breakdown using an analogy:
+
+---
+
+### 🧠 The Old Way (Cloud AI) vs. The New Way (On-Device AI)
+
+**1. The Old Way (Cloud AI - Like calling a remote expert):**
+* **What happens
+{"prompt_tokens": 20, "reply_tokens": 128, "prefill_tps": 129.29836243623976, "decode_tps": 12.072219247471084, "ttft_ms": 154.681, "outside": {"first_text_ms": 155.79124889336526, "last_text_ms": 10675.754859112203, "texts": 128, "end_ms": 10676.114995032549}}
+<<< reply 4 >>>
+Imagine your smartphone or laptop is like a small, smart assistant.
+
+**On-device AI** simply means that the "brain" of that assistant (the Artificial Intelligence) is running **directly inside your device**, rather than sending all the information to a giant computer far away (like Google's or OpenAI's servers) to be processed.
+
+Here’s a simple breakdown using an analogy:
+
+---
+
+### 🧠 The Old Way (Cloud AI) vs. The New Way (On-Device AI)
+
+**1. The Old Way (Cloud AI - Like calling a remote expert):**
+* **What happens
+{"prompt_tokens": 20, "reply_tokens": 128, "prefill_tps": 129.07639386370823, "decode_tps": 12.01961866766029, "ttft_ms": 154.947, "outside": {"first_text_ms": 156.13401192240417, "last_text_ms": 10722.158994991332, "texts": 128, "end_ms": 10722.46232489124}}
+<<< reply 5 >>>
+Imagine your smartphone or laptop is like a small, smart assistant.
+
+**On-device AI** simply means that the "brain" of that assistant (the Artificial Intelligence) is running **directly inside your device**, rather than sending all the information to a giant computer far away (like Google's or OpenAI's servers) to be processed.
+
+Here’s a simple breakdown using an analogy:
+
+---
+
+### 🧠 The Old Way (Cloud AI) vs. The New Way (On-Device AI)
+
+**1. The Old Way (Cloud AI - Like calling a remote expert):**
+* **What happens
+{"prompt_tokens": 20, "reply_tokens": 128, "prefill_tps": 128.71503777786359, "decode_tps": 12.007817751204257, "ttft_ms": 155.382, "outside": {"first_text_ms": 156.55792597681284, "last_text_ms": 10732.958225999027, "texts": 128, "end_ms": 10733.31145895645}}
