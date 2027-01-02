@@ -115,6 +115,7 @@ class Clock(unittest.TestCase):
     def test_launchd(self):
         for _ in self.play("darwin"):
             doc, = self.tasks.values()
+            self.assertIn("After a restart, sign in",self.told)
             self.assertEqual(dict(Hour=2,Minute=30),doc["StartCalendarInterval"])
             self.assertEqual(self.posix,doc["ProgramArguments"])
             self.assertEqual(str(clock.FAULTS),doc["StandardErrorPath"])

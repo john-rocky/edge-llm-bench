@@ -96,6 +96,7 @@ def change(action,at,cmd):
             file.write_bytes(plistlib.dumps(dict(Label=NAME,ProgramArguments=cmd,StandardErrorPath=str(FAULTS),
                                            StartCalendarInterval=dict(Hour=h,Minute=m))))
             run("launchctl","bootstrap",domain,file)
+            return "It starts only while you are signed in. After a restart, sign in once."
     else:
         folder = Path(os.getenv("XDG_CONFIG_HOME") or home/".config")/"systemd/user"
         service,timer = (folder/(NAME+"."+s) for s in ("service","timer"))
