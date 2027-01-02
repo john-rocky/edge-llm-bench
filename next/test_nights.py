@@ -1,7 +1,7 @@
 """Short nights with the local publishers, clocks and engines of test_source."""
 import errno
 import hashlib, io, json, os, shutil, sys, unittest
-from contextlib import ExitStack, nullcontext, redirect_stderr, redirect_stdout
+from contextlib import ExitStack, nullcontext, redirect_stderr, redirect_stdout, suppress
 from datetime import date, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -3644,6 +3644,30 @@ class Night(unittest.TestCase):
             self.assertFalse(slow)
             self.assertEqual([CHAT],[w["rows"][0]["asked"]["task"] for w in plans])
             self.assertIn("too late today",self.said)
+
+    def halted(self, *args):
+        """What a download does with the signal: it stops and tells it as an error of its own."""
+        with suppress(KeyboardInterrupt): week.halt()
+        raise ValueError("/model interrupted. Run the same command to resume.")
+
+    def test_a_stop_while_a_file_comes(self):
+        """The rows behind it do not start, and no other file is asked for."""
+        self.book["nights"] = {"chat":rule(runtime="mlx"),"long":rule(runtime="mlx",task=LONG)}
+        del self.lab.file["mark"]       # its bytes are not known before the sitting is planned
+        fetched, asked = fetch.fetch, []
+        def fetching(*args,**kw):
+            asked.append(args)
+            return self.halted() if len(asked)==1 else fetched(*args,**kw)
+        with patch.object(week,"HALT",[]), patch.object(fetch,"fetch",fetching): self.assertFalse(self.night(1,error=True))
+        self.assertEqual((1,["stopped"]),(len(asked),self.answer["errors"]))
+        self.assertEqual(2,len(self.night(2)))
+
+    def test_a_stop_while_a_file_beside_another_comes(self):
+        w = dict(rows=[dict(asked=dict(runtime="mlx",file="new",file_mark=None,settings={}))],lines=dict(files={"new":dict(id="new")}))
+        row = nights.Row(7,{("mlx",None,"new"):0},guests={("mlx",None,"new")})
+        with patch.object(week,"HALT",[]), patch.object(nights,"room"), patch.object(week,"machine"), patch.object(nights,"build_of",return_value=None), \
+                patch.object(fetch,"fetch",self.halted), self.assertRaises(KeyboardInterrupt):
+            nights.without_absent(row,w,SimpleNamespace(on=None),[])
 
     def test_a_download_as_long_as_the_window_is_no_try(self):
         fetched, slow = fetch.fetch, [66]

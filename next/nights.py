@@ -925,6 +925,7 @@ def without_absent(row, w, a, waiting, clean=None):
                 own.add(q["file"])
         except week.Busy: raise
         except (OSError,ValueError,RuntimeError) as why:
+            if week.HALT: raise KeyboardInterrupt
             del row.cells[cell]
             waiting.append(dict(what=q["file"],why=f"cannot be had, the other files are measured without it: {why}"))
             lost = True
@@ -1412,6 +1413,7 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
                                 w = prepare(w)
                     break
                 except Unavailable as why:
+                    if week.HALT: raise KeyboardInterrupt      # a download tells the stop as an error of its own
                     # Only a fresh shared sitting may continue with fewer programs.
                     if prior or name: raise
                     skip.add((why.runtime,why.build))
