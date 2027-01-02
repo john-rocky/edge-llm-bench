@@ -359,6 +359,7 @@ class LiteRT(unittest.TestCase):
                                "--processor",processor,"--launches","1","--replies","2","--rest","0","--wait","0",
                                *(["--on","fake"] if android else []),*args])
         self.assertEqual(code,status,err.getvalue())
+        self.limits = [c.args[3] for c in host.start.call_args_list]
         folder = max(root.iterdir(),key=lambda d:d.stat().st_mtime_ns)
         self.plan = json.loads((folder/"plan.json").read_bytes())
         return [json.loads(p.read_bytes()) for p in folder.glob("[0-9]*.json")]
@@ -693,6 +694,18 @@ class LiteRT(unittest.TestCase):
             self.assertEqual(calls, [(1024,0,1), (1024,0,2), (0,256,2)])
             self.assertEqual(record["started_before"]["seconds"], 4)
             self.assertEqual(record.get("start_before"), "same" if device=="auto" else None)
+
+    def test_a_short_start_has_the_time_to_read_a_long_prompt(self):
+        self.book["files"]["one"]["kind"] = "gguf"
+        self.short_starts()
+        def start(argv):
+            p, n, r = (int(argv[argv.index(option)+1]) for option in ("-p","-n","-r"))
+            obj = dict(n_prompt=p, n_gen=n, n_depth=self.length if n else 0, n_threads=4, samples_ts=[20]*r, backends="CPU", n_gpu_layers=-1, devices="auto")
+            return done(json.dumps([obj]).encode())
+        for self.length, low, high in ((1024, 80, 90), (31744, 690, 700)):
+            self.run_litert(start, "--file", "one", runtime="llama.cpp", tag="b13368", task=f"native-benchmark-{self.length}x256")
+            quick, *whole = self.limits
+            self.assertTrue(low < quick < high < min(whole), self.limits)
 
     def test_phone_id_does_not_apply_start_before(self):
         self.book["platforms"] = [dict(machine="test", setting="start_before", value="same")]

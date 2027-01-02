@@ -1411,11 +1411,15 @@ def preparation(q, entry, start, event, check=None):
         code, problem, err = -1, f"could not run ({error})", b""
     else:
         code, err = done.exit, done.err
-        problem = (f"was stopped after {done.ended - done.started:.3g} seconds, its time limit" if done.killed
-                   else f"ended with code {code}" if code
-                   else check(done) if check
-                   else f"did not say that it ran on {q['processor']}"
-                   if engines.ran_on(entry, q["processor"], done.out, done.err) is False else None)
+        try:
+            problem = (f"was stopped after {done.ended - done.started:.3g} seconds, its time limit" if done.killed
+                       else f"ended with code {code}" if code
+                       else check(done) if check
+                       else f"did not say that it ran on {q['processor']}"
+                       if engines.ran_on(entry, q["processor"], done.out, done.err) is False else None)
+        except (ValueError, LookupError, TypeError) as error:
+            if not check: raise
+            problem = f"could not be read ({error})"        # the launch after it still runs, and says so
     event("prepared", began=began, exit=code, how="broken" if problem else "ok",
           **(dict(purpose="start_before") if check else {}))
     return problem, err
@@ -1554,11 +1558,11 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready, left_out=Non
         a.last_start = done.ended, dict(runtime=rid, release=tag, file=q["file"], counted=counted)
         return done
 
-    def short(few=None):
+    def short(few=None, seconds=limit - pauses):
         once, around = engines.command(entry, folder, few or engines.one_token(values), settings, cpu)
         if bench:
             once = llama_bench.prefill(once, task["prompt_tokens"], 1)
-        return start_program(first + once, around, limit - pauses)
+        return start_program(first + once, around, seconds)
 
     def too_little(done):
         """What keeps this start from standing for one of the same program with a single token."""
@@ -1581,6 +1585,9 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready, left_out=Non
             return f"wrote {count} tokens instead of one"
 
     mode = doc.get("start_before") if not a.trial else None
+    if mode:        # A start before every launch that hangs must not take the time of a whole launch.
+        prompt = len(task["text"]) / 20 + (task["prompt_tokens"] / 50 if native else 0)
+        quick = min(limit - pauses, 60 + info["bytes"] / 5e7 + 2 + prompt)
     def settle():
         """Wait for the next start. One that is not counted needs little rest: the full one stands between it and the launch."""
         if mode: a.pause = min(getattr(a, "pause", 0), BRIEF)
@@ -1643,7 +1650,7 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready, left_out=Non
     while True:
         expected, problem = None, None
         if mode:
-            problem = get_ready(limit - pauses, entry, short, check=too_little)
+            problem = get_ready(quick, entry, functools.partial(short, seconds=quick), check=too_little)
             if problem: problem = f"The start before this launch {problem}."
             else: expected = a.last_start
             before, waits = wait_for(place, a)

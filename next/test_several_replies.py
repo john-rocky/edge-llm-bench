@@ -141,12 +141,19 @@ class Several(unittest.TestCase):
                 self.assertEqual(record.get("start_before"), None if says else "same")
                 self.assertIn(says or "", " ".join(record["notes"]))
                 self.assertTrue(passes[0]["counts"])
-        real, bad = run.measure, [dict(passes=[dict(counts=False, why="The program printed extra reply markers.", reply_tokens=1)], processor="cpu")]
-        with patch.object(run, "measure", side_effect=lambda *args, **more: bad.pop() if bad else real(*args, **more)), \
-                patch.object(places.Here, "start", side_effect=[short, whole]):
-            record, _ = self.one("--replies", "1")
-        self.assertNotIn("start_before", record)
-        self.assertIn("The start before this launch does not count: The program printed extra reply markers.", record["notes"])
+        real = run.measure
+        for bad, says in ((dict(passes=[dict(counts=False, why="The program printed extra reply markers.", reply_tokens=1)], processor="cpu"),
+                           "does not count: The program printed extra reply markers."), (ValueError("no reply"), "could not be read (no reply).")):
+            answers = [bad]
+            def measure(*args, **more):
+                if not answers: return real(*args, **more)
+                if isinstance(bad, Exception): raise answers.pop()
+                return answers.pop()
+            with self.subTest(says=says), patch.object(run, "measure", side_effect=measure), patch.object(places.Here, "start", side_effect=[short, whole]):
+                record, passes = self.one("--replies", "1")
+                self.assertNotIn("start_before", record)
+                self.assertIn(f"The start before this launch {says}", record["notes"])
+                self.assertTrue(passes[0]["counts"])
 
     def test_the_rest_before_each_start(self):
         """The start that does not count rests briefly. The whole rest stands between it and its launch, as without that start."""
@@ -163,6 +170,15 @@ class Several(unittest.TestCase):
             self.assertEqual([s for s in order if s != "start"], rests)
             self.assertEqual(order.count("start"), 6 if before else 3)
             self.assertEqual(order[0], "start")
+
+    def test_a_short_start_has_a_limit_of_its_own(self):
+        self.before_each()
+        for args, most in ((("--replies", "1"), None), (("--replies", "1", "--limit", "9"), 9)):
+            with patch.object(places.Here, "start", side_effect=[self.short(started=-2, ended=-1), test_run.output()]) as start:
+                self.single(*args)
+            quick, whole = (c.args[3] for c in start.call_args_list)
+            if most: self.assertEqual((quick, whole), (most, most))
+            else: self.assertTrue(60 < quick < whole - 50, (quick, whole))
 
     def test_one_program_and_the_cutoff(self):
         self.before_each()
