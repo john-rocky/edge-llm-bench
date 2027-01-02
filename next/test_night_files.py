@@ -151,12 +151,12 @@ class NightFiles(unittest.TestCase):
             q = row.plan()["rows"][0]["asked"]
             self.assertEqual(key,nights.key(self.book,machine,q,rules))
             return key,row
-        weekly, row = check("Q4_K_M",7)
-        other, extra = check("Q4_K_XL",28)
+        weekly, row = check("Q4_K_XL",7)
+        other, extra = check("Q4_K_M",28)
         self.assertNotEqual(weekly,other)
         self.assertFalse(extra.trials)
         trial = row.plan("llama.cpp")
-        self.assertEqual([model+"Q4_K_M"]*2, [r["asked"]["file"] for r in trial["rows"]])
+        self.assertEqual([model+"Q4_K_XL"]*2, [r["asked"]["file"] for r in trial["rows"]])
         row.trials.clear()
         today = date.today()
         def due(latest):
