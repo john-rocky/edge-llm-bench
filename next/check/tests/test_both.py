@@ -2,6 +2,7 @@
 from copy import deepcopy
 from datetime import date, timedelta
 from pathlib import Path
+from unittest.mock import patch
 import random
 import sys
 import unittest
@@ -219,6 +220,53 @@ class BothPrograms(unittest.TestCase):
         for view in ("newest", "fastest"):
             shown = self.shown(xs, view)
             self.assertEqual([shown[m] for m in ("decode_tps", "prefill_tps", "ttft_ms")], ["b", "a", "a"])
+
+    def stepping(self, i, speed, day=1, prefill=None, **changes):
+        """A set of one file that nobody checked, on a day of February."""
+        extra = dict(prefill_tps=prefill) if prefill else {}
+        changes.setdefault("mark", "twig")
+        return run(i, day=f"2026-02-0{day}", passes=[sample(speed, 128000 // speed, 128, **extra)] * 2, **changes)
+
+    def fastest(self, xs, wrong=None):
+        shown = self.shown(xs, wrong=wrong)
+        return shown.get("decode_tps"), shown.get("prefill_tps")
+
+    def test_fastest_keeps_a_set_that_stepped_aside_in_newest(self):
+        a, b = self.stepping("a", 80, program="read"), self.stepping("b", 40, 2, program="other")
+        c = self.stepping("c", 30, 3, program="third")
+        for by, orders in (("reply", False), ("measure", False), ("other", False), ("reply", True), ("measure", True)):
+            with self.subTest(by=by, orders=orders), patch.dict(OPTIONS, fastest_by=by, orders=orders):
+                self.say()
+                self.assertEqual(set(self.shown([a, b], "newest").values()), {"b"})
+                self.assertEqual(self.fastest([a, b], wrong="b")[0], "a")
+                self.assertEqual(self.fastest([a, b, c], wrong="c")[0], "a")
+                self.assertEqual(self.fastest([dict(x, asides=["heat"]) for x in (a, b)], wrong="b")[0], "a")
+                self.assertEqual(self.fastest([dict(a, asides=["heat"]), b], wrong="a")[0], "b")
+                self.say(heat=["fastest"])
+                self.assertEqual(self.fastest([dict(a, asides=["heat"]), b], wrong="b")[0], "a")
+                failed = [dict(x, file=dict(x["file"], mark="bark")) for x in (a, b)]
+                self.assertNotEqual(self.fastest(failed)[0], "a")
+
+    def test_a_set_that_stepped_aside_gives_only_its_own_way_of_counting(self):
+        self.two_programs()
+        a = self.stepping("a", 80, program="read")
+        b = self.stepping("b", 40, 2, program="read", release="v1", order=[1])
+        for by in ("reply", "measure", "other"):
+            for speed, want in ((60, "c"), (30, "a")):
+                with self.subTest(by=by, speed=speed), patch.dict(OPTIONS, fastest_by=by):
+                    self.assertEqual(self.fastest([a, b, self.stepping("c", speed, program="other")])[0], want)
+
+    def test_by_reply_and_by_measure_after_a_set_stepped_aside(self):
+        a = self.stepping("a", 80, program="read", prefill=500)
+        b = self.stepping("b", 40, 2, program="other", prefill=800)
+        only = self.stepping("b", 40, 2, program="other")
+        slow = self.stepping("a", 30, program="read", prefill=700)
+        for by, both in (("reply", ("a", "a")), ("measure", ("a", "b")), ("other", ("a", "a"))):
+            with self.subTest(by=by), patch.dict(OPTIONS, fastest_by=by):
+                self.assertEqual(self.fastest([a, b]), both)
+                if by != "measure":     # where one set gives the cell, with the speeds that only it has
+                    self.assertEqual(self.fastest([a, only]), ("a", "a"))
+                    self.assertEqual(self.fastest([slow, self.stepping("b", 60, 2, program="other")]), ("b", None))
 
     def past(self, xs):
         self.shown(xs)

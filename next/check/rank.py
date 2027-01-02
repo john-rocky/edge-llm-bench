@@ -217,15 +217,19 @@ class Pool:
             return [n for n in [self.writer(pool)] if n]
         return [self.writer(group) or min(group, key=self.fastest_key) for group in self.by_program(pool)]
 
-    def newest_ones(self, m=None):
-        """Pick the last release and best answers per program. Set aside extra warnings before checking for later measurements."""
+    def last_sets(self, m=None):
+        """The sets of the last release with the best answers of each program that no warning puts behind."""
         last = defaultdict(list)
         for group in self.by_program(self.tier):
             latest = max(n.release for n in group)
             group = [n for n in group if n.release == latest]
             best = min(self.priority(n)[0] for n in group)
             last[best] += [n for n in group if self.priority(n)[0] == best and (m is None or m in n.values)]
-        front = [n for answers in sorted(last) for n in not_outdone(self.book, last[answers], self.mode)]
+        return [n for answers in sorted(last) for n in not_outdone(self.book, last[answers], self.mode)]
+
+    def newest_ones(self, m=None):
+        """Pick the last release and best answers per program. Set aside extra warnings before checking for later measurements."""
+        front = self.last_sets(m)
         return [n for n in front if not any(measured_again(n, other) for other in front)]
 
     @cached_property
@@ -242,9 +246,17 @@ class Pool:
     def newest(self):
         return self.latest.own
 
+    def guests(self, shown, m=None):
+        """The numbers that Newest shows, and the sets that stepped aside there for a later one, counted in the same way."""
+        shown = [n for n in shown if n]
+        newest = self.for_view("newest")
+        kept, ways = newest.newest_ones(m), {n.series for n in shown}
+        aside = [n for n in newest.last_sets(m) if n not in kept and n.series in ways]
+        return list(dict.fromkeys(n for n in shown + aside if n.ok is not False))
+
     def eligible(self, newest, m=None):
-        # Every number shown by newest gets in, even with a warning.
-        guest = list(dict.fromkeys(n for n in newest if n and n.ok is not False))
+        # Every guest gets in, even with a warning.
+        guest = self.guests(newest, m)
         candidates = [n for n in self.tier if n.ok is True and n not in guest and (m is None or m in n.values)] + guest
         ahead = not_outdone(self.book, candidates, self.mode)
         return ahead + [n for n in guest if n not in ahead]
@@ -281,7 +293,7 @@ class Pool:
         return groups
 
     def combine(self, own, programs, guests=None):
-        """Only reply speed, prompt speed and first token may change programs. programs(m): what the listed ones can give for a measure."""
+        """Only reply speed, prompt speed and first token may change programs. programs(m): what the listed ones can give for a measure. guests: those of each measure."""
         picks = {}
         for m in self.book.measures:
             choices = [n for n in programs(m) if m in n.values] if self.split and m in PROGRAM_MEASURES else []
@@ -289,16 +301,17 @@ class Pool:
                 answers = min(self.priority(n)[0] for n in choices)
                 choices = [n for n in choices if self.priority(n)[0] == answers]
                 ahead = not_outdone(self.book, choices, self.mode)
-                choices = [n for n in choices if n in ahead or guests and n is guests.get(m)]
+                choices = [n for n in choices if n in ahead or guests and n in guests[m]]
                 picks[m] = min(choices, key=lambda n: (m in n.wrong, self.score(n,m), n.tie))
             elif own and m in own.values:
                 picks[m] = own
         return picks
 
-    def fastest_by_measure(self, candidates, newest):
+    def fastest_by_measure(self, guests):
+        candidates = self.eligible(dict.fromkeys(n for ns in guests.values() for n in ns))
         picks = {}
         for m in self.book.measures:
-            choices = [n for n in candidates if m in n.values and (n.ok or newest.get(m) is n)]
+            choices = [n for n in candidates if m in n.values and (n.ok or n in guests[m])]
             if choices:
                 picks[m] = min(choices, key=lambda n: (self.score(n,m), n.tie))
         return picks
@@ -328,20 +341,22 @@ class Pool:
             return self.latest.picks
 
         newest = self.for_view("newest").latest
+        guests = {m:self.guests([newest.picks.get(m)], m) for m in self.book.measures}
         if not self.split and self.by_measure:
-            return self.fastest_by_measure(self.eligible(newest.picks.values()), newest.picks)
+            return self.fastest_by_measure(guests)
         programs = lambda m: self.fastest_programs(m, newest.picks)
         if self.reply_pick:
-            return self.combine(self.reply_pick, programs, newest.picks)
+            return self.combine(self.reply_pick, programs, guests)
         # A result admitted solely to supply a speed cannot supply total time or memory without an answer check.
-        owners = (n for n in self.eligible([newest.own]) if n.ok or n is newest.own)
+        invited = self.guests([newest.own])
+        owners = (n for n in self.eligible([newest.own]) if n.ok or n in invited)
         if newest.own and newest.own.ok is not False and not self.by_measure:
             # Use the published medians reconstructed from the launches.
             ceiling = newest.own.data["values"].get("total_ms")
             if ceiling:
                 owners = (n for n in owners if n.data["values"].get("total_ms", ceiling)["v"] <= ceiling["v"])
         own = min(owners, key=self.fastest_key, default=None)
-        return self.combine(own, programs, newest.picks)
+        return self.combine(own, programs, guests)
 
     def history(self, *, memory=False):
         newest = self.newest()
