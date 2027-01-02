@@ -674,6 +674,10 @@ def ready_plan(a, facts, platform, book):
 class SelectionError(ValueError):
     """A command-line choice with a specific remedy."""
 
+
+class NoSuchReply(SelectionError):
+    """Only the program that was just fetched could tell that it does not give the reply that was asked for."""
+
 def selection(a, book, platform):
     runtimes = {k: engines.on(e, platform) for k, e in book.get("runtimes", {}).items()}
     ids = [a.trial] if a.trial else a.runtime
@@ -811,27 +815,35 @@ def check_passes(doc, off, facts=(), lost=()):
     off gets the launches that cannot run. facts: the choices of the command, reply=later among them. lost: files that did not come."""
     roles = [value for key, _, value in (fact.partition("=") for fact in facts) if key == "reply"]
     host, lines, rows = doc["platform"], doc["lines"], doc["rows"]
-    changed = False
-    for i, row in enumerate(rows):
-        q = row["asked"]
-        entry = lines["runtimes"][q["runtime"]]
-        if "by_file" not in entry or q.get("replies", 1) == 1: continue
-        if q["file"] in lost or off and all(l["id"] in off for l in row["launches"]): continue
-        file = lines["files"][q["file"]]
-        if not engines.llama_passes(engines.file_rule(entry, file) or {}): continue
-        try:
-            engine, count = file_program(engines.on(entry, host, q["settings"].get("build")), file, q["release"], q["replies"], host)
-            if roles and not set(roles).intersection(reply_roles(engine, count)):
-                raise ValueError(f"{q['runtime']} {q['release']} cannot give {roles[0]!r} for {q['file']}. Remove --fact reply={roles[0]}")
-        except (OSError, ValueError) as error:
-            say(str(error))
-            # A full disk here stops no other row. This one meets it again at its own turn.
-            if not fetch.shortage(error):
-                off.update({l["id"]: (row["id"], "unavailable", str(error), False) for l in row["launches"]})
-            continue
-        if count == 1:
-            rows[i] = with_replies(row, engine, 1)
-            changed = True
+    changed, refused = False, []
+    try:
+        for i, row in enumerate(rows):
+            q = row["asked"]
+            entry = lines["runtimes"][q["runtime"]]
+            if "by_file" not in entry or q.get("replies", 1) == 1: continue
+            if q["file"] in lost or off and all(l["id"] in off for l in row["launches"]): continue
+            file = lines["files"][q["file"]]
+            if not engines.llama_passes(engines.file_rule(entry, file) or {}): continue
+            try:
+                engine, count = file_program(engines.on(entry, host, q["settings"].get("build")), file, q["release"], q["replies"], host)
+                if roles and not set(roles).intersection(reply_roles(engine, count)):
+                    refused.append(f"{q['runtime']} {q['release']} cannot give {roles[0]!r} for {q['file']}. Remove --fact reply={roles[0]}")
+                    raise ValueError(refused[-1])
+            except (OSError, ValueError) as error:
+                if str(error) not in refused: say(str(error))
+                # A full disk here stops no other row. This one meets it again at its own turn.
+                if not fetch.shortage(error):
+                    off.update({l["id"]: (row["id"], "unavailable", str(error), False) for l in row["launches"]})
+                continue
+            if count == 1:
+                rows[i] = with_replies(row, engine, 1)
+                changed = True
+    except BaseException:       # a stop by hand too: what was refused is still told, and a closed terminal does not replace the stop
+        with contextlib.suppress(OSError):
+            for line in dict.fromkeys(refused): say(line)
+        raise
+    if refused and len(refused) == len(rows): raise NoSuchReply("\n".join(dict.fromkeys(refused)))
+    for line in dict.fromkeys(refused): say(line)
     if changed:
         doc["rows"] = [r for _, r in common_replies([(doc, r) for r in rows])]
     return changed
@@ -1969,8 +1981,11 @@ def execute(a, place, installed=None):
             inputs = {} if a.dry_run else prepare(lines, todo, files, details, place.platform)
             if not (a.dry_run or a.again or "week" in doc) and check_passes(doc, off, a.fact):
                 todo = sorted(launches())
+        except NoSuchReply:     # as when the program was here before the plan: no folder of results
+            persistent = None
+            raise
         finally:
-            if not (a.dry_run or a.trial):
+            if not (a.dry_run or a.trial or persistent is None):
                 told(plan.make(folder, for_others(doc)))
                 persistent = True
         ready, a.last_start, loaded = {}, None, set()

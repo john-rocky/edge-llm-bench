@@ -675,18 +675,19 @@ class Night(unittest.TestCase):
         files, rows = self.mac_packages("executorch")
         rows.append(executorch(files,"xnnpack",omit="et_llama_passes"))
         args = ["--runtime","executorch","--model",MODEL,"--task",CHAT,"--processor","cpu","--fact","reply=later"]
-        for how in ("direct","here","week"):       # the archive comes with the first run, then it is here
+        for how in ("direct","here","week","week here"):       # the archive comes with the first run, then it is here
             self.root = self.lab.root / how
-            with self.subTest(how), patch.dict(os.environ,BENCH_CACHE=str(self.lab.root/("cache-"+("week" if how=="week" else "run")))):
-                if how=="week":
-                    self.night(1,*args,error=None)
-                    said = json.dumps(self.answer)
+            with self.subTest(how), patch.dict(os.environ,BENCH_CACHE=str(self.lab.root/("cache-"+how.split()[0].replace("here","direct")))):
+                if how.startswith("week"):
+                    with patch.object(run,"say") as say: self.night(1,*args,error=None)
+                    said = json.dumps(self.answer["errors"])
+                    self.assertNotIn("cannot give 'later'",str(say.mock_calls))       # the answer says it
                 else:
                     with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as err:
-                        self.assertNotEqual(0,run.main([*args,"--into",str(self.root)]))
+                        self.assertEqual(2,run.main([*args,"--into",str(self.root)]))
                     said = err.getvalue()
-                self.assertIn("cannot give 'later'",said)
-                self.assertFalse(list(self.root.glob("*/0001.json")))
+                self.assertEqual(1,said.count("cannot give 'later'"),said)
+                self.assertFalse(list(self.root.glob("*/*.json")))
 
     def test_check_of_passes_leaves_others(self):
         entry = json.loads(Path(run.__file__).with_name("lists").joinpath("runtimes/executorch.json").read_text())
@@ -698,6 +699,26 @@ class Night(unittest.TestCase):
                 off = {}
                 self.assertFalse(run.check_passes(doc,off,lost=lost))
                 self.assertEqual((left,calls),(len(off),look.call_count))
+
+    def test_refusals_are_told_once(self):
+        """Each is said once when other launches go on and after a stop by hand. When nothing is left, the error says it."""
+        entry = json.loads(Path(run.__file__).with_name("lists").joinpath("runtimes/executorch.json").read_text())
+        one, two = ("llama_main",1), ("et_llama_passes",2)
+        for answers,end,told in (((one,one,two),None,2), ((one,one,KeyboardInterrupt()),KeyboardInterrupt,2), ((one,one,one),run.NoSuchReply,0)):
+            doc = dict(platform=MAC,lines=dict(runtimes={"executorch":entry},files={"f":{"from":"Qwen3.pte"}}),rows=[
+                dict(id=f"r{i}",asked=dict(runtime="executorch",file="f",release=f"v1.{i}.0",replies=2,settings={},conditions={}),launches=[dict(id=f"r{i}.1")]) for i in range(3)])
+            with self.subTest(end), patch.object(run,"file_program",side_effect=answers), \
+                 patch.object(run,"reply_roles",lambda engine,count: ("first","later")[:count]), patch.object(run,"say") as say:
+                if end:
+                    with self.assertRaises(end): run.check_passes(doc,{},["reply=later"])
+                else: run.check_passes(doc,{},["reply=later"])
+                self.assertEqual(told,len([c for c in say.mock_calls if "cannot give 'later'" in str(c)]))
+        with patch.object(run,"file_program",side_effect=(one,KeyboardInterrupt())), patch.object(run,"reply_roles",return_value=("first",)), \
+             patch.object(run,"say",side_effect=BrokenPipeError), self.assertRaises(KeyboardInterrupt):
+            run.check_passes(doc,{},["reply=later"])
+        with patch.object(run,"file_program",side_effect=(one,one,two)), patch.object(run,"reply_roles",lambda engine,count: ("first","later")[:count]), \
+             patch.object(run,"say",side_effect=BrokenPipeError), self.assertRaises(BrokenPipeError):
+            run.check_passes(doc,{},["reply=later"])
 
     def test_qwen_upgrade(self):
         files, rows = self.mac_packages("executorch")
