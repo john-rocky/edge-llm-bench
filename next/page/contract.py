@@ -718,7 +718,7 @@ class _Check:
                 elif runtime not in members:
                     self.error(place, f"comparison does not include runtime {_name(runtime)}")
                 self.best(marks, show, place)
-        self.beside(cell.get("beside", {}), where + ("beside",))
+        self.beside(cell.get("beside", {}), where + ("beside",), all_ids)
         for compare, by_view in self.obj(cell.get("beside_in", {}), where + ("beside_in",)).items():
             path = where + ("beside_in", compare)
             if self.reference(compare, "compares", path) and compare in self.compare_members:
@@ -727,7 +727,7 @@ class _Check:
                     self.error(path, "use beside for the first comparison")
                 elif runtime not in members:
                     self.error(path, f"comparison does not include runtime {_name(runtime)}")
-                self.beside(by_view, path)
+                self.beside(by_view, path, all_ids)
         return all_ids
 
     def labelled(self, note, where):
@@ -742,7 +742,7 @@ class _Check:
             elif note.get("head") is not True or note.get("letter") is not True:
                 self.error(where + ("labels",), "expected only where head and letter are true")
 
-    def beside(self, by_view, where):
+    def beside(self, by_view, where, all_ids):
         """The words beside a number, view by view."""
         for view, notes in self.obj(by_view, where).items():
             path = where + (view,)
@@ -763,6 +763,8 @@ class _Check:
                         self.fields(note, path + (i,), ("ground",))
                         if note.get("head") is not True:
                             self.error(path + (i, "ground"), "only a word of the head has a ground")
+                    if "number" in note:       # the set of runs that the word is about
+                        self.shown(note["number"], note.get("measure"), all_ids, None, path + (i, "number"))
                     if "short" in note:
                         if not _text(note["short"]):
                             self.error(path + (i, "short"), "expected nonempty text")

@@ -41,7 +41,7 @@ class Faster(Plain):
             fast = where["fast"][0] if REPLY in self.fast["passes"][0]["values"] else None
             self.assertEqual(cell["show"]["fastest"].get(REPLY), fast)
         self.assertEqual(words(cell, "fastest", FASTER), [])
-        wanted = [dict(text=FASTER + speed + " with " + what, measure=REPLY, ground=ground)] if what else []
+        wanted = [dict(text=FASTER + speed + " with " + what, measure=REPLY, ground=ground, number=where["fast"][0])] if what else []
         with self.subTest(mode=mode, what=what):
             self.assertEqual(words(cell, mode, FASTER), wanted)
         return view
@@ -193,6 +193,7 @@ class Faster(Plain):
         cell = for_page.place(view, self.lists, [])["rows"][0]["cells"]["reed"]
         self.assertEqual(len(cell["beside"]["newest"]), 3)
         faster, untimed, last = cell["beside"]["newest"]
+        self.assertEqual(view["numbers"][str(faster.pop("number"))]["file"]["mark"], "stem")
         self.assertEqual(faster, dict(text=FASTER + "60.00 tokens/s with stem",
                                       measure=REPLY, ground="r1 on Feb 1, 2026", head=True, letter=True))
         self.assertEqual(untimed, dict(WORD, head=True, letter=True))

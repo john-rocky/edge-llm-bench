@@ -161,7 +161,7 @@ def faster(table, shown, fast, known, names):
     short["complete"] = not measurements.warning(short, short["required"])
     ground = "; ".join((f"{name} on {month} {day.day}, {day.year}", *output.state(short),
                         *[F.UNCOMPARED] * fast["uncompared"]))
-    return dict(text=text, measure=F.SPEED, ground=ground)
+    return dict(text=text, measure=F.SPEED, ground=ground, number=fast["id"])
 
 
 def labels(table, words, pick, notes):

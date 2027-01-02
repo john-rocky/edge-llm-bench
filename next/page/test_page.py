@@ -1003,6 +1003,33 @@ class PlainTests(unittest.TestCase):
         self.record("a")["uncoloured"] = ["passes"]          # no green of the day that another runtime could take
         self.assertEqual(told(), [])
 
+    def test_a_faster_set_of_runs_takes_the_green_of_the_others(self):
+        """A word beside a number can name a faster set of the same runtime. Its speed takes the green of the others where they are not within 5% of it."""
+        line = next(row for row in self.view["rows"] if row["id"] == "z")
+        ids = {rt: line["cells"][rt]["show"]["now"]["decode_tps"] for rt in ("a", "z")}
+        for n, rt in ((81, "a"), (82, "z")):
+            self.view["numbers"][str(n)] = deepcopy(self.view["numbers"][str(ids[rt])])
+            line["cells"][rt]["all"].append(n)
+            line["cells"][rt]["show"]["aligned"] = dict(line["cells"][rt]["show"]["now"])
+        def drawn(a=None, z=None, mode="now"):
+            for n, rt, speed in ((81, "a", a), (82, "z", z)):
+                word = dict(text="quicker before", measure="decode_tps", head=True, letter=True, number=n)
+                line["cells"][rt]["beside"] = {v: [word] for v in ("now", "aligned")} if speed else {}
+                self.view["numbers"][str(n)]["values"]["decode_tps"] = dict(v=speed or 1.0)
+            page = self.draw(colour=1, view=mode)
+            return "".join(rt for _, rt, _ in self.green(page)), [p.text for p in page.find("p", "data-less")]
+        say = WORDS["lessGreenFaster"] + ": Qwen3-4B Warm: "
+        self.speeds(a=100.0, z=90.0)
+        for faster, green, text in ((95.0, "a", None), (105.26, "a", None), (105.27, "", "Zulu, 105 per second"), (200.0, "", "Zulu, 200 per second")):
+            with self.subTest(faster=faster):
+                self.assertEqual(drawn(z=faster), (green, [say + text] if text else []))
+        self.assertEqual(drawn(a=200.0), ("a", []))          # its own faster set takes nothing from it
+        self.speeds(a=100.0, z=97.0)
+        self.assertEqual(drawn(), ("az", []))
+        self.assertEqual(drawn(z=200.0), ("z", [say + "Zulu, 200 per second"]))
+        self.assertEqual(drawn(a=150.0, z=200.0), ("", [say + "Zulu, 200 per second"]))          # the fastest one is named
+        self.assertEqual(drawn(z=200.0, mode="aligned"), ("az", []))          # a view of one day compares that day alone
+
     def test_a_dash_names_the_newest_number(self):
         line = next(row for row in self.view["rows"] if row["id"] == "z")
         line["cells"]["off"] = dict(all=[50], show=dict(now=dict(decode_tps=50, time=50)), why=dict(aligned="Not measured that day"))

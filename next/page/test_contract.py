@@ -1090,6 +1090,22 @@ class VersionEdits(unittest.TestCase):
                 cell["beside"]["newest"] = [bad]
                 self.assertIn(path + "[0].ground:", "\n".join(faults(view)))
 
+    def test_the_set_of_runs_that_a_word_is_about(self):
+        view = load(SAMPLES / "16-changes.json")
+        cell = view["rows"][0]["cells"]["llama-cpp"]
+        known = cell["all"][0]
+        other = next(int(i) for i in view["numbers"] if int(i) not in cell["all"])
+        at = "rows[0] (qwen3-4b, 4bit), runtime llama-cpp.beside.newest[0].number: "
+        def said(number, **more):
+            cell["beside"] = {"newest": [dict(dict(text="faster before", measure="decode_tps", head=True, number=number), **more)]}
+            return faults(view)
+        self.assertEqual(said(known), [])
+        for bad, text in ((other, "is outside all"), (10 ** 6, "does not exist"), (str(known), "by its integer id"), (None, "by its integer id"), (True, "by its integer id")):
+            with self.subTest(bad=bad):
+                self.assertTrue(any(f.startswith(at) and text in f for f in said(bad)), faults(view))
+        del view["numbers"][str(known)]["values"]["decode_tps"]
+        self.assertTrue(any(f.startswith(at) and "has no value for it" in f for f in said(known)), faults(view))
+
     def test_unsettled_form(self):
         view = load(SAMPLES / "16-changes.json")
         entry = dict(view["changes"].pop(), percent=5.001, changed=None)

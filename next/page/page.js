@@ -566,9 +566,15 @@ function speed(record, measure) {
   return `${formatValue(value.v, measure)} ${measure.unit}${value.how === "estimate" ? " (estimate)" : ""}`;
 }
 
+// The sets of runs that a word beside the shown number names as faster.
+function fasterSets(cell, { view, mode }, measure) {
+  return (lookup(cell.beside, mode.id) ?? []).filter(entry => entry.number != null && entry.measure === measure.id).map(({ number }) => view.numbers[number]);
+}
+
 // The runtimes whose number is coloured in this line: with two numbers or more, the fastest one and those close behind it, from the numbers alone.
 // Any reason in `uncoloured` rules out green. Where such a number is fastest, or the answers behind one that close are not checked yet, the line has no green.
 // In a view of one day, a runtime without a speed for that day can take a green away with the one in the newest view. It never gives one.
+// Elsewhere a faster set of runs that a word beside a number names takes the green of the other runtimes in the same way, never that of its own.
 // by: the fastest such speed of a line that has lost a green to it. plain: by its speed alone a green would be left, but it has a reason to stay plain.
 function coloured(row, ctx) {
   const measure = ctx.state.colour && ctx.measures.find(m => m.id === colour.measure);
@@ -587,6 +593,12 @@ function coloured(row, ctx) {
   const top = Math.max(best, ...absent.map(({ value }) => value));
   const barred = absent.some(({ value, why }) => why.length && value === top);
   const own = near.filter(({ why }) => !why.length), left = barred ? [] : own.filter(({ value }) => close(value, top));
+  const quicker = ctx.mode.one_day ? [] : found.flatMap(({ id }) => fasterSets(lookup(row.cells, id), ctx, measure).map(record => ({ id, record, value: record.values[measure.id].v })));
+  const takers = quicker.filter(other => left.some(({ id, value }) => id !== other.id && !close(value, other.value)));
+  if (takers.length) {
+    const kept = left.filter(({ id, value }) => takers.every(other => other.id === id || close(value, other.value)));
+    return { green: new Set(kept.map(({ id }) => id)), by: takers.reduce((a, b) => b.value > a.value ? b : a), plain: false };
+  }
   const firsts = absent.filter(({ value }) => value === top);
   const by = left.length < own.length && (firsts.find(({ why }) => why.length) ?? firsts[0]);
   return { green: new Set(left.map(({ id }) => id)), by, plain: barred && own.some(({ value }) => close(value, top)) };
@@ -1036,8 +1048,8 @@ function legend(rows, ctx) {
   const missing = rows.filter(row => !row.withheld).map(row => [row, coloured(row, ctx)]).filter(([, { by }]) => by);
   if (missing.length) {
     const measure = measures.find(m => m.id === colour.measure);
-    const { label } = view.views.find(newestNumbers);
-    said.push(`<p data-less>${esc(words.lessGreen.replace("{view}", () => label))}: ${missing.map(([row, { by, plain }]) =>
+    const why = ctx.mode.one_day ? words.lessGreen.replace("{view}", () => view.views.find(newestNumbers).label) : words.lessGreenFaster;
+    said.push(`<p data-less>${esc(why)}: ${missing.map(([row, { by, plain }]) =>
       esc(`${line(row)}: ${ctx.runtimes.find(rt => rt.id === by.id).label}, ${speed(by.record, measure)}${plain ? ` (${words.plainToo})` : ""}`)).join("; ")}</p>`);
   }
   return said.length ? `<div data-said>${said.join("")}</div>` : "";
