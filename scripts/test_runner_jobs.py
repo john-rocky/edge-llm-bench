@@ -858,6 +858,12 @@ if os.environ["FAULT"] in ("replace", "edit"):
         save("jobs", {"12": asked, "9": asked, "8": [dict(waiting, conclusion="failure", run_attempt=1)], "7": asked})
         self.step("look")
         self.assertNotIn("no machine", self.outputs()["red"])
+        # Stopped by hand on a machine: the next look has to see that run too.
+        stopped = dict(waiting, runner_id=5, runner_name="Mac", steps=[dict(name="Set up job", conclusion="success")], run_attempt=1)
+        save("jobs", {"9": asked, "8": [stopped], "7": asked})
+        self.step("look")
+        self.assertNotIn("no machine", self.outputs()["red"])
+        self.assertEqual(self.outputs()["previous"], "8 9")
 
     def test_log_without_times(self):
         """The smoke test of a shared runner is no measurement, so its speeds stay out of what the public can open."""
@@ -1183,6 +1189,21 @@ if os.environ["FAULT"] in ("replace", "edit"):
                              [dict(name="Previous builds 0 end", conclusion="success")])]
             with patch.object(jobs, "jobs", jobs_for):
                 self.assertEqual(list(jobs.recent(history)), list(range(14, 2, -1)))
+
+    def test_list_behind_a_hand_start(self):
+        """The list of the last look is found behind a start by hand and behind a run that was replaced while it waited."""
+        history = [dict(id=i, created_at=ago(30-i), head_branch="main", event="schedule", conclusion="success") for i in range(1, 29)]
+        history += [dict(history[0], id=29, event="workflow_dispatch"), dict(history[0], id=30, conclusion="cancelled")]
+        def jobs_for(number):
+            return [] if number == 30 else [dict(name="look", conclusion="success", steps=[
+                dict(name="Previous builds 3 5 end", conclusion="success")] if number == 28 else [])]
+        with patch.object(jobs, "jobs", jobs_for):
+            self.assertEqual(list(jobs.recent(history)), [30, 29, 28, 5, 3])
+            self.assertIn("\n  repository_dispatch:\n    types: [look]\n", self.workflow)
+            history[27]["event"] = "repository_dispatch"       # a clock elsewhere
+            self.assertEqual(list(jobs.recent(history)), [30, 29, 28, 5, 3])
+            history[-1]["conclusion"] = "success"
+            self.assertEqual(list(jobs.recent(history)), list(range(30, 18, -1)))
 
     def test_long_history(self):
         history = [dict(id=i, created_at=ago(181-i), head_branch="main", event="schedule", conclusion="failure")

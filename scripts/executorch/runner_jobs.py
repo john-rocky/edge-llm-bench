@@ -106,13 +106,16 @@ def package(artifacts, label, rev, runs):
             require(len(matches) == 1, f"Two artifacts for {label} in run {source}, attempt {key}")
             return matches[0]
 
+looks = "schedule", "repository_dispatch"      # a start by the clock here or elsewhere: it chooses the release itself
+
 def recent(history):
     # The last scheduled look lists the runs that still matter. Re-read their
     # actual jobs and reruns. Without that list use the newest twelve runs.
-    selected, previous = {}, None
+    # A hand start has no list, nor has a run that the next one replaced while it waited.
+    selected, previous, looked = {}, None, False
     for run in sorted(history, key=lambda r: r["id"], reverse=True):
         number = run["id"]
-        if run["head_branch"] != "main" or run["event"] not in ("schedule", "workflow_dispatch"):
+        if run["head_branch"] != "main" or run["event"] not in (*looks, "workflow_dispatch"):
             continue
         if run.get("run_attempt", 1) == 1 and (run.get("conclusion") == "skipped"
                 or previous is not None and number not in previous):
@@ -120,7 +123,8 @@ def recent(history):
         if len(selected) == 12:
             break
         selected[number] = run
-        if len(selected) == 1 and run["event"] == "schedule" and run.get("run_attempt", 1) == 1:
+        if not looked and run["event"] in looks and run.get("run_attempt", 1) == 1:
+            looked = run.get("conclusion") != "cancelled" or bool(jobs(number))
             for job in jobs(number):
                 if job.get("name") == "look" and job.get("conclusion") == "success":
                     for step in job.get("steps") or []:
@@ -205,6 +209,7 @@ def plan(todo, tags, wanted, linux, matrix, red, keep):
             for n in sorted(runs, reverse=True):
                 results = {v for (k, _), v in builds(n).items() if k == label}
                 if results - {"no runner"}:
+                    keep.add(n)
                     break       # it got a machine here, so what came before is over
                 if results:
                     idle.append(n)

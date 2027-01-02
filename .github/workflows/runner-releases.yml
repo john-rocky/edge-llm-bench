@@ -3,6 +3,9 @@ on:
   schedule:
     - cron: "23 2 * * *"
     - cron: "23 10,18 * * *"
+  # GitHub starts these hours late. A clock elsewhere asks for the same look: gh api repos/OWNER/REPO/dispatches -f event_type=look
+  repository_dispatch:
+    types: [look]
   workflow_dispatch:
     inputs:
       tag: {description: "Stable ExecuTorch release of any age, e.g. v1.7.0. Even a manual run needs BUILD_RUNNERS=yes on main.", required: true}
