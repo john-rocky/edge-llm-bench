@@ -49,7 +49,7 @@ jobs:
     needs: [look, build]
     if: >-
       github.ref == 'refs/heads/main' && vars.BUILD_RUNNERS == 'yes' && vars.PUBLISH_RUNNERS == 'yes' &&
-      !cancelled() && needs.look.result == 'success' && needs.look.outputs.tags != '[]'
+      !cancelled() && needs.look.result == 'success' && needs.look.outputs.tags != '[]' && needs.build.result != 'cancelled'
     strategy:
       fail-fast: false
       max-parallel: 1

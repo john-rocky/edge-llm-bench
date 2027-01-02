@@ -1,8 +1,8 @@
-name: Retry failed data pipeline jobs
+name: Retry failed jobs
 
 on:
   workflow_run:
-    workflows: ["data pipeline"]
+    workflows: ["data pipeline", "ExecuTorch programs", "MLX Swift programs"]
     types: [completed]
     branches: [main]
 
@@ -13,7 +13,11 @@ concurrency:
 
 jobs:
   ask-again:
-    if: github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion != 'success'
+    # Of the data pipeline only the runs of a push. The other two start by the clock or by hand: a run that a person stopped
+    # ends as cancelled, one that got no Mac ends as failure.
+    if: >-
+      github.event.workflow_run.name == 'data pipeline' && github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion != 'success'
+      || github.event.workflow_run.name != 'data pipeline' && github.event.workflow_run.conclusion == 'failure'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -32,7 +36,9 @@ jobs:
           RUN_ID: ${{ github.event.workflow_run.id }}
           ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
           RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
-        # A failed job is run again once. A job that never got a runner is asked for again, up to six attempts in all.
+          ONLY_NO_RUNNER: ${{ github.event.workflow_run.name != 'data pipeline' }}
+        # A failed job of the data pipeline is run again once; a failed build waits for its next scheduled run.
+        # A job that never got a runner is asked for again, up to six attempts in all.
         run: |
           python3 -B scripts/ask_again.py --retry "$ATTEMPT" "$RUN_ID" || {
             code=$?

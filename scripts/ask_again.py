@@ -72,6 +72,8 @@ def decide(attempt, page):
         else:
             return 3, INCOMPLETE
 
+    if failed and os.environ.get("ONLY_NO_RUNNER") == "true":
+        return 3, "A job failed. No retry."
     if attempt not in map(str, range(1, ATTEMPTS)) or failed and attempt != "1":
         return 3, "This run has no retry left."
     if failed:

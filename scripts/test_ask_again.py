@@ -60,6 +60,10 @@ class AskAgain(unittest.TestCase):
         self.check(3, [failed, dict(NO_MAC, runner_id=9)])
         self.check(3, [failed, dict(failed, id=23, conclusion="timed_out")])
         self.check(3, [failed], total=2)
+        with patch.dict(os.environ, ONLY_NO_RUNNER="true"):     # a build of programs: its next scheduled run tries again
+            self.check(3, [GREEN, failed])
+            self.check(3, [failed, NO_MAC])
+            self.check(0, [GREEN, NO_MAC, SKIPPED], attempt=5)
 
     def test_summary(self):
         jobs = [GREEN, dict(GREEN, id=2, name="one", conclusion="failure", steps=[
@@ -128,6 +132,11 @@ class AskAgain(unittest.TestCase):
                 self.assertEqual(ask_again.decide("1", dict(total_count=2, jobs=[failed, extra]))[0], 3)
         workflow = (SCRIPT.parents[1] / ".github/workflows/ask-again-for-a-mac.yml").read_text()
         self.assertRegex(workflow, r"concurrency:\s+group: .*github.event.workflow_run.id")
+        # Every workflow on main that asks for a Mac by the clock is watched, by the name that it has.
+        macs = [p.read_text(encoding="utf-8") for p in sorted((SCRIPT.parents[1] / ".github/workflows").glob("*.yml"))]
+        named = [t.split("name: ", 1)[1].splitlines()[0] for t in macs if "runs-on: xcode" in t and "  schedule:" in t]
+        self.assertIn("ExecuTorch programs", named)
+        self.assertEqual([], [n for n in named if f'"{n}"' not in workflow])
 
     def test_every_page_has_a_total_and_jobs_have_distinct_ids(self):
         for key, pages in (("workflow_runs", [{"workflow_runs": []}]), ("jobs", [{"jobs": [GREEN]}]),
