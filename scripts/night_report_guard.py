@@ -26,7 +26,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHECK = os.path.join(ROOT, "scripts", "night_report.py")
 LOGS = os.path.join(ROOT, "logs", "dashboard-job")
 MORNING = os.path.join(LOGS, "morning")
-LIMIT_S = 420           # the check can spend its 300 s and still make its own call before the guard takes over
+LIMIT_S = 1020          # the check can spend its 900 s and still make its own call before the guard takes over
 RENEW_S = 7200
 RENEW = """import datetime, sys
 sys.path.insert(0, "scripts")

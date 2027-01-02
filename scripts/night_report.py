@@ -228,7 +228,7 @@ MISSED_H = 26           # --if-missed: a report younger than this was not missed
 PROBE_S = 8             # a question to the machine, at most
 ADB_S = 5               # one to an adb server or a phone
 LOOK_S = 50             # all of them together: the rest of BUDGET_S is for the sheet and the call
-BUDGET_S = 300          # over it there is no sheet, so it is far above what one takes; night_report_guard.LIMIT_S is longer
+BUDGET_S = 900          # over it there is no sheet, so it is far above what one takes; night_report_guard.LIMIT_S is longer
 SLOW_S = 60             # a sheet that takes longer says so, and where it was then
 # words of a device's own log that say more than the ledger's reason: (pattern, words, the step). The job's note about a
 # full container quotes the first one in every iPhone sitting, so a quoted one does not count
