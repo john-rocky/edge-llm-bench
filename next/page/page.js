@@ -1739,6 +1739,9 @@ function start() {
     return el.closest?.("details[data-behind]")?.open !== false;
   }
 
+  let fitted;
+  const size = () => `${main.offsetWidth} ${main.offsetHeight}`;
+
   // Overflow on a wide screen would make this box the sticky header's scroll parent.
   function fit() {
     const boxes = [...main.querySelectorAll(".scroll")].filter(visible);
@@ -1757,6 +1760,7 @@ function start() {
     days();          // a taller line can bring the bar
     const bars = boxes.map(box => box.offsetWidth - box.clientWidth);
     boxes.forEach((box, i) => { box.style.setProperty("--bar", `${bars[i]}px`); });
+    fitted = size();
   }
 
   // A control by its table, its place there and its own marks, whichever drawing it stands in.
@@ -1927,7 +1931,8 @@ function start() {
       render({ [key]: !state[key] }, button);
     }
   });
-  if (typeof ResizeObserver !== "undefined") new ResizeObserver(fit).observe(main);
+  // It also reports once after each drawing, which has just been fitted.
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => { if (size() !== fitted) fit(); }).observe(main);
   else window.addEventListener("resize", fit);
   window.addEventListener("popstate", event => render(null, null, (event?.state ?? history.state)?.pageReveal));
   window.addEventListener("hashchange", () => render());
