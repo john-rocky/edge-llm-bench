@@ -613,6 +613,7 @@ class Catalogue:
         self.rows = {r["id"]: r for r in view["rows"]}
         self.changes = [*view.get("changes", []), *view.get("unsettled", [])]
         self.pairs = {c["id"]: c.get("runtimes", []) for c in view.get("compares", [])}
+        self.filtered = {}
         self.measures = {m["id"]: m for m in view["measures"]}
         for measure in view["measures"]:
             precision_steps(measure)
@@ -2686,8 +2687,16 @@ class Grid:
         return min(found, key=lambda item: item[0])[1] if found else None
 
     def filter_word(self, text):
+        """The parts of a word that speak of the chosen pair. Many tables ask it of one text, so the catalogue keeps the answers."""
         if not self.pair:
             return text
+        known = self.cat.filtered
+        key = text, *self.pair
+        if key not in known:
+            known[key] = self.parts_of_pair(text)
+        return known[key]
+
+    def parts_of_pair(self, text):
         keep, named, included = True, False, False
         parts = []
         for part in text.split("; "):
