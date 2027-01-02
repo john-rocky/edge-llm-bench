@@ -70,6 +70,7 @@
       "proof": "\\A(?![\\s\\S]*^device:[\\s\\S]*^device:)[\\s\\S]*^device: Device\\(gpu, \\d+\\)\\r?$"
     }
   },
+  "cannot_load": "unsupportedModelType\\(\"[^\"]*\"\\)",
   "settings": {
     "thinking": [
       "--thinking",

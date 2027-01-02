@@ -1463,6 +1463,19 @@ class Runner(unittest.TestCase):
         self.assertEqual([6, 0], starts(gone))
         self.assertEqual({"The program exited with code 1."}, {r["broken"] for r in self.records()})
 
+    def test_what_the_programs_say_of_an_unknown_model(self):
+        """The words that each program really wrote when its model named a type that it does not know."""
+        book = self.read_folder(Path(run.__file__).with_name("lists"))["runtimes"]
+        record = dict(reply=None, passes=[dict(values={})])
+        for rid, package, wrote, said in (
+                ("mlx", "mlx-lm", "ValueError: Model type not_a_model not supported.", "Model type not_a_model not supported"),
+                ("mlx-swift", "mlx-swift-lm", "device: Device(gpu, 0)\nerror: unsupportedModelType(\"not_a_model\")", "unsupportedModelType(\"not_a_model\")")):
+            with self.subTest(rid), patch.object(releases, "installed", return_value={package: "9.9"}):
+                ask = lambda words, exit=1: run.cannot_load(book[rid], book[rid]["programs"]["mac-arm64"], self.root, "1.0", places.Done(exit, b"", words, 1, [], 5, False, None), words, record)
+                self.assertEqual(f"{package} 9.9 cannot load this model: {said}.", ask(wrote.encode()))
+                self.assertIsNone(ask(wrote.encode(), exit=0))
+                self.assertIsNone(ask(b"error: no such file"))
+
     def test_which_file_goes_first_where(self):
         """Without --file: every file whose line names the place, else the first that names none, else the first of all."""
         self.files["4"]["bytes"] = self.models["4"].stat().st_size
