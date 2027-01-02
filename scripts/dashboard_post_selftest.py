@@ -408,7 +408,7 @@ def device_id_scrub_cases(tmp):
 
 
 def checkout_tools(tmp):
-    """What the cases with checkouts of their own (ff_cases, brought_cases, page_lock_cases) make and read them with."""
+    """What the cases with checkouts of their own (POSTS) make and read them with."""
     import dashboard_post as dp
     sw_on, sw_off = os.path.join(tmp, "switch-ff-on.json"), os.path.join(tmp, "switch-ff-off.json")
     write(sw_on, json.dumps({"push_bench": True, "push_page": False, "publish": False}))
@@ -879,6 +879,14 @@ def ff_cases(tmp, tools):
                and "push refused" in row["push_bench"],
                f"g: not named: not tried, the push refused as before ({row['push_bench'][:70]})")
 
+
+
+def stopped_cases(tmp, tools):
+    """What the pre-push hook stops stays here, and goes out once the hook lets it through."""
+    import dashboard_post as dp
+    (sw_on, sw_off, summary_rel, windows_dir, repo, win_commit, windows_results,
+     post_in, last_row, rows_of, at, porcelain, untracked, page_fixture) = tools
+
     print("--- the pre-push hook is asked before the commit: what it stops is held by itself")
     asks = ("#!/bin/sh\nwhile read -r l new r old; do\n"
             "  git diff $old $new -- results/raw | grep -q '^+.*a stopped line' && { seq 1 90; echo 'stopped: one line'; seq 91 99; exit 1; }\ndone\nexit 0\n")
@@ -1077,6 +1085,13 @@ def ff_cases(tmp, tools):
     ok(rc == 0 and dp.results_commit(b, at(b)) and not os.path.exists(os.path.join(b, "asked.txt")),
        f"a post that commits a sitting does not start scripts/gap_fill.py (exit {rc}, {last_row(b)['note'][:120]})")
 
+
+def moved_cases(tmp, tools):
+    """Origin moves on while a post sends the results or the page."""
+    import dashboard_post as dp
+    (sw_on, sw_off, summary_rel, windows_dir, repo, win_commit, windows_results,
+     post_in, last_row, rows_of, at, porcelain, untracked, page_fixture) = tools
+
     print("--- bench push recovery: origin advances during the commit or push")
     for case in ("disjoint", "overlap", "repeated"):
         overlap = case == "overlap"
@@ -1249,6 +1264,14 @@ def ff_cases(tmp, tools):
                and all(any(p.startswith(d + "/") for p in dp.commit_paths_changed(b, commits[1])) for d in second)
                and sh(b, "git", "show", commits[0] + ":" + summary_rel) == sh(b, "git", "show", target + ":" + summary_rel),
                "both results commits replayed in order, summary rebuilt only in the final commit")
+
+
+def earlier_cases(tmp, tools):
+    """The results of earlier posts, and what other checkouts push between two of them."""
+    import dashboard_post as dp
+    import night_plan
+    (sw_on, sw_off, summary_rel, windows_dir, repo, win_commit, windows_results,
+     post_in, last_row, rows_of, at, porcelain, untracked, page_fixture) = tools
 
     print("--- the results of earlier posts go out with a post that commits nothing")
     names = lambda dirs: [os.path.basename(d) for d in dirs]     # noqa: E731
@@ -1423,7 +1446,36 @@ def ff_cases(tmp, tools):
            and at(b, "HEAD~1") == (h0 if more else target) and ("a sitting or a campaign driver runs from this checkout" in row["note"]) == bool(more),
            f"goes-on {bool(more)}: the results are public, the checkout {'stays' if more else 'moved before the commit'} ({row['note'][:160]})")
 
+    print("--- --left: what earlier posts left here, without a sitting")
+    b, r, w, raw, first = left("by-itself")
+    before, lines = at(b), len(rows_of(b))
+    os.rename(r, r + ".away")
+    rc, out = post_in(b, [], sw_on, "--left")
+    os.rename(r + ".away", r)
+    row = last_row(b)
+    ok(rc == 1 and at(b) == before and len(rows_of(b)) == lines + 1 and not row["dirs"] and "not pushed" not in row["push_bench"]
+       and f"waiting here, of earlier posts: {', '.join(sorted(names(first)))}; push refused: fetch failed" in row["note"]
+       and row["note"].endswith("the next post tries again; by hand: python3 scripts/dashboard_post.py --left"), f"left: without the origin it says what waits ({row['note'][-260:]})")
+    rc, out = post_in(b, [], sw_on, "--left", "--goes-on")
+    ok(rc == 0 and at(b) == before and all(d in sh(b, "git", "show", f"{remote_main(r)}:{summary_rel}") for d in first)
+       and f"sent, of earlier posts: {', '.join(sorted(names(first)))}; pushed bench " in last_row(b)["note"],
+       f"left: they go out, and with --goes-on the checkout stays (exit {rc}, {last_row(b)['note'][:160]})")
+    lines = len(rows_of(b))
+    rc, out = post_in(b, [], sw_on, "--left")
+    ok(rc == 0 and at(b) == remote_main(r) and len(rows_of(b)) == lines, f"left: with nothing to send there is no line, and the checkout goes to origin/main (exit {rc})")
+    for wrong in ([], ["--left", first[0]]):
+        rc, out = post_in(b, [], sw_on, *wrong)
+        ok(rc == 2, f"left: dirs or --left, not {'both' if wrong else 'neither'} (exit {rc})")
+
+
+def waiting_cases(tmp, tools):
+    """Several results commits wait here, and one of them may not go out."""
+    import dashboard_post as dp
+    (sw_on, sw_off, summary_rel, windows_dir, repo, win_commit, windows_results,
+     post_in, last_row, rows_of, at, porcelain, untracked, page_fixture) = tools
+
     print("--- a sitting that is held since its commit stays, whoever posts")
+    names = lambda dirs: [os.path.basename(d) for d in dirs]     # noqa: E731
 
     def chain(name, days=(20, 21), dirs_of=None, payloads=("",)):
         """A checkout with the results commits of these days, none sent (push_bench was off)."""
@@ -1635,27 +1687,6 @@ def ff_cases(tmp, tools):
     rc, out = post_in(b, third, sw_on)
     ok(rc == 0 and on_main(b, r) == (set(third),) * 3 and f"(REVIEW.md in {names(night)[1]}): {', '.join(sorted(names(night)))}: stays" in last_row(b)["note"],
        f"anchor: a list whose anchor phase stays is not sent without it (exit {rc}, {last_row(b)['note'][-300:]})")
-
-    print("--- --left: what earlier posts left here, without a sitting")
-    b, r, w, raw, first = left("by-itself")
-    before, lines = at(b), len(rows_of(b))
-    os.rename(r, r + ".away")
-    rc, out = post_in(b, [], sw_on, "--left")
-    os.rename(r + ".away", r)
-    row = last_row(b)
-    ok(rc == 1 and at(b) == before and len(rows_of(b)) == lines + 1 and not row["dirs"] and "not pushed" not in row["push_bench"]
-       and f"waiting here, of earlier posts: {', '.join(sorted(names(first)))}; push refused: fetch failed" in row["note"]
-       and row["note"].endswith("the next post tries again; by hand: python3 scripts/dashboard_post.py --left"), f"left: without the origin it says what waits ({row['note'][-260:]})")
-    rc, out = post_in(b, [], sw_on, "--left", "--goes-on")
-    ok(rc == 0 and at(b) == before and all(d in sh(b, "git", "show", f"{remote_main(r)}:{summary_rel}") for d in first)
-       and f"sent, of earlier posts: {', '.join(sorted(names(first)))}; pushed bench " in last_row(b)["note"],
-       f"left: they go out, and with --goes-on the checkout stays (exit {rc}, {last_row(b)['note'][:160]})")
-    lines = len(rows_of(b))
-    rc, out = post_in(b, [], sw_on, "--left")
-    ok(rc == 0 and at(b) == remote_main(r) and len(rows_of(b)) == lines, f"left: with nothing to send there is no line, and the checkout goes to origin/main (exit {rc})")
-    for wrong in ([], ["--left", first[0]]):
-        rc, out = post_in(b, [], sw_on, *wrong)
-        ok(rc == 2, f"left: dirs or --left, not {'both' if wrong else 'neither'} (exit {rc})")
 
     print("--- partial checkout failure restores the original HEAD, index and files")
     b, r, w, raw = repo("rollback")
@@ -2531,14 +2562,18 @@ MUST_RUN = """
 brought_cases
 capped_count_case
 device_id_scrub_cases
+earlier_cases
 ff_cases
 hand_message_case
 job_message_case
+moved_cases
 no_ranking_cases
 page_lock_cases
 public_message_case
 review_again_cases
+stopped_cases
 untracked_page_file_case
+waiting_cases
 """.split()
 
 
@@ -3215,7 +3250,8 @@ def main(tmp):
     others_intact("at the end")
 
 
-POSTS = (review_again_cases, ff_cases, brought_cases, page_lock_cases, no_ranking_cases, main)
+# the order spreads the long ones over the parts that the workflow runs
+POSTS = (earlier_cases, stopped_cases, waiting_cases, review_again_cases, ff_cases, moved_cases, brought_cases, page_lock_cases, no_ranking_cases, main)
 MESSAGES = {job_message_case: "job-message", hand_message_case: "hand-message", capped_count_case: "capped-count"}
 CASES = {case.__name__: case for case in (*POSTS, *MESSAGES, device_id_scrub_cases, untracked_page_file_case)}
 
