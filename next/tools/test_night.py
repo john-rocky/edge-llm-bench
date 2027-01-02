@@ -521,7 +521,7 @@ llama-server --host=127.0.0.1, loading model.local.gguf on Windows 10.0.26200.43
             for limit in limits:
                 with self.subTest(answer=answer,limit=limit):
                     began,go,late = (self.root/f"{word} {limit} {answer}" for word in ("began","go","late"))
-                    until = lambda path: f"[time.sleep(.01) for _ in iter(pathlib.Path({str(path)!r}).exists,True)]"
+                    until = lambda path: f"next((1 for _ in range(6000) if pathlib.Path({str(path)!r}).exists() or time.sleep(.01)), 0)"       # a minute at most, also when this test is killed
                     child = f"import time, pathlib; pathlib.Path({str(began)!r}).touch(); {until(go)}; pathlib.Path({str(late)!r}).touch()"
                     code = f"import pathlib, subprocess, sys, time; subprocess.Popen([sys.executable,'-c',{child!r}]); {until(began)}; {answer}"
                     end = self.lab.clock()+timedelta(seconds=limit)
