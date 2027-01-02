@@ -2,6 +2,7 @@
 import contextlib
 import hashlib
 import io
+import itertools
 import json
 import os
 import re
@@ -1449,6 +1450,14 @@ class Runner(unittest.TestCase):
         self.assertEqual({"new"}, run.first_of_each([dict(self.files["4"], id="new", beside_on=[mac])], "another", "Mac", "gpu", RID))
         phone_only = dict(self.files["4"], id="new", beside_on=[{"machine": "*"}], made_for=[{"machine": "kind:Mac", "processor": "gpu"}])
         self.assertEqual({"old"}, run.first_of_each([dict(self.files["4"], id="old"), phone_only], "another", "Mac", "cpu", RID))
+        # A word for one program on one machine leaves the file the first one everywhere else on the processor that it was made for.
+        made = dict(self.files["4"], id="for gpus", made_for=[{"processor": "gpu"}])
+        for words, kind, takes in (([{"machine": "lap", "runtime": RID}], "Android", "for gpus"), ([{"machine": "lap", "runtime": RID}], "Mac", "for gpus"),
+                                   ([{"machine": "*"}], "Android", "for gpus"), ([{"machine": "kind:Mac"}], "Android", "any"), ([], "Android", "for gpus")):
+            for some in itertools.permutations([dict(self.files["4"], id="any"), dict(made, first_on=words)]):
+                with self.subTest(words=words, kind=kind, order=[f["id"] for f in some]):
+                    self.assertEqual({takes}, run.first_of_each(some, "another", kind, "gpu", RID))
+                    self.assertEqual({"any"}, run.first_of_each(some, "another", kind, "cpu", RID))
         # A run of every processor takes for each one what goes first there, and so does the command for an engine that another program measures.
         self.book["files"] = {k: dict(self.files["4"], id=k, **({"first_on": made_for[k]} if k in made_for else {})) for k in ("8 bit", "for cpus")}
         self.engine["programs"] = {self.platform: dict(program=str(ENGINE))}

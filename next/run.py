@@ -564,7 +564,7 @@ def first_of_each(files, *here, listed=False):
         # By itself a new file takes no place. Where nothing else can be had, it is the first.
         others = [f for f in some if f not in beside] or some
         free = [f for f in others if unassigned(f.get("first_on", []))]
-        own = [f for f in free if not f.get("first_on") and len({p.get("processor", "*") for p in f.get("made_for", [])} - {"*"}) == 1]      # it fits here, and nowhere else
+        own = [f for f in free if len({p.get("processor", "*") for p in f.get("made_for", [])} - {"*"}) == 1]      # it fits here, and nowhere else
         taken.update(f["id"] for f in [*(named or own[:1] or free[:1] or others[:1]), *beside])
     return taken
 
