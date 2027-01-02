@@ -17,6 +17,7 @@ import uuid
 import engines
 import fetch
 from places import Done, hold, locked, replace_note, system_text, text
+from scripts import running_script
 
 ROOT = Path(__file__).resolve().parents[1]
 PLATFORM = "ios-arm64"
@@ -264,7 +265,10 @@ class IPhone:
         phones = [re.findall(r"(?<!\S)(?:--device[ =]|-d )(\S+)", x.split(" -- ")[0]) for x in launches]
         others = [x for x in phones if len(x) != 1 or not re.fullmatch("[0-9A-Fa-f]{8}-[0-9A-Fa-f]{16}", x[0])
                   or x[0].lower() == self.device[1].lower()]
-        if any(map(held, self.holds)) or others or re.search(r"bench_matrix_iphone\.sh|iphone_(beside|app)\.py", jobs):
+        # The bench's older scripts, where one runs. Their names inside another command, a search or a note, are no run.
+        scripts = any(running_script.runs(job, name) for job in jobs.splitlines()
+                      for name in ("bench_matrix_iphone.sh", "iphone_beside.py", "iphone_app.py"))
+        if any(map(held, self.holds)) or others or scripts:
             raise RuntimeError(BUSY)
         return hw["productType"]
 

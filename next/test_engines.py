@@ -485,7 +485,7 @@ class Entries(unittest.TestCase):
 
     def test_iphone_question_clock(self):
         # Parsing app output needs no downloads or installed app.
-        with patch.object(sys, "path", [str(HERE), *sys.path]), patch.dict(sys.modules, fetch=unittest.mock.Mock()):
+        with patch.object(sys, "path", [str(HERE), str(HERE.parent), *sys.path]), patch.dict(sys.modules, fetch=unittest.mock.Mock()):
             import iphone
         for runtime in ("llama.cpp", "litert-lm", "mlx-swift"):
             entry = self.entry(runtime, "ios-arm64")
