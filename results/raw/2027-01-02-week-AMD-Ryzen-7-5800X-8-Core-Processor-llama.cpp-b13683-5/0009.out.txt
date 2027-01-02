@@ -1,0 +1,30 @@
+<<< reply 1 >>>
+<think>
+Okay, the user is asking for an explanation of on-device AI in simple terms. Let me start by recalling what on-device AI refers to. From what I remember, it's about using AI models that run on a device rather than a cloud. So, the main idea is that the AI doesn't need to connect to the internet or a server to function.
+
+First, I should break down the key components. The model itself is on the device, right? So, the model is stored locally. Then there's the data processing. The device processes the data locally, which means it doesn't require internet access. Also,
+{"prompt_tokens": 19, "reply_tokens": 128, "prefill_tps": 668.5432793807176, "decode_tps": 75.59307829300116, "ttft_ms": 28.42, "outside": {"first_text_ms": 35.17873305827379, "last_text_ms": 1709.4309190288186, "texts": 128, "end_ms": 1709.670711075887}}
+<<< reply 2 >>>
+<think>
+Okay, the user is asking for an explanation of on-device AI in simple terms. Let me start by recalling what on-device AI refers to. From what I remember, it's about using AI models that run on a device rather than a cloud. So, the main idea is that the AI doesn't need to connect to the internet or a server to function.
+
+First, I should break down the key components. The model itself is on the device, right? So, the model is stored locally. Then there's the data processing. The device processes the data locally, which means it doesn't require internet access. Also,
+{"prompt_tokens": 19, "reply_tokens": 128, "prefill_tps": 656.8258028831195, "decode_tps": 75.43740329013998, "ttft_ms": 28.927, "outside": {"first_text_ms": 37.37561497837305, "last_text_ms": 1715.6489519402385, "texts": 128, "end_ms": 1715.9389189910144}}
+<<< reply 3 >>>
+<think>
+Okay, the user is asking for an explanation of on-device AI in simple terms. Let me start by recalling what on-device AI refers to. From what I remember, it's about using AI models that run on a device rather than a cloud. So, the main idea is that the AI doesn't need to connect to the internet or a server to function.
+
+First, I should break down the key components. The model itself is on the device, right? So, the model is stored locally. Then there's the data processing. The device processes the data locally, which means it doesn't require internet access. Also,
+{"prompt_tokens": 19, "reply_tokens": 128, "prefill_tps": 656.0546942439832, "decode_tps": 75.50319610379728, "ttft_ms": 28.961, "outside": {"first_text_ms": 29.878580011427402, "last_text_ms": 1711.908449884504, "texts": 128, "end_ms": 1712.1734998654574}}
+<<< reply 4 >>>
+<think>
+Okay, the user is asking for an explanation of on-device AI in simple terms. Let me start by recalling what on-device AI refers to. From what I remember, it's about using AI models that run on a device rather than a cloud. So, the main idea is that the AI doesn't need to connect to the internet or a server to function.
+
+First, I should break down the key components. The model itself is on the device, right? So, the model is stored locally. Then there's the data processing. The device processes the data locally, which means it doesn't require internet access. Also,
+{"prompt_tokens": 19, "reply_tokens": 128, "prefill_tps": 660.6397774687065, "decode_tps": 75.50068247861012, "ttft_ms": 28.76, "outside": {"first_text_ms": 29.721162980422378, "last_text_ms": 1711.8088530842215, "texts": 128, "end_ms": 1712.1237360406667}}
+<<< reply 5 >>>
+<think>
+Okay, the user is asking for an explanation of on-device AI in simple terms. Let me start by recalling what on-device AI refers to. From what I remember, it's about using AI models that run on a device rather than a cloud. So, the main idea is that the AI doesn't need to connect to the internet or a server to function.
+
+First, I should break down the key components. The model itself is on the device, right? So, the model is stored locally. Then there's the data processing. The device processes the data locally, which means it doesn't require internet access. Also,
+{"prompt_tokens": 19, "reply_tokens": 128, "prefill_tps": 660.9615250817506, "decode_tps": 75.56667569103345, "ttft_ms": 28.746, "outside": {"first_text_ms": 29.782168101519346, "last_text_ms": 1710.4163591284305, "texts": 128, "end_ms": 1710.7579831499606}}
