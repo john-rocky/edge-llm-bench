@@ -1,0 +1,99 @@
+name: Check a macOS archive
+# The packaged macOS archive of the benchmark tool, before it is published: unpacked on a hosted Mac, each engine answers two
+# questions and runs the 1,024 + 256 token benchmark. It looks whether the engines work and gives no speeds: the records it
+# keeps hold a 1 where a speed was. Core AI is left out, because this Mac has no Neural Engine.
+on:
+  workflow_dispatch:
+    inputs:
+      tag: {description: "The release or draft that holds the archive", required: true}
+      sha256: {description: "SHA-256 of the archive", required: true}
+run-name: "Check a macOS archive: ${{ inputs.tag }}"
+permissions: {}
+jobs:
+  check:
+    permissions: {contents: write}   # a draft can be read only with this; the token is given to the download step alone
+    runs-on: xcode-27
+    timeout-minutes: 150   # all eight launches can hang until their own alarm, and the last step still says which
+    env: {TAG: "${{ inputs.tag }}", SHA: "${{ inputs.sha256 }}"}
+    steps:
+      - name: The archive
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          O=$RUNNER_TEMP/out; B=$RUNNER_TEMP/archive; mkdir "$RUNNER_TEMP/b" "$B" "$O"; cd "$RUNNER_TEMP/b"
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p '*.tar.gz'
+          [ "$(shasum -a 256 *.tar.gz | cut -c1-64)" = "$SHA" ] || { echo "the archive is not the one that was sent" | tee "$O/WHY"; exit 1; }
+          tar -xzf *.tar.gz -C "$B" --strip-components 1; cd "$B"
+          shasum -a 256 --quiet -c BUNDLE.sha256 || { echo "a file in the archive is not the one that BUNDLE.sha256 names" | tee "$O/WHY"; exit 1; }
+          echo "B=$B" >> "$GITHUB_ENV"; echo "$SHA" > "$O/ARCHIVE.sha256"; date -u +%F > "$O/RAN"
+          { sw_vers -productVersion; sysctl -n machdep.cpu.brand_string; } | tee "$O/MACHINE"
+      - name: The models
+        run: |
+          M=$RUNNER_TEMP/m; echo "M=$M" >> "$GITHUB_ENV"
+          get() { mkdir -p "$M/$1"; curl -fsSL --retry 3 -o "$M/$1/$3" "https://huggingface.co/$2/resolve/$4/$3"; }
+          get litert-lm/litert-community__Qwen3-0.6B litert-community/Qwen3-0.6B Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm 8d42ab5f1db14cad987fac57aeb17d070f9e180d
+          get llama.cpp/unsloth__Qwen3-0.6B-GGUF unsloth/Qwen3-0.6B-GGUF Qwen3-0.6B-Q4_K_M.gguf 50968a4468ef4233ed78cd7c3de230dd1d61a56b
+          for f in added_tokens.json config.json model.safetensors model.safetensors.index.json special_tokens_map.json tokenizer.json tokenizer_config.json vocab.json; do
+            get mlx-swift/mlx-community__Qwen3-0.6B-4bit mlx-community/Qwen3-0.6B-4bit "$f" 73e3e38d981303bc594367cd910ea6eb48349da8; done
+          cat > "$RUNNER_TEMP/SUMS" <<'S'
+          bf1aba9ce8d963124407353c6aa4cbf72eba78db21ae133de983eac672ce83e0  ./litert-lm/litert-community__Qwen3-0.6B/Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm
+          ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a  ./llama.cpp/unsloth__Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_K_M.gguf
+          c0284b582e14987fbd3d5a2cb2bd139084371ed9acbae488829a1c900833c680  ./mlx-swift/mlx-community__Qwen3-0.6B-4bit/added_tokens.json
+          15d3ac26c043ae477273ed5802ee0f0b33bb14f18c9d3dd70910c02d906e3f1f  ./mlx-swift/mlx-community__Qwen3-0.6B-4bit/config.json
+          392e8d466d56100ada00eb82031fb854297fc9e389b7d303eba3af114e87bce2  ./mlx-swift/mlx-community__Qwen3-0.6B-4bit/model.safetensors
+          7b294141456f6904936db03c00bca50fb5f6198f652fe8483f9cd2a1018accfb  ./mlx-swift/mlx-community__Qwen3-0.6B-4bit/model.safetensors.index.json
+          76862e765266b85aa9459767e33cbaf13970f327a0e88d1c65846c2ddd3a1ecd  ./mlx-swift/mlx-community__Qwen3-0.6B-4bit/special_tokens_map.json
+          253153d0738ceb4c668d2eff957714dd2bea0b56de772a9fdccd96cbf517e6a0  ./mlx-swift/mlx-community__Qwen3-0.6B-4bit/tokenizer_config.json
+          aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4  ./mlx-swift/mlx-community__Qwen3-0.6B-4bit/tokenizer.json
+          ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910  ./mlx-swift/mlx-community__Qwen3-0.6B-4bit/vocab.json
+          S
+          cd "$M" && shasum -a 256 --quiet -c "$RUNNER_TEMP/SUMS"
+      - name: Each engine answers and runs
+        run: |
+          cd "$B"; O=$RUNNER_TEMP/out R=$RUNNER_TEMP/records; mkdir "$RUNNER_TEMP/cache" "$R"
+          export BENCH_MODELS_DIR=$M BENCH_LITERT_CACHE_DIR=$RUNNER_TEMP/cache BENCH_ENGINE_PINS_FILE=$B/engine-pins.json
+          L=litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 G=unsloth/Qwen3-0.6B-GGUF/Q4_K_M X=mlx-community/Qwen3-0.6B-4bit
+          leg() { local n=$1 rc=0; shift     # the alarm of perl ends a launch that hangs: exit 142
+            perl -e 'alarm shift; exec @ARGV or exit 127' 900 ./yardstick run "$@" --runs "${RUNS:-1}" --output "$R/$n.jsonl" > "$R/$n.log" 2>&1 < /dev/null || rc=$?
+            echo "$n: exit $rc"; echo "$n $rc" >> "$O/exits.txt"
+            # every number is masked: it could be a speed, a time or a size
+            [ $rc = 0 ] || grep -iE 'error|fail|fatal|abort|unsupported|not found' "$R/$n.log" | sed -E 's/[0-9]+([.,][0-9]+)*/N/g' | tail -n 6 | cut -c1-300 || true; }
+          leg ask.litert.gpu --task quality --runtime litert-lm --model $L --litert-backend gpu
+          leg ask.litert.cpu --task quality --runtime litert-lm --model $L --litert-backend cpu
+          leg ask.llama --task quality --runtime llama.cpp --model $G --llama-backend cpu
+          leg ask.mlx --task quality --runtime mlx-swift --model $X
+          # LiteRT-LM four times: the runs after the first go on with the engine that is loaded
+          RUNS=4 leg run.litert.gpu --runtime litert-lm --model $L --litert-backend gpu --litert-native-benchmark 1024x256 --context-tokens 2048
+          RUNS=4 leg run.litert.cpu --runtime litert-lm --model $L --litert-backend cpu --litert-native-benchmark 1024x256 --context-tokens 2048
+          leg run.llama --runtime llama.cpp --model $G --llama-native-benchmark 1024x256 --context-tokens 2048 --llama-backend cpu
+          leg run.mlx --runtime mlx-swift --model $X --mlx-native-benchmark 1024x256 --context-tokens 2048
+      - name: What the records say, without speeds
+        if: always()
+        run: |
+          python3 - "$RUNNER_TEMP/records" "$RUNNER_TEMP/out" <<'P'
+          import json, pathlib, re, sys
+          records, out = map(pathlib.Path, sys.argv[1:])
+          bad = 0
+          for path in sorted(records.glob("*.jsonl")):
+              kept = []
+              for r in map(json.loads, path.read_text().splitlines()):
+                  m, c, why = r["metrics"], r.get("conditions") or {}, []
+                  words = [w for w in ("42", "Tokyo") if re.search(rf"\b{w}\b", r.get("outputSample") or "")]
+                  counts = m["promptTokenCount"], m["generatedTokenCount"]
+                  speeds = [int((m[k] or 0) > 0) for k in ("promptTokensPerSecond", "decodeTokensPerSecond")]
+                  if r["task"] == "quality":
+                      if len(words) < 2: why.append("42 or Tokyo is missing in the reply")
+                  elif counts != (1024, 256) or speeds != [1, 1]:
+                      why.append("not 1,024 + 256 tokens with a speed")
+                  kept.append(dict(runtime=r["runtime"], task=r["task"], engineVersion=r.get("engineVersion"), model={"id": r["model"]["id"]},
+                                   outputSample=" ".join(words), conditions={k: c.get(k) for k in ("run", "passState")},
+                                   metrics=dict(promptTokenCount=counts[0], generatedTokenCount=counts[1], promptTokensPerSecond=speeds[0],
+                                                decodeTokensPerSecond=speeds[1], harnessStamp=m.get("harnessStamp"))))
+                  print("FAIL" if why else "OK", path.stem, r["runtime"], r.get("engineVersion"), *why)
+                  bad += bool(why)
+              (out / path.name).write_text("".join(json.dumps(k) + "\n" for k in kept))
+          legs = [l.split() for l in (out / "exits.txt").read_text().splitlines()] if (out / "exits.txt").exists() else []
+          sys.exit(bool(bad) or len(legs) != 8 or any(rc != "0" for _, rc in legs))
+          P
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: always()
+        with: {name: check, path: "${{ runner.temp }}/out", retention-days: 7}
