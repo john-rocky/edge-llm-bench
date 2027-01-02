@@ -204,6 +204,7 @@ def one(path, d, entry, campaign, session, files, root):
     for key in ('guest','refused','lab'):
         if d.get(key) is True or c.get(key) is True: row[key]=True
         facts.pop(key,None)
+    if files.program.builder and (cores := files.program.builder.beside_cores_of(d, before='decode_tps')) is not None: row['look_before']=cores
     row['_']['forced']=task.startswith('native-benchmark-')
     row['_']['reason']=reason
     common(row,d)
@@ -692,7 +693,9 @@ def _read(root, lists, public, originals, copies, made_at):
         if not x.get(RELEASE):
             x[RELEASE] = 'not told'
         say_made_for(x, tables['find'](mapping(x.get(FILE)).get(MARK)), tables)
-    if told: told.say(current)
+    if told:
+        told.say(current)
+        told.just_before(launches, current)
     for e in inputs:
         content=e.pop(CONTENT,())
         if not e[TO]: e.update(receipt(e,content,root,files))

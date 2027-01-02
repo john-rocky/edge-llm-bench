@@ -88,6 +88,19 @@ def cores_beside(x, d):
     if all(map(number, [*looks, threads := state.get('machine_threads')])): return round(max(looks) * threads, 3), bench.LOAD_READ if ran else LOOKS if windows else LOOK
 
 
+def just_before(launches, current):
+    """Say so where other programs used as many processor cores just before a launch as the list devices/other-programs.tsv minds on that place.
+    What is said beside a number speaks of its counted passes, and a first reply comes before those. A launch that speaks of other programs already is left as it is.
+    current: [(a launch of the new tool, its record)]"""
+    for x, d in current:
+        state = mapping(d.get('state'))
+        if number(busy := mapping(state.get('before')).get('busy')) and number(threads := state.get('machine_threads')): x['look_before'] = round(busy * threads, 3)
+    for x in launches:
+        cores, plat = x.pop('look_before', None), PLATFORMS.get(x.get('kind'), '')
+        if cores is None or any(w.startswith(('other programs', 'another program')) for w in x.get('asides') or ()): continue
+        if cores >= bench.cores_beside(plat, page.place(plat, f"{x[RUNTIME]}-{x[PROCESSOR]}")): x['asides'] = sorted([*(x.get('asides') or ()), JUST_BEFORE])
+
+
 def as_today(part, record):
     """Group counted replies into the platform, task and runtime row expected by the legacy leaderboard."""
     plat, arm, made = PLATFORMS.get(part[0].get('kind'), ''), f"{part[0][RUNTIME]}-{part[0][PROCESSOR]}", []

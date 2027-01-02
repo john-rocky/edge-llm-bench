@@ -49,7 +49,7 @@ To measure a model of your own and see it in the table, read [ADDING.md](ADDING.
   after a start each have a row of their own. A file that mixes widths belongs to the smallest width that
   holds at least a tenth of its weights. Widths up to 4 bits count as 4, those from 5 to 8 as 8. **Details** shows the mix.
 - **Newest** shows the newest release of each runtime that was measured on the line; where a newer one is left out, **Details** says why.
-  It shows the last complete measurement of each model file with that release, even if an earlier one was faster. If other programs ran beside it, **Details** says so.
+  It shows the last complete measurement of each model file with that release, even if an earlier one was faster. If other programs ran beside it or just before it, **Details** says so.
   A later one does not take its place if it did less of its planned runs, has other settings, or has a warning such as “clock ceiling fell”, which **Details** names.
   Of two files, it shows the one whose reply comes first.
   **Fastest decode** shows, for each runtime, the set of runs with the highest Decode speed, among its complete sets whose answers were counted and

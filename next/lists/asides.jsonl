@@ -25,6 +25,7 @@
 {"id": "another program used the GPU for * of the time", "label": "another program used the GPU", "views": [], "compare": true}
 {"id": "other programs ran beside it", "label": "other programs ran beside it", "views": [], "compare": true}
 {"id": "other programs used up to * processor cores beside it", "label": "other programs used processor cores beside it", "views": [], "compare": true}
+{"id": "other programs ran just before it", "label": "other programs ran just before it", "views": [], "compare": true}
 {"id": "answer at this length not checked", "label": "answer at this length not checked", "views": [], "compare": true}
 {"id": "the reply repeats itself", "label": "the reply repeats itself", "views": [], "compare": true, "spoiled": true}
 {"id": "the reply went round in circles", "label": "the reply went round in circles", "views": [], "compare": true, "spoiled": true}

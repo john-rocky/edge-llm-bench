@@ -13,7 +13,7 @@ from next.choose import choose
 from next.read import read
 from next.read.asides import board as page
 from next.read.told import replies as told_replies, rows as told_rows
-from next.tests.test_read import modern
+from next.tests.test_read import modern, record
 
 LISTS = Path(__file__).resolve().parents[1] / "lists"
 
@@ -255,6 +255,24 @@ class Cores(unittest.TestCase):
     def test_the_look_after_a_launch_counts_on_windows(self):
         for kind, said in (("Windows", True), ("Mac", False), ("Linux", False)):
             with self.subTest(kind): self.assertEqual(self.ask(0, 2 / 16, kind=kind, machine="new")[0] is not None, said)
+
+    def test_what_ran_just_before_a_launch(self):
+        """From as many cores on as devices/other-programs.tsv minds there. A launch that speaks of other programs already says no more."""
+        said = lambda x: [w for w in x["asides"] if "other program" in w]
+        before = "other programs ran just before it"
+        for kind, processor, cores, marked in (("Mac", "gpu", 1, True), ("Mac", "gpu", .9, False), ("Mac", "cpu", .5, True), ("Linux", "cpu", .4, False), ("Windows", "gpu", 1.1, True)):
+            launch = lambda state: told(dict(kind=kind, machine="new", processor=processor, passes=passes(100, 100), state=dict(machine_threads=16, **state)))[0]
+            with self.subTest(kind=kind, processor=processor, cores=cores):
+                self.assertEqual(any("just before" in w or "beside" in w for w in said(launch(dict(before=dict(busy=cores / 16), during=dict(busy=0))))), marked)
+                self.assertNotIn(before, said(launch(dict(before=dict(busy=0), after=dict(busy=.5)))))
+        self.assertNotIn("look_before", launch({}))
+        # An older record names the programs, or the cores.
+        for conditions, marked in ((dict(busyOthers=["a:60%", "b:40%"]), True), (dict(busyOthers=["a:60%"]), False), (dict(busyCoresBeforeLaunch=1.2), True), ({}, False)):
+            with self.subTest(conditions), tempfile.TemporaryDirectory() as tmp:
+                file = Path(tmp, "results/raw/example/one.json")
+                file.parent.mkdir(parents=True)
+                file.write_text(json.dumps(record(runtime="mlx-swift", device=dict(systemName="macOS", modelIdentifier="Mac16,9", systemBuild="a"), conditions=dict(contextTokens=2048, **conditions))), encoding="utf-8")
+                self.assertEqual([len(said(x)) for x in read(Path(tmp), {})[0]], [int(marked)])
 
     def test_a_set_that_runs_over_midnight(self):
         """Both launches are of one number, so both are asked."""

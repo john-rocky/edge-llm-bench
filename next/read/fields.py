@@ -27,3 +27,4 @@ AFTER_ITS_OWN = "right after another start of the same program"
 NOT_OPENED_THAT_DAY = ("On this Mac, each first reply comes right after an uncounted start of the same program with the same file. "
                        "It is not the wait of someone who opens the program for the first time that day.")
 FIRST_ON_A_MAC = "on a Mac this also depends on which programs ran before it"
+JUST_BEFORE = "other programs ran just before it"
