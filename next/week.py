@@ -848,6 +848,12 @@ def tick(a,ans,say,idle,moved,stack,night=None):
         if len(fs)>=6: o["stop"] = "6 sittings"
         if stamp(o["made"])<=cutoff: o["stop"] = "28 days old"
         return "open" if states & {"owed","busy"} and not o.get("stop") else "given_up"
+    unlucky = []
+    def died(o,folders):
+        """A launch ended badly in a run that went to its end. Other programs that kept the machine busy are no such reason."""
+        found = [scores[read(f/"plan.json")["sitting"]] for f in folders]
+        return any(s["closed"]=="done" and s["rows"].get(r["id"],{}).get("state")=="short" and not s["groups"][r["group"]].get("crowded")
+                   for s in found for r in o["wanted"]["rows"])
     def measure(o):
         if a.gone or a.stopped or status(o)!="open": return
         w,fs,blocked = o["wanted"],seats[o["id"]],{}
@@ -896,6 +902,7 @@ def tick(a,ans,say,idle,moved,stack,night=None):
             if o["cause"]["runtime"] in a.local: job.pop("named",None)
             if dry: say.append("would measure "+o["why"]+" if its files can be had"); return
             if short_wait: job["wait"] = .5
+            had = len(fs)
             stream = tempfile.NamedTemporaryFile("w",encoding="utf8",dir=store,suffix=".part",delete=False)
             path,said,timed_out,lost_phone = Path(stream.name),[],None,False
             try:
@@ -914,13 +921,14 @@ def tick(a,ans,say,idle,moved,stack,night=None):
                     removed.extend(m for s in said if (m:=re.fullmatch(r"iPhone removed (\d+) files? \((\d+) bytes\)",s)))
                     # Rescan after the attempt. Only what is still owed needs another try.
                     scan(o,timed_out); del o["debt"]
+                    if died(o,fs[had:]) and o not in unlucky: unlucky.append(o)
                     if not a.stopped and not lost_phone and night and night.get("check") and not night["check"]():
                         a.stopped = True
                         ans["waiting"].append(dict(what="Machine not ready.",why="Any remaining rows wait until the next night"))
             finally: path.unlink(missing_ok=True)
         except Exception as exc:
             if o.get("space"): return
-            errors.append(str(exc))
+            errors.append(str(exc)); o["told"] = str(exc)
             if host=="ios-arm64":
                 a.gone = iphone.over(str(exc))
                 why = "stopped answering" if iphone.GONE in str(exc) else "stopped at the time limit" if "stopped at the time limit" in str(exc) else ""
@@ -1096,6 +1104,18 @@ def tick(a,ans,say,idle,moved,stack,night=None):
         except Exception as exc:
             errors.append(str(exc) or name+" discovery timed out")
             a.gone = host=="ios-arm64" and iphone.over(str(exc))
+    # A launch that died can have been bad luck. When everything else had its turn and time is left, its group is measured once more today. The first try stays on record.
+    for o in list(unlucky):
+        tonight = evenings[o["id"]]
+        if a.gone or a.stopped or status(o)!="open" or tonight.count(tonight[-1])>1: continue      # an earlier start of today had its second try
+        before,cannot,first = len(seats[o["id"]]),o.get("cannot"),o.pop("told",None)
+        measure(o)
+        if len(seats[o["id"]])==before: o["cannot"] = cannot or {}       # nothing started, so the reason is still the launch that died
+        else:
+            say.append(f"{o['why']} was measured again after a launch had died.")
+            if status(o)=="done":
+                if first in errors: errors.remove(first)
+                if o.get("notes"): ans["notes"] = [n for n in ans["notes"] if n not in o["notes"]]
     if not listed: report = [g[-1] for _,g,_,_ in jobs if g and stamp(g[-1]["made"])>=cutoff]
     if removed:
         count,size = (sum(int(m[i]) for m in removed) for i in (1,2))

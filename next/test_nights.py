@@ -273,6 +273,13 @@ class Night(unittest.TestCase):
         if error is not None: self.assertIn(code,(1,2) if error else (0,10),self.said)
         return [week.read(self.root / sid / "plan.json") for sid in self.answer["measured"]]
 
+    def tried(self, plans):
+        """A launch that died is measured once more the same day: the same order with the same rows. What the next night makes of it hangs on the last try."""
+        self.assertIn(len(plans),(1,2),self.said)
+        self.assertEqual([[r["asked"] for r in plans[-1]["rows"]]]*len(plans),[[r["asked"] for r in p["rows"]] for p in plans])
+        self.assertEqual(1,len({p["week"] for p in plans}))
+        return plans[-1]
+
     def standards(self, *lines):
         (self.lab.root/"standards.jsonl").write_text("".join(json.dumps(line)+"\n" for line in lines))
         self.reload()
@@ -862,6 +869,25 @@ class Night(unittest.TestCase):
     def test_selected_challenger_recovers(self):
         self.recover_selection("0.32.5")
 
+    def test_a_launch_that_died_has_one_more_try_after_the_others(self):
+        """Its group goes whole when every other row had its turn, and the first try stays on record. A launch that dies again is owed to the next night."""
+        self.book["nights"] = dict(short=dict(rule(runtime="mlx"),trial=False),long=rule(runtime="mlx",task=LONG))
+        launch = run.launch
+        for day,deaths in ((1,1),(9,2)):
+            died = []
+            def fail(place,doc,q,*args):
+                if q["task"]!=CHAT or doc["sitting"] in died or len(died)>=deaths: return launch(place,doc,q,*args)
+                died.append(doc["sitting"])
+                with patch.object(place,"start",lambda *cmd: self.lab.launch(*cmd)._replace(exit=1)): return launch(place,doc,q,*args)
+            with self.subTest(deaths=deaths), patch.object(run,"launch",fail):
+                tasks = [{r["asked"]["task"] for r in w["rows"]} for w in self.night(day,error=deaths>1)]
+                self.assertEqual(2,tasks.count({CHAT}))
+                self.assertEqual({CHAT},tasks[-1])
+                self.assertIn({LONG},tasks[:-1])
+                self.assertEqual((deaths-1,deaths==1),(self.answer["orders"]["open"],not self.answer["errors"]),self.said)
+        self.assertIn({CHAT},[{r["asked"]["task"] for r in w["rows"]} for w in self.night(10)])
+        self.assertEqual(0,self.answer["orders"]["open"])
+
     def test_candidate_alone_names_row(self):
         self.two_tasks()
         self.book["nights"] = dict(short=rule(runtime="mlx"),long=rule(runtime="mlx",task=LONG,**{"from":"0.32.5"}))
@@ -1293,7 +1319,7 @@ class Night(unittest.TestCase):
         with self.broken("0.32.4",CHAT):
             for day in (1,2):
                 plans = self.night(day,error=True)
-                trial, = [w for w in plans if len(w["rows"])==2]
+                trial = self.tried([w for w in plans if len(w["rows"])==2])
                 self.assertEqual([("mlx","0.32.4"),("mlx","0.32.5")],self.tags(trial))
                 note, = self.answer["notes"]
                 for word in ("0.32.4","0.32.5",CHAT,"standards.jsonl"): self.assertIn(word,note)
@@ -1308,11 +1334,11 @@ class Night(unittest.TestCase):
             self.assertFalse(self.night(3,error=True))
             tags.append("0.32.6")
             for day in (4,5):
-                pair, = self.night(day,error=True)
+                pair = self.tried(self.night(day,error=True))
                 self.assertEqual([("mlx","0.32.5"),("mlx","0.32.6")],self.tags(pair))
             self.assertFalse(self.night(6,error=True))
             tags.append("0.32.7")
-            pair, = self.night(7,error=True)
+            pair = self.tried(self.night(7,error=True))
             self.assertEqual([("mlx","0.32.5"),("mlx","0.32.7")],self.tags(pair))
 
     def test_daily_releases(self):
@@ -1661,7 +1687,9 @@ class Night(unittest.TestCase):
                 for d in range(1,day): self.night(d)
                 self.book["nights"]["other"] = dict(rule(runtime="mlx",task=LONG,build="cuda"),id="other",trial=False)
                 with patch.object(run,"launch",partial): docs = self.night(day,error=True)
-                doc, = (w for w in docs if w["rows"][0]["asked"]["task"]==LONG)
+                long = [w for w in docs if w["rows"][0]["asked"]["task"]==LONG]
+                self.tried(long)
+                doc = long[0]          # the one good launch is in the first try
                 state, = week.plan.state(self.root/doc["sitting"])["rows"].values()
                 self.assertEqual((4,12),(state["good"],state["asked"]))
                 del self.book["nights"]["other"]
@@ -2748,7 +2776,7 @@ class Night(unittest.TestCase):
         self.lab.stack.enter_context(patch.object(week,"call",self.run_only))
         self.book["nights"]["test"] = rule(runtime="mlx")
         with self.broken("0.32.5",CHAT):
-            first, = self.night(1,error=True)
+            first = self.tried(self.night(1,error=True))
         old = self.lab.file
         self.book["files"]["other"] = dict(old,id="other")
         self.book._locations["files","other"] = "files.jsonl:2"
@@ -2764,7 +2792,7 @@ class Night(unittest.TestCase):
     def test_return_after_retry(self):
         self.lab.stack.enter_context(patch.object(week,"call",self.run_only))
         with patch.object(releases,"cannot_build",return_value="No Swift tools"), self.broken("0.32.5",CHAT):
-            first, = self.night(1,error=True)
+            first = self.tried(self.night(1,error=True))
         self.book["nights"]["long"] = dict(rule(task=LONG),trial=False)
         plans = self.night(2)
         self.assertEqual(3,len(plans))
@@ -2779,7 +2807,7 @@ class Night(unittest.TestCase):
 
     def test_check_after_a_retry_with_more_to_measure(self):
         with patch.object(releases,"cannot_build",return_value="No Swift tools"), self.broken("0.32.5",CHAT):
-            first, = self.night(1,error=True)
+            first = self.tried(self.night(1,error=True))
         self.book["nights"]["long"] = dict(rule(task=LONG),trial=False)
         retry, = self.night(2,stop=True,error=True)
         self.assertEqual(first["week"],retry["week"])
@@ -2792,7 +2820,7 @@ class Night(unittest.TestCase):
             if "--plan" in args: return self.one_per_window(file,*args,**kw)
         with patch.object(week,"call",self.run_only):
             with patch.object(releases,"cannot_build",return_value="No Swift tools"), self.broken("0.32.5",CHAT):
-                first, = self.night(1,error=True)
+                first = self.tried(self.night(1,error=True))
             with patch.object(week,"call",late):
                 retry, = self.night(2,"--until","13:06")
             self.assertEqual(first["week"],retry["week"])
@@ -2803,9 +2831,9 @@ class Night(unittest.TestCase):
     def overlapping(self):
         self.lab.stack.enter_context(patch.object(week,"call",self.run_only))
         with self.broken("0.32.5",CHAT):
-            joint, = self.night(1,error=True)
+            joint = self.tried(self.night(1,error=True))
             self.book["nights"]["test"] = rule(runtime="mlx")
-            single, = self.night(2,error=True)
+            single = self.tried(self.night(2,error=True))
         self.assertNotEqual(joint["week"],single["week"])
         self.book["nights"]["test"] = rule()
         return joint, single
@@ -2835,7 +2863,7 @@ class Night(unittest.TestCase):
         for day,name,tag in ((1,"mlx","0.32.5"),(2,SWIFT,"0.33.0")):
             self.book["nights"]["test"] = rule(runtime=name)
             with self.broken(tag,CHAT):
-                first, = self.night(day,error=True)
+                first = self.tried(self.night(day,error=True))
             opened.append(first["week"])
         self.book["nights"]["test"] = rule()
         plans = self.night(3)
@@ -3420,7 +3448,7 @@ class Night(unittest.TestCase):
         self.night(10)
         with self.broken("0.33.0",LONG):
             plans = self.night(11,error=True)
-        old, = [w for w in plans if w["rows"][0]["asked"]["task"]==LONG]
+        old = self.tried([w for w in plans if w["rows"][0]["asked"]["task"]==LONG])
         self.assertIn("0.33.1 is the standard",self.said)
         self.reload()
         new, = self.night(12)

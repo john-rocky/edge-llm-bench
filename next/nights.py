@@ -1113,7 +1113,8 @@ def failures(o,scores,ans):
         if cell not in good: continue
         name,build,file = cell
         where = " ".join(filter(None,(label_of(broken[cell]),file,build)))
-        ans.setdefault("notes",[]).append(f"Only {name} {c['new']} completed {where}, so {c['old']} stays the standard unless you add a line for {c['new']} to standards.jsonl.")
+        o.setdefault("notes",[]).append(f"Only {name} {c['new']} completed {where}, so {c['old']} stays the standard unless you add a line for {c['new']} to standards.jsonl.")
+        ans.setdefault("notes",[]).append(o["notes"][-1])
     return set()
 
 

@@ -310,7 +310,7 @@ class Nights(unittest.TestCase):
             self.assertEqual("done",week.plan.state(self.seats()[0])["closed"])
             self.assertFalse(self.names())
             self.fire("12-05",code=1)
-        self.assertEqual(2,len(self.names()))
+        self.assertEqual(3,len(self.names()))       # two of the first night, and the one after which nobody tries again
 
     def test_two_computers_in_one_minute(self):
         # Pause one sender just before its push. Let the other finish in the meantime.
@@ -613,9 +613,9 @@ llama-server --host=127.0.0.1, loading model.local.gguf on Windows 10.0.26200.43
             for at in ("02:00","03:10","04:20"): self.fire(send=False,code=1,at=at)
         said = self.log.read_text()
         for at in ("02:00","03:10","04:20"): self.assertEqual(1,said.count("Start 2026-12-04 "+at))
-        self.assertEqual(3,len(self.seats()))
+        self.assertEqual(4,len(self.seats()))       # the first start measures once more what died, the later ones do not
         self.fire("12-05")
-        self.assertEqual(4,len(self.seats()))
+        self.assertEqual(5,len(self.seats()))
         self.assertIn("Measured",self.said)
         self.assertNotIn("Measured none",self.said)
 

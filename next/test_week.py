@@ -319,7 +319,8 @@ for n, x, row in sorted((x["at"],x,r) for r in doc["rows"] for x in r["launches"
         if os.name == "nt": os._exit(9)
         os.kill(os.getpid(), 9)
     elapsed += cfg.get("times",{}).get(str(n)) or cfg.get("seconds", 4)
-    broken = "no reply" if cfg.get("short") == n else None
+    broken = "no reply" if cfg.get("short") == n and not (cfg.get("luck") and Path("died").exists()) else None
+    if broken: Path("died").touch()
     bad |= bool(broken)
     rec = dict(a, form=1, id=sid+"/"+lid, set=sid, launch=lid, start=stamp(), machine="bench",
                unit="0123456789", system="test", asked_processor="core", asked_tokens=a["tokens"], program="engine",
@@ -812,12 +813,28 @@ class Cases(Garden):
         self.assertIn("pear",read(self.seats()[0]/"plan.json")["lines"]["runtimes"])
 
     def test_short(self):
+        """A launch that dies twice in one day is owed, and no third try follows that day."""
         self.go(short=1,code=1)
         self.counts(pending=1)
-        self.assertEqual(len(self.seats()),1)
+        self.assertEqual(len(self.seats()),2)
+        self.assertEqual(self.answer["waiting"][0]["why"],"no reply")
         self.go()
         self.counts(done=1)
-        self.assertEqual(len(self.seats()),2)
+        self.assertEqual(len(self.seats()),3)
+
+    def test_a_launch_that_died_is_measured_again_the_same_day(self):
+        """Once, after everything else. The first try stays on record, and nothing is owed any more."""
+        self.go(short=1,luck=True)
+        self.counts(done=1)
+        first,second = sorted(self.seats(),key=lambda f: (f/"plan.json").stat().st_mtime_ns)
+        self.assertEqual(["short","whole"],[max(r["state"] for r in plan.state(f)["rows"].values()) for f in (first,second)])
+        self.assertIn("was measured again after a launch had died",self.msg)
+
+    def test_no_second_try_without_time(self):
+        """What is said stays the launch that died, not the time that is missing."""
+        self.go("--until","12:03",short=2,seconds=100,code=1)       # it took more than the three minutes
+        self.assertEqual(len(self.seats()),1)
+        self.assertEqual(self.answer["waiting"][0]["why"],"no reply")
 
     def test_make_failed(self):
         self.go()
@@ -1016,8 +1033,8 @@ class Findings(Garden):
         self.go(archive="v1",code=1)
         self.now += 30*86400
         self.go(short=1,code=1)
-        self.assertEqual(len(self.seats()),1)
-        self.assertEqual(read(self.seats()[0]/"plan.json")["week"],self.orders()[-1]["id"])
+        self.assertEqual(len(self.seats()),2)
+        self.assertEqual({read(f/"plan.json")["week"] for f in self.seats()},{self.orders()[-1]["id"]})
         self.counts(pending=1)
 
     def test_direct(self):
@@ -1299,7 +1316,7 @@ class More(Garden):
     def test_the_rests_before_the_launches_count(self):
         self.go(short=2,seconds=5,rest=120,code=1)
         self.go("--until","12:03",rest=120,code=1)          # two launches of 5 seconds, each after two minutes
-        self.assertEqual(len(self.seats()),1); self.assertIn("shortest needs 250s",str(self.answer["waiting"]))
+        self.assertEqual(len(self.seats()),2); self.assertIn("shortest needs 250s",str(self.answer["waiting"]))
         self.go("--until","12:06",rest=120)
         self.counts(done=1)
 
@@ -1312,7 +1329,7 @@ class More(Garden):
         self.rules.update(turns=3)
         self.go(short=3,times={"1":2,"2":25,"3":25},code=1)
         self.go("--until","12:01",code=1)       # 3 times 25 seconds do not fit, 3 times 2 would
-        self.assertEqual(len(self.seats()),1)
+        self.assertEqual(len(self.seats()),2)
 
     def test_the_watch_is_not_started_here(self):
         (self.home/"next/watch.py").write_text("import sys; sys.exit('started twice')")
