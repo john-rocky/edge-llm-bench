@@ -3,6 +3,7 @@ from collections import namedtuple
 from dataclasses import dataclass, field
 from itertools import product
 from math import isfinite
+from next.fields import pause_differs
 from .limits import exact, multiplier, ends, clock, label
 from . import bounds, cautions
 from .column import encode, word
@@ -158,6 +159,14 @@ def answer(outcomes):
     return next(iter(outcomes)) if len(outcomes) == 1 else "open"
 
 
+def pause_closes(b, a, z, m):
+    """The line that leaves this pair without an order because only one of them followed a pause."""
+    if pause_differs(a.data, z.data, m):
+        _, _, line = min(cautions.matches(b, a, z, m, {"reply pause": None}), default=(0, 0, {}))
+        if line.get("percent", cautions.WORD) is None:
+            return line
+
+
 def barriers(b, a, z, mode, m, strongest, informational, w):
     missing = [k for k in ("machines","runtimes","facts","columns","measures","widths") if k not in b.lists]
     why = []
@@ -183,6 +192,8 @@ def barriers(b, a, z, mode, m, strongest, informational, w):
             why.append(b.aside_text(k))
     if any(n.values[m].get("no_engine") for n in (a,z)):
         why.append("no measured prompt speed from the engine")
+    if line := pause_closes(b, a, z, m):
+        why.append(line["says"])
     outside = [n for n in (a,z) if n.values[m]["how"] == "outside"]
     if len(outside) == 1 and b.lines("runtimes").get(outside[0].rt,{}).get("outside_agrees") is not True:
         why.append("timed by another clock")

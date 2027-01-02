@@ -230,8 +230,8 @@ def right_answers(n, pairs, numbers, runtimes):
         return "answers right: {} of {}; {}{}: {} of {}".format(*mine, runtimes[order[place]]["label"], ", in a number that is not shown" if hidden else "", *theirs)
 
 
-def better_uncompared(pairs, numbers, m, high, width, wrong):
-    """Only shown rivals in this row can withhold a mark without a comparison, and only those that are better by more than the width of the place. wrong: the ids of those whose value says nothing."""
+def better_uncompared(pairs, numbers, m, high, width, wrong, apart=lambda a, b: False):
+    """Only shown rivals in this row can withhold a mark without a comparison, and only those that are better by more than the width of the place. wrong: the ids of those whose value says nothing. apart: whether two numbers say nothing of each other."""
     def optimistic(n):
         value = n["values"][m]
         if value["how"] != "estimate":
@@ -251,6 +251,8 @@ def better_uncompared(pairs, numbers, m, high, width, wrong):
         if compared(p) or p.get("strongest") or "row_b" in p:
             continue
         a, b = (numbers[str(p[k])] for k in ("a", "b"))
+        if apart(a, b):
+            continue
         x, y = optimistic(a), optimistic(b)
         if x == y or not beyond(x, y):
             continue

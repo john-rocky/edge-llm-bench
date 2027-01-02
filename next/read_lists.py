@@ -68,7 +68,7 @@ _EXTRA = {
     "machines": "also kind launches planned replies rest complete public threads before chip behind defaults max_file_bytes",
     "tasks": "says answer numbers prompt tokens version about",
     "measures": "digits",
-    "asides": "views compare when measures also_at wrong spoiled order",
+    "asides": "views compare when measures also_at wrong spoiled order machine",
     "withheld": "runtime reply",
     "widths": "least",
     "releases": "day order label",
@@ -503,6 +503,8 @@ def _check(name, row, needed):
         if not isinstance(row.get("estimated", False), bool):
             raise ValueError('invalid estimated. Give true where it was worked out with the ratio of another run.')
     if name == "asides":
+        if "machine" in row and (not row["machine"] or not _names(engines.choices(row["machine"]))):
+            raise ValueError("invalid machine. Give a machine or kind, or a list of them.")
         if row["id"].count("*") > 1:
             raise ValueError(f'invalid id {row["id"]!r}. One * may stand for any text.')
         parts = row["when"] if isinstance(row.get("when"), list) else [row.get("when", {"": 0})]
@@ -555,6 +557,7 @@ def _references(name, row):
     if name in ("cautions", "forms"):
         yield from ((k + "s", row[k]) for k in _PLACES if row.get(k, "*") != "*" and not (k == "machine" and row[k] in [f"kind:{kind}" for kind in MACHINES]))
     if name == "asides":
+        yield from (("machines", m) for m in engines.choices(row.get("machine", "*")) if m not in ("*", *(f"kind:{kind}" for kind in MACHINES)))
         yield from (("measures", k) for part in (row, *row.get("order", [])) for k in (*part.get("measures", []), *part.get("also_at", [])))
     if name == "files" or name == "forms" and row["model"] != "*":
         yield "models", row["model"]

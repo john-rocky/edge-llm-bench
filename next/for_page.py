@@ -65,7 +65,7 @@ def _command(given):
     return " ".join(said)
 
 
-def _history(cell, numbers):
+def _history(cell, numbers, *, memory=False):
     """The releases before the cell's own number: the one that gives the whole time, else the memory. A cell of a runtime with two programs may show the other one's number for the rest."""
     newest = cell.get("show", {}).get("newest", {})
     own = [newest[m] for m in (fields.TOTAL, *fields.POOLED) if m in newest]
@@ -80,7 +80,8 @@ def _history(cell, numbers):
     releases = {}
     for i in cell.get("all") or ():
         n = numbers[str(i)]
-        if n.get("history_rep") and n["order"] is not None and selection.same_variant(n, shown):
+        if (n.get("history_rep") and n["order"] is not None and selection.same_variant(n, shown)
+                and (memory or not fields.pause_differs(n, shown))):
             releases.setdefault(n["release"], []).append(i)
     history = []
     for candidates in sorted(releases.values(), key=lambda ids: numbers[str(ids[0])]["order"], reverse=True):
@@ -205,9 +206,13 @@ def _decorate(row, pairs, view, runtimes, measures):          # measures: those 
         cell.pop("best_in", None)
         cell.pop("beside_in", None)
         cell.pop("history", None)
-        history = _history(cell, view["numbers"])
-        if history:
+        cell.pop("memory_history", None)
+        memory = _history(cell, view["numbers"], memory=True)
+        if memory:
+            history = _history(cell, view["numbers"])
             cell["history"] = history
+            if memory != history:
+                cell["memory_history"] = memory
 
     groups = _groups(pairs, view["numbers"])
     if not groups:

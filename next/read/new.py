@@ -153,8 +153,31 @@ def enrich(a, lists, files):
 def place(a, lists):
     machine = a.get('machine')
     device = (lists or {}).get('devices', {}).get(machine, {})
-    kind = device.get('kind') or a['kind']
-    return device.get('id', machine), read_lists.platform_kind(kind)
+    return device.get('id', machine), read_lists.platform_kind(device.get('kind') or a['kind'])
+
+
+def reply_pause(a, record, lists, *, older=False):
+    """Seconds before a later reply. Our app waited on a Mac and an iPhone without writing it down. On an iPhone its record gives 0 where it did not."""
+    task, kind = a.get('task'), place(a, lists)[1]
+    if not isinstance(task, str) or task.startswith('native-benchmark'):
+        return
+    if not older:
+        seconds = record.get('reply_wait', .2 if kind == 'iPhone' else None)
+    else:
+        seconds = mapping(record.get('conditions')).get('pauseBetweenRunsSeconds')
+        ours = kind == 'iPhone' or kind == 'Mac' and 'parameters' in record and 'harnessStamp' not in record
+        if seconds is None and ours and (task == 'chat' or task.startswith(('short-chat', 'long-context', 'endurance-chat-'))):
+            return .2
+    if number(seconds) and seconds > 0:
+        return seconds
+
+
+def mark_pause(a, seconds):
+    later = [p for p in a['passes'] if (p.get('role') or a['conditions'].get('reply')) == 'later']
+    # A start without a reply that counts keeps the mark too: it may keep another one of the same kind out.
+    if seconds and later and (any(p['counts'] for p in later) or not any(p['counts'] for p in a['passes'])):
+        a['paused'] = True
+        a['asides'] = sorted({*a['asides'], f'{seconds} s pause between replies'})
 
 
 def use_first_text(a, lists):
@@ -166,9 +189,6 @@ def withhold(a, record, lists):
     if not a.get('passes') or not isinstance(a.get('task'), str): return
     machine, kind = place(a, lists)
     for line in rows(lists, 'withheld'):
-        # A single requested reply has no gap to time. A truncated launch still needed the wait.
-        if 'reply_wait' in line['unless'] and len(a['passes']) == 1 and matches(record, 'asked_replies', 1):
-            continue
         if (line['machine'] not in (machine, f'kind:{kind}')
                 or line.get('runtime', a.get('runtime')) != a.get('runtime')
                 or not any(fnmatchcase(a['task'], pattern) for pattern in line['tasks'])
@@ -255,7 +275,8 @@ def parts_early(entry):
     return any('first_token' in mapping(mapping(x).get('reads')) for x in [entry, *mapping(entry.get('programs')).values()])
 
 def kind_of(d):
-    return d.get('kind') or (str(d.get('system') or '').split() or [None])[0]
+    kind = d.get('kind') or (str(d.get('system') or '').split() or [None])[0]
+    return read_lists.platform_kind(kind) if isinstance(kind, str) else kind
 
 
 def launches(objects, lists):
@@ -339,6 +360,7 @@ def converted(prepared, times, kinds, lists):
             if not isinstance(a.get('passes'),list): a['passes'] = []
             whole_native(a, lists)
             made = list(split(a, use_first_text(a, lists)))
+            mark_pause(a, reply_pause(a, d, lists))
             # The full reader validates the launches once more before adding their totals.
             if not full_reader:
                 for x in made: withhold(x, d, lists)

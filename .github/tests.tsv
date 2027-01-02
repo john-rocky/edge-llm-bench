@@ -307,6 +307,7 @@ new-table-selftest-1	1	python next/tests/test_reading.py	The chooser handles tie
 new-table-selftest-1	3	python next/tests/test_seconds.py	Unaccounted time in an engine call is included in the comparison where appropriate.
 new-table-selftest-1	4	python next/tests/test_starts.py	The reader distinguishes repeated starts and identifies the recorded system and build.
 new-table-selftest-1	48	python next/tests/test_two_macs.py	The published page keeps the evidence and context for two different Macs separate.
+new-table-selftest-1	20	python next/tests/test_reply_pause.py	A number taken with the old pause between two replies says so and is not ranked against one without it.
 new-table-selftest-1	2	python next/tests/test_two_programs.py	Two programs running on the same machine receive separate measurements.
 new-table-selftest-1	2	python next/tests/test_v20.py	Reply length, missing clocks and build dates affect which speed claims are justified.
 new-table-selftest-1	3	python next/tests/test_way.py	The reader groups comparable runs using system, build and launch information.

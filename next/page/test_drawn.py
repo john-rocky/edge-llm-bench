@@ -1617,7 +1617,7 @@ class SameDay(unittest.TestCase):
         self.assertEqual(wrong.kinds, {"why title": 2, "data-less text": 1})
 
     def test_old_words(self):
-        shorter = re.sub(r"(?<= checked\.).*", "", self.words["aboutColour"])
+        shorter = re.sub(r"(?<= checked), and where .*", ".", self.words["aboutColour"])
         for key, text in (("aboutColour", shorter), ("lessGreen", "faster in {view}"), ("plainToo", "always plain")):
             with self.subTest(key=key), patch.dict(self.words, {key: text}):
                 report = self.inspect(self.draw(view="latest", colour=True))

@@ -104,12 +104,15 @@ The number of an iPhone or Mac row is `phys_footprint` (`task_info(TASK_VM_INFO)
 - `after_load` — sampled after the runtime reports the model is ready
 - `peak_during_decode` — peak observed during the generation loop, sampled every 100 ms on a background queue
 - `after_generation` — sampled 200 ms after generation completes (gives MLX/Metal a chance to release transient buffers)
-  On Mac and iPhone this wait follows every reply of “Short question” and “Long text”, outside the timed part, so it is also a pause before the next reply.
-  The fixed-length tasks skip it. Some Mac runs up to 2 January 2027 had no pause between the replies of a launch, among them those of the Python packages and of ExecuTorch.
-  In [a trial on an M4 Max](../results/trials/2027-01-02-reply-pause-m4max-gpu/) 0.2 seconds lowered the prompt speed of a short question by 16% for LiteRT-LM,
-  38% for llama.cpp and 33% for MLX, and that of a long text by 3 to 5%. Decode moved by 2% or less there.
-  On an M5 Max, Decode after this pause was 17 to 20% lower for llama.cpp with Qwen3 0.6B and Qwen3.5 0.8B, 13% lower with Qwen3 1.7B and the short question,
-  and 4% or less with Qwen3 4B. With Qwen3 0.6B and the short question it was 15% lower for ONNX Runtime GenAI and 9% for MLX. LiteRT-LM's changed by less than 1%.
+  In “Short question” and “Long text” our Mac and iPhone app made this wait after every reply, outside the timed part, so it was also a pause before the next reply.
+  The fixed-length tasks skip it. New runs on a Mac have no pause between replies, so that anyone can repeat them with the released programs of each runtime.
+  Those on Linux and Windows and the fixed-length tasks have no such pause either, and only the other runtimes' Decode was lower after it.
+  In [a trial on an M5 Max](../results/trials/2027-01-02-reply-pause-m5max-gpu/) Decode after 0.2 seconds was 17 to 20% lower for llama.cpp with Qwen3 0.6B and Qwen3.5 0.8B,
+  13% lower with Qwen3 1.7B and the short question, and 4% or less with Qwen3 4B. With Qwen3 0.6B and the short question it was 17% lower for ONNX Runtime GenAI and 9% for MLX.
+  LiteRT-LM's changed by less than 1%.
+  In [one on an M4 Max](../results/trials/2027-01-02-reply-pause-m4max-gpu/) Decode moved by 2% or less, and the prompt speed of a short question was 16% lower for LiteRT-LM,
+  38% for llama.cpp and 33% for MLX, that of a long text 3 to 5%.
+  A number with the pause says so. On the M5 Max and on an iPhone it is not ranked against one without. An iPhone's record gives `reply_wait: 0` where there was none.
   The first reply of a launch has no such pause before it. On a Mac its prompt speed, time to first token and total time also depend on which programs ran before it.
 - `after_unload` — only reported when the runtime exposes an unload API
 

@@ -3,6 +3,7 @@ from collections import defaultdict, namedtuple
 from functools import cached_property
 from statistics import median_low
 from next.engines import same_program
+from next.fields import pause_differs
 from .evidence import ordered
 from .limits import value_text
 from .sets import preferred
@@ -55,16 +56,18 @@ def shorter(a, b):
     return (not a.runs.complete, bool(a.short)) > (not b.runs.complete, bool(b.short))
 
 
-def holding(b, n, mode):
+def holding(b, n, mode, scoped=False):
     """The warnings of a number that this view minds."""
     found = set()
     for word_id in n.asides:
         line = b.aside(word_id)
-        if "measures" in line:
+        machines = line.get("machine", "*")
+        machines = {machines} if isinstance(machines, str) else set(machines)
+        if "measures" in line or not machines & {"*", n.row[0], "kind:" + str(b.kinds.get(n.row[0]))} or scoped and "*" in machines:
             continue
         modes = line.get("views", ["*"])
         if "*" in modes or mode in modes:
-            found.add(word_id)
+            found.add(word_id if "*" in machines else line["id"])
     return found
 
 
@@ -89,13 +92,15 @@ class Pool:
         # Unlisted programs share one release count and cannot trigger a split, and neither can one that has only failed files.
         self.split = len({n.series for n in usable if n.series[0] == 0}) >= 2
         self.reps = list(representatives(b, usable, mode))
-        lengths = [n.reply for n in self.reps if n.reply is not None]
+        preferred = [n for n in usable if not holding(b, n, mode, scoped=True)]
+        candidates = list(representatives(b, preferred, mode)) if preferred and len(preferred) < len(usable) else self.reps
+        lengths = [n.reply for n in candidates if n.reply is not None]
         task = b.lines("tasks").get(ns[0].row[3], {}) if ns else {}
         self.by_measure = b.options.get("fastest_by") == "measure"
         self.lengths = task.get("prompt_tokens"), task.get("tokens")
         self.count = self.lengths[1] or (median_low(lengths) if lengths else None)
-        tier = max((n.tier for n in self.reps), default=None)
-        self.tier = [n for n in self.reps if n.tier == tier]
+        tier = max((n.tier for n in candidates), default=None)
+        self.tier = [n for n in candidates if n.tier == tier]
 
     def for_view(self, mode):
         if mode not in self.cache:
@@ -292,7 +297,7 @@ class Pool:
         own = min(owners, key=self.fastest_key, default=None)
         return self.combine(own, programs, newest.picks)
 
-    def history(self):
+    def history(self, *, memory=False):
         newest = self.newest()
         if not newest:
             return []
@@ -308,7 +313,7 @@ class Pool:
             full = [n for n in entries if not any(shorter(n,x) for x in entries)]
             clean = not_outdone(self.book, full, self.mode)
             by_release[release] = next(n for n in full if n in clean)
-        return [n.id for n in ordered(by_release.values())[:6]]
+        return [n.id for n in ordered(by_release.values()) if memory or not pause_differs(n.data, newest.data)][:6]
 
 
 def older_timings(pool, newest):
@@ -349,9 +354,13 @@ def pools_for(b, full, view):
             return sum(bool(ns) for rt,ns in g.items() if rt in known)
         def newest(g):
             return min(n.tie for rt,ns in g.items() if rt in known for n in usable_files(ns))
-        day = max((d for (d,_),g in groups.items() if size(g)>1), default=None)
-        leader = min((g for (d,_),g in groups.items() if d == day and size(g)>1),
-                     key=lambda g:(-size(g),newest(g)), default={})
+        def free(g):
+            return {rt:[n for n in ns if not holding(b, n, view["id"], scoped=True)] for rt,ns in g.items()}
+        met = [k for k,g in groups.items() if size(g)>1]
+        # A day on which two runtimes have a number that this view puts behind no other comes first.
+        met = [k for k in met if size(free(groups[k]))>1] or met
+        day = max((d for d,_ in met), default=None)
+        leader = min((groups[k] for k in met if k[0] == day), key=lambda g:(-size(g),newest(g)), default={})
     emptied = {rt for rt,ns in leader.items() if not ns}
     return day, {rt:Pool(b, leader.get(rt, []), view["id"]) for rt in full}, emptied
 

@@ -1293,6 +1293,9 @@ jobs:
       - name: The published page keeps the evidence and context for two different Macs separate.
         if: ${{ !cancelled() }}
         run: python next/tests/test_two_macs.py
+      - name: A number taken with the old pause between two replies says so and is not ranked against one without it.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_reply_pause.py
       - name: Two programs running on the same machine receive separate measurements.
         if: ${{ !cancelled() }}
         run: python next/tests/test_two_programs.py

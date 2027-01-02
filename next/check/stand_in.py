@@ -75,6 +75,8 @@ def make_cell(replay, page, coords, rt, ns):
     if b.orders:
         cell["best"] = {}
     cell.update(why={}, beside={}, history=replay.history[coords,rt])
+    if (coords,rt) in replay.memory_history:
+        cell["memory_history"] = replay.memory_history[coords,rt]
     if b.orders:
         cell["best_in"] = page.best_in[coords,rt]
         extra = beside_in(replay,page,coords,rt)

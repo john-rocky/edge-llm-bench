@@ -205,8 +205,8 @@ class Table:
         places = {k: i for i, k in enumerate(self.asides)} if lines else {}
         return sorted(lines, key=lambda w: (places.get(w.get("id"), len(places)), w["word"]))
 
-    def held(self, n, v):
-        return {w["word"] for w in self.words(n) if not w.get("measures") and ("*" in w["views"] or v in w["views"])}
+    def held(self, n, v, scoped=False):
+        return selection.holding(self, n, v, scoped)
 
     def behind(self, n, v):
         return bool(n["asides"] and self.held(n, v))
@@ -254,7 +254,7 @@ class Table:
             permitted, choices = within(spec)
             scope = choices
             if spec.get("one_day"):
-                days[v], group, late = selection.shared_day(permitted, spec["apart"], listed, selection.outdated(ns, stands))
+                days[v], group, late = selection.shared_day(permitted, spec["apart"], listed, selection.outdated(ns, stands), lambda n: self.held(n, v, scoped=True))
                 choices = {r: Choice(pool, self) for r, pool in by_runtime(group).items()}
                 if against == "group" and self.orders:
                     ids = {n["id"] for n in group}
@@ -355,6 +355,7 @@ class Table:
         if a["checked"] is False or b["checked"] is False: yield "answers failed the check"
         for word in self.words(a, b):
             if not (word["compare"] and not word.get("wrong")) and m in word.get("measures", (m,)): yield word["label"]
+        yield from cautions.pause(self, a, b, m)
         if any(n["values"][m].get("no_engine") for n in (a, b)):
             yield "no measured prompt speed from the engine"
         outside = [n["runtime"] for n in (a, b) if n["values"][m]["how"] == "outside"]
@@ -429,7 +430,7 @@ class Table:
         i = c["show"][v].get(m)
         if i == b["id"] or (not i and not took): return
         shown = self.view["numbers"].get(str(i or next(iter(c["show"][v].values()), None)))
-        if not selection.same_program(shown, b): return
+        if not selection.same_program(shown, b) or F.pause_differs(shown, b, m): return
         if not took:
             p = self.duel(row, v, m, shown, b, strongest=True)
             if (p["order"] if p["why"] else p.get("for_best", p["order"])) != "b":

@@ -7,12 +7,13 @@ from datetime import datetime, timezone
 from . import logs
 from pathlib import Path
 from .fields import *
-from .tables import say_made_for
+from .tables import say_made_for, read_lists
 from .identity import (Files, label_facts, tables as lists_api, engine, hardware, mapping, annotate, release_order,
                        system_name, word, build_day, program_digest, release_and_build)
 from .records import command, flat, details, records, time_of, moment, date_of, put_away, HELPED, HELPER, SPEED_TASK, NOT_TAKEN
 from .records import PRIVATE, PRIVATE_WORD, safe
 from .group import comparisons, join, selected, repeated
+from .new import mark_pause, reply_pause
 from .checks import check
 from . import wrong
 from .measure import Public, measurements, integer, total, keep_named, named_by, UNUSABLE, BUILT_MARK
@@ -55,7 +56,7 @@ def one(path, d, entry, campaign, session, files, root):
         machine = machine_line['id']
         known[MACHINE]='list'
     kind = {'mac':'Mac','ios':'iPhone','linux':'Linux','android':'Android','windows':'Windows'}.get(
-             plat,word(dev.get('systemName') or d.get('kind') or d.get('platform')))
+             plat,read_lists.platform_kind(word(dev.get('systemName') or d.get('kind') or d.get('platform'))))
     build = files.program.build_of(dev, path)
     # Formatting can replace a build in the version with a separate build field.
     version = word(dev.get('systemVersion') or dev.get('osVersion'))
@@ -199,6 +200,7 @@ def one(path, d, entry, campaign, session, files, root):
     if row['release_day'] and not d.get('release_day'): known['release_day']='name'
     # Use the folder as evidence only for formats without a summary row.
     row['_']['session'] = session
+    row['_']['pause'] = reply_pause(row, d, files.tables, older=True)
     for key in ('guest','refused','lab'):
         if d.get(key) is True or c.get(key) is True: row[key]=True
         facts.pop(key,None)
@@ -315,6 +317,7 @@ def finish(group,tables,asides,way):
     a[NOTES]=list(dict.fromkeys(n for r in group for n in r[NOTES]))
     a[NOTES].extend(dict.fromkeys(r['_']['cache'] for r in group if r['_']['cache']))
     keys=[r[ID] for r in group for p in r[PASSES]]
+    pauses={r[ID]:r['_']['pause'] for r in group if r['_'].get('pause')}
     for r in group:
         if r[ID] not in way:
             if 'beside' in r[SOURCE][0].split('/')[:-1]: a['guest'],a['apart'] = True,KEPT_BESIDE
@@ -377,6 +380,7 @@ def finish(group,tables,asides,way):
             if p[COUNTS] or not counted:
                 x['details'].update(readings)
         attach(x, list(dict.fromkeys(counted)), asides, way)
+        mark_pause(x, next((pauses[k] for k in counted or keys if k in pauses), None))
         validate(x)
         keep_named(x)
     return launches

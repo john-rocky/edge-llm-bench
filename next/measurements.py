@@ -337,7 +337,7 @@ def watch(launches, counted, medians, result, need):
             w["out"].setdefault(k, v)
         if x.get("doubt"):
             w.setdefault("doubt", x["doubt"])
-        for k in ("guest", "refused", "lab", "false_stamp"):
+        for k in ("guest", "refused", "lab", "false_stamp", "paused"):
             if x.get(k):
                 w[k] = True
     w["way"] = {k: " and ".join(sorted(v)) for k, v in ways.items()}

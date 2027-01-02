@@ -312,13 +312,14 @@ Runs from a saved plan use its settings even if the rules have changed.
 
 ## Platform defaults
 
-Add any of these lines to `mine/lists/platforms.jsonl` or to the shared `next/lists/platforms.jsonl`. The shared list turns all three on for a Mac.
+Add any of these lines to `mine/lists/platforms.jsonl` or to the shared `next/lists/platforms.jsonl`. The shared list turns on two settings for a Mac, `first_text` and `keep_litert`.
 Use a machine id in place of `kind:Mac` to override one setting for one machine.
 
 `{"machine":"kind:Mac","setting":"reply_wait","value":0.2}`
 
 Wait this many seconds in addition to any engine `rest` between replies in one launch, outside the reply clocks. Fixed-length tasks and launches that request just one reply need no wait.
-The plan and record keep `reply_wait` separate from `rest`, so changing it leaves rows and trials together.
+The plan and record keep `reply_wait` separate from `rest`. The page shows the pause beside later replies. Where a line of `cautions.jsonl` says so, their speeds have an order only among other paused replies.
+A new record of a Mac without the field had no pause. One of an iPhone had one of 0.2 seconds, because the app waited without writing it down; it gives 0 where there was none.
 If a program cannot wait, the record says so in its notes.
 
 `{"machine":"kind:Mac","setting":"first_text","value":["short-chat*","long-context*","endurance-chat-*","chat"]}`
@@ -449,6 +450,7 @@ scheduling measurements if you only follow the repository. Adding a standard che
 the publisher if necessary. Page builds work offline.
 
 A line of `asides` names a reason why a number stands behind others.
+An optional `machine` limits that preference to one machine or kind. The word stays visible on other machines.
 Its `id` is the word itself. One `*` in it stands for any text. `measures` keeps the word to some measures, and `"wrong":true`
 says that the value itself is wrong at these: it is shown with its word and compared with nothing. `also_at` shows the word at further measures,
 where it changes nothing. `"spoiled":true` says that the reply itself went wrong:

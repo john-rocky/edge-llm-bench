@@ -131,7 +131,7 @@ def written_releases(table):
 
 def faster(table, shown, fast, known, names):
     """Where Fastest decode shows a higher speed with another file or program, say which."""
-    if not shown or not fast or shown is fast:
+    if not shown or not fast or shown is fast or F.pause_differs(shown, fast):
         return
     speed = fast["values"][F.SPEED]
     if "answers" in fast["uncoloured"] or speed["how"] != "timed":
@@ -178,6 +178,7 @@ def labels(table, words, pick, notes):
 def finish(table):
     """The last words of every cell, those of the lengths, and all of them in their order."""
     numbers = table.view["numbers"]
+    cautions.mark_paused(table)
     if not table.orders:
         timed, known, names = defaultdict(set), marks_of(table.lists), written_releases(table)
         for n in numbers.values():
@@ -273,7 +274,8 @@ def mark(table, entries, batch, winners, v, m):
     """Give the marks of one measure, and say beside them what they rest on."""
     numbers, measure, marked = table.view["numbers"], table.catalog["measure"][m], defaultdict(dict)
     high, wrong = measure["better"] == "high", {n["id"] for _, n in entries if table.wrong(n, m)}
-    blocked = scoring.better_uncompared(batch, numbers, m, high, table.width(entries[0][1], m).get("percent", 0), wrong)
+    blocked = scoring.better_uncompared(batch, numbers, m, high, table.width(entries[0][1], m).get("percent", 0), wrong,
+                                         lambda a, b: any(cautions.pause(table, a, b, m)))
     sure = scoring.winners(batch, table.bounds.lost) - winners
     two = {(k[0], i) for k, ids in scoring.between_two(batch, numbers, next(iter(table.catalog["runtime"]))).items() for i in ids}
     for row, n in entries:

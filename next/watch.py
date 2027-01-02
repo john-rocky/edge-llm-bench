@@ -13,9 +13,9 @@ from pathlib import Path
 from statistics import median
 
 if __package__:
-    from . import engines, read_lists
+    from . import engines, fields, read_lists
 else:
-    import engines, read_lists
+    import engines, fields, read_lists
 
 RULE_VERSION = "two-sittings-and-runs-v4"
 VERDICTS = ("regression", "unconfirmed", "other-build", "within-spread", "same-build", "unjudged")
@@ -172,6 +172,8 @@ class Ways:
             return changes
         if unsure_file(a, b):
             changes.append(UNSURE)
+        if fields.pause_differs(a.source, b.source, self.m):
+            changes.append("Only one set had a pause between replies.")
         if (self.m in a.own) != (self.m in b.own):
             changes.append("clock: " + " before, ".join("the engine's own" if self.m in p.own else "timed" for p in (a, b)) + " now")
         for p in (a, b):
@@ -383,8 +385,9 @@ class Series:
                                and a.release != b.release and not ways.cuts(a, b))
 
     def one_count(self, a, b):
-        """A different program cannot supply even a tentative comparison or a request to repeat it."""
-        return engines.same_program(a.source, b.source, self.ways.fixed)
+        """Even a tentative loss or a request to repeat it needs comparable runs."""
+        return (engines.same_program(a.source, b.source, self.ways.fixed)
+                and not fields.pause_differs(a.source, b.source, self.m))
 
     def pct(self, a, b):
         x, y = (a, b) if self.high else (b, a)

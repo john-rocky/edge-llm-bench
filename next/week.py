@@ -732,6 +732,13 @@ def tick(a,ans,say,idle,moved,stack,night=None):
             if name in a.local or w["lines"].get("runtimes",{}).get(name,{}).get("optional"):
                 if not any(v.name==q["release"] for v in a.local.get(name,())): return False
         return True
+    def waited(doc,r):
+        """Was this row, or would it be, measured with a pause between replies that the lists no longer ask for? Then it is measured anew."""
+        if not doc.get("reply_wait"): return False
+        machine = lists.get("machines",{}).get(doc["machine"],{})
+        kind = machine.get("kind") or read_lists.KINDS.get(host.split("-")[0])
+        return not read_lists.platform_settings(lists,doc["machine"],kind).get("reply_wait") and engines.launch_timing(doc,r["asked"]).extra > 0
+
     short_wait,a.stopped = False,False
     def scan(current=None,timed_out=None):
         nonlocal short_wait
@@ -765,6 +772,7 @@ def tick(a,ans,say,idle,moved,stack,night=None):
                 evening = (plan._made(doc).astimezone()-timedelta(hours=12)).date()
                 if "nights" in lists:
                     for r in doc["rows"]:
+                        if waited(doc,r): continue
                         # A build that was measured counts on its processor, even when another build of its row failed.
                         whole = scores[sid]["groups"][r["group"]]["state"]=="whole"
                         if not whole and not scores[sid]["rows"][r["id"]]["good"]: continue
@@ -896,6 +904,7 @@ def tick(a,ans,say,idle,moved,stack,night=None):
             path = paths[o["id"]]
             replace_note(path,json.dumps(dict(read(path),retired=why)))
     with ExitStack() as hold:
+        import run
         if not dry: machine(hold,a.on)
         for p in store.glob("*.json"):
             try:
@@ -909,12 +918,12 @@ def tick(a,ans,say,idle,moved,stack,night=None):
                 if host=="ios-arm64" and o["wanted"]["unit"]!=iphone.unit(a.on): continue
                 if not listed and "row" in o["cause"]: continue
                 validate(o)
+                if any(waited(o["wanted"],r) for r in o["wanted"]["rows"]): continue
                 seats[o["id"]] = []
                 paths[o["id"]] = p
                 orders[o["cause"]["runtime"]].append(o)
             except Exception as exc: errors.append(f"{p}: {exc}")
         scan()
-        import run
         for group in orders.values():
             for o in group[:]:
                 try:

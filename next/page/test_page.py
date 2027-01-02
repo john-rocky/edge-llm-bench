@@ -915,6 +915,13 @@ class PlainTests(unittest.TestCase):
         self.record("a")["uncoloured"] = []
         self.assertEqual(len(self.green(self.draw(colour=1))), 2)
 
+    def test_no_green_where_only_some_speeds_followed_a_pause(self):
+        self.speeds(a=100.0, z=97.0)
+        for a, z, lit in ((True, False, 0), (False, True, 0), (True, True, 2), (False, False, 2)):
+            with self.subTest(a=a, z=z):
+                self.record("a")["paused"], self.record("z")["paused"] = a, z
+                self.assertEqual(len(self.green(self.draw(colour=1))), lit)
+
     def test_a_row_waits_for_the_answers_of_its_fastest_files(self):
         """An unchecked speed within 5% of the fastest keeps the whole row plain, even with a broken reply. Other reasons do so only for a leader."""
         for other, reasons, lit in ((95.0, ["unchecked"], ""), (95.0, ["unchecked", "passes"], ""), (95.0, ["answers", "unchecked"], ""), (94.99, ["unchecked"], "a"),

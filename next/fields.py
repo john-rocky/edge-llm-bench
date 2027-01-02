@@ -67,7 +67,14 @@ def draft_key(x):
 
 
 def identity(x):
-    return [x["file"]["mark"]] + [draft_key(x) if f == AUXILIARY_FILE else x.get(f) for f in GROUP] + [bool(x.get("apart"))]
+    return [x["file"]["mark"]] + [draft_key(x) if f == AUXILIARY_FILE else x.get(f) for f in GROUP] + [bool(x.get("apart")), bool(x.get("paused"))]
+
+
+def pause_differs(a, b, measure=SPEED):
+    """A pause separates speed measurements, regardless of how long it lasted."""
+    def paused(n):
+        return bool((n.get("watch") or {}).get("paused"))
+    return measure in (*BY_PROGRAM, TOTAL) and paused(a) != paused(b)
 
 
 def form_error(row, marks, runtimes):

@@ -638,9 +638,11 @@ class _Check:
             owner = number.get("runtime") if isinstance(number, dict) else None
             if _text(owner) and owner != runtime:
                 self.error(path, f"number {key} belongs to runtime {_name(owner)}")
-        if self.version >= 2 and "history" in cell:
+        for field in ("history", "memory_history"):
+            if self.version < 2 or field not in cell:
+                continue
             releases = set()
-            for path, key in self.number_refs(cell["history"], where + ("history",)):
+            for path, key in self.number_refs(cell[field], where + (field,)):
                 if key not in all_ids:
                     self.error(path, f"number {key} is outside all")
                     continue

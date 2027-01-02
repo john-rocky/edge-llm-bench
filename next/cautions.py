@@ -23,6 +23,21 @@ def line_of(table, a, b, m, runtime="*", **which):
     return line if reply != F.STARTUP or line.get("reply") == reply else table.match("cautions", **fields, reply="first")
 
 
+def pause(table, a, b, m):
+    """Why two speeds have no order where a line closes the pairs of which only one followed a pause. That also holds for a mark and for a faster number that is not shown."""
+    if F.pause_differs(a, b, m):
+        line = line_of(table, a, b, m, fact="reply pause")
+        if line.get("percent", SILENT) is None:
+            yield line["says"]
+
+
+def mark_paused(table):
+    """The page colours no fastest speed in a line where only some of the numbers followed a pause that closes a pair here."""
+    for n in table.view["numbers"].values():
+        if any(pause(table, n, dict(n, watch={}), F.SPEED)):
+            n["paused"] = True
+
+
 def whose(a, b, has):
     mine = [n["id"] for n in (a, b) if has(n)]
     return mine[0] if len(mine) == 1 else PAIR if mine else None
@@ -123,7 +138,8 @@ HOLDS = {"set": lambda a, b, m, high: PAIR if a["session"] != b["session"] else 
          "set of one day": of_one_day, "runs": single, "turns": turns, "drawn": drawn, "first token clock": clocks,
          "reply_tokens": counts("reply_tokens", lambda apart, _: apart > 1),
          "prompt_tokens": counts("prompt_tokens", lambda apart, smaller: apart >= 100 and apart * 100 > smaller), "empty context": one_alone(lambda n: n["told"]["empty_context"]),
-         "thinks first": thinks_first, "first text": first_text, "rest": rested, "cores": other_cores}
+         "thinks first": thinks_first, "first text": first_text, "rest": rested, "cores": other_cores,
+         "reply pause": lambda a, b, m, high: PAIR if F.pause_differs(a, b, m) else None}
 WORD = "word"           # the fact of a line whose sentence is a word: one of the two numbers has it beside it, and the other one has not
 OWN = "own"             # the fact of the line that lets a number's own sentences for the order hold (`for_order` of a launch)
 

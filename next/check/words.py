@@ -76,7 +76,8 @@ def apart_from_numbers(book, word):
 def head_notes(book, n, mode):
     """What a number says of itself in the head of the table next to its reply speed, without what is in Details or about another measure."""
     skipped = {book.aside_text(w) for w in n.asides
-               if "measures" in book.aside(w) and "decode_tps" not in (*book.aside(w)["measures"], *book.aside(w).get("also_at", ()))}
+               if book.aside(w).get("machine", "*") != "*" or
+               "measures" in book.aside(w) and "decode_tps" not in (*book.aside(w)["measures"], *book.aside(w).get("also_at", ()))}
     found = set()
     for word in n.words:
         owner = next((m for m,line in book.measures.items() if word.startswith(n.measure_label(line)+": ")), "decode_tps")

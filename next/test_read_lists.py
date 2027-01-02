@@ -45,6 +45,15 @@ class Folder(unittest.TestCase):
 
 
 class Reader(Folder):
+    def test_aside_machine(self):
+        self.put("machines", dict(id="desk", label="Desktop", kind="Mac"))
+        for machine in ("desk", "kind:Mac", "*", "lost", 1, None):
+            with self.subTest(machine=machine):
+                self.put("asides", dict(id="warm", label="Warm", machine=machine))
+                book = bench.read(self.root)
+                self.assertEqual(bool(book.faults), machine in ("lost", 1, None))
+                self.assertFalse(book.notes)
+
     def test_withheld(self):
         self.put("machines", dict(id="desk", label="Desktop", kind="Mac"))
         self.put("measures", dict(id="decode_tps", label="Reply", digits=2))

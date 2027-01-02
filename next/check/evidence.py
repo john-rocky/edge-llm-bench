@@ -128,7 +128,7 @@ def watch_of(xs, samples, values, launches, tokens):
             watch["out"].setdefault(name,sentence)
         if x.get("doubt"):
             watch.setdefault("doubt",x["doubt"])
-        for k in ("guest","refused","lab","false_stamp"):
+        for k in ("guest","refused","lab","false_stamp","paused"):
             if x.get(k):
                 watch[k] = True
     watch["way"] = {k:" and ".join(sorted(v)) for k,v in ways.items()}
@@ -480,7 +480,7 @@ class Evidence:
                 continue
             # Use full conditions before projecting onto columns, including facts marked apart=false.
             key = (*base, rt, self.files.group(x["file"]), encode([x.get(k) for k in
-                   ("unit","system","conditions","context","program","release","draft","settings","set","apart")]))
+                   ("unit","system","conditions","context","program","release","draft","settings","set","apart","paused")]))
             groups[key].append((x,samples))
             if x.get("apart"):
                 self.kept.setdefault((*base,rt,x.get("set"),x.get("release"),x["apart"]), []).append(x)

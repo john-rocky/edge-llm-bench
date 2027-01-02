@@ -49,5 +49,5 @@ SM-S942Q	android-arm64	litert-lm	v0.20.2	cpu	qwen3-0.6b/litertlm/Qwen3-0.6B_dyna
 SM-S942Q	android-arm64	litert-lm	v0.21.0	gpu	qwen3-0.6b/litertlm/Qwen3-0.6B_dynamic_wi4b32_afp32	short-chat		2	opencl		--num_iterations=2	--sleep_between_iterations	LD_LIBRARY_PATH={folder}		build=opencl|rest=0	litert-lm-{release}-pregpu-android-arm64.tar.gz	
 SM-S942Q	android-arm64	litert-lm	v0.21.0	cpu	qwen3-0.6b/litertlm/Qwen3-0.6B_dynamic_wi4b32_afp32	short-chat	rest=0	2			--num_iterations=2	--sleep_between_iterations			rest=0	litert-lm-{release}-android-arm64.tar.gz	
 SM-S942Q	android-arm64	llama.cpp	b13642	gpu	qwen3-0.6b/gguf/Q4_K_M	short-chat		2	snapdragon		--replies 2	--rest	GGML_OPENCL_FA_GMEM=1	GGML_HEXAGON_DEVICES	threads=4|build=snapdragon|rest=0	llama-{release}-bin-android-arm64-snapdragon.tar.gz	
-Mac16,9	mac-arm64	mlx	0.33.0	gpu	gemma-4-e2b-it/mlx/*	short-chat	rest=0	2			--replies 2|--rest 0.2		MLX_SDPA_D512_MIN_KL=1000000		rest=0		
+Mac16,9	mac-arm64	mlx	0.33.0	gpu	gemma-4-e2b-it/mlx/*	short-chat	rest=0	2			--replies 2	--rest	MLX_SDPA_D512_MIN_KL=1000000		rest=0		
 SM-S942Q	android-arm64	litert-lm	v0.20.2	cpu	qwen3-0.6b/litertlm/Qwen3-0.6B_dynamic_wi4b32_afp32	short-chat	rest=120	2									litert-lm v0.20.2 has no setting for rest. Remove --fact rest=120

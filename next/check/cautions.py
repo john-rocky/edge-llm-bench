@@ -1,9 +1,10 @@
 """Which differences matter to a pair, and how much lead survives them."""
 from collections import namedtuple
+from next.fields import pause_differs
 from . import own
 from .limits import ahead, clock, exact, end, ends, label, measure_text, multiplier
 
-FACTS = {"set", "set of one day", "runs", "turns", "rest", "cores", "drawn", "first token clock", "first text",
+FACTS = {"set", "set of one day", "runs", "turns", "rest", "cores", "reply pause", "drawn", "first token clock", "first text",
          "reply_tokens", "prompt_tokens", "empty context", "word", "own", "thinks first"}
 Caution = namedtuple("Caution", "fact owner text percent")
 WORD = object()
@@ -81,6 +82,8 @@ def differences(x, y, m):
         facts["turns"] = None
     if rests_differ(x, y):
         facts["rest"] = None
+    if pause_differs(x.data, y.data, m):
+        facts["reply pause"] = None
     cores = [n.order_facts.get("cores") for n in (x,y)]
     if None not in cores and cores[0] != cores[1]:
         facts["cores"] = None

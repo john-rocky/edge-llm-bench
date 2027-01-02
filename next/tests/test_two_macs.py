@@ -143,9 +143,12 @@ def configure(root):
     lists = root / 'lists'
     shutil.copytree(NEXT / 'lists', lists)
     # The shipped lists may hold lines for the second Mac, and they are counted again every day. Here it has only those that this test writes.
+    def names(line):
+        machine = json.loads(line).get('machine')
+        return machine if isinstance(machine, list) else [machine]
     for path in lists.rglob('*.jsonl'):
         kept = [line for line in path.read_text(encoding='utf-8').splitlines()
-                if path.name == 'machines.jsonl' or not line.strip() or json.loads(line).get('machine') != M5]
+                if path.name == 'machines.jsonl' or not line.strip() or M5 not in names(line)]
         write(path, '\n'.join(kept) + '\n')
     files = [json.loads(line) for line in (lists / 'files.jsonl').read_text(encoding='utf-8').splitlines() if line.strip()]
     for r in files:

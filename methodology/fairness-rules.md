@@ -787,7 +787,7 @@ Not yet, these rows are measured the older way:
   that rest the distance between two engines changes, and the heat state does not show it: on the iPhone 18 Pro (Qwen3 0.6B, 1K
   text, 2026-12-23; these records are not in this repository) LiteRT-LM replied 1.9 % slower and ONNX Runtime 4.7 %, while the
   phone still said "nominal". GPUs, NPUs, Windows, Linux and the Mac get no such rest, unless their passes show a falling clock.
-  This is about a rest to cool down. In “Short question” and “Long text” the Mac and the iPhone also wait at least 0.2 seconds between two replies ([measurement.md](measurement.md)).
+  This is about a rest to cool down. In “Short question” and “Long text” older runs on an iPhone, and many on a Mac, also waited at least 0.2 seconds between two replies ([measurement.md](measurement.md)).
 - The 1,024 / 256 task normally has no rest inside a launch, because llama-bench cannot rest between its repetitions.
   Each launch starts after the phone's rest, and every runtime counts the pass right after one full pass.
   On the Galaxy S26's CPU that pass was slower than the one before it, for both engines: by the median its reply had 0.89

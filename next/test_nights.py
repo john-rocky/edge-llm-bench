@@ -2027,6 +2027,35 @@ class Night(unittest.TestCase):
         self.assertEqual(self.tags(first),self.tags(again))
         self.assertIn("0.32.6 is the standard",self.said)
 
+    def with_reply_wait(self):
+        delay = dict(machine="kind:Mac",setting="reply_wait",value=.2)
+        return patch.dict(self.book["platforms"], {read_lists.key_of("platforms",delay):delay})
+
+    def test_refresh_after_a_reply_wait(self):
+        self.book["nights"]["test"] = rule(runtime="mlx",task=[CHAT,LONG])
+        with self.with_reply_wait():
+            self.assertEqual(len(self.night(1)),2)
+            self.assertFalse(self.night(2))
+        again = self.night(2)
+        self.assertEqual({doc["rows"][0]["asked"]["task"] for doc in again},{CHAT,LONG})
+        self.assertFalse(any("reply_wait" in doc for doc in again))
+        self.assertFalse(self.night(3))
+
+    def test_trial_after_a_reply_wait(self):
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        tags = self.publish()
+        self.night(1)
+        tags.append("0.32.6")
+        with self.with_reply_wait():
+            waited, = self.night(2)
+        self.assertEqual(waited["reply_wait"], .2)
+        self.assertIn("one more run",self.said)
+        for day in (3,4):
+            again, = self.night(day)
+            self.assertNotIn("reply_wait",again)
+            self.assertEqual(self.tags(again),self.tags(waited))
+            self.assertEqual("0.32.6 is the standard" in self.said,day==4)
+
     def test_trial_gives_up_after_two_nights_without_speeds(self):
         self.book["nights"]["test"] = rule(runtime="mlx")
         tags = self.publish()

@@ -26,6 +26,8 @@ class Estimates(unittest.TestCase):
     def test_waits_and_one_start_for_three_launches(self):
         doc, row = self.order()
         row["asked"]["settings"]["rest"] = 2
+        self.assertAlmostEqual(week.cost(doc,row,{}), 3*(40+2*2+7)+40+7)
+        doc["reply_wait"] = .2
         # The preparation gets the same time limit, one reply and a rest before measurement.
         self.assertAlmostEqual(week.cost(doc,row,{}), 3*(40+2*2.2+7)+40+7)
         self.assertAlmostEqual(week.cost(doc,row,{},minimum=True), 3*(2*2.2+7)+7)
@@ -34,12 +36,15 @@ class Estimates(unittest.TestCase):
 
     def test_only_programs_that_wait_and_only_text(self):
         doc, row = self.order()
+        doc["reply_wait"] = .2
         entry = doc["lines"]["runtimes"]["litert-lm"]
         doc["lines"]["runtimes"]["litert-lm"] = dict(entry, run=["{program}"], settings={})
         self.assertEqual(week.cost(doc,row,{}), 3*(40+7))
         doc, row = self.order(task="native-benchmark-1024x256")
+        doc["reply_wait"] = .2
         self.assertEqual(week.cost(doc,row,{}), 4*(40+7))
         doc, row = self.order()
+        doc["reply_wait"] = .2
         row["asked"]["replies"] = 1
         self.assertEqual(week.cost(doc,row,{}), 4*(40+7))
 
@@ -53,6 +58,7 @@ class Estimates(unittest.TestCase):
 
     def test_use_history_without_adding_the_wait_again(self):
         doc, row = self.order()
+        doc["reply_wait"] = .2
         key = next(week.neighbours(doc,row))
         for minimum in (False,True):
             self.assertEqual(week.cost(doc,row,{key:[4,8,7]},minimum), 3*(7+7))

@@ -304,9 +304,10 @@ def prompt_run(runtime, rate, ms, prompt=300, wait=.2):
                 task="short-chat", asked_replies=4, reply_wait=wait, passes=replies)
 
 
-def prompt_pair(kind, starts):
+def prompt_pair(kind, starts, **lists):
     """Compare the later replies with three starts at 400 prompt tokens per second."""
     book = read_lists.read(LISTS)
+    book.update(lists)
     records = starts + [prompt_run("executorch", 400, 750)] * 3
     launches = told(*(dict(d, kind=kind, processor="gpu" if kind == "Mac" else "cpu") for d in records), lists=book)
     view, pairs, _ = choose(launches, book, options=dict(orders=True))
@@ -314,11 +315,15 @@ def prompt_pair(kind, starts):
     return launches, view["numbers"], pair
 
 
+# A rule like those of `withheld.jsonl`: these launches give no prompt speed.
+WAITED = dict(id="wait", machine="kind:Mac", tasks=["short-chat"], measures=["prefill_tps", "ttft_ms"], unless=dict(reply_wait=.2), says="It did not wait.")
+
+
 class Says(unittest.TestCase):
     def test_withheld_prompt_speed_cannot_block_a_win(self):
         starts = [prompt_run("llama.cpp", 1000, 300)] * 3
         short = prompt_run("llama.cpp", 1000, 19, prompt=19, wait=0)
-        launches, numbers, pair = prompt_pair("Mac", starts + [short])
+        launches, numbers, pair = prompt_pair("Mac", starts + [short], withheld=[WAITED])
         self.assertIn(pair["order"], ("a", "b"), pair["why"])
         self.assertEqual(numbers[str(pair[pair["order"]])]["runtime"], "llama.cpp")
         self.assertNotIn("too few prompt tokens for a speed", launches[3]["asides"])
@@ -331,6 +336,7 @@ class Says(unittest.TestCase):
 
     def test_only_eligible_clocks_contribute_to_the_comparison(self):
         book = read_lists.read(LISTS)
+        book["withheld"] = [WAITED]
 
         def mac(ms, wait):
             outside = dict(first_text_ms=ms, last_text_ms=ms + 4000, texts=201)

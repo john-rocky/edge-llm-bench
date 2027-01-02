@@ -199,30 +199,37 @@ class NewRecords(unittest.TestCase):
                         self.assertEqual(pair['order'], 'a' if rates == [600] else 'open')
                     self.assertTrue(any(p['may'] for p in pairs if p['measure'] == 'ttft_ms'))
 
-    def test_same_row_and_trial_across_a_change_of_wait(self):
+    def test_same_row_across_a_change_of_wait(self):
         from next.choose import choose
         from next.watch import watch
         from next.tests.test_choose import LISTS, run, sample
         book = support.read_lists.read(LISTS)
         book['platforms'] = [dict(machine='tulip', setting='first_text', value=['verse'])]
-        records = []
-        for i, release in enumerate([1, 2, 2, 1, 1, 2]):
-            p = sample(10, 3000, tokens=30, prefill_tps=500, ttft_ms=60)
-            p['outside'] = dict(first_text_ms=100 * release, end_ms=3000)
-            d = run(str(i), release=release, passes=[p], hour=12+i, form=1, builds=[str(release)])
-            if i >= 2: d['reply_wait'] = .2
-            records.append((d['id'], d['source'][0], d))
-        page, _, _ = choose(launches(records, book), book)
-        self.assertEqual(len(page['rows']), 1)
-        self.assertEqual(len(page['numbers']), 2)
-        for n in page['numbers'].values():
-            rate = 300 if n['release']=='r1' else 150
-            self.assertEqual(n['values']['prefill_tps']['v'], rate)
-            self.assertEqual([x['values']['prefill_tps'] for x in n['watch']['launches']], [rate]*3)
-        pairs = {p['measure']:p for p in watch(page, book)['pairs']}
-        self.assertTrue(pairs['prefill_tps']['in_turns'])
-        self.assertEqual(pairs['prefill_tps']['pct'], -50)
-        self.assertEqual(pairs['decode_tps']['pct'], 0)
+        for waits in (False, True):
+            records = []
+            for i, release in enumerate([1, 2, 2, 1, 1, 2]):
+                p = sample(10, 3000, tokens=30, prefill_tps=500, ttft_ms=60)
+                p['outside'] = dict(first_text_ms=100 * release, end_ms=3000)
+                d = run(str(i), release=release, passes=[p], hour=12+i, form=1, builds=[str(release)])
+                if waits and i >= 2: d['reply_wait'] = .2
+                records.append((d['id'], d['source'][0], d))
+            page, _, _ = choose(launches(records, book), book)
+            self.assertEqual(len(page['rows']), 1)
+            pairs = {p['measure']:p for p in watch(page, book)['pairs']}
+            if waits:          # a pause before the reply keeps two numbers of one release apart
+                self.assertEqual(sorted((n['release'], n.get('asides', [])) for n in page['numbers'].values()),
+                                 [(r, words) for r in ('r1', 'r2') for words in ([], ['0.2 s pause between replies'])])
+                for p in pairs.values():          # two releases are compared only where both or neither followed it
+                    self.assertEqual(*(page['numbers'][str(p[k])].get('asides') for k in ('old', 'new')))
+                continue
+            self.assertEqual(len(page['numbers']), 2)
+            for n in page['numbers'].values():
+                rate = 300 if n['release']=='r1' else 150
+                self.assertEqual(n['values']['prefill_tps']['v'], rate)
+                self.assertEqual([x['values']['prefill_tps'] for x in n['watch']['launches']], [rate]*3)
+            self.assertTrue(pairs['prefill_tps']['in_turns'])
+            self.assertEqual(pairs['prefill_tps']['pct'], -50)
+            self.assertEqual(pairs['decode_tps']['pct'], 0)
 
     def test_short_native_first_pass(self):
         task = dict(id='native-benchmark-1024x256', family='native', prompt_tokens=1024, tokens=256)

@@ -1,7 +1,7 @@
 """Reconstruct the ordinary and strongest pairs from the selected numbers."""
 from collections import defaultdict, namedtuple
 from itertools import combinations, product
-from .compare import Notes, compare, COST, HELP, in_scope, width
+from .compare import Notes, compare, pause_closes, COST, HELP, in_scope, width
 from .limits import exact, multiplier
 from . import bounds, own
 from .rank import Pool, pools_for, absence
@@ -83,7 +83,7 @@ Place = namedtuple("Place", "pool picks why")
 class Replay:
     def __init__(self, b):
         self.book = b
-        self.places, self.history, self.coverage, self.days = {}, {}, {}, {}
+        self.places, self.history, self.memory_history, self.coverage, self.days = {}, {}, {}, {}, {}
         self.strong, self.outside, self.by_day = {}, {}, {}
         self.shown = defaultdict(list)
         self.pairs, self.winners, self.taken = [], set(), set()
@@ -98,6 +98,9 @@ class Replay:
             full = {rt:Pool(b,ns) for rt,ns in cells.items()}
             for rt,p in full.items():
                 self.history[row,rt] = p.history() if "newest" in b.views else []
+                memory = p.history(memory=True) if "newest" in b.views else []
+                if memory != self.history[row,rt]:
+                    self.memory_history[row,rt] = memory
             visible = self.select(row, full)
             if b.orders:
                 self.opponents(row, cells, full, visible)
@@ -226,7 +229,7 @@ class Replay:
                 if a.row == z.row:
                     if pair.compared:
                         local.update(((a,s),(z,r)))
-                    elif beyond(score(a),score(z)):
+                    elif not pause_closes(b, a, z, m) and beyond(score(a),score(z)):
                         if score(a) < score(z) and m not in a.wrong:
                             blocked[z].append(a)
                         elif score(z) < score(a) and m not in z.wrong:

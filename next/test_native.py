@@ -622,7 +622,8 @@ class LiteRT(unittest.TestCase):
         start = ready
         self.book["platforms"] = shipped
         ask()
-        self.assertEqual((.2,True),(self.plan["reply_wait"],self.plan["keep_litert"]))
+        self.assertTrue(self.plan["keep_litert"])
+        self.assertNotIn("reply_wait", self.plan)
         ask(tag="0.22.0")
         self.assertNotEqual(folder.name, starts[-1][0].name)
         ask("two")
@@ -630,6 +631,18 @@ class LiteRT(unittest.TestCase):
         with patch.dict(os.environ,BENCH_KEEP_FREE="41"), patch("shutil.disk_usage",return_value=SimpleNamespace(free=5*10**9)):
             self.assertEqual(ask(code=1),[])
             self.assertFalse(starts)
+
+    def test_mac_wait_is_optional(self):
+        mine = self.home / "mine/lists"
+        mine.mkdir(parents=True)
+        (mine / "platforms.jsonl").write_text('{"machine":"kind:Mac","setting":"reply_wait","value":0.2}\n')
+        ask = run.preview(runtime=["litert-lm"], processor=["cpu"], file=["one"], task=["short-chat"], replies=2)
+        facts = dict(machine="test", cores=4, system="macOS 27")
+        def plan():
+            return run.make_plan(ask, facts, "mac-arm64", self.book, {"litert-lm":{"0.21.0":None}})[1]
+        self.assertNotIn("reply_wait", plan())
+        self.book["platforms"] = run.read_lists.read(HERE/"lists", mine)["platforms"]
+        self.assertEqual(plan()["reply_wait"], .2)
 
     def test_text_for_one_file(self):
         self.book["files"]["two"]["facts"]["prompt"] = "text"

@@ -291,7 +291,8 @@ def noted(n, asides, measures, lines, v):
     """The words of a number that stand beside its reply speed at the head of the table. The first line of the list `words` that fits a word says
     whether it stands in Details only."""
     others = tuple(measure_label(n, line) + ": " for m, line in measures.items() if m != F.SPEED)
-    elsewhere = {a["label"] for a in asides if F.SPEED not in a.get("measures", (F.SPEED,)) and F.SPEED not in a.get("also_at", ())}
+    elsewhere = {a["label"] for a in asides if a.get("machine", "*") != "*" or
+                 F.SPEED not in a.get("measures", (F.SPEED,)) and F.SPEED not in a.get("also_at", ())}
     own = measures[F.SPEED]["label"] + ": "
     def at_the_head(word):
         text = word.removeprefix(own)

@@ -4,6 +4,7 @@ from collections import defaultdict
 from datetime import date
 from urllib.parse import unquote, urlsplit
 
+from next.fields import pause_differs
 from .limits import exact, label, multiplier, value_text
 from .placement import label_releases
 from .rank import REPLY
@@ -79,7 +80,7 @@ def faster_set(replay, key, n, names):
     if mode == "fastest" or "fastest" not in b.views:
         return
     z = replay.places[row, "fastest", rt].picks.get(REPLY)
-    if not z or z is n or z.values[REPLY]["how"] != "timed" or "answers" in z.data.get("uncoloured", ()):
+    if not z or z is n or pause_differs(n.data, z.data) or z.values[REPLY]["how"] != "timed" or "answers" in z.data.get("uncoloured", ()):
         return
     if exact(z.values[REPLY]["v"]) <= multiplier(5) * exact(n.values[REPLY]["v"]):
         return

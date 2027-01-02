@@ -1,4 +1,3 @@
-{"machine":"kind:Mac","setting":"reply_wait","value":0.2}
 {"machine":"kind:Mac","setting":"keep_litert","value":true}
 {"machine":"kind:Mac","setting":"first_text","value":["short-chat*","long-context*","endurance-chat-*","chat"]}
 {"machine":"kind:iPhone","setting":"first_text","value":["short-chat*","long-context*","endurance-chat-*","chat"]}

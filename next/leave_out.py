@@ -155,6 +155,7 @@ class Journal:
                     groups.extend(cell.get(k, {}).values())
                 if "newest" in lost:
                     cell.pop("history", None)
+                    cell.pop("memory_history", None)
             for group in groups:
                 if isinstance(group, dict):
                     for mode in clear:
@@ -193,7 +194,7 @@ class Journal:
         for row in view.get("rows", ()):
             touched = any(self.numbers.intersection(cell.get("all", ())) for cell in row["cells"].values())
             for cell in row["cells"].values():
-                for field in ("all","history"):
+                for field in ("all","history","memory_history"):
                     if field in cell:
                         cell[field] = [i for i in cell[field] if i not in self.numbers]
                 for mode, picks in list(cell.get("show", {}).items()):

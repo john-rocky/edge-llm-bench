@@ -1780,7 +1780,8 @@ PLAIN_WORDS = dict(
     aboutColour="In a row with two or more Decode speeds, green marks the fastest and any within 5% of it before rounding. A speed with"
                 " too few runs or passes, a broken reply, failed answers or an estimate stays plain; if it is the fastest, so does the"
                 " row. The row also stays plain while the answers of the fastest file, or of one within 5% of it, are still to be"
-                " checked. In Same day, a chosen runtime without a Decode speed for that day still counts with the one in Newest,"
+                " checked, and where only some of its speeds were measured with a pause between replies that changes them."
+                " In Same day, a chosen runtime without a Decode speed for that day still counts with the one in Newest,"
                 " but only in the search for the fastest, so green can be missing from a row.")
 
 
@@ -2507,7 +2508,7 @@ def green_runtimes(cat, row, mode, runtimes):
 
 def green_and_loss(cat, row, mode, runtimes):
     """Return the green runtimes, the one to name below the table and whether to explain its reason."""
-    speeds, excluded, waiting = {}, set(), set()
+    speeds, excluded, waiting, paused = {}, set(), set(), set()
     absent = {}
     newest = cat.newest if cat.modes[mode].get("one_day") else None
     for t in runtimes:
@@ -2515,6 +2516,7 @@ def green_and_loss(cat, row, mode, runtimes):
         if ref is not None:
             record = cat.view["numbers"][str(ref)]
             speeds[t] = cat.speeds[str(ref)]
+            paused.add(record.get("paused", False))
             if record.get("uncoloured"):
                 excluded.add(t)
             if "unchecked" in (record.get("uncoloured") or ()):
@@ -2523,8 +2525,9 @@ def green_and_loss(cat, row, mode, runtimes):
             other = shown(row, t, newest, DECODE)
             if other is not None:
                 other = str(other)
+                paused.add(cat.view["numbers"][other].get("paused", False))
                 absent[t] = cat.speeds[other], bool(cat.view["numbers"][other].get("uncoloured"))
-    if len(speeds) < 2:
+    if len(speeds) < 2 or len(paused) > 1:
         return set(), None, False
     fastest = max(speeds.values())
     if any(speeds[t] == fastest for t in excluded):
@@ -4233,7 +4236,10 @@ class Grid:
             cell = row["cells"].get(t, {})
             refs.extend((t, str(n)) for n in cell.get("all") or ())
             for m in self.mids:
-                points = [str(n) for n in reversed(cell.get("history", []))
+                history = cell.get("history", [])
+                if m in ("memory_mb", "memory_steady_mb"):
+                    history = cell.get("memory_history", history)
+                points = [str(n) for n in reversed(history)
                           if m in self.view["numbers"][str(n)]["values"]]
                 if len(points) > 1:
                     histories[f"{row['id']} {t} {m}"] = t, m, points

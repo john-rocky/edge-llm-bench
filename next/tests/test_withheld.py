@@ -42,7 +42,7 @@ class Withheld(unittest.TestCase):
         cls.book = read_lists.read(support.LISTS)
 
     def test_wait_files_and_order_are_independent(self):
-        for wait, files, order in itertools.product((None, .1, '0.2', .2), (None, 'made', 'none', 'read'), (None, 'same')):
+        for wait, files, order in itertools.product((None, 0, .1, '0.2', .2), (None, 'made', 'none', 'read'), (None, 'same')):
             d = question(runtime='litert-lm', asked_replies=2)
             for name, value in dict(reply_wait=wait, kept_files=files, start_before=order).items():
                 if value is not None: d[name] = value
@@ -52,10 +52,10 @@ class Withheld(unittest.TestCase):
             for x in (first, later):
                 self.assertIsNone(x['broken'])
                 expected = REST.copy() if saved else {'decode_tps'}
-                if wait == .2 and (x is later or order and saved):
+                if x is later or order and saved:
                     expected.update(PROMPT | {'total_ms'})
                 self.assertEqual(set(counted(x)['values']), expected)
-                self.assertEqual(len(x['notes']), (wait != .2) + (x is first and not order) + (x is first and not saved) + (not saved))
+                self.assertEqual(len(x['notes']), (x is first and not order) + (x is first and not saved) + (not saved))
             self.assertEqual(d, before)
 
     def test_first_reply_on_a_mac_keeps_only_decode_for_every_runtime(self):
@@ -66,7 +66,7 @@ class Withheld(unittest.TestCase):
                 self.assertEqual(set(counted(later)['values']), REST | PROMPT | {'total_ms'})
 
     def test_only_counted_passes_with_a_speed_can_match_an_aside(self):
-        d = question(runtime='litert-lm', reply_wait=.2, asked_replies=3)
+        d = question(runtime='litert-lm', asked_replies=3)
         first, later = d['passes']
         later['prompt_tokens'] = 300
         d['passes'].append(dict(first, n=3, role='later', outside={}))
@@ -85,18 +85,14 @@ class Withheld(unittest.TestCase):
             new.listed_asides(x, dict(d, passes=None), self.book, by_measure=True)
             self.assertEqual(x, before)
 
-    def test_no_wait_between_replies_when_only_one_was_requested(self):
+    def test_a_launch_without_a_wait_keeps_its_times(self):
         d = question(runtime='executorch', asked_replies=1, reply_wait=0, start_before='same')
         first = dict(d, passes=d['passes'][:1])
-        x = one(first, self.book)
-        self.assertEqual(counted(x)['values']['ttft_ms'], timed(125))
-        self.assertEqual(set(counted(x)['values']), PROMPT | REST | {'total_ms'})
-        self.assertFalse(x['notes'])
-        for asked in (2, None, True, '1'):
+        for asked in (1, 2, None):
             x = one(dict(first, asked_replies=asked), self.book)
-            self.assertEqual(set(counted(x)['values']), REST)
-        for x in new.launches([('x', 'x.json', d)], self.book):
-            self.assertEqual(set(counted(x)['values']), REST)
+            self.assertEqual(counted(x)['values']['ttft_ms'], timed(125))
+            self.assertEqual(set(counted(x)['values']), PROMPT | REST | {'total_ms'})
+            self.assertFalse(x['notes'])
         lite = one(dict(first, runtime='litert-lm', kept_files='made'), self.book)
         self.assertEqual(set(counted(lite)['values']), {'decode_tps'})
         self.assertEqual(len(lite['notes']), 2)
@@ -189,7 +185,7 @@ class Withheld(unittest.TestCase):
             fresh, legacy = launches
             self.assertIsNone(fresh['broken'])
             self.assertFalse(counted(fresh)['values'])
-            self.assertIn('0.2 seconds', ' '.join(fresh['notes']))
+            self.assertEqual(fresh['notes'], [self.book['withheld']['mac-first-order']['says']])
             self.assertTrue(PROMPT <= counted(legacy)['values'].keys())
             self.assertTrue(all(entry['went']=='number' for entry in ledger))
 

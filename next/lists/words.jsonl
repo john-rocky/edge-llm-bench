@@ -65,6 +65,9 @@
 {"text": "whether a longer context helps has not been measured", "place": "head"}
 {"text": "the processor's clock was already lowered at the start", "place": "head"}
 {"text": "an engine ran on other cores than the bench gave it", "place": "head"}
+{"text": "* s pause between replies", "place": "head"}
+{"text": "only one run paused between replies", "place": "head"}
+{"text": "{runtime}: only one run paused between replies", "place": "head"}
 {"text": "it is not known where this runtime's prompt clock stops", "place": "head"}
 {"text": "{runtime} is not in the list", "place": "head"}
 {"text": "the number of the prompt's tokens was not recorded", "place": "head"}

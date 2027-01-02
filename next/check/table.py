@@ -724,9 +724,10 @@ class Audit:
     def check_cell(self,replay,page,key,rt,ns,c):
         b, rid = self.b, self.b.names[key]
         self.check(place(rid,rt),"all newest first",c.get("all"),[n.id for n in ordered(ns) if n.id is not None and n.id not in self.removed])
-        history = [] if ("newest",rid) in self.absent else [
-            i for i in replay.history[key,rt] if i is not None and i not in self.removed]
-        self.check(place(rid,rt,"newest"),"history",c.get("history",[]),history)
+        for field in ("history", "memory_history"):
+            history = [] if ("newest",rid) in self.absent else [
+                i for i in getattr(replay, field).get((key,rt), ()) if i is not None and i not in self.removed]
+            self.check(place(rid,rt,"newest"),field,c.get(field,[]),history)
         reasons = c.get("why",{})
         if "*" in reasons:
             # A per-measure entry may still need the common fallback,

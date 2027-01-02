@@ -574,9 +574,11 @@ function coloured(row, ctx) {
   const measure = ctx.state.colour && ctx.measures.find(m => m.id === colour.measure);
   if (!measure) return { green: new Set() };
   const speeds = find => ctx.runtimes.map(({ id }) => ({ id, record: find(lookup(row.cells, id)) })).filter(({ record }) => record)
-    .map(({ id, record }) => ({ id, record, value: record.values[measure.id].v, why: record.uncoloured ?? [] }));
+    .map(({ id, record }) => ({ id, record, value: record.values[measure.id].v, why: record.uncoloured ?? [], paused: Boolean(record.paused) }));
   const found = speeds(cell => ctx.view.numbers[shown(cell, ctx.mode.id, measure.id)]);
   const absent = speeds(cell => otherDay(cell, measure, ctx).record);
+  // Where a pause between replies slows some runtimes, a speed with it and one without it have no fastest.
+  if (new Set([...found, ...absent].map(({ paused }) => paused)).size > 1) return { green: new Set() };
   // A number exactly at the edge is inside, whatever its last binary digit.
   const close = (value, best) => 100 * (best - value) <= colour.within * best * (1 + 1e-12);
   const best = Math.max(...found.map(({ value }) => value));
@@ -819,7 +821,9 @@ function historyPlot(row, rt, measure, ctx) {
   const points = [];
   let peak = 0;
   let step = 88;
-  for (const id of lookup(row.cells, rt.id)?.history ?? []) {
+  const cell = lookup(row.cells, rt.id);
+  const memory = ["memory_mb", "memory_steady_mb"].includes(measure.id);
+  for (const id of (memory && cell?.memory_history) || cell?.history || []) {
     const record = view.numbers[id];
     const value = lookup(record.values, measure.id);
     if (!value) continue;

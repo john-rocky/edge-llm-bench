@@ -7,7 +7,7 @@ from .fields import *
 from .identity import mapping
 from .records import HELPED, HELPER, compact
 
-KEY = (MACHINE, UNIT, SYSTEM, PROCESSOR, MODEL, TASK, CONDITIONS, CONTEXT, RUNTIME, PROGRAM, RELEASE, DRAFT, SETTINGS, SET, 'apart')
+KEY = (MACHINE, UNIT, SYSTEM, PROCESSOR, MODEL, TASK, CONDITIONS, CONTEXT, RUNTIME, PROGRAM, RELEASE, DRAFT, SETTINGS, SET, 'apart', 'paused')
 OTHER_PROGRAMS = 'other programs ran beside it'
 SHARED_GPU = 'another program used the GPU'
 LOW_BATTERY = 'a run started with less than 20 % of the battery'

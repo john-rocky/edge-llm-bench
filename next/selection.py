@@ -150,6 +150,16 @@ def that_stand(pool, shown, behind):
     return {m: ns for m, ns in kept.items() if ns}
 
 
+def holding(table, n, v, scoped=False):
+    """The words that put a number behind others in this view. scoped: only those whose line names this machine or kind."""
+    places = n["machine"], "kind:" + str(table.catalog["machine"][n["machine"]].get("kind"))
+    at = lambda w: w.get("machine", "*") if isinstance(w.get("machine", "*"), list) else [w.get("machine", "*")]
+    own = lambda w: at(w) != ["*"]
+    words = [w for w in table.words(n) if not w.get("measures") and {"*", v} & set(w["views"])]
+    # A line for one machine counts as one word, whatever its * stands for.
+    return {w["id"] if own(w) else w["word"] for w in words if ({*at(w)} & {*places} if own(w) else not scoped)}
+
+
 class Choice:
     """Candidates for one runtime, either in the row or within one group."""
     def __init__(self, ns, table):
@@ -167,7 +177,9 @@ class Choice:
 
     def pool(self, v):
         if v not in self.pools:
-            reps = representatives(self.ns, self.held, v)
+            # A machine-specific preference applies even across releases.
+            preferred = [n for n in self.ns if not self.held(n, v, scoped=True)]
+            reps = representatives(preferred or self.ns, self.held, v)
             def tier(n):
                 return n["order"] is not None, n["complete"], n["file"].get("public") is not False
             top = max(map(tier, reps))
@@ -264,7 +276,7 @@ class Choice:
         has = {self.said(w) for place, w in shown["words"] if place != output.PACKAGE}
         unlike = lambda n: [w for place, w in n["words"] if place != output.PACKAGE and self.said(w) not in has]
         candidates = [n for n in ns if n is not shown and not any(n is o for o in others)
-                      and (not fast or same_program(n, shown)) and blocked(n) and unlike(n)]
+                      and (not fast or same_program(n, shown) and not F.pause_differs(n, shown)) and blocked(n) and unlike(n)]
         if fast and self.by_reply and F.SPEED in shown["values"]:
             speeds = {n["id"]: n["values"].get(F.SPEED, {}).get("v", 0) for n in candidates}
             other = max((n for n in candidates if speeds[n["id"]] > shown["values"][F.SPEED]["v"]), key=lambda n: speeds[n["id"]], default=None)
@@ -380,8 +392,9 @@ def outdated(ns, stands):
     return [n for n in found if n["runtime"] not in kept]
 
 
-def shared_day(ns, apart, listed, left=()):
-    """The newest day on which two runtimes met, its numbers, and the runtimes that it lacks because their number is one of those in left."""
+def shared_day(ns, apart, listed, left=(), behind=None):
+    """The newest day on which two runtimes met, its numbers, and the runtimes that it lacks because their number is one of those in left.
+    behind: whether this view puts a number behind others. A day on which two runtimes have one that it does not comes first."""
     # Filtering representatives first would lose an earlier shared measurement.
     groups, left, late = defaultdict(list), {n["id"] for n in left}, {}
     for n in ns:
@@ -396,6 +409,9 @@ def shared_day(ns, apart, listed, left=()):
         newest = min(positions[n["id"]] for pool in cells.values() for n in eligible(pool))
         return g[0]["day"], len(cells), -newest
 
-    candidates = (at for at, g in groups.items() if len({n["runtime"] for n in g} & listed.keys()) >= 2)
+    met = lambda g: len({n["runtime"] for n in g} & listed.keys()) >= 2
+    candidates = [at for at, g in groups.items() if met(g)]
+    if behind:
+        candidates = [at for at in candidates if met([n for n in groups[at] if not behind(n)])] or candidates
     at = max(candidates, key=lambda at: priority(groups[at]), default=None)
     return (at[0], groups[at], late.get(at, set()) - {n["runtime"] for n in groups[at]}) if at else (None, [], set())
