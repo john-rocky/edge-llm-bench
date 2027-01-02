@@ -1,9 +1,9 @@
 name: after the page
 
-# After each new page: are the sets that are new on it whole, does the page show what their records give, and is a number far from the last one
-# of the same file and release? next/tools/after_page.py says it. A finding is a place to look at, so the run stays green and the page stays:
-# the second job's name and the summary's first line say how many sets differ. No speed stands in the log, which is public.
-# By hand: gh workflow run after-page.yml
+# After each new page: is each set that the page's run began with on it, are the new ones whole, does the page show what their records give, and is
+# a number far from the last one of the same file and release? next/tools/after_page.py says it. A finding is a place to look at, so the run stays
+# green and the page stays: the second job's name and the summary's first line say how many sets differ. The log gives percents.
+# By hand: gh workflow run after-page.yml      It then knows no run of the page, and does not look for a set that is not on the page at all.
 
 on:
   workflow_run:
@@ -21,7 +21,7 @@ jobs:
   look:
     if: vars.PUBLISH_PAGE == 'on' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
       contents: read
       pages: read
@@ -42,9 +42,14 @@ jobs:
         id: look
         env:
           GH_TOKEN: ${{ github.token }}
+          HEAD: ${{ github.event.workflow_run.head_sha }}
+          # A scheduled run ends well without a page when the last one is new enough, so that page is the right one.
+          BEGAN: ${{ github.event.workflow_run.event != 'schedule' && github.event.workflow_run.run_started_at || '' }}
         run: |
           page=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .html_url) || { echo "The new sets were not checked: GitHub did not give the page's address." | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; }
-          python3 -B next/tools/after_page.py "$page"
+          # When the names cannot be had, the file is not there, and the program says so.
+          [ -z "$HEAD" ] || { git fetch -q --depth 1 --filter=blob:none origin "$HEAD" && git ls-tree --name-only "$HEAD" results/raw/ > "$RUNNER_TEMP/sets"; } || rm -f "$RUNNER_TEMP/sets"
+          python3 -B next/tools/after_page.py "$page" ${HEAD:+--sets "$RUNNER_TEMP/sets"} ${BEGAN:+--since "$BEGAN"}
 
   said:
     name: ${{ needs.look.outputs.said }}

@@ -1,21 +1,24 @@
 """Check the sets that are new on the page, after the page went out.
 
-after_page.py ADDRESS [--records DIR] [--lists DIR]
+after_page.py ADDRESS [--records DIR] [--lists DIR] [--sets FILE] [--since TIME]
 
 ADDRESS is the page's own (https://...). It keeps the page of an earlier day in before/: a set that is on the page now and was not on
-that one is new. Three checks:
+that one is new. Four checks:
 
+  there       the page counts the set's records: none is taken for a copy of another or cannot be read, and the set gives a number. FILE
+              names the folders of results/raw that the page's run began with: each of them with a plan is on the page
   launches    each launch that the set's plan asks for left a whole record
   page        each number that comes from new sets gives what their records give, counted here a second time
   same file   a number of a new set against the last older one of the same row, runtime, model file and release that was made the same way
               (see `alike`): no more than 20 percent from it, the memory no more than 30, or what lists/swings.jsonl has counted for that
               place where it is more. Both are values of the page that is out now, so a new rule of the page is no finding
 
-It prints the names of the sets, the measures and the distance in percent, never a speed: the log of a public repository is public. The
+It prints the names of the sets, the measures and the distance in percent. The
 first line says how many sets differ. A finding is a place to look at, not a fault: a machine can have had a reason. The page stays as it is.
 """
 import argparse
-from collections import defaultdict
+from collections import Counter, defaultdict
+from datetime import datetime
 import hashlib
 import http.client
 import json
@@ -33,11 +36,17 @@ MEASURES = "decode_tps", "prefill_tps", "ttft_ms", *MEMORY
 FAR = dict.fromkeys(MEASURES, 20) | dict.fromkeys(MEMORY, 30)     # percent
 OTHERWISE = {"not the published package", "cache switched off"}
 SAID = "build", "threads", "cores"
-TRIES, WAIT = 4, 30      # a page that goes out meanwhile gives files of two builds
+LOST = dict(duplicate="taken for copies of others", unreadable="not readable for the page")
+TEST_SYSTEM = "test version of the system"      # the reason of a set that is left out as a whole for a good cause
+TRIES, WAIT = 12, 60     # for ten minutes after a page went out (max-age=600), an address can still give a file of the page before
 
 
-def fetch(address):
-    """The page's two files, of one build."""
+class OlderPage(OSError):
+    pass
+
+
+def fetch(address, since=None):
+    """The page's two files, of one build that was made after SINCE: for a while an address can still give the page before."""
     for left in reversed(range(TRIES)):
         try:
             files = {}
@@ -47,7 +56,10 @@ def fetch(address):
             marks = json.loads(files[MARKS])
             if any(hashlib.sha256(files[name]).hexdigest() != marks[name] for name in FILES):
                 raise ValueError("The files are not of one build.")
-            return [json.loads(files[name]) for name in FILES]
+            view, inputs = (json.loads(files[name]) for name in FILES)
+            if since and datetime.fromisoformat(view["made"]["at"]) < since:
+                raise OlderPage("The address still gives the page before.")
+            return view, inputs
         except (OSError, ValueError, http.client.HTTPException):      # the last: an answer that was cut
             if not left:
                 raise
@@ -56,6 +68,18 @@ def fetch(address):
 
 def folder(source):
     return source.split("/")[0]
+
+
+def uncounted(rows):
+    """What the page says of a set's records that it does not count: some left out with a reason are no finding, a whole set is."""
+    went = Counter(row["went"] for row in rows)
+    for how, words in LOST.items():
+        if went[how]:
+            yield f"{went[how]} of {len(rows)} records are {words}"
+    if not went["number"] and not any(went[how] for how in LOST):
+        why = Counter(str(row.get("why")) for row in rows).most_common(1)[0][0]
+        if TEST_SYSTEM not in why:
+            yield f"none of its {len(rows)} records gives a number: {why}"
 
 
 def launches(path):
@@ -152,13 +176,18 @@ def usual(lists):
     return limit
 
 
-def check(view, inputs, before, records, limit=lambda row, runtime, measure: FAR[measure]):
-    """(the new sets, {set: its findings}, remarks on the check). Only sets with a plan count: an older form of session has a check of its own."""
-    shown = {folder(row["source"]) for row in inputs}
-    new = sorted(name for name in shown - {folder(row["source"]) for row in before} if (records / name / "plan.json").is_file())
+def check(view, inputs, before, records, limit=lambda row, runtime, measure: FAR[measure], due=()):
+    """(the new sets, {set: its findings}, remarks on the check). Only sets with a plan count: an older form of session has a check of its own.
+    DUE = the folders that have to be on the page: one that is not, or that the page has stopped counting, counts as new, however old it is."""
+    shown, was = defaultdict(list), defaultdict(list)
+    for rows, sets in ((inputs, shown), (before, was)):
+        for row in rows:
+            sets[folder(row["source"])].append(row)
+    less = {name for name in set(due) & shown.keys() & was.keys() if set(uncounted(shown[name])) - set(uncounted(was[name]))}
+    new = sorted(name for name in (shown.keys() - was.keys()) | (set(due) - shown.keys()) | less if (records / name / "plan.json").is_file())
     found, notes, again, beside = defaultdict(list), [], 0, 0
     for name in new:
-        found[name] += launches(records / name)
+        found[name] += [*(uncounted(shown[name]) if name in shown else ["the page has none of its records"]), *launches(records / name)]
 
     sources = fed(inputs)
     fresh = {t for t, paths in sources.items() if {folder(s) for s in paths} & set(new)}
@@ -214,11 +243,14 @@ def main(argv=None):
     parser.add_argument("address")
     parser.add_argument("--records", type=Path, default=Path(__file__).resolve().parents[2] / "results/raw")
     parser.add_argument("--lists", type=Path, default=Path(__file__).resolve().parents[1] / "lists")
+    parser.add_argument("--sets", type=Path)
+    parser.add_argument("--since", type=lambda text: datetime.fromisoformat(text.replace("Z", "+00:00")))
     args = parser.parse_args(argv)
     lines = []
     try:
-        (view, inputs), (_, before) = fetch(args.address), fetch(args.address.rstrip("/") + "/before")
-        new, found, notes = check(view, inputs, before, args.records, usual(args.lists))
+        due = {Path(line).name for line in args.sets.read_text(encoding="utf-8").splitlines()} if args.sets else ()
+        (view, inputs), (_, before) = fetch(args.address, args.since), fetch(args.address.rstrip("/") + "/before")
+        new, found, notes = check(view, inputs, before, args.records, usual(args.lists), due)
         first = f"{len(found)} of {len(new)} new sets differ"
         for name, said in found.items():
             lines += [f"- {name}", *(f"  - {line}" for line in said)]

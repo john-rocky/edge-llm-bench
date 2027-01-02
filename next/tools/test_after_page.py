@@ -76,6 +76,42 @@ class AfterPage(unittest.TestCase):
         self.inputs.pop()
         self.check("engine: 2 of 3 launches left no whole record")
 
+    def test_a_set_that_the_page_does_not_count(self):
+        reason = dict(to=[], went="left-out", why="Measured on a test version of the system, or not known to be a released one.")
+        for more, some, words in ((dict(to=[], went="duplicate", why="Duplicate of 2027-01-02-week-Y/0001.json"), 3, ["3 of 3 records are taken for copies of others"]),
+                                  (dict(to=[], went="duplicate", why="Duplicate of 2027-01-02-week-Y/0001.json"), 1, ["1 of 3 records are taken for copies"]),
+                                  (dict(to=[], went="unreadable", why="Not JSON"), 3, ["3 of 3 records are not readable for the page"]),
+                                  (reason | dict(why="A trial"), 3, ["none of its 3 records gives a number: A trial"]), (reason | dict(why="A trial"), 2, []), (reason, 3, [])):
+            with self.subTest(more=more, some=some):
+                inputs, view = copy.deepcopy(self.inputs), copy.deepcopy(self.view)
+                for row in self.inputs[1:1 + some]:
+                    row.update(more)
+                if some == 3:
+                    del self.view["numbers"]["2"]
+                    self.view["rows"][0]["cells"]["engine"]["all"] = [1]
+                self.check(*words)
+                self.inputs, self.view = inputs, view
+
+    def test_a_set_that_is_not_on_the_page(self):
+        del self.view["numbers"]["2"]
+        self.view["rows"][0]["cells"]["engine"]["all"] = [1]
+        due = {OLD, NEW, "2026-10-01-other-session"}      # the last two forms: one without a plan has a check of its own
+        for before in (self.before, self.inputs):      # never there, or there on an earlier day
+            new, found, _ = after_page.check(self.view, self.before, before, self.records, due=due)
+            self.assertEqual((new, found), ([NEW], {NEW: ["the page has none of its records"]}))
+        self.assertEqual(after_page.check(self.view, self.before, self.before, self.records)[:2], ([], {}))
+
+    def test_an_older_set_that_the_page_stops_counting(self):
+        before = copy.deepcopy(self.inputs)
+        self.assertEqual(after_page.check(self.view, self.inputs, before, self.records, due={NEW})[:2], ([], {}))
+        for row in self.inputs[1:4]:
+            row.update(to=[], went="duplicate", why="Duplicate of 2027-01-02-week-Y/0001.json")
+        del self.view["numbers"]["2"]
+        self.view["rows"][0]["cells"]["engine"]["all"] = [1]
+        self.assertEqual(after_page.check(self.view, self.inputs, before, self.records, due={NEW})[:2],
+                         ([NEW], {NEW: ["3 of 3 records are taken for copies of others"]}))
+        self.assertEqual(after_page.check(self.view, self.inputs, self.inputs, self.records, due={NEW})[:2], ([], {}))      # said once
+
     def test_page_shows_something_else(self):
         self.shift("2", decode_tps=1.1)
         self.check("number 2, decode_tps: the records are -9.1 %")
@@ -160,7 +196,7 @@ class AfterPage(unittest.TestCase):
         self.assertEqual(after_page.rightly("decode_tps", "later", [dict(passes=[one(decode_tps=x) for x in (1.0, 2.0, 30.0)]),
                                                                   dict(passes=[one(decode_tps=4.0)])]), [3.0])
 
-    def run_main(self, page, before=None):
+    def run_main(self, page, before=None, *more):
         """The whole program, with the two pages given in the place of the address."""
         def answer(address, timeout):
             name = address.split("?")[0].removeprefix("https://page/")
@@ -168,7 +204,7 @@ class AfterPage(unittest.TestCase):
             return io.BytesIO(files[name.removeprefix("before/")])
         said, out = io.StringIO(), {k: str(Path(self.temp.name) / k) for k in ("GITHUB_STEP_SUMMARY", "GITHUB_OUTPUT")}
         with patch.object(after_page, "WAIT", 0), patch("urllib.request.urlopen", answer), patch.dict(os.environ, out), redirect_stdout(said):
-            self.assertEqual(after_page.main(["https://page/", "--records", str(self.records)]), 0)
+            self.assertEqual(after_page.main(["https://page/", "--records", str(self.records), *more]), 0)
         return said.getvalue(), *(Path(path).read_text(encoding="utf-8") for path in out.values())
 
     def files(self, view, inputs):
@@ -187,6 +223,19 @@ class AfterPage(unittest.TestCase):
         shown = {f"{v:.{d}f}" for n in self.view["numbers"].values() for v in (x["v"] for x in n["values"].values()) for d in (0, 1, 2, 3)}
         shown |= {f"{v:.{d}f}" for v in VALUES.values() for d in (0, 1, 2, 3)}
         self.assertFalse([x for x in shown if len(x) > 2 and x in said + summary + output], "a speed stands in the public log")
+
+    def test_the_sets_that_the_run_began_with(self):
+        sets = Path(self.temp.name) / "sets"
+        self.view["made"] = dict(at="2027-01-02T12:00:00+09:00")
+        del self.view["numbers"]["2"]
+        self.view["rows"][0]["cells"]["engine"]["all"] = [1]
+        page = self.files(self.view, self.before)
+        more = "--sets", str(sets), "--since"
+        self.assertTrue(self.run_main(page, None, *more, "2027-01-02T02:59:00Z")[0].startswith("The new sets were not checked: FileNotFoundError\n"))
+        sets.write_text(f"results/raw/{OLD}\nresults/raw/{NEW}\n", encoding="utf-8")
+        self.assertTrue(self.run_main(page, None, *more, "2027-01-02T02:59:00Z")[0].startswith(f"1 of 1 new sets differ\n- {NEW}\n  - the page has none of its records\n"))
+        said = self.run_main(page, None, *more, "2027-01-02T03:01:00Z")[0]      # the address still gives the page before
+        self.assertEqual(said, "The new sets were not checked: OlderPage\nThe address still gives the page before.\n")
 
     def test_files_of_two_builds(self):
         page = self.files(self.view, self.inputs)
