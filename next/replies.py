@@ -33,6 +33,17 @@ def problem(reply, tokens):
         return f"The reply has {tokens} tokens and only {len(different)} different words."
 
 
+# A small English word that is said twice in a row, as in "on on the box in in room 9". Other words may well be: "that that", "very very", "long long" in C,
+# and "xa xa" in the languages that double a word to change its sense. "They rely on on-device models" and "AND and OR" have none.
+# No text of a reply under results/raw holds more than one, so three mean that the reply is garbled.
+TWICE = re.compile(r"(?<![^\W_])((?i:a|an|and|are|as|at|by|for|from|in|is|it|of|on|or|the|to|was|with))(?=[ \t]+\1(?!\w|[-\u2010\u2011]))")
+
+
+def garbled(reply):
+    """Whether a reply says small words twice in a row, again and again. The page asks this of every record when it is made, so the rule can change."""
+    return len(TWICE.findall(reply)) > 2
+
+
 AGAIN, OTHER = "the reply repeats itself", "the reply never mentions what was asked"
 WORD = re.compile(r"[^\W\d_]+")
 NUMBERS = frozenset("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty "

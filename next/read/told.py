@@ -6,6 +6,7 @@ import statistics
 from contextlib import contextmanager
 from .asides import _EMPTY, board as page, picks_its_cores
 from .fields import *
+from ..replies import garbled
 from .identity import mapping
 from .new import number
 from .numbers import HELD_CORES, OTHER_PROGRAMS, WARMER, battery_note, beside_it, best_and_last, cores_of_others, fallen, load, numbers, read_otherwise, spoken, uncounted, warmer
@@ -15,7 +16,7 @@ PLATFORMS = {'Mac': 'mac', 'iPhone': 'ios', 'Android': 'android', 'Linux': 'linu
 STATES = {FIRST: page.FIRST_PASS, STARTUP: page.START_UP_RUN, LATER: page.FULL_PASS}
 BY_PLAN = 'Not counted by plan'         # Prefix used for a planned extra reply that checks whether speed is still rising.
 CEILING, HELD = 'clock ceiling fell', 'phone held back from the start'
-CLOCKS, CIRCLES = 'two clocks disagree', 'the reply went round in circles'
+CLOCKS, CIRCLES, GARBLED = 'two clocks disagree', 'the reply went round in circles', 'the reply is garbled'
 SPEEDS = PREFILL, DECODE, TTFT
 LEFT_TO_THE_FILE = 'as the file or the engine sets it'       # what the runner writes where it gives an engine no sampler
 RESTED = 'rested between its replies'       # a mark on a row; the record says it
@@ -210,8 +211,8 @@ def of_a_number(part, record):
         if out := uncounted(page, plat, today[1], *today[2]): facts['uncounted'] = out
         if first: facts['tag_ms'] = kept_back(plat, today[2][1], reply, texts and not begins(texts)['hidden_tag'])
     else: facts = {}
-    facts.update(state=STATES.get(reply), named=True, first_text=first, **begins(texts), circles=any(map(page.stored_reply.repeats, texts)))
-    if facts['circles']: entries.append({'says': CIRCLES, 'against': {'circles': False}, 'measures': list(SPEEDS)})
+    facts.update(state=STATES.get(reply), named=True, first_text=first, **begins(texts), circles=any(map(page.stored_reply.repeats, texts)), garbled=any(map(garbled, texts)))
+    entries += [{'says': said, 'against': {fact: False}, 'measures': list(SPEEDS)} for fact, said in (('circles', CIRCLES), ('garbled', GARBLED)) if facts[fact]]
     clocks = dict(wall_reply_tps=wall, fall={m: v for m, v in a['fall'].items() if v > 1}, slowed={m: best[0] for m, (_, best, _) in a['slowed'].items()})
     facts = {k: v for k, v in dict(facts, clocks={k: v for k, v in clocks.items() if v}).items() if v}
     return words, entries, dict(facts, rest=statistics.median(rests)) if min(rests) >= 0 else facts

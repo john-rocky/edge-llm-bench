@@ -65,7 +65,8 @@ def display(n, names):
 
 def told_of(n):
     """What a table that compares nothing says of a number by itself, though its records tell it only for a comparison."""
-    return [F.CIRCLES] if n["told"]["facts"].get("circles") else []
+    facts = n["told"]["facts"]
+    return [word for fact, word in (("circles", F.CIRCLES), ("garbled", F.GARBLED)) if facts.get(fact)]
 
 
 def uncoloured(n, asides):

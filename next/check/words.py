@@ -3,6 +3,7 @@ import re
 
 
 CIRCLES = "the reply went round in circles"
+GARBLED = "the reply is garbled"
 COUNT, AGAINST = "count", "against"
 UNCOMPARED = "answers counted, not compared yet"
 

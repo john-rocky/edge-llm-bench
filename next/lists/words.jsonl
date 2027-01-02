@@ -51,6 +51,8 @@
 {"text": "{runtime}: measured to test a helper model", "place": "head"}
 {"text": "the reply went round in circles", "place": "head"}
 {"text": "{runtime}: the reply went round in circles", "place": "head"}
+{"text": "the reply is garbled", "place": "head"}
+{"text": "{runtime}: the reply is garbled", "place": "head"}
 {"text": "state not recorded", "place": "head", "short": "the state of the engine was not recorded"}
 {"text": "not timed in the same state (*)", "place": "head", "short": "not timed in the same state of the engine"}
 {"text": "a reply ended before its token limit", "place": "head"}

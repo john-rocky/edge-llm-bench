@@ -29,6 +29,7 @@
 {"id": "answer at this length not checked", "label": "answer at this length not checked", "views": [], "compare": true}
 {"id": "the reply repeats itself", "label": "the reply repeats itself", "views": [], "compare": true, "spoiled": true}
 {"id": "the reply went round in circles", "label": "the reply went round in circles", "views": [], "compare": true, "spoiled": true}
+{"id": "the reply is garbled", "label": "the reply is garbled", "views": [], "compare": true, "spoiled": true}
 {"id": "the reply never mentions what was asked", "label": "the reply never mentions what was asked", "views": [], "compare": true, "spoiled": true}
 {"id": "the reply does not answer the question", "label": "the reply does not answer the question", "views": [], "compare": true, "spoiled": true}
 {"id": "the reply uses almost no word of the question", "label": "the reply uses almost no word of the question", "views": [], "compare": true, "spoiled": true}

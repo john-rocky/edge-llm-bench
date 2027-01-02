@@ -8,7 +8,7 @@ from next.check.tests.test_v5 import Witness, RATE, TOTAL, cell, launch, obj, sa
 from next.check.tests.test_v10 import aside
 
 
-CIRCLES = "the reply went round in circles"
+CIRCLES, GARBLED = "the reply went round in circles", "the reply is garbled"
 UNCOMPARED = "answers counted, not compared yet"
 
 
@@ -47,16 +47,19 @@ class Uncoloured(Witness):
         self.assertEqual([w for w in cell(self.view)["beside"]["newest"] if "Early" in str(w)], said)
         self.spoil(lambda d: cell(d[0])["beside"]["newest"].remove(said[0]), "shows beside")
 
-    def test_circles_among_the_asides(self):
-        self.data["asides"].append(dict(aside(CIRCLES, CIRCLES), views=[], spoiled=True))
-        self.good(launch(1, draft=dict(name="Small"), asides=["warm"], order_facts={"circles": True}))
-        self.reasons(["answers"])
-        expected = ["Warm", CIRCLES, "draft model Small"]
-        self.assertEqual(obj(self.docs)["words"], expected)
-        self.assertEqual(obj(self.docs)["asides"], ["warm", CIRCLES])
-        self.spoil(lambda d: obj(d)["words"].remove(CIRCLES), "shows words")
-        self.words(expected)
-        self.spoil(lambda d: cell(d[0])["beside"]["fastest"].remove(CIRCLES), "shows beside")
+    def test_a_spoiled_reply_among_the_asides(self):
+        before = self.data["asides"]
+        for fact, word in (("circles", CIRCLES), ("garbled", GARBLED)):
+            with self.subTest(word):
+                self.data["asides"] = [*before, dict(aside(word, word), views=[], spoiled=True)]
+                self.good(launch(1, draft=dict(name="Small"), asides=["warm"], order_facts={fact: True}))
+                self.reasons(["answers"])
+                expected = ["Warm", word, "draft model Small"]
+                self.assertEqual(obj(self.docs)["words"], expected)
+                self.assertEqual(obj(self.docs)["asides"], ["warm", word])
+                self.spoil(lambda d: obj(d)["words"].remove(word), "shows words")
+                self.words(expected)
+                self.spoil(lambda d: cell(d[0])["beside"]["fastest"].remove(word), "shows beside")
 
     def test_estimate_alone_and_with_short_passes(self):
         a = launch(1, passes=[sample(how="estimate"), sample(0)])

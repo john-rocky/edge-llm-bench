@@ -15,7 +15,7 @@ from .identity import Files
 from .limits import digit_steps
 from .readings import positive, present, printed, readings, summarize, package_names, release_line, release_text
 from . import cautions, own, sets
-from .words import CIRCLES, UNCOMPARED, another_length, clock_words, uncoloured, unfinished
+from .words import CIRCLES, GARBLED, UNCOMPARED, another_length, clock_words, uncoloured, unfinished
 
 LIMITS = json.loads((Path(__file__).resolve().parents[1] / "lists/launch_limits.json").read_text(encoding="utf-8"))
 START = LIMITS["start"]
@@ -320,8 +320,8 @@ class Number:
     def publish(self, book, xs, watch, answer, known, record_count, passes):
         x = self.x
         words = {w for a in xs for w in a.get("asides") or []}
-        if self.order_facts.get("circles") and not book.orders:
-            words.add(CIRCLES)
+        if not book.orders:
+            words |= {w for fact, w in (("circles", CIRCLES), ("garbled", GARBLED)) if self.order_facts.get(fact)}
         self.asides = book.aside_order(words)
         self.wrong = {m for w in self.asides if book.aside(w).get("wrong")
                       for m in book.aside(w).get("measures", self.values)}

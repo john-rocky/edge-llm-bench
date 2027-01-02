@@ -7,7 +7,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from next.check import stand_in, table as audit
-from next.fields import CIRCLES, UNCOMPARED
+from next.fields import CIRCLES, GARBLED, UNCOMPARED
 from next.tests.test_choose import FIRST, LISTS, NEXT, PROMPT, REPLY, TOTAL, choose, estimate, read_lists, run, sample
 
 COMPARED = {"best", "best_in", "beside_in", "gap", "open", "undecided", "unordered", "refused"}
@@ -304,7 +304,7 @@ class NoOrders(Plain):
         return view["numbers"][str(where[x["id"]][0])].get("uncoloured")
 
     def test_speeds_without_a_colour(self):
-        self.lists["asides"] = {"it repeats": dict(id="it repeats", label="it repeats", spoiled=True), CIRCLES: dict(id=CIRCLES, label=CIRCLES, spoiled=True), "own build": dict(id="own build", label="own build")}
+        self.lists["asides"] = {"it repeats": dict(id="it repeats", label="it repeats", spoiled=True), **{w: dict(id=w, label=w, spoiled=True) for w in (CIRCLES, GARBLED)}, "own build": dict(id="own build", label="own build")}
         self.lists["machines"]["tulip"]["complete"] = {"*": dict(launches=1, passes=2)}
         two = [sample(40, 3000, 128)] * 2
         cases = [(run("fine", passes=two), None), (run("unchecked", mark="twig", passes=two), ["unchecked"]), (run("own", asides=["own build"], passes=two), None),
@@ -314,7 +314,7 @@ class NoOrders(Plain):
                  (run("time on one pass", passes=[two[0], sample(40, None, 128)]), None),
                  (run("guess", passes=[sample(estimate(40, 39, 41), 3000, 128)] * 2), ["estimate"]),
                  (run("both", asides=["it repeats"], passes=two[:1]), ["answers", "passes"]),
-                 (run("in circles", order_facts=dict(circles=True), passes=two), ["answers"]),
+                 (run("in circles", order_facts=dict(circles=True), passes=two), ["answers"]), (run("garbled", order_facts=dict(garbled=True), passes=two), ["answers"]),
                  (run("no speed", asides=["it repeats"], passes=[sample(None, 3000, 128)] * 2), None)]
         for x, wanted in cases:
             with self.subTest(x["id"]):
@@ -370,13 +370,33 @@ class NoOrders(Plain):
         self.assertEqual([w["measure"] for w in cell["beside"]["fastest"] if isinstance(w, dict) and w["text"] == "early"], [PROMPT, REPLY])
         self.assertNotIn("uncoloured", view["numbers"][str(i)])
 
-    def test_a_reply_in_circles_is_told_of_the_number(self):
-        x = run("a", order_facts=dict(circles=True))
-        self.lists["asides"] = {k: dict(v, id=k) for k, v in read_lists.read(NEXT / "lists")["asides"].items() if k == CIRCLES}
-        for orders in (False, True):
-            view, _, where = self.table([x], orders=orders)
-            self.assertEqual(CIRCLES in view["numbers"][str(where["a"][0])].get("words", ()), not orders)
-            self.assertEqual(any(CIRCLES in str(w) for w in view["rows"][0]["cells"]["reed"].get("beside", {}).values()), not orders)
+    def test_a_reply_that_went_wrong_is_told_of_the_number(self):
+        shipped = read_lists.read(NEXT / "lists")["asides"]
+        for fact, word, orders in ((f, w, o) for f, w in (("circles", CIRCLES), ("garbled", GARBLED)) for o in (False, True)):
+            with self.subTest(word, orders=orders):
+                x = run("a", order_facts={fact: True})
+                self.lists["asides"] = {word: dict(shipped[word], id=word)}
+                view, _, where = self.table([x], orders=orders)
+                self.assertEqual(word in view["numbers"][str(where["a"][0])].get("words", ()), not orders)
+                self.assertEqual(any(word in str(w) for w in view["rows"][0]["cells"]["reed"].get("beside", {}).values()), not orders)
+
+    def test_a_garbled_reply_gives_no_order_beside_a_clean_one(self):
+        """The numbers stay. Two that are both garbled are compared, as two that both go round in circles are."""
+        shipped = read_lists.read(NEXT / "lists")
+        self.lists["asides"] = {GARBLED: dict(shipped["asides"][GARBLED], id=GARBLED)}
+        self.lists["cautions"] = {k: v for k, v in shipped["cautions"].items() if v["fact"] == "own"}
+        bad = dict(order_facts=dict(garbled=True), for_order=[dict(says=GARBLED, against=dict(garbled=False), measures=[REPLY, PROMPT, FIRST])])
+        for mine, its, kept in ((bad, {}, True), ({}, bad, True), (bad, bad, False), ({}, {}, False)):
+            with self.subTest(mine=bool(mine), its=bool(its)):
+                view, pairs, _ = self.table([run("a", speed=50, **mine), run("b", "ash", speed=10, **its)], orders=True)
+                self.assertEqual([view["numbers"][str(i)]["values"][REPLY]["v"] for i in (1, 2)], [50, 10])
+                pair = next(p for p in pairs if (p["measure"], p["view"]) == (REPLY, "newest"))
+                self.assertEqual((pair["order"], GARBLED in pair["why"]), ("open", True) if kept else ("a", False))
+        # A garbled file and a mended one in one cell, measured in one set: the word stays with its own number, whichever came last.
+        for newer, older in ((bad, {}), ({}, bad)):
+            view, _, where = self.table([run("a", mark="leaf", hour=2, **newer), run("b", mark="twig", hour=1, **older)])
+            numbers = [view["numbers"][str(where[x][0])] for x in "ab"]
+            self.assertEqual([(GARBLED in n.get("words", ()), "answers" in n.get("uncoloured", ())) for n in numbers], [(bool(x), bool(x)) for x in (newer, older)])
 
 
 if __name__ == "__main__":

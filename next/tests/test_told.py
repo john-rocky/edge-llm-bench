@@ -8,7 +8,7 @@ from unittest.mock import patch
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from next import read_lists
+from next import read_lists, replies
 from next.choose import choose
 from next.read import read
 from next.read.asides import board as page
@@ -440,10 +440,44 @@ class Says(unittest.TestCase):
             x, = told(dict(passes=slow))
             self.assertEqual((x["order_facts"].get("first_text"), said in [e["says"] for e in x.get("for_order") or ()]), (None, False))
 
+    def test_a_garbled_reply(self):
+        """One reply of one launch is enough. The launch keeps its numbers and nothing is written into its record."""
+        good = "The reef is home to many fish, and it lives in the warm sea near the coast of the island. " * 2
+        bad = "The number on on the box in in room 9 98 is is 806. " + good
+        launch = lambda *texts: dict(passes=[dict(p, reply=text) for p, text in zip(passes(100, 100, 100), texts)])
+        fine, one, last = launch(good, good, good), launch(good, bad, good), launch(good, good, bad)
+        for records, garbled in (([fine] * 3, False), ([fine, one, fine], True), ([fine, fine, last], True), ([launch(bad, bad, bad)] * 3, True)):
+            with self.subTest(garbled=garbled, launches=len(records)):
+                found = told(*records)
+                self.assertEqual([x["passes"][1]["values"]["decode_tps"]["v"] for x in found], [100] * 3)
+                held = [e for x in found for e in x.get("for_order") or () if e["says"] == "the reply is garbled"]
+                self.assertEqual(held[:1], [{"says": "the reply is garbled", "against": {"garbled": False}, "measures": ["prefill_tps", "decode_tps", "ttft_ms"]}] * garbled)
+                self.assertEqual({bool(x["order_facts"].get("garbled")) for x in found}, {garbled})
+                self.assertFalse(any(x["order_facts"].get("circles") for x in found))
+        # The first reply is a number of its own.
+        x, = told(launch(bad, good, good), reply="first")
+        self.assertTrue(x["order_facts"]["garbled"])
+        x, = told(launch(bad, good, good))
+        self.assertNotIn("garbled", x["order_facts"])
+
+    def test_small_words_said_twice(self):
+        """Three of them mean that a reply is garbled. Other languages, code and plain English say a word twice and mean it."""
+        for text, wanted in (
+                ("The number on on the box in in room 9 is is 806.", True), ("THE THE THE THE key is is there.", True), ("It is is on\ton the the box.", True),
+                ("The number on on the box in in room 9 is 806.", False),                                               # two can be a slip
+                ("AND and OR, AND and OR, AND and OR.", False), ("on on-device, on on\u2011device, in in-app, to to-do", False),
+                ("He is isolated. We had to tolerate it. As assumed, a apple.", False), ("This is his island. A banana a day; Hannah had a soda a day.", False),
+                ("very very very very good, that that that that, ha ha ha ha", False), ("long long a; long long b; long long c; long long d;", False),
+                ("아주 아주 깊은 깊은 산속에 작은 작은 집", False), ("Yavaş yavaş, güzel güzel, sık sık, tek tek", False), ("काम में में मैं मैं घर घर", False),
+                ("It is\nis on\non the\nthe box", False)):
+            with self.subTest(text):
+                self.assertEqual(replies.garbled(text), wanted)
+
     def test_what_holds_every_order_back(self):
         held = lambda **more: {e["says"]: e for e in told(dict(dict(passes=passes(100, 100)), **more))[0].get("for_order") or ()}
         round_and_round = held(passes=[dict(p, reply="one two three four five. " * 60) for p in passes(100, 100)])
         self.assertEqual(round_and_round["the reply went round in circles"]["against"], {"circles": False})
+        self.assertNotIn("the reply is garbled", round_and_round)
         self.assertIn("file not public", held(file=dict(mark="name:one", public=False), release="v1"))
         self.assertIn("whether anybody can download the model file is not known", held(release="v1"))
         self.assertIn("not a release", held())
