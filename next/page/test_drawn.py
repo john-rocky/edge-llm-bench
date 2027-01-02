@@ -3936,6 +3936,23 @@ console.log(JSON.stringify([check(true),check(false),check(true,true),check(fals
             ('(data-not-yet.*?find=)Model', r'\1missing', 'not-yet address'),
         ], data, machine="desk", find="Model 6")
 
+    def test_not_yet_measures(self):
+        # The line that fits the pair lacks one of the two speeds: only a folded line has it.
+        data = replacement()
+        data["measures"].append(dict(data["measures"][0], id="read", label="Reading"))
+        data["together"] = [dict(id="speeds", label="Speeds", measures=["rate", "read"])]
+        for n in data["numbers"].values():
+            n["values"]["read"] = dict(n["values"]["rate"])
+        row = data["rows"][3]
+        other = copy.deepcopy(row)
+        other.update(id="fits", condition="first")
+        other["cells"]["a"] = dict(all=[31], show=dict(latest=dict(rate=31), fast=dict(rate=31)), why={"*": "No other run"})
+        row["cells"]["b"]["show"] = {v: dict(rate=12, read=12) for v in ("latest", "fast")}
+        data["conditions"].append(dict(id="first", label="first reply", under="q"))
+        data["rows"].append(other)
+        data["not_yet"][0]["views"] = {v: {"1": ["b"]} for v in ("latest", "fast")}
+        self.plant([("others=1", "others=0", "not-yet address")], data, compare="ab", machine="desk", measure="speeds")
+
     def test_follow_notice(self):
         self.view = replacement()
         source = CHECK.with_name("page.js").read_text()

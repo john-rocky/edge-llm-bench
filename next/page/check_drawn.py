@@ -2938,14 +2938,14 @@ class Grid:
         grid = Grid(destination, self.cat, self.words)
         eligible = [r for r in rows if grid.eligible(r)]
         hidden, _ = grid.visibility(eligible)
-        # One visible match for a model cannot stand in for another runtime.
+        # One visible match for a model cannot stand in for another runtime or measure.
         promised, visible = set(), set()
         for r in eligible:
-            for t in models.get(r["model"], ()):
-                if any(shown(r, t, self.v, m) is not None for m in mids):
-                    promised.add((r["model"], t))
-                    if r["id"] not in hidden or r["id"] in grid.opened:
-                        visible.add((r["model"], t))
+            found = {(r["model"], t, m) for t in models.get(r["model"], ()) for m in mids
+                     if shown(r, t, self.v, m) is not None}
+            promised |= found
+            if r["id"] not in hidden or r["id"] in grid.opened:
+                visible |= found
         if promised - visible:
             state["others"] = True
 
