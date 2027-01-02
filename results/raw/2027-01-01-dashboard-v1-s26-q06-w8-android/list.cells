@@ -1,0 +1,11 @@
+android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
+android litert-lm litert-community/Qwen3-0.6B native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm cooldown=120 file=Qwen3-0.6B.litertlm context-tokens=2048
+android litert-lm mlboydaisuke/Qwen3-0.6B-LiteRT native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm cooldown=120 file=Qwen3-0.6B_dynamic_wi8_afp32.litertlm context-tokens=2048
+android litert-lm litert-community/Qwen3-0.6B native-benchmark-1024x256 backend=cpu regime=warm cooldown=120 file=Qwen3-0.6B.litertlm context-tokens=2048
+android litert-lm mlboydaisuke/Qwen3-0.6B-LiteRT native-benchmark-1024x256 backend=cpu regime=warm cooldown=120 file=Qwen3-0.6B_dynamic_wi8_afp32.litertlm context-tokens=2048
+android llama.cpp Qwen/Qwen3-0.6B-GGUF native-benchmark-1024x256 engine-build=b13642-snapdragon cooldown=120 file=Qwen3-0.6B-Q8_0.gguf context-tokens=2048
+android litert-lm litert-community/Qwen3-0.6B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=120 file=Qwen3-0.6B.litertlm context-tokens=2048
+android litert-lm mlboydaisuke/Qwen3-0.6B-LiteRT long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=120 file=Qwen3-0.6B_dynamic_wi8_afp32.litertlm context-tokens=2048
+android litert-lm litert-community/Qwen3-0.6B long-context-1024-gen256 backend=cpu cooldown=120 file=Qwen3-0.6B.litertlm context-tokens=2048
+android litert-lm mlboydaisuke/Qwen3-0.6B-LiteRT long-context-1024-gen256 backend=cpu cooldown=120 file=Qwen3-0.6B_dynamic_wi8_afp32.litertlm context-tokens=2048
+android llama.cpp Qwen/Qwen3-0.6B-GGUF long-context-1024-gen256 engine-build=b13642-snapdragon cooldown=120 file=Qwen3-0.6B-Q8_0.gguf context-tokens=2048

@@ -1,0 +1,399 @@
+GPUSTATE start max_clock_mhz 1300
+GPUSTATE start thermal_pwrlevel 0
+GPUSTATE start temp 36000
+GPUSTATE start freq_table_mhz 1300 1200 1100 1050 1000 902 826 726 646 578 500 461 422 382 342 282 222 191 160
+GPUSTATE start gpu_clock_stats 22720844667 1696276788 750463824 482891301 552442546 516867503 590112780 648677884 488334535 890337668 1780119304 1193357068 703036191 226818628 20839349 30021498 277539618 45008883 454350987
+BUSY 1798810747.445639 29917680 677107 18680504 3628920 321120 33465 - 813937 0 0:16091313 1:8135213 2:1885202 3:1672819 4:6531752 5:6789116 6:6108165 7:6045194
+CPUPOLICY policy0 3628800 0 1 2 3 4 5
+CPUPOLICY policy6 4742400 6 7
+CPUMAX 3628800 4742400
+CPUTIME 1798810747.446506
+BESIDEOF 18724 litert_lm_advan
+VmHWM:	 1935164 kB
+VmRSS:	 1934824 kB
+RssAnon:	 1284320 kB
+RssFile:	  650228 kB
+RssShmem:	     276 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4339200
+CPUTIME 1798810748.482055
+BUSY 1798810748.483840 29918046 677107 18680573 3628924 321120 33465 400 813937 0 0:16091392 1:8135296 2:1885217 3:1672828 4:6531794 5:6789132 6:6108259 7:6045295
+VmHWM:	 1971948 kB
+VmRSS:	 1953408 kB
+RssAnon:	 1302520 kB
+RssFile:	  650612 kB
+RssShmem:	     276 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4646400
+CPUTIME 1798810748.994622
+BUSY 1798810748.996443 29918225 677108 18680610 3628925 321120 33465 602 813937 0 0:16091431 1:8135317 2:1885247 3:1672831 4:6531810 5:6789141 6:6108309 7:6045345
+VmHWM:	 1972220 kB
+VmRSS:	 1919884 kB
+RssAnon:	 1268996 kB
+RssFile:	  650612 kB
+RssShmem:	     276 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3859200
+CPUTIME 1798810749.506394
+BUSY 1798810749.508346 29918381 677108 18680660 3628928 321120 33465 798 813937 0 0:16091471 1:8135349 2:1885262 3:1672833 4:6531827 5:6789144 6:6108359 7:6045396
+VmHWM:	 1972220 kB
+VmRSS:	 1902444 kB
+RssAnon:	 1251556 kB
+RssFile:	  650612 kB
+RssShmem:	     276 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4262400
+CPUTIME 1798810750.020953
+BUSY 1798810750.022995 29918563 677108 18680683 3628929 321120 33465 998 813937 0 0:16091511 1:8135379 2:1885292 3:1672835 4:6531830 5:6789146 6:6108410 7:6045447
+VmHWM:	 1972220 kB
+VmRSS:	 1902444 kB
+RssAnon:	 1251556 kB
+RssFile:	  650612 kB
+RssShmem:	     276 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3513600 4262400
+CPUTIME 1798810750.535507
+BUSY 1798810750.537790 29918762 677108 18680701 3628932 321120 33465 1197 813937 0 0:16091552 1:8135411 2:1885305 3:1672838 4:6531848 5:6789153 6:6108461 7:6045498
+VmHWM:	 1972220 kB
+VmRSS:	 1902444 kB
+RssAnon:	 1251556 kB
+RssFile:	  650612 kB
+RssShmem:	     276 kB
+Cpus_allowed_list:	0-7
+BUSY 1798810751.052783 29918964 677108 18680715 3628934 321121 33465 1400 813937 0 0:16091591 1:8135439 2:1885318 3:1672850 4:6531858 5:6789167 6:6108511 7:6045549
+VmHWM:	 1972220 kB
+VmRSS:	 1902444 kB
+RssAnon:	 1251556 kB
+RssFile:	  650612 kB
+RssShmem:	     276 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3513600 4185600
+CPUTIME 1798810751.565294
+BUSY 1798810751.567337 29919161 677108 18680720 3628936 321121 33465 1600 813937 0 0:16091632 1:8135465 2:1885325 3:1672850 4:6531878 5:6789177 6:6108562 7:6045600
+VmHWM:	 1972220 kB
+VmRSS:	 1902444 kB
+RssAnon:	 1251556 kB
+RssFile:	  650612 kB
+RssShmem:	     276 kB
+Cpus_allowed_list:	0-7
+BUSY 1798810752.082357 29919361 677108 18680726 3628938 321121 33465 1801 813937 0 0:16091676 1:8135500 2:1885325 3:1672863 4:6531885 5:6789184 6:6108614 7:6045652
+VmHWM:	 1972220 kB
+VmRSS:	 1902444 kB
+RssAnon:	 1251556 kB
+RssFile:	  650612 kB
+RssShmem:	     276 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3187200 3398400
+CPUTIME 1798810752.595593
+BUSY 1798810752.597886 29919559 677108 18680747 3628941 321121 33465 2002 813937 0 0:16091712 1:8135532 2:1885346 3:1672871 4:6531897 5:6789195 6:6108663 7:6045703
+VmHWM:	 1972220 kB
+VmRSS:	 1902444 kB
+RssAnon:	 1251556 kB
+RssFile:	  650612 kB
+RssShmem:	     276 kB
+Cpus_allowed_list:	0-7
+BUSY 1798810753.112582 29919760 677109 18680756 3628942 321121 33465 2204 813937 0 0:16091762 1:8135561 2:1885360 3:1672871 4:6531911 5:6789199 6:6108713 7:6045755
+VmHWM:	 1972220 kB
+VmRSS:	 1902444 kB
+RssAnon:	 1251556 kB
+RssFile:	  650612 kB
+RssShmem:	     276 kB
+Cpus_allowed_list:	0-7
+BUSY 1798810753.628131 29919957 677109 18680771 3628944 321121 33465 2406 813937 0 0:16091805 1:8135594 2:1885375 3:1672876 4:6531922 5:6789206 6:6108764 7:6045806
+VmHWM:	 1972220 kB
+VmRSS:	 1902444 kB
+RssAnon:	 1251556 kB
+RssFile:	  650612 kB
+RssShmem:	     276 kB
+Cpus_allowed_list:	0-7
+BUSY 1798810754.144166 29920158 677109 18680776 3628946 321121 33465 2609 813937 0 0:16091849 1:8135630 2:1885391 3:1672876 4:6531927 5:6789209 6:6108815 7:6045857
+VmHWM:	 1972220 kB
+VmRSS:	 1935360 kB
+RssAnon:	 1284472 kB
+RssFile:	  650612 kB
+RssShmem:	     276 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2745600 2668800
+CPUTIME 1798810754.658246
+BUSY 1798810754.660791 29920349 677110 18680800 3628948 321121 33465 2809 813937 0 0:16091890 1:8135662 2:1885416 3:1672879 4:6531934 5:6789218 6:6108865 7:6045908
+VmHWM:	 1972324 kB
+VmRSS:	 1918476 kB
+RssAnon:	 1267588 kB
+RssFile:	  650612 kB
+RssShmem:	     276 kB
+Cpus_allowed_list:	0-7
+BUSY 1798810755.175415 29920507 677110 18680844 3628949 321121 33465 3007 813937 0 0:16091932 1:8135695 2:1885418 3:1672879 4:6531949 5:6789230 6:6108917 7:6045960
+VmHWM:	 1972324 kB
+VmRSS:	 1935140 kB
+RssAnon:	 1284252 kB
+RssFile:	  650612 kB
+RssShmem:	     276 kB
+Cpus_allowed_list:	0-7
+BUSY 1798810755.690983 29920672 677110 18680896 3628952 321121 33465 3206 813937 0 0:16091971 1:8135726 2:1885429 3:1672891 4:6531962 5:6789238 6:6108966 7:6046011
+VmHWM:	 1972324 kB
+VmRSS:	 1902256 kB
+RssAnon:	 1251368 kB
+RssFile:	  650612 kB
+RssShmem:	     276 kB
+Cpus_allowed_list:	0-7
+BUSY 1798810756.209845 29920860 677110 18680915 3628953 321122 33465 3408 813937 0 0:16092012 1:8135761 2:1885436 3:1672892 4:6531980 5:6789245 6:6109017 7:6046062
+VmHWM:	 1972324 kB
+VmRSS:	 1902256 kB
+RssAnon:	 1251368 kB
+RssFile:	  650612 kB
+RssShmem:	     276 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2227200 2227200
+CPUTIME 1798810756.727127
+BUSY 1798810756.730330 29921065 677111 18680938 3628956 321122 33465 3613 813937 0 0:16092051 1:8135796 2:1885452 3:1672918 4:6531986 5:6789249 6:6109068 7:6046114
+VmHWM:	 1972324 kB
+VmRSS:	 1902256 kB
+RssAnon:	 1251368 kB
+RssFile:	  650612 kB
+RssShmem:	     276 kB
+Cpus_allowed_list:	0-7
+BUSY 1798810757.251426 29921269 677112 18680944 3628958 321122 33465 3819 813937 0 0:16092099 1:8135830 2:1885478 3:1672918 4:6531988 5:6789250 6:6109121 7:6046166
+VmHWM:	 1972324 kB
+VmRSS:	 1902256 kB
+RssAnon:	 1251368 kB
+RssFile:	  650612 kB
+RssShmem:	     276 kB
+Cpus_allowed_list:	0-7
+BUSY 1798810757.772289 29921475 677112 18680962 3628960 321122 33465 4024 813937 0 0:16092145 1:8135863 2:1885498 3:1672930 4:6531995 5:6789257 6:6109171 7:6046217
+VmHWM:	 1972324 kB
+VmRSS:	 1902256 kB
+RssAnon:	 1251368 kB
+RssFile:	  650612 kB
+RssShmem:	     276 kB
+Cpus_allowed_list:	0-7
+BUSY 1798810758.294705 29921679 677112 18680969 3628962 321122 33465 4228 813937 0 0:16092188 1:8135905 2:1885498 3:1672936 4:6532010 5:6789258 6:6109222 7:6046269
+VmHWM:	 1972324 kB
+VmRSS:	 1902256 kB
+RssAnon:	 1251368 kB
+RssFile:	  650612 kB
+RssShmem:	     276 kB
+Cpus_allowed_list:	0-7
+BUSY 1798810758.817429 29921885 677112 18680978 3628966 321122 33465 4433 813937 0 0:16092238 1:8135941 2:1885508 3:1672940 4:6532022 5:6789262 6:6109276 7:6046322
+VmHWM:	 1972324 kB
+VmRSS:	 1902256 kB
+RssAnon:	 1251368 kB
+RssFile:	  650612 kB
+RssShmem:	     276 kB
+Cpus_allowed_list:	0-7
+BUSY 1798810759.338174 29922091 677113 18680983 3628968 321122 33465 4638 813937 0 0:16092288 1:8135967 2:1885515 3:1672941 4:6532043 5:6789266 6:6109327 7:6046373
+VmHWM:	 1972324 kB
+VmRSS:	 1902256 kB
+RssAnon:	 1251368 kB
+RssFile:	  650612 kB
+RssShmem:	     276 kB
+Cpus_allowed_list:	0-7
+BUSY 1798810759.859890 29922301 677113 18680997 3628969 321122 33465 4845 813937 0 0:16092332 1:8136012 2:1885532 3:1672947 4:6532050 5:6789272 6:6109378 7:6046426
+VmHWM:	 1972324 kB
+VmRSS:	 1902256 kB
+RssAnon:	 1251368 kB
+RssFile:	  650612 kB
+RssShmem:	     276 kB
+Cpus_allowed_list:	0-7
+BUSY 1798810760.380936 29922503 677113 18681007 3628971 321122 33465 5051 813937 0 0:16092380 1:8136044 2:1885539 3:1672952 4:6532065 5:6789274 6:6109431 7:6046477
+VmHWM:	 1972324 kB
+VmRSS:	 1902256 kB
+RssAnon:	 1251368 kB
+RssFile:	  650612 kB
+RssShmem:	     276 kB
+Cpus_allowed_list:	0-7
+BUSY 1798810760.902482 29922703 677114 18681015 3628973 321123 33465 5257 813937 0 0:16092423 1:8136078 2:1885549 3:1672952 4:6532083 5:6789276 6:6109482 7:6046527
+VmHWM:	 1972324 kB
+VmRSS:	 1902256 kB
+RssAnon:	 1251368 kB
+RssFile:	  650612 kB
+RssShmem:	     276 kB
+Cpus_allowed_list:	0-7
+BUSY 1798810761.423789 29922911 677114 18681020 3628974 321123 33465 5464 813937 0 0:16092469 1:8136113 2:1885574 3:1672952 4:6532085 5:6789280 6:6109533 7:6046580
+VmHWM:	 1972324 kB
+VmRSS:	  201192 kB
+RssAnon:	  132252 kB
+RssFile:	   68664 kB
+RssShmem:	     276 kB
+Cpus_allowed_list:	0-7
+BUSY 1798810761.949498 29923063 677114 18681045 3628976 321123 33465 5624 813937 0 0:16092501 1:8136138 2:1885596 3:1672952 4:6532089 5:6789285 6:6109586 7:6046617
+GPUSTATE end max_clock_mhz 1300
+GPUSTATE end thermal_pwrlevel 0
+GPUSTATE end temp 51500
+GPUSTATE end freq_table_mhz 1300 1200 1100 1050 1000 902 826 726 646 578 500 461 422 382 342 282 222 191 160
+GPUSTATE end gpu_clock_stats 22720844667 1696276788 750463824 482891301 552442546 516867503 590112780 648677884 488334535 890337668 1780119304 1193357068 703036191 226818628 20839349 30021498 277543297 45008883 454350987
+BESIDE from 1798810747.383712 to 1798810762.459079
+BESIDE 26 4 - 3042 system_server
+BESIDE bench 13
+===ENGINE_OUTPUT===
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798810747.510237   18724 litert_lm_lib.cc:917] Choose backend: cpu
+I0000 00:00:1798810747.510344   18724 litert_lm_lib.cc:1243] executor_settings: backend: CPU
+backend_config:
+kv_increment_size: 16
+prefill_chunk_size: -1
+number_of_threads: 4
+enable_ynnpack: auto
+
+max_tokens: 2048
+activation_data_type: Not set
+max_num_images: 4
+lora_rank: 0
+pad_token_id: -1
+cache_dir: 
+cache_file: Not set
+litert_dispatch_lib_dir: Not set
+litert_compiler_lib_dir: Not set
+model_assets: model_path: /data/local/tmp/llmbench/models/mlboydaisuke_Qwen3-0.6B-LiteRT_Qwen3-0.6B_dynamic_wi8_afp32.litertlm
+fake_weights_mode: FAKE_WEIGHTS_NONE
+
+advanced_settings: prefill_batch_sizes: [1024]
+num_output_candidates: 1
+configure_magic_numbers: true
+allow_context_length_expansion: false
+verify_magic_numbers: false
+clear_kv_cache_before_prefill: true
+num_logits_to_print_after_decode: 0
+gpu_madvise_original_shared_tensors: true
+gpu_enable_metal_residency_set: false
+is_benchmark: true
+enable_profiling: false
+preferred_device_substr: 
+num_threads_to_upload: -1
+num_threads_to_compile: -1
+num_steps_of_command_buffer_preparations: -1
+convert_weights_on_gpu: true
+wait_for_weights_conversion_complete_in_benchmark: true
+optimize_shader_compilation: true
+cache_compiled_shaders_only: false
+share_constant_tensors: true
+sampler_handles_input: true
+allow_src_quantized_fc_conv_ops: Not set
+hint_waiting_for_completion: Not set
+gpu_context_low_priority: Not set
+enable_speculative_decoding: false
+disable_delegate_clustering: false
+hint_kernel_batch_size: Not set
+error_on_invalid_sampled_token_id: false
+mtp_gating_config: Not set
+
+speculative_decoding_config: SpeculativeDecodingConfig{mode: OFF, lenience: Not set}
+
+I0000 00:00:1798810747.510373   18724 litert_lm_lib.cc:1250] vision_executor_settings: not set
+I0000 00:00:1798810747.510376   18724 litert_lm_lib.cc:1256] audio_executor_settings: not set
+I0000 00:00:1798810747.510379   18724 litert_lm_lib.cc:1281] Creating engine
+W0000 00:00:1798810747.511356   18724 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1798810747.511367   18724 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798810747.511370   18724 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798810747.511373   18724 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798810747.511536   18728 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+W0000 00:00:1798810747.511614   18728 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+W0000 00:00:1798810747.511630   18728 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+W0000 00:00:1798810747.520381   18724 magic_number_configs_helper.cc:420] Too many prefill batch sizes=1 for magic numbers of prefill lengths=0. 1 small prefill batch sizes won't be used.
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000760f60e670, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000760f60e360, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [magic_number_utils.cc:105] Loaded: num_subgraphs=510, num_signatures=3
+INFO: [magic_number_utils.cc:113]   signature=prefill_128, subgraph_index=0, num_tensors=821, num_inputs=60, num_outputs=57, num_ops=436
+INFO: [magic_number_utils.cc:113]   signature=prefill_1024, subgraph_index=1, num_tensors=821, num_inputs=60, num_outputs=57, num_ops=436
+INFO: [magic_number_utils.cc:113]   signature=decode, subgraph_index=2, num_tensors=787, num_inputs=60, num_outputs=57, num_ops=406
+INFO: [magic_number_utils.cc:117] Magic number configs: num_configs=1
+INFO: [magic_number_utils.cc:124]   config[0]: magic_number=32771, target_number=2048, signature_prefix=null
+INFO: [magic_number_utils.cc:850] 534 tensors of signature prefill_128 have been updated for magic numbers
+INFO: [magic_number_utils.cc:850] 534 tensors of signature prefill_1024 have been updated for magic numbers
+INFO: [magic_number_utils.cc:850] 534 tensors of signature decode have been updated for magic numbers
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Initialized TensorFlow Lite runtime.
+VERBOSE: Replacing 2205 out of 2262 node(s) with delegate (YNNPackDelegate) node, yielding 59 partitions for subgraph 0 (prefill_128).
+VERBOSE: Replacing 2205 out of 2262 node(s) with delegate (YNNPackDelegate) node, yielding 59 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 2034 out of 2091 node(s) with delegate (YNNPackDelegate) node, yielding 59 partitions for subgraph 2 (decode).
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+VERBOSE: XNNPack weight cache loaded from '/data/local/tmp/llmbench/models/mlboydaisuke_Qwen3-0.6B-LiteRT_Qwen3-0.6B_dynamic_wi8_afp32.litertlm_1798221958_622100480.xnnpack_cache'.
+INFO: [environment.cc:36] Creating LiteRT environment with options
+WARNING: [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000760f630db0, name=LiteRT GPU
+INFO: [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000760f630100, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000760f630410, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1798810747.863859   18724 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1798810747.863973   18724 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798810747.863988   18724 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798810747.864000   18724 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+I0000 00:00:1798810747.864266   18724 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1798810747.864933   18724 litert_lm_lib.cc:1612] Running single-turn conversation
+I0000 00:00:1798810749.755922   18724 llm_litert_compiled_model_executor.cc:2314] Sampler handles decode input: false (can_handle_input=false, decode_takes_tokens=true, speculative_decoding_off=true, local_mask_ok=true)
+I0000 00:00:1798810754.500261   18724 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.03 ms
+    - Init Executor: 207.51 ms
+    - Init LLM metadata: 0.01 ms
+    - Init Model assets: 0.91 ms
+    - Init Tokenizer: 352.32 ms
+    - Init Total: 353.86 ms
+--------------------------------------------------
+  Time to first token: 1.89 s
+  Init to first token: 2.25 s
+--------------------------------------------------
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 1024 tokens in 1.871787708s duration.
+      Prefill Speed: 547.07 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 4.762952394s duration.
+      Decode Speed: 53.75 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1798810754.500521   18724 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1798810754.501176   18724 litert_lm_lib.cc:1612] Running single-turn conversation
+I0000 00:00:1798810761.768537   18724 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.02 ms
+    - Init Executor: 207.51 ms
+    - Init LLM metadata: 0.01 ms
+    - Init Model assets: 0.91 ms
+    - Init Tokenizer: 352.32 ms
+    - Init Total: 353.86 ms
+--------------------------------------------------
+  Time to first token: 1.39 s
+  Init to first token: 8.38 s
+--------------------------------------------------
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 1024 tokens in 1.363584114s duration.
+      Prefill Speed: 750.96 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 5.903214529s duration.
+      Decode Speed: 43.37 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1798810761.768901   18724 litert_lm_lib.cc:835] Aggregated BenchmarkInfo (median of 2 iterations):
+  Init Phases (7):
+    - Init Conversation: 0.03 ms
+    - Init Executor: 207.51 ms
+    - Init LLM metadata: 0.01 ms
+    - Init Model assets: 0.91 ms
+    - Init Session: 0.02 ms
+    - Init Tokenizer: 352.32 ms
+    - Init Total: 353.86 ms
+--------------------------------------------------
+  Time to first token: 1.64 s
+  Init to first token: 5.31 s
+--------------------------------------------------
+    Prefill Turn 1:
+      Prefill Speed: 649.02 tokens/sec.
+    Decode Turn 1:
+      Decode Speed: 48.56 tokens/sec.
+--------------------------------------------------
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000760f60e360, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000760f60e670, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000760f630410, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000760f630100, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000760f630db0, name=LiteRT GPU
+EXIT_CODE=0
