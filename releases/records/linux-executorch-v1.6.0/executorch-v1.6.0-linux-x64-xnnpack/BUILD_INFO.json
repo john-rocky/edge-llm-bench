@@ -1,0 +1,58 @@
+{
+  "engine": "executorch",
+  "backend": "xnnpack",
+  "source_url": "https://github.com/pytorch/executorch",
+  "tag": "v1.6.0",
+  "commit": "4776f71b6f0daa5dfc7d758d5836fc1cc0d40154",
+  "gcc_version": "13.3.0",
+  "cmake_version": "4.5.2",
+  "cmake_cache": {
+    "cmake-out/CMakeCache.txt": {
+      "CMAKE_BUILD_TYPE": "Release",
+      "EXECUTORCH_BUILD_COREML": "OFF",
+      "EXECUTORCH_BUILD_EXTENSION_LLM_RUNNER": "ON",
+      "EXECUTORCH_BUILD_KERNELS_LLM": "ON",
+      "EXECUTORCH_BUILD_KERNELS_OPTIMIZED": "ON",
+      "EXECUTORCH_BUILD_KERNELS_QUANTIZED": "ON",
+      "EXECUTORCH_BUILD_PRESET_FILE": "$BUILD_ROOT/src/executorch/tools/cmake/preset/llm.cmake",
+      "EXECUTORCH_BUILD_XNNPACK": "ON",
+      "EXECUTORCH_ENABLE_LOGGING": "OFF",
+      "EXECUTORCH_LOG_LEVEL": "Info",
+      "CMAKE_SKIP_RPATH": "ON",
+      "CMAKE_C_FLAGS": "-ffile-prefix-map=$BUILD_ROOT=. -march=x86-64",
+      "CMAKE_CXX_FLAGS": "-ffile-prefix-map=$BUILD_ROOT=. -march=x86-64",
+      "CMAKE_EXE_LINKER_FLAGS": "-static-libstdc++ -static-libgcc"
+    },
+    "cmake-out/examples/models/llama/CMakeCache.txt": {
+      "CMAKE_BUILD_TYPE": "Release",
+      "EXECUTORCH_BUILD_KERNELS_OPTIMIZED": "OFF",
+      "CMAKE_SKIP_RPATH": "ON",
+      "CMAKE_C_FLAGS": "-ffile-prefix-map=$BUILD_ROOT=. -march=x86-64",
+      "CMAKE_CXX_FLAGS": "-ffile-prefix-map=$BUILD_ROOT=. -march=x86-64",
+      "CMAKE_EXE_LINKER_FLAGS": "-static-libstdc++ -static-libgcc"
+    }
+  },
+  "runners": {
+    "llama_main": {
+      "sha256": "76b8c00ef2a579ed44d55d2cbcc526d2e468c5730279ebcab167c825e9dff2e7",
+      "size_bytes": 12672264,
+      "minimum_glibc": "2.38",
+      "needed": [
+        "ld-linux-x86-64.so.2",
+        "libc.so.6",
+        "libm.so.6"
+      ]
+    },
+    "et_llama_passes": {
+      "sha256": "dc4afb32b4ca2f9e6ed7fd4d687b6134d37dc133717ae1d1f62f99797d63db15",
+      "size_bytes": 12684552,
+      "minimum_glibc": "2.38",
+      "needed": [
+        "ld-linux-x86-64.so.2",
+        "libc.so.6",
+        "libm.so.6"
+      ]
+    }
+  },
+  "bench_commit": "e8174eee6668085520fde2041fdf20dff5ee82e2"
+}

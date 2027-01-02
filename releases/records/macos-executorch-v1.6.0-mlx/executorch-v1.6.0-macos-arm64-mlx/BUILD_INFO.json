@@ -1,0 +1,57 @@
+{
+  "engine": "executorch",
+  "backend": "mlx",
+  "source_url": "https://github.com/pytorch/executorch",
+  "tag": "v1.6.0",
+  "commit": "4776f71b6f0daa5dfc7d758d5836fc1cc0d40154",
+  "xcode_version": "Xcode 27.1\nBuild version 27A9275",
+  "cmake_version": "4.5.2",
+  "cmake_cache": {
+    "cmake-out-mlx/CMakeCache.txt": {
+      "CMAKE_BUILD_TYPE": "Release",
+      "EXECUTORCH_BUILD_COREML": "OFF",
+      "EXECUTORCH_BUILD_EXTENSION_LLM_RUNNER": "ON",
+      "EXECUTORCH_BUILD_KERNELS_LLM": "ON",
+      "EXECUTORCH_BUILD_KERNELS_OPTIMIZED": "ON",
+      "EXECUTORCH_BUILD_KERNELS_QUANTIZED": "ON",
+      "EXECUTORCH_BUILD_PRESET_FILE": "$BUILD_ROOT/src/executorch/tools/cmake/preset/mlx.cmake",
+      "EXECUTORCH_BUILD_XNNPACK": "OFF",
+      "EXECUTORCH_ENABLE_LOGGING": "ON",
+      "EXECUTORCH_LOG_LEVEL": "Info",
+      "CMAKE_OSX_DEPLOYMENT_TARGET": "14.0",
+      "EXECUTORCH_BUILD_MLX": "ON",
+      "ET_MIN_LOG_LEVEL": "Error"
+    },
+    "cmake-out-mlx/examples/models/llama/CMakeCache.txt": {
+      "CMAKE_BUILD_TYPE": "Release",
+      "EXECUTORCH_BUILD_KERNELS_OPTIMIZED": "OFF",
+      "CMAKE_OSX_DEPLOYMENT_TARGET": "14.0",
+      "EXECUTORCH_BUILD_MLX": "ON"
+    },
+    "cmake-out-mlx/backends/mlx/mlx/CMakeCache.txt": {
+      "CMAKE_BUILD_TYPE": "Release",
+      "CMAKE_OSX_DEPLOYMENT_TARGET": "14.0",
+      "MLX_BUILD_METAL": "ON",
+      "MLX_BUILD_CPU": "OFF",
+      "MLX_METAL_JIT": "ON"
+    }
+  },
+  "runners": {
+    "llama_main": {
+      "sha256": "3551436e2efe1b75b4121febcb0871b7adaa8730d428f60e52fc3b3e34982805",
+      "size_bytes": 13175752,
+      "minimum_macos": "14.0"
+    },
+    "et_llama_passes": {
+      "sha256": "cde84e5620630cd2d3c0f5332b15365b171d21be66aad1d13c43becd9f9d0761",
+      "size_bytes": 13176272,
+      "minimum_macos": "14.0"
+    }
+  },
+  "mlx_commit": "1f8e74e3f12f31365464a6867c6579f0e9b29d85",
+  "metallib": {
+    "sha256": "e957ab5cbd6be207a125b441f57050e0bf2c5f9a24d6be9b85fbe0f230c9ea7a",
+    "size_bytes": 1460840
+  },
+  "bench_commit": "e8174eee6668085520fde2041fdf20dff5ee82e2"
+}

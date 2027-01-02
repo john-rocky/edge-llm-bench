@@ -116,9 +116,9 @@
       "v0.21.0": {
         "standard": {
           "archives": [
-            "20261226-yardstick-ios-0fdd643043a0-litert_llamacpp_mlx-a6608a68435e.tar.gz"
+            "20270102-yardstick-ios-ba66a84250bc-litert_llamacpp_mlx-ae38c30ceff9.tar.gz"
           ],
-          "tag": "ios-yardstick-20261226-0fdd6430"
+          "tag": "ios-yardstick-20270102-ba66a842"
         }
       }
     },
@@ -151,14 +151,251 @@
       "v0.21.0": {
         "standard": {
           "archives": [
-            "20261226-yardstick-0fdd643043a0-llama_b13368-v0.21.0-ecc8ab063049.tar.gz"
+            "20270102-yardstick-ba66a84250bc-llama_b13368-v0.21.0-53b1f7f4601a.tar.gz"
           ],
-          "tag": "macos-yardstick-20261226-0fdd6430"
+          "tag": "macos-yardstick-20270102-ba66a842"
         }
       }
     }
   },
   "releases": [
+    {
+      "archives": [
+        {
+          "bytes": 34706770,
+          "default": true,
+          "gpu": null,
+          "litert_lm_library_version": "v0.21.0",
+          "name": "20270102-yardstick-ios-ba66a84250bc-litert_llamacpp_mlx-ae38c30ceff9.tar.gz",
+          "sha256": "7691c591811781801d56493d49dd160d45df3eecea308765d30209b7f5445666",
+          "variant": "official"
+        }
+      ],
+      "assets": [
+        {
+          "bytes": 34706770,
+          "name": "20270102-yardstick-ios-ba66a84250bc-litert_llamacpp_mlx-ae38c30ceff9.tar.gz",
+          "sha256": "7691c591811781801d56493d49dd160d45df3eecea308765d30209b7f5445666"
+        },
+        {
+          "bytes": 142,
+          "name": "20270102-yardstick-ios-ba66a84250bc-litert_llamacpp_mlx-ae38c30ceff9.tar.gz.sha256",
+          "sha256": "c6cb795fdf1aa6def4c22cfd1c811e97e0be67c4ebc92c42ebd3cb6b445f9836"
+        },
+        {
+          "bytes": 1973045,
+          "name": "LICENSES-ios-ba66a842.txt",
+          "sha256": "a490c980e17cd4b84a15a21e1002353b95b7c83f954f173aa9cf8f92ac046af7"
+        },
+        {
+          "bytes": 1104,
+          "name": "release.json",
+          "sha256": "b3a73cb088cbd4d60381eb2844c6cc3dde46bf4acf2ba5bc669e4e8457502209"
+        }
+      ],
+      "build_source": {
+        "commit": "ba66a84250bcb05c3b182753e46ed0eeb1349e25",
+        "repo": "https://github.com/john-rocky/edge-llm-bench"
+      },
+      "built": "2027-01-02",
+      "checked_on": [
+        {
+          "date": "2027-01-02",
+          "device": "iPhone 18 Pro",
+          "os": "iOS 27.2"
+        }
+      ],
+      "engines": {
+        "litert-lm": {
+          "commit": "a38b9962f8f24a65b23d2d870770e43d7da2c8f6",
+          "version": "v0.21.0"
+        },
+        "llama.cpp": {
+          "version": "b13368"
+        },
+        "mlx-swift": {
+          "commit": "7ede4fd6d05f63305c1c0ebf4f8c1909a637c574",
+          "version": "0.33.0"
+        },
+        "mlx-swift-lm": {
+          "commit": "ca661dc6885f8603e911746838b60d312439a368"
+        }
+      },
+      "platform": "ios-arm64",
+      "prerelease": false,
+      "published_at": "2027-01-02T04:14:22Z",
+      "source": "manifest",
+      "tag": "ios-yardstick-20270102-ba66a842"
+    },
+    {
+      "archives": [
+        {
+          "bytes": 72520231,
+          "coreai_models_commit": "bd3c539540c1f9aa96675079b38810f51845653c",
+          "default": true,
+          "gpu": "webgpu",
+          "litert_lm_library_version": "v0.21.0",
+          "name": "20270102-yardstick-ba66a84250bc-llama_b13368-v0.21.0-53b1f7f4601a.tar.gz",
+          "sha256": "d7e97b028d5bffa921fe22c5d337c4e5335475b35d334b3efb54c83e00088e3e",
+          "variant": "official"
+        }
+      ],
+      "assets": [
+        {
+          "bytes": 72520231,
+          "name": "20270102-yardstick-ba66a84250bc-llama_b13368-v0.21.0-53b1f7f4601a.tar.gz",
+          "sha256": "d7e97b028d5bffa921fe22c5d337c4e5335475b35d334b3efb54c83e00088e3e"
+        },
+        {
+          "bytes": 139,
+          "name": "20270102-yardstick-ba66a84250bc-llama_b13368-v0.21.0-53b1f7f4601a.tar.gz.sha256",
+          "sha256": "c063db3c2f0833b22dc1233b194af1abc737ddf43ca5e635f88c1edea557b447"
+        },
+        {
+          "bytes": 2012752,
+          "name": "LICENSES-ba66a842.txt",
+          "sha256": "0a5940f8d5953521bb80d45cf5eec21f9e6af1a4e2c502a35a79a32a304e29c2"
+        },
+        {
+          "bytes": 1243,
+          "name": "release.json",
+          "sha256": "4c42933f3977e311c3b3a0b370a7907a763ff05ef75f79e5e2ec243a8bd79919"
+        }
+      ],
+      "build_source": {
+        "commit": "ba66a84250bcb05c3b182753e46ed0eeb1349e25",
+        "repo": "https://github.com/john-rocky/edge-llm-bench"
+      },
+      "built": "2027-01-02",
+      "checked_on": [
+        {
+          "date": "2027-01-02",
+          "device": "Apple M1 (Virtual)",
+          "os": "macOS 27.0.1"
+        }
+      ],
+      "engines": {
+        "coreai-models": {
+          "commit": "bd3c539540c1f9aa96675079b38810f51845653c"
+        },
+        "litert-lm": {
+          "commit": null,
+          "version": "v0.21.0"
+        },
+        "llama.cpp": {
+          "version": "b13368"
+        },
+        "mlx-swift": {
+          "commit": "7ede4fd6d05f63305c1c0ebf4f8c1909a637c574",
+          "version": "0.33.0"
+        },
+        "mlx-swift-lm": {
+          "commit": "ca661dc6885f8603e911746838b60d312439a368"
+        }
+      },
+      "platform": "macos-arm64",
+      "prerelease": false,
+      "published_at": "2027-01-02T04:12:05Z",
+      "source": "manifest",
+      "tag": "macos-yardstick-20270102-ba66a842"
+    },
+    {
+      "archives": [
+        {
+          "bytes": 8114307,
+          "default": true,
+          "files": {
+            "NOTICE.txt": "2edb996f6166a096e6ce7d3a715e68940304056a1681f79a1c5b2b1529a0daf5",
+            "THIRD_PARTY_LICENSES.txt": "accaed1d307a43ecaad6c553627aac9f6ee880917261afbfb9762ff4d65715eb",
+            "et_llama_passes": "cde84e5620630cd2d3c0f5332b15365b171d21be66aad1d13c43becd9f9d0761",
+            "llama_main": "3551436e2efe1b75b4121febcb0871b7adaa8730d428f60e52fc3b3e34982805",
+            "mlx.metallib": "e957ab5cbd6be207a125b441f57050e0bf2c5f9a24d6be9b85fbe0f230c9ea7a"
+          },
+          "gpu": null,
+          "litert_lm_library_version": null,
+          "name": "executorch-v1.6.0-macos-arm64-mlx.tar.gz",
+          "sha256": "95ea5c52fbaf86c43893b11b58cac1f4454810a6d93790819b4daa080fe96a57",
+          "variant": "mlx"
+        }
+      ],
+      "assets": [
+        {
+          "bytes": 8114307,
+          "name": "executorch-v1.6.0-macos-arm64-mlx.tar.gz",
+          "sha256": "95ea5c52fbaf86c43893b11b58cac1f4454810a6d93790819b4daa080fe96a57"
+        },
+        {
+          "bytes": 107,
+          "name": "executorch-v1.6.0-macos-arm64-mlx.tar.gz.sha256",
+          "sha256": "d3bb88ecac19ce9606cda582c04930f6848c1be16b42bb916ee9bd464042cc84"
+        }
+      ],
+      "build_source": {
+        "commit": "e8174eee6668085520fde2041fdf20dff5ee82e2",
+        "repo": null
+      },
+      "built": null,
+      "checked_on": null,
+      "engines": {
+        "executorch": {
+          "commit": "4776f71b6f0daa5dfc7d758d5836fc1cc0d40154",
+          "version": "v1.6.0"
+        }
+      },
+      "platform": "macos-arm64",
+      "prerelease": false,
+      "published_at": "2027-01-02T02:58:48Z",
+      "source": "bundle-records",
+      "tag": "macos-executorch-v1.6.0-mlx"
+    },
+    {
+      "archives": [
+        {
+          "bytes": 9242196,
+          "default": true,
+          "files": {
+            "NOTICE.txt": "3714c6dfa6f913c82cb9005ba8938ff36aa51edf4ef9c86857922de514a4edea",
+            "THIRD_PARTY_LICENSES.txt": "1f8b4eba25600a48902e9e7aaab07c7163441ac195e7ca7b4aac141a70322c66",
+            "et_llama_passes": "dc4afb32b4ca2f9e6ed7fd4d687b6134d37dc133717ae1d1f62f99797d63db15",
+            "llama_main": "76b8c00ef2a579ed44d55d2cbcc526d2e468c5730279ebcab167c825e9dff2e7"
+          },
+          "gpu": null,
+          "litert_lm_library_version": null,
+          "name": "executorch-v1.6.0-linux-x64-xnnpack.tar.gz",
+          "sha256": "21729ad265372f00c9c9ac8234980d36fcc15a21763e694957a47280bc34b3e3",
+          "variant": "xnnpack"
+        }
+      ],
+      "assets": [
+        {
+          "bytes": 9242196,
+          "name": "executorch-v1.6.0-linux-x64-xnnpack.tar.gz",
+          "sha256": "21729ad265372f00c9c9ac8234980d36fcc15a21763e694957a47280bc34b3e3"
+        },
+        {
+          "bytes": 109,
+          "name": "executorch-v1.6.0-linux-x64-xnnpack.tar.gz.sha256",
+          "sha256": "d100d3a47ca4c73aaca0822cbb2ec7a472dfa963e7a3bfff93d8547bf1b27d5b"
+        }
+      ],
+      "build_source": {
+        "commit": "e8174eee6668085520fde2041fdf20dff5ee82e2",
+        "repo": null
+      },
+      "built": null,
+      "checked_on": null,
+      "engines": {
+        "executorch": {
+          "commit": "4776f71b6f0daa5dfc7d758d5836fc1cc0d40154",
+          "version": "v1.6.0"
+        }
+      },
+      "platform": "linux-x64",
+      "prerelease": false,
+      "published_at": "2027-01-02T02:46:31Z",
+      "source": "bundle-records",
+      "tag": "linux-executorch-v1.6.0"
+    },
     {
       "archives": [
         {
