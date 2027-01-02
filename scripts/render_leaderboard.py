@@ -2938,6 +2938,7 @@ def _rest_apart(one, other):
 def _blocked(plat, task, one, other, metric):
     """What keeps two numbers from having an order at all, whatever they are: phrases a reader can see, [] = nothing."""
     a, b, where = one[1], other[1], [place(plat, x[0]) for x in (one, other)]
+    sides = (one,) if one is other else (one, other)       # what is said of a side is said once: a number asks this of itself too
     out = [f"not computed at the same place ({where[0]} / {where[1]})"] if where[0] != where[1] else []
     if plat == "mac" and where == ["CPU", "CPU"] and unlike_loads(a, b) and not (a.get("load_unread") or b.get("load_unread")):
         out.append(LOAD_UNKNOWN)
@@ -2973,11 +2974,11 @@ def _blocked(plat, task, one, other, metric):
         out.append(CACHE_NOTE.replace("these launches", "the launches of one side"))
     if max(a["builds"], b["builds"]) > 1:
         out.append("the launches of one side are not one build")
-    out += dict.fromkeys(filter(None, (_build_lacks(plat, x, metric) for x in (one, other) if not _package_size(plat, task, x, metric))))
-    out += dict.fromkeys(filter(None, (why(plat, *x) for why in (_disturbed, gpu_shared) for x in (one, other))))
-    out += dict.fromkeys(filter(None, map(_out_of_reach, (a, b))))
+    out += dict.fromkeys(filter(None, (_build_lacks(plat, x, metric) for x in sides if not _package_size(plat, task, x, metric))))
+    out += dict.fromkeys(filter(None, (why(plat, *x) for why in (_disturbed, gpu_shared) for x in sides)))
+    out += dict.fromkeys(filter(None, (_out_of_reach(x[1]) for x in sides)))
     out += _other_sizes(plat, task, one, other, metric)
-    prompts = [one_token_prompt(task, *x, metric) for x in (one, other)]
+    prompts = [one_token_prompt(task, *x, metric) for x in sides]
     if (metric not in ("prefill_tps", "ttft_ms") and engine_of(one[0]) == engine_of(other[0]) == "litert-lm"
             and reads_text(a) != reads_text(b) and (expert_text_prompt(a) or expert_text_prompt(b))):
         out.append("LiteRT-LM read a text on one side and filled the prompt on the other")
