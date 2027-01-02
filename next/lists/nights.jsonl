@@ -139,3 +139,4 @@
 {"id":"new-minicpm-o-5_5-mac","machine":"kind:Mac","when":{"model":"minicpm-o-5_5","processor":"gpu","task":["short-chat","long-context-1024-gen256","native-benchmark-1024x256"],"bits":["4","8"]},"days":28}
 {"id":"new-minicpm-o-5_5-linux","machine":"kind:Linux","when":{"model":"minicpm-o-5_5","processor":"cpu","task":["short-chat","long-context-1024-gen256","native-benchmark-1024x256"],"bits":["4","8"]},"days":28}
 {"id":"new-minicpm-o-5_5-windows","machine":"kind:Windows","when":{"model":"minicpm-o-5_5","processor":"gpu","task":["short-chat","long-context-1024-gen256","native-benchmark-1024x256"],"bits":["4","8"]},"days":28}
+{"id":"new-qwen3-4b-thinking-2507-mac","machine":"kind:Mac","when":{"model":"qwen3-4b-thinking-2507","processor":"gpu","task":["short-chat","long-context-1024-gen256","native-benchmark-1024x256"],"bits":["4","8"]},"days":28}
