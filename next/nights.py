@@ -349,6 +349,9 @@ def launch(doc,r):
     f = lines["files"][q["file"]]
     # Saved plans shorten local paths and replace weak file marks with the digest of the bytes.
     def source(path): return Path(path).name if run.of_this_computer(path) else path
+    # Programs that share a plan share the line of the model. Its chat template is an input only of the program that reads it.
+    model = dict(lines.get("models",{}).get(q["model"]) or {})
+    if not engines.chat_places(entry,cpu,settings,q.get("replies",1)): model.pop("chat",None)
     mark = q["file_mark"]
     if not (mark or "").startswith("sha256:") or f.get("mark_of") and mark==f.get("mark"):
         mark = fetch.content_of(f)
@@ -358,7 +361,7 @@ def launch(doc,r):
     # A program of one's own gets its digest only when it runs, and a saved plan gives its path without the folder.
     asked = dict(q,release=None,program_mark=None,file_mark=mark,conditions=conditions,settings=engines.variant_settings(program.get("program"),settings))
     inputs = [source(f["from"]),f.get("revision"),f.get("kind"),f.get("mark_of"),f.get("folder_mark"),
-              {k:source(v) for k,v in f.get("with",{}).items()},lines.get("models",{}).get(q["model"]),
+              {k:source(v) for k,v in f.get("with",{}).items()},model,
               task.get("prompt_tokens"),task.get("says"),doc.get("rest"),source(program.get("program") or ""),
               None if "before" in settings else lines["machine"].get("before"),engines.arguments_for(entry,cpu),
               engines.environment(entry,program,cpu,settings),

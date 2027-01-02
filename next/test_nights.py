@@ -2956,6 +2956,21 @@ class Plans(unittest.TestCase):
     def setUp(self):
         self.book = read_lists.read(Path(__file__).with_name("lists"))
 
+    def test_a_saved_sitting_is_the_one_of_its_row(self):
+        """A program that needs the chat template written out shares its plan with others that do not. The saved plan is still the row's own."""
+        book = read_lists.read(Path(__file__).with_name("lists"))
+        for machine,host,name in (("Mac17,14","mac-arm64","executorch"),("SM-S942Q","android-arm64","executorch")):
+            facts = dict(machine=machine,cores=8,chip=book["machines"][machine].get("chip"))
+            rules = [dict(r,when=dict(r["when"],processor="cpu")) for r in nights.here(book,facts,host)[1] if "cpu" in str(r["when"].get("processor")) and "qwen3-" in str(r["when"]["model"])]
+            tags = {n:{"1.0.0":None} for n,e in book["runtimes"].items() if host in e.get("programs",{}) and not e.get("runner")}
+            rows = nights.table(book,facts,host,rules,tags,[])
+            shared = {k:row for k,row in rows.items() if len(names := {n for n,_,_ in row.cells})>1 and name in names}
+            self.assertTrue(shared,machine)
+            for k,row in shared.items():
+                saved = json.loads(json.dumps(row.plan()))
+                with self.subTest(machine=machine,row=saved["rows"][0]["asked"]["model"]):
+                    self.assertTrue(nights.current(row,dict(wanted=saved,cause=dict(runtime=name,old=None,new="1.0.0",row=k))))
+
     def test_the_rest_without_what_is_done(self):
         names = ["llama.cpp","mlx",SWIFT]
         book, started, now = self.book, [], week.now()
