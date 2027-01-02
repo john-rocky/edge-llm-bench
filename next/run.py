@@ -1,10 +1,10 @@
 """Measure the programs described in the lists."""
-import argparse, contextlib, difflib, functools, itertools, json, math, os, re, shlex, signal, stat, sys, threading, time
+import argparse, contextlib, difflib, functools, itertools, json, math, os, re, shlex, shutil, signal, stat, sys, threading, time
 from datetime import datetime, timedelta
 from hashlib import sha256
 from pathlib import Path
 from statistics import median
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, gettempdir
 
 import add, engines, fetch, llama_bench, phone, places, read_lists, releases
 from places import Here, clock_range, hold, no_places, outside, put_program, ready, save_record, too_busy, with_home
@@ -1235,6 +1235,25 @@ def costs(items, sizes, most):
             raise ValueError(f"{path.name} has unknown size. Allow it with --download inf.")
     return {path: sizes[path] if type(sizes[path]) is int else 0 for path in items}
 
+PASSING = "bench-sitting-"
+
+def left_behind():
+    """A run that was killed leaves its passing folder with prepared weights as large as the model, and nobody else takes them away.
+    Only such a folder goes: it has our name and our lock file, the lock is free, and it is more than an hour old."""
+    for old in Path(gettempdir()).glob(PASSING + "*"):
+        held = old / "in-use"
+        try:
+            if old.is_symlink() or held.is_symlink() or not held.is_file() or time.time() - held.stat().st_mtime < 3600: continue
+            with places.locked(held, wait=False): pass
+        except (OSError, ValueError): continue
+        shutil.rmtree(old, ignore_errors=True)
+
+@contextlib.contextmanager
+def passing(dry=False):
+    """What one run of measurements passes to its programs and throws away at its end."""
+    if not dry: left_behind()
+    with TemporaryDirectory(prefix=PASSING) as tmp, places.locked(Path(tmp) / "in-use", wait=False): yield tmp
+
 def kept_space(doc, size_of, off=()):
     """All the different folders that survive from one launch to the next."""
     folders = {}
@@ -1986,7 +2005,7 @@ def execute(a, place, installed=None):
                 told(plan.make(folder, for_others(doc)))
                 persistent = True
         ready, a.last_start, loaded = {}, None, set()
-        with TemporaryDirectory() as tmp:
+        with passing(a.dry_run) as tmp:
             fetch.sitting.set(Path(tmp))
             # Downloads are finished. Check all folders together before even the first program starts.
             if not a.dry_run:

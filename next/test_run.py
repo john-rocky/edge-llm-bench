@@ -3551,5 +3551,45 @@ os.mkdir('late')
             self.assertFalse((Path(tmp) / "late").exists())
 
 
+class PassingFolder(unittest.TestCase):
+    """What a killed run leaves behind goes at the next start, and nothing else does."""
+    def setUp(self):
+        root = tempfile.TemporaryDirectory(); self.addCleanup(root.cleanup); self.root = Path(root.name)
+        patcher = patch.object(tempfile, "tempdir", str(self.root)); patcher.start(); self.addCleanup(patcher.stop)
+
+    def old(self, name, lock=True, hours=2):
+        folder = self.root / name; folder.mkdir(); (folder / "weights").write_bytes(b"w")
+        if lock:
+            (folder / "in-use").touch()
+            at = time.time() - hours * 3600; os.utime(folder / "in-use", (at, at))
+        return folder
+
+    def test_one_run(self):
+        with run.passing() as tmp:
+            self.assertTrue(Path(tmp).name.startswith(run.PASSING))
+            (Path(tmp) / "weights").write_bytes(b"w")
+        self.assertEqual([], list(self.root.iterdir()))
+
+    def test_left_by_a_killed_run(self):
+        self.old(run.PASSING + "a")
+        with run.passing(): self.assertFalse((self.root / (run.PASSING + "a")).exists())
+
+    def test_what_stays(self):
+        stays = [self.old("tmpabcd"), self.old(run.PASSING + "no-lock", lock=False), self.old(run.PASSING + "young", hours=.5)]
+        other = self.root / "somebody"; other.mkdir(); (other / "in-use").touch(); os.utime(other / "in-use", (0, 0))
+        if os.name != "nt":
+            (self.root / (run.PASSING + "link")).symlink_to(other); stays.append(self.root / (run.PASSING + "link"))
+        with run.passing(): pass
+        for path in (*stays, other, other / "in-use"): self.assertTrue(path.exists(), path)
+
+    def test_a_run_that_goes_on(self):
+        """Its lock is held, however old its folder is."""
+        busy = self.old(run.PASSING + "busy")
+        with places.locked(busy / "in-use", wait=False):
+            with run.passing(): self.assertTrue((busy / "weights").exists())
+        with run.passing(dry=True): self.assertTrue(busy.exists())
+        with run.passing(): self.assertFalse(busy.exists())
+
+
 if __name__ == "__main__":
     unittest.main()

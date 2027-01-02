@@ -752,6 +752,7 @@ def tick(a,ans,say,idle,moved,stack,night=None):
     if "nights" in lists: import nights
     if listed:
         import run, standard
+        if not a.dry_run: run.left_behind()      # before anything asks how much room there is
         a.other_orders = []
         if not hasattr(a,"start"): a.start = now()
         evening = standard.night(a.start).isoformat()
