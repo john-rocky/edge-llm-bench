@@ -49,7 +49,7 @@ compiler, on a Mac or on Linux).
 
 `ios/BenchmarkApp/project-ddp.yml` (`xcodegen generate --spec project-ddp.yml` writes
 `BenchmarkApp-ddp.xcodeproj`): the app target `BenchmarkAppDDP` with the LiteRT-LM arm only and an iOS
-18.0 floor, and the test target `BenchmarkAppDDPTests` hosted by it. The test
+18.0 floor (the released apps for llama.cpp and MLX Swift come from `project-ddp-llamacpp.yml` and `project-ddp-mlx.yml`), and the test target `BenchmarkAppDDPTests` hosted by it. The test
 (`Tests/DDP/DDPBenchmarkTests.swift`) reads `Documents/yardstick_args.json`, a JSON array of the words
 the attached-iPhone runner passes to the app after `--`, and runs the app's headless path once in the
 app's process (`HeadlessAutoRun.specFromLaunchArgs` → `HeadlessRun.runAll` in
@@ -112,7 +112,7 @@ names it.
 | `--xcode-version` | `xcode-26-2` (`gcloud beta device-run software-versions list`) |
 | `--labels` | harness, campaign, runtime, model, task, backend, deviceid, engine, run (the session is found by `run`) |
 
-A LiteRT-LM cell's task can be `native-benchmark-<prefill>x<decode>` (`--task native-benchmark-1024x256 --context-tokens 2048`): the app calls the engine's own `benchmark()`, the call `scripts/bench_matrix_iphone.sh` reaches with `--litert-native-benchmark`, and writes one record per call with what the call measured (its token counts in `metrics.promptTokenCount` and `metrics.generatedTokenCount`); `run_ddp_ios_matrix.py` passes a row's `cool-wait=` as `--native-cool-wait`.
+A LiteRT-LM cell's task can be `native-benchmark-<prefill>x<decode>` (`--task native-benchmark-1024x256 --context-tokens 2048`): the app loads the model once and runs the `--runs` forced passes on it, as `scripts/bench_matrix_iphone.sh` does with the same `--task`. It writes one record per pass with what the pass measured (its token counts in `metrics.promptTokenCount` and `metrics.generatedTokenCount`); `run_ddp_ios_matrix.py` passes a row's `cool-wait=` as `--native-cool-wait`.
 
 `--dry-run` prints the plan and the command and runs nothing. `--collect <session id>` waits for a
 session submitted earlier and writes it; `--records-only results/raw/<campaign>/ddp/<session id>`

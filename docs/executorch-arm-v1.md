@@ -44,8 +44,8 @@ run in a second build of the iPhone app with ExecuTorch's Swift package linked (
   on the phone, which otherwise stamps `unknown`. Push a directory by hand, as the other engines are
   pushed: `adb shell mkdir -p /data/local/tmp/llmbench`, then
   `adb push android/bin/executorch-v1.6.0 /data/local/tmp/llmbench/`. The weekly lists run the bench's own
-  `et_llama_passes` and `et_gemma4_passes` (`android/executorch/`), which the release does not hold: put them in the same
-  directory first. The runner stamps
+  `et_llama_passes` and `et_gemma4_passes` (`android/executorch/`), which that release does not hold: put them in the same
+  directory first. The releases from v1.7.0 on hold them. The runner stamps
   `engineVersion` from the on-device binary's sha256 (`<runner>_sha256` for the XNNPACK build,
   `<runner>_<backend>_sha256` for another); an unmatched binary stamps `unknown (…)`.
   `gemma4_e2e_runner` is built for Android by the same script since 2026-10-08 (the tag's
