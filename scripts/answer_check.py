@@ -194,11 +194,10 @@ def ask_llama(path: Path, a, questions=QUESTIONS, limit=LIMIT, context=2048, rec
     version = a.engine if worker else "llama.cpp " + llama_version(a.llama_server)
     together = getattr(a, "together", 1)
     plan = settings("server", "check", str(path), "127.0.0.1", str(port), a.threads, context=context, gpu=a.backend == "gpu",
-                    together=together)
+                    together=together, log="4" if worker else None)
     a.conditions = {"engineSettings": plan.record}
     pool = concurrent.futures.ThreadPoolExecutor(together)
     if worker:
-        plan.flag("-lv", "4")
         a.loading()
         p = subprocess.Popen([a.llama_server, *plan.args], stdin=subprocess.DEVNULL,
                              stdout=sys.stdout, stderr=subprocess.STDOUT)

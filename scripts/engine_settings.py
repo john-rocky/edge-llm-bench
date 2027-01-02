@@ -135,7 +135,7 @@ def reported(output, mark):
 
 
 def server(platform, model=None, host=None, port=None, threads=None, context=None, gpu=None, prefix=(), together=1,
-           helper=None, spec_type="draft-mtp", draft_max=None, inside=False):
+           helper=None, spec_type="draft-mtp", draft_max=None, inside=False, log=None):
     """Keep the Windows PC, Linux comparison, weekly run and answer check in their own argument order."""
     s = Settings(args=list(prefix))
     if model is not None:
@@ -162,6 +162,8 @@ def server(platform, model=None, host=None, port=None, threads=None, context=Non
         s.flag("-t", str(threads))
         s.flag("--jinja")
         s.flag("-ngl", "99" if gpu else "0")
+        if log:
+            s.args.extend(["-lv", log])
         return s
     s.flag("--offline")
     if platform != "mac":
