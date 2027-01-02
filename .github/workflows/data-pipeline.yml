@@ -1502,6 +1502,9 @@ jobs:
       - name: The tool that lays the cautions for other sets of runs beside the public tables names each line that differs.
         if: ${{ !cancelled() }}
         run: python next/tools/test_set_lines.py
+      - name: "After a new page: its new sets are whole, it shows what their records give, and numbers far from the last one of the same file and release are named."
+        if: ${{ !cancelled() }}
+        run: python next/tools/test_after_page.py
       - name: The plan for a night counts the waits between replies and the one start that fills a folder.
         if: ${{ !cancelled() }}
         run: python next/test_week_time.py

@@ -1,0 +1,56 @@
+name: after the page
+
+# After each new page: are the sets that are new on it whole, does the page show what their records give, and is a number far from the last one
+# of the same file and release? next/tools/after_page.py says it. A finding is a place to look at, so the run stays green and the page stays:
+# the second job's name and the summary's first line say how many sets differ. No speed stands in the log, which is public.
+# By hand: gh workflow run after-page.yml
+
+on:
+  workflow_run:
+    workflows: [page]
+    types: [completed]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: after-page
+  cancel-in-progress: false  # before/ moves on at midnight: a run of 23:50 that is cut is the last one that calls its sets new
+
+jobs:
+  look:
+    if: vars.PUBLISH_PAGE == 'on' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pages: read
+    outputs:
+      said: ${{ steps.look.outputs.said }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+          sparse-checkout: |
+            /next/tools/after_page.py
+            /next/lists/swings.jsonl
+            /next/lists/tasks.jsonl
+            /results/raw/*-week-*/*.json
+          sparse-checkout-cone-mode: false
+      - name: Check the sets that are new on the page
+        id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          page=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .html_url) || { echo "The new sets were not checked: GitHub did not give the page's address." | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; }
+          python3 -B next/tools/after_page.py "$page"
+
+  said:
+    name: ${{ needs.look.outputs.said }}
+    needs: look
+    if: needs.look.outputs.said != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: echo "The summary of this run names them."
