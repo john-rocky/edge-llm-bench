@@ -33,7 +33,7 @@ Mac16,9	mac-arm64	mlx	0.33.0	gpu	qwen3-0.6b/mlx/*	short-chat						--max-kv-size	
 Mac16,9	mac-arm64	litert-lm	0.21.0	cpu	qwen3-0.6b/litertlm/Qwen3-0.6B_dynamic_wi4b32_afp32	short-chat						--threads					
 AMD Ryzen 7 5800X 8-Core Processor	linux-x64	llama.cpp	b13368	cpu	qwen3-0.6b/gguf/Q4_K_M	short-chat					--no-warmup|-t 8	-fa			threads=8		
 Another computer	linux-x64	llama.cpp	b13368	cpu	qwen3-0.6b/gguf/Q4_K_M	short-chat					--no-warmup|-t 8	-fa			threads=8		
-AMD Ryzen 7 5800X 8-Core Processor	linux-x64	litert-lm	0.21.0	cpu	qwen3-0.6b/litertlm/Qwen3-0.6B_dynamic_wi4b32_afp32	short-chat					--threads 8				threads=8		
+AMD Ryzen 7 5800X 8-Core Processor	linux-x64	litert-lm	0.21.0	cpu	qwen3-0.6b/litertlm/Qwen3-0.6B_dynamic_wi4b32_afp32	short-chat					--threads 6				threads=6		
 AMD Ryzen 7 5800X 8-Core Processor	linux-x64	litert-lm	0.21.0	cpu	qwen3-0.6b/litertlm/Qwen3-0.6B_dynamic_wi4b32_afp32	short-chat	threads=6				--threads 6				threads=6		
 Another computer	linux-x64	litert-lm	0.21.0	cpu	qwen3-0.6b/litertlm/Qwen3-0.6B_dynamic_wi4b32_afp32	short-chat					--threads 8				threads=8		
 AMD Ryzen 7 5800X 8-Core Processor	linux-x64	litert-lm	0.21.0	cpu	qwen3-0.6b/litertlm/Qwen3-0.6B_dynamic_wi4b32_afp32	short-chat	threads=4				--threads 4				threads=4		
