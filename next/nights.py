@@ -1052,7 +1052,9 @@ def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, tim
     omitted,gaps = defaultdict(set),defaultdict(set)
     rows = table(book,facts,host,rules,tags,say,places,needed,catalogs,omitted,gaps,view)
     if unread: without_unread(rows,unread,today,omitted,ans["waiting"])
-    if alone := left_alone(book,rules,run.machine_of(book,facts.get("machine",host))["id"],view): ans.setdefault("notes",[]).extend(alone)
+    try: alone = left_alone(book,rules,run.machine_of(book,facts.get("machine",host))["id"],view)
+    except Exception as exc: alone = [f"The nightly list was not held against the page: {exc!r}"]      # a notice stops no night
+    if alone: ans.setdefault("notes",[]).extend(alone)
     without_idle(rows,made,status,dates,scores or {},today,say)
     whole = turns(made,status,latest,dates)
     # A row whose programs were only ever timed in separate sittings is due now.

@@ -1246,7 +1246,10 @@ def left_behind():
             if old.is_symlink() or held.is_symlink() or not held.is_file() or time.time() - held.stat().st_mtime < 3600: continue
             with places.locked(held, wait=False): pass
         except (OSError, ValueError): continue
-        shutil.rmtree(old, ignore_errors=True)
+        with contextlib.suppress(OSError):      # Windows keeps a file that a program still holds. The lock file goes last, so the next start finds the folder again
+            for part in sorted(old.iterdir(), key=lambda p: p == held):
+                shutil.rmtree(part) if part.is_dir() and not part.is_symlink() else part.unlink()
+            old.rmdir()
 
 @contextlib.contextmanager
 def passing(dry=False):

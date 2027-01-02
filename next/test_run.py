@@ -3582,6 +3582,18 @@ class PassingFolder(unittest.TestCase):
         with run.passing(): pass
         for path in (*stays, other, other / "in-use"): self.assertTrue(path.exists(), path)
 
+    def test_weights_that_a_program_still_holds(self):
+        """Windows refuses to take them away. The next start finds the folder again."""
+        folder, unlink = self.old(run.PASSING + "held"), os.unlink
+        (folder / "0abc-0").mkdir(); (folder / "weights").rename(folder / "0abc-0" / "weights")
+        def refuse(path, *args, **kw):
+            if os.fspath(path).endswith("weights"): raise PermissionError(13, "in use", path)
+            return unlink(path, *args, **kw)
+        with patch.object(os, "unlink", refuse): run.left_behind()
+        self.assertTrue((folder / "0abc-0" / "weights").exists())
+        run.left_behind()
+        self.assertFalse(folder.exists())
+
     def test_a_run_that_goes_on(self):
         """Its lock is held, however old its folder is."""
         busy = self.old(run.PASSING + "busy")

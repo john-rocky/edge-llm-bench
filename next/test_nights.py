@@ -481,6 +481,10 @@ class Night(unittest.TestCase):
         lab.stack.enter_context(patch.object(run.Here,"start",side_effect=launch))
         return files, rows
 
+    def test_a_notice_stops_no_night(self):
+        with patch.object(nights,"left_alone",side_effect=TypeError("no column")): self.assertEqual(1,len(self.night(1)))
+        self.assertEqual(["The nightly list was not held against the page: TypeError('no column')"],self.answer["notes"])
+
     def test_completed_nights_survive_an_empty_cache(self):
         files, rows = self.mac_packages()
         self.book["runtimes"]["executorch"] = week.read(test_source.HERE/"lists/runtimes/executorch.json")
