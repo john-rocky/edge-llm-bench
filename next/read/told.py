@@ -8,7 +8,7 @@ from .asides import _EMPTY, board as page, picks_its_cores
 from .fields import *
 from .identity import mapping
 from .new import number
-from .numbers import HELD_CORES, OTHER_PROGRAMS, WARMER, beside_it, best_and_last, cores_of_others, fallen, load, numbers, read_otherwise, spoken, uncounted, warmer
+from .numbers import HELD_CORES, OTHER_PROGRAMS, WARMER, battery_note, beside_it, best_and_last, cores_of_others, fallen, load, numbers, read_otherwise, spoken, uncounted, warmer
 import bench_common as bench
 
 PLATFORMS = {'Mac': 'mac', 'iPhone': 'ios', 'Android': 'android', 'Linux': 'linux', 'Windows': 'windows'}
@@ -272,4 +272,5 @@ def say(pairs):
             x['asides'] = sorted({*x['asides'], *words, *held, *ceiling(x, record[x[ID]])})
             if said := [*(x.get('for_order') or ()), *entries, *asked]: x['for_order'] = said
             x['order_facts'] = facts | warmth | cores
+            if warmth: x['notes'] = [*(x.get('notes') or ()), battery_note(warmth['start_c'])]
             if drew(x, record[x[ID]]): x['drawn'] = True

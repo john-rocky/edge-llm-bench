@@ -63,12 +63,15 @@ class Passes(unittest.TestCase):
         x = told(at(31.5), at(29.5))[0]
         asked = {e["measures"][0]: e for e in x["for_order"] if e["says"] == "its launches started warmer"}
         self.assertEqual((x["order_facts"]["start_c"], {e["as"] for e in asked.values()}, asked.keys()), ([29.5, 31.5], {"behind"}, {"decode_tps", "prefill_tps", "ttft_ms"}))
+        self.assertEqual(x["notes"], ["Battery at the start: 29.5 to 31.5 °C"])
+        self.assertEqual(told(at(31), at(31.04))[0]["notes"], ["Battery at the start: 31.0 °C"])
         self.assertEqual([[c, round(times, 3)] for c, times in asked["decode_tps"]["warmer"]], [[3, 1.176], [4, 1.189], [6, 1.264]])
         self.assertEqual([[c, round(times, 3)] for c, times in asked["ttft_ms"]["warmer"]], [[3, 1.209], [4, 1.287], [6, 1.376]])
         self.assertEqual({str(e["warmer"]) for e in told(at(31, machine="another phone"))[0]["for_order"] if "warmer" in e}, {"[[3, None]]"})
         for records in ([at(31), at(None)], [at(31, processor="gpu")], [at(31, kind="iPhone")]):
             x = told(*records)[0]
             self.assertEqual(("start_c" in x["order_facts"], [e for e in x.get("for_order") or () if "warmer" in e]), (False, []), records)
+            self.assertFalse(x.get("notes"), records)
 
     def test_the_cores_that_a_phone_was_given(self):
         """By the words before the command. A program that picks its cores by itself is not asked, and no other machine is."""

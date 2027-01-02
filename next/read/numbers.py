@@ -176,6 +176,12 @@ def beside_another_set(page, plat, task, arm, a):
     return dict(start_c=start, cores=sorted(masks), uncounted=uncounted(page, plat, task, arm, a))
 
 
+def battery_note(start):
+    """What Details says of a number on the processor of an Android phone: how warm the battery was when its launches began. No comparison reads it."""
+    low, high = (f'{c:.1f}' for c in (min(start), max(start)))
+    return f"Battery at the start: {low}{'' if low == high else ' to ' + high} °C"
+
+
 def warmer(page, device, m):
     """What a warmer start may have cost a number on the processor of this phone, which an order asks beside a number that started cooler:
     [[from so many degrees on, how many times as good]]; None for the times = nobody has measured so few on this phone."""
@@ -299,6 +305,7 @@ def say(page, clock, launches, rows_of):
             if not rs: continue
             x['asides'] = sorted({*x['asides'], *said})
             x.update(facts)
+            if start := mapping(facts.get('order_facts')).get('start_c'): x['notes'] = [*(x.get('notes') or ()), battery_note(start)]
 
 
 def without_cache(group):

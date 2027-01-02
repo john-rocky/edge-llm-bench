@@ -80,6 +80,7 @@ class PutAway(unittest.TestCase):
             self.assertEqual({x["conditions"]["reply"] for x in found}, {"first", "later"})
             for x in found:
                 self.assertEqual((x["order_facts"].get("start_c"), any("warmer" in e for e in x["for_order"])), (start, start is not None), x["id"])
+                self.assertEqual([n for n in x["notes"] if "attery" in n], ["Battery at the start: 31.5 °C"] if start else [], x["id"])
 
     def test_an_answer_that_nobody_checked_is_still_said(self):
         for words, order in told(".busy", "text_screen.json")[0]:
