@@ -1407,6 +1407,19 @@ class Runner(unittest.TestCase):
                         patch.object(places.Here, "facts", return_value=dict(FACTS, machine=row.get("machine", "another"))):
                     self.call("--processor", row["processor"], "--plan-only", *row.get("asks", []))
                 self.assertEqual(set(row["takes"]), {r["asked"]["file"] for r in json.loads(self.out)["rows"]})
+        # A new file is measured beside the one that goes first and takes no place from it, even when its line stands before the other's.
+        for kind, first, new, takes in (("Mac", {}, [mac], {"old", "new"}), ("Linux", {}, [mac], {"old"}), ("Mac", {"first_on": [mac]}, [mac], {"old", "new"}),
+                                        ("Linux", {}, [{"machine": "*"}], {"old", "new"})):
+            for order in (("old", "other", "new"), ("new", "old", "other")):
+                lines = {"old": first, "new": {"beside_on": new}, "other": {}}
+                some = [dict(self.files["4"], id=k, **lines[k]) for k in order]
+                with self.subTest(kind=kind, first=first, order=order):
+                    # Elsewhere than in `beside_on` the order of the lines decides, as for every file.
+                    wanted = {"new"} if kind == "Linux" and new == [mac] and order[0] == "new" else takes
+                    self.assertEqual(wanted, run.first_of_each(some, "another", kind, "gpu", RID))
+        self.assertEqual({"new"}, run.first_of_each([dict(self.files["4"], id="new", beside_on=[mac])], "another", "Mac", "gpu", RID))
+        phone_only = dict(self.files["4"], id="new", beside_on=[{"machine": "*"}], made_for=[{"machine": "kind:Mac", "processor": "gpu"}])
+        self.assertEqual({"old"}, run.first_of_each([dict(self.files["4"], id="old"), phone_only], "another", "Mac", "cpu", RID))
         # A run of every processor takes for each one what goes first there, and so does the command for an engine that another program measures.
         self.book["files"] = {k: dict(self.files["4"], id=k, **({"first_on": made_for[k]} if k in made_for else {})) for k in ("8 bit", "for cpus")}
         self.engine["programs"] = {self.platform: dict(program=str(ENGINE))}

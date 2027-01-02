@@ -67,6 +67,7 @@ class Row:
     cells: dict = field(default_factory=dict)
     trials: dict = field(default_factory=dict)
     tags: dict = field(default_factory=dict)
+    guests: set = field(default_factory=set)        # cells of files that stand beside the one that goes first, by `beside_on`
     shared: str = None
     after_failure: list = field(default_factory=list)
 
@@ -115,6 +116,7 @@ def unplanned(book, host, machine, rule, names, tags, rows, reasons, gaps, repor
                 if report: wanted.update(named-book["files"].keys())
             else:
                 wanted = run.first_of_each(files,machine["id"],kind,cpu,name,listed=True)
+                wanted = {i for i in wanted if not read_lists.stands_beside(book["files"][i],machine["id"],kind,cpu,name)} or wanted
             if not wanted and "runtime" not in when: continue
             for tag,task in product(tags[name],engines.choices(when["task"])):
                 if tag is not ... and not engines.in_range(when,tag): continue
@@ -221,6 +223,9 @@ def table(book, facts, host, rules, tags, say, places=None, needed=None, catalog
         if "file" in rule["when"]: row.shared = key(book,doc["machine"],q)
         if name not in row.tags or not own and len(row.tags[name])<2: row.tags[name] = releases
         cell = name, build, q["file"]
+        where = doc["lines"]["machine"]
+        if read_lists.stands_beside(book["files"].get(q["file"],{}),doc["machine"],where.get("kind") or run.KINDS[host.split("-")[0]],q["processor"],name):
+            row.guests.add(cell)
         if base:
             row.days = min(row.days, rule["days"])
             row.cells[cell] = doc, r
@@ -240,6 +245,11 @@ def table(book, facts, host, rules, tags, say, places=None, needed=None, catalog
                 other = x["asked"]
                 if build_of(w,other)==build and key(book,w["machine"],other)==k:
                     items[(name,build,f["id"]),tag] = w,x
+    # A release waits for no file that stands beside another one, not even for the page's fastest.
+    for k,row in rows.items():
+        row.guests = {c for c in row.guests if any(o[:2]==c[:2] and o not in row.guests for o in row.cells)}
+        for items in row.trials.values():
+            for cell,tag in [i for i in items if i[0] in row.guests]: del items[cell,tag]
     # A listed file may be unreadable. A rule with no matching file in the list is still invalid on its own.
     trials.update(n for n,_,_,listed in gaps or () if listed)
     missing = {n for row in rows.values() for n,_,_ in row.cells}-trials
@@ -292,6 +302,28 @@ def selected_trials(book, name, group, host, facts, cpus, left_out):
             if (tag,launch(w,r)) not in asked: missing.add(label_of(q))
         if k in trials and (why := difference(cells,(old,new))): missing.add(why)
     return trials,sorted(missing)
+
+
+def came(k, row, latest):
+    """The programs of a row that have a new file beside one that was measured: their files run in turns, and the row waits for no age."""
+    files = defaultdict(set)
+    for n,b,f in row.cells: files[n,b].add((k,n,b,f) in latest)
+    return {c[:2] for c in row.guests & row.cells.keys() if len(files[c[:2]])==2}
+
+
+def without_idle(rows, orders, status, dates, scores, today, say):
+    """A file beside another one that alone kept a sitting from being whole rests for four weeks. The others go on without it."""
+    for o in orders:
+        c = o["cause"]
+        row = rows.get(c.get("row"))
+        if c["old"] or not row or not row.guests or status(o)!="given_up" or (today-dates.get(o["id"],evening(o))).days>=28: continue
+        good = {r for v in scores.values() if v.get("week")==o["id"] for r,s in v.get("rows",{}).items() if s.get("good")}
+        cells = {r["id"]:(q["runtime"],build_of(o["wanted"],q),q["file"]) for r in o["wanted"]["rows"] for q in [r["asked"]]}
+        bad = {cell for r,cell in cells.items() if r not in good}
+        if bad and bad<=row.guests:
+            for cell in bad & row.cells.keys():
+                del row.cells[cell]
+                say.append(f"{cell[2]} gave no number beside the other files and rests for four weeks: {label(o['wanted'])}")
 
 
 def variant(entry, host, build):
@@ -715,6 +747,29 @@ def build_here(doc, a):
                 raise Unavailable(name, build, why, failed=not releases.mlx_swift(e["programs"][host])) from why
 
 
+def without_absent(row, w, a, waiting):
+    """Fetch the files that stand beside others first. One that cannot be had leaves the row for tonight, before anything waits for it."""
+    import fetch, week
+    lost = False
+    own = {q["file"] for q in (r["asked"] for r in w["rows"]) if (q["runtime"],build_of(w,q),q["file"]) not in row.guests}
+    for r in w["rows"]:
+        q = r["asked"]
+        cell = q["runtime"],build_of(w,q),q["file"]
+        if cell not in row.guests or cell not in row.cells: continue
+        f,mark = w["lines"]["files"][q["file"]],q["file_mark"] or ""
+        try:
+            with week.ExitStack() as hold:
+                week.machine(hold,a.on)
+                room(dict(w,rows=[],lines=dict(w["lines"],files={k:v for k,v in w["lines"]["files"].items() if k in own or k==q["file"]})),a)
+                fetch.fetch(fetch.planned(f,mark) if mark.startswith("sha256:") else f)
+        except week.Busy: raise
+        except (OSError,ValueError,RuntimeError) as why:
+            del row.cells[cell]
+            waiting.append(dict(what=q["file"],why=f"cannot be had, the other files are measured without it: {why}"))
+            lost = True
+    return lost
+
+
 def prepare(w):
     """Pin only the selected files. The saved order must name the same bytes as its sitting."""
     import fetch, week
@@ -847,8 +902,9 @@ def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, tim
     ans["given_up"].extend(gone.values())
     omitted,gaps = defaultdict(set),defaultdict(set)
     rows = table(book,facts,host,rules,tags,say,places,needed,catalogs,omitted,gaps,view)
+    without_idle(rows,previous,status,dates,scores or {},today,say)
     oldest = {k:min(latest[k,n,b] for n,b,_ in row.cells) for k,row in rows.items()
-              if all((k,n,b) in latest for n,b,_ in row.cells)}
+              if all((k,n,b) in latest for n,b,_ in row.cells) and not came(k,row,latest)}
     seen = {(k,n) for k,row in rows.items() for n in {n for n,_,_ in row.cells} if all((k,m,b) in latest for m,b,_ in row.cells if m==n)}
     state,saved = saved_queue(saved,say)
     pending,expected,late = due(rows,previous,status,dates,oldest,today,state,ans["given_up"],ans["waiting"],
@@ -1061,13 +1117,25 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
         if prior: w = prior["wanted"]
         else:
             row = rows[k]
-            skip = {(n,b) for n,b,_ in row.cells if (k,n,b) in latest and (today-latest[k,n,b]).days/row.days < .7}
+            def recent(): return {(n,b) for n,b,_ in row.cells if (k,n,b) in latest and (today-latest[k,n,b]).days/row.days < .7}-came(k,row,latest)
+            skip = recent()
             # After a failed trial, keep the full comparison if no other row is waiting.
             if k in failed and all(job[1]==k for job in jobs): skip.clear()
             w = row.plan(name) if name else shared(row,skip)
             if not w: continue
         tags = rows[k].tags if reason!="open" else {}
         runtime = w["rows"][0]["asked"]["runtime"]
+        if retry and cost(w)>total and any((r["asked"]["runtime"],build_of(w,r["asked"]),r["asked"]["file"]) in rows[k].guests for r in w["rows"]):
+            if retire: retire(prior,"fits no night with the files beside it")
+            after_retry(k)
+            continue
+        if not prior and not name and cost(w)>total and rows[k].guests & rows[k].cells.keys():
+            rows[k].cells = {c:v for c,v in rows[k].cells.items() if c not in rows[k].guests}
+            skip |= recent()
+            w = row.plan(skip=skip)
+            if not w: continue
+            waiting.append(dict(what=label(w),why="fits no night with the files beside it, so it is measured without them"))
+            runtime = w["rows"][0]["asked"]["runtime"]
         title = label(w) + (" "+runtime+" "+" to ".join(tags[name]) if name else "")
         if not prior and any(None in tags[n] and {"releases","version"} & engines.on(book["runtimes"][n],host).keys()
                              for n in (r["asked"]["runtime"] for r in w["rows"])): continue
@@ -1104,10 +1172,20 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
             elif reason=="open": waiting.append(dict(what=title,why="too late today"))
             continue
         try:
+            if retry and not a.dry_run and without_absent(rows[k],w,a,waiting):
+                if retire: retire(prior,"a file beside the others cannot be had")
+                after_retry(k)
+                continue
             if prior:
                 doc = json.loads(json.dumps(w))
                 run.find_again(doc,book)
-            else: doc = w
+            else:
+                if not name and not a.dry_run and without_absent(rows[k],w,a,waiting):
+                    skip |= recent()
+                    w = row.plan(skip=skip)
+                    if not w: continue
+                    runtime,title,seconds = w["rows"][0]["asked"]["runtime"],label(w),cost(w)
+                doc = w
             while True:
                 try:
                     room(doc,a,clean)
@@ -1143,7 +1221,8 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
             if finished:
                 pending_rows[k] -= 1
                 measured = True
-                for r in w["rows"]: latest[part(k,w,r)] = today
+                for r in w["rows"]:
+                    for cell in (part(k,w,r),(*part(k,w,r),r["asked"]["file"])): latest[cell] = today
                 if retry: after_retry(k)
             else:
                 failed.add(k)

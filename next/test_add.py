@@ -459,6 +459,8 @@ class Add(unittest.TestCase):
         self.assertEqual([{"machine": "kind:Mac", "processor": "gpu"}], line()["first_on"])
         self.call(*ask, "*")
         self.assertEqual([{"machine": "*"}], line()["first_on"])
+        self.call(*ask[:-1], "--beside-on", "kind:Mac/gpu")
+        self.assertEqual([[{"machine": "*"}], [{"machine": "kind:Mac", "processor": "gpu"}]], [line()[k] for k in ("first_on", "beside_on")])
 
     def test_a_file_made_for_some_places(self):
         """--made-for: what the file's own page says. Its name alone is a hint and decides nothing."""
@@ -731,7 +733,7 @@ class Add(unittest.TestCase):
         source = "hf:example/Example-2B/one.gguf"
         name = "name:example/Example-2B/one.gguf"
         old = dict(file(source), id="example/gguf/one", mark="sha256:" + "a" * 64, also=[name], revision="1", facts={"bits": "4", "cache": "8bit"},
-                   first_on=[{"machine": "kind:Mac"}])
+                   first_on=[{"machine": "kind:Mac"}], beside_on=[{"machine": "kind:Linux"}])
         self.put("models", MODEL)
         self.put("facts", {"id": "cache", "label": "Cache", "apart": True})
         self.put("files", old)
@@ -741,6 +743,7 @@ class Add(unittest.TestCase):
         self.assertIn("files.jsonl:1 ", self.call(*add))
         new, kept = self.reader.read()["files"].values()
         self.assertEqual(old, kept)
+        self.assertEqual(old["beside_on"], new["beside_on"])
         self.assertEqual(("example/gguf/one-example", "2", {"bits": "8", "cache": "8bit"}, ["rev:example/Example-2B@2/one.gguf"], old["first_on"]),
                          (new["id"], new["revision"], new["facts"], new["also"], new["first_on"]))
         self.assertEqual("example/gguf/one", self.reader.read().file_of(name)["id"])

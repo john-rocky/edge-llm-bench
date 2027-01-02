@@ -368,6 +368,7 @@ new-table-selftest-2	3	python next/tools/test_clock.py	One command sets, shows a
 new-table-selftest-2	30	python next/tools/test_night.py	A night updates the clone, measures, and sends only finished sittings that hold nothing private.
 new-table-selftest-2	10	python next/tools/test_first_on.py	The model file list covers the tracked machines and their supported formats.
 new-table-selftest-2	2	python next/tools/test_weekly_files.py	The weekly file keeps up with the page’s fastest good decode.
+new-table-selftest-2	2	python next/tools/test_beside_on.py	A file added to a listed model is measured beside the one that goes first, whatever its runtime is.
 new-table-selftest-2	2	python next/tools/test_first_swings.py	The allowed speed variation for each machine agrees with the benchmark digest.
 new-table-selftest-2	2	python next/tools/test_set_lines.py	The tool that lays the cautions for other sets of runs beside the public tables names each line that differs.
 new-table-selftest-2	2	python next/test_week_time.py	The plan for a night counts the waits between replies and the one start that fills a folder.

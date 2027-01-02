@@ -1461,6 +1461,251 @@ class Night(unittest.TestCase):
         doc, = self.night(2)
         self.assertEqual({"cuda"},{r["asked"]["settings"].get("build") for r in doc["rows"]})
 
+    def beside(self):
+        path = self.lab.root/"another-model"
+        path.write_bytes(b"another content")
+        new = dict(self.lab.file,id="new",mark=fetch.mark_of(path),bytes=path.stat().st_size,beside_on=[{"machine":"kind:Mac","processor":"gpu"}],**{"from":str(path)})
+        for name in ("also","revision"): new.pop(name,None)
+        self.book["files"]["new"] = self.book._marks[new["mark"]] = new
+        self.book._locations["files","new"] = "files.jsonl:1"
+        real = fetch.fetch
+        self.lab.stack.enter_context(patch.object(fetch,"fetch",lambda f,*args,**kw: dict(file=path) if f["id"]=="new" else real(f,*args,**kw)))
+
+    def test_a_new_file_that_never_starts_holds_up_nothing(self):
+        # It is tried on two nights in four weeks. The file that the row had is measured as before, and its releases go on.
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        tags = self.publish()
+        self.night(1)
+        self.beside()
+        launch, ran = run.launch, []
+        def fail(place,doc,q,*args):
+            ran.append((int(self.lab.now[8:10]),q["file"],q["release"]))
+            if q["file"]!="new": return launch(place,doc,q,*args)
+            with patch.object(place,"start",lambda *cmd: self.lab.launch(*cmd)._replace(exit=1)): return launch(place,doc,q,*args)
+        with patch.object(run,"launch",fail), redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()):
+            for day in range(2,20):
+                if day==3: tags.append("0.32.6")
+                self.lab.now = f"2026-12-{day:02}T12:00:00Z"
+                week.main(["--results",str(self.root),"--page",str(self.lab.root/"page")])
+        self.assertIn("0.32.6 is the standard",out.getvalue())
+        self.assertEqual({2,3},{day for day,file,_ in ran if file=="new"})
+        self.assertEqual({"0.32.5"},{tag for _,file,tag in ran if file=="new"})
+        self.assertLessEqual(2,len({day for day,file,tag in ran if file!="new" and tag=="0.32.6"}))
+        self.assertTrue(any(day>8 for day,file,_ in ran if file!="new"))
+
+    def test_a_new_file_that_cannot_be_had_holds_up_nothing(self):
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        tags = self.publish()
+        self.night(1)
+        self.beside()
+        real, launch, ran, gone = fetch.fetch, run.launch, [], [True]
+        def get(f,*args,**kw):
+            if f["id"]=="new" and gone[0]: raise ValueError("404")
+            return real(f,*args,**kw)
+        def note(place,doc,q,*args):
+            ran.append((int(self.lab.now[8:10]),q["file"],q["release"]))
+            return launch(place,doc,q,*args)
+        def nights_(days):
+            with redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()):
+                for day in days:
+                    self.lab.now = f"2026-12-{day:02}T12:00:00Z"
+                    week.main(["--results",str(self.root),"--page",str(self.lab.root/"page")])
+            return out.getvalue()
+        with patch.object(fetch,"fetch",get), patch.object(run,"launch",note):
+            self.assertIn("cannot be had",nights_([2]))
+            self.assertEqual([],ran)        # the file that the row had was measured yesterday
+            tags.append("0.32.6")
+            self.assertIn("0.32.6 is the standard",nights_(range(3,12)))
+            self.assertFalse([x for x in ran if x[1]=="new"])
+            # An order of an earlier night whose file is gone by now: the row is planned again without it.
+            gone[0] = False
+            with patch.object(run,"launch",lambda place,doc,q,*args: (_ for _ in ()).throw(ValueError("stopped"))): nights_([12])
+            gone[0] = True
+            ran.clear()
+            nights_(range(13,22))
+        self.assertTrue([x for x in ran if x[1]!="new"])
+
+    def nights_(self, days, *args):
+        with redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()):
+            for day in days:
+                self.lab.now = f"2026-12-{day:02}T12:00:00Z"
+                week.main(["--results",str(self.root),"--page",str(self.lab.root/"page"),*args])
+        return out.getvalue()
+
+    def faster(self, place, doc, q, *args, launch=run.launch):
+        """The file beside the other one decodes half again as fast."""
+        def start(*cmd):
+            done = self.lab.launch(*cmd)
+            if q["file"]!="new": return done
+            lines = done.out.decode().splitlines()
+            for i,line in enumerate(lines):
+                if line.startswith("{"):
+                    d = json.loads(line)
+                    d.update(decode_tps=150)
+                    d["outside"]["end_ms"] = end = d["prompt_tokens"]+(d["reply_tokens"]-1)*1000/150+1
+                    if "last_text_ms" in d["outside"]: d["outside"]["last_text_ms"] = end-1
+                    lines[i] = json.dumps(d)
+            return done._replace(out=("\n".join(lines)+"\n").encode())
+        with patch.object(place,"start",start): return launch(place,doc,q,*args)
+
+    def test_a_new_release_waits_for_no_file_beside_another_one(self):
+        # Not even for the page's fastest: it may be gone between the first night of a comparison and the second.
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        tags = self.publish()
+        self.night(1)
+        self.beside()
+        self.book["files"]["new"]["from"] = self.lab.file["from"]+"-new"       # the page names no file of this computer
+        ran = []
+        def note(place,doc,q,*args):
+            ran.append((q["file"],q["release"]))
+            return self.faster(place,doc,q,*args)
+        with patch.object(run,"launch",note):
+            self.nights_([2,3,4])
+            self.assertIn(("new","0.32.5"),ran)
+            tags.append("0.32.6")
+            self.assertIn("0.32.6 is the standard",self.nights_([5,6,7]))
+        self.assertNotIn(("new","0.32.6"),ran)
+
+    def test_only_the_file_beside_the_other_one_rests(self):
+        # When the file that the row had gave no number either, neither of them is at fault.
+        new, old = [("mlx",None,name) for name in ("new","old")]
+        for good,left in (({"old"},[old]),(set(),[new,old]),({"new"},[new,old])):
+            row = nights.Row(7,{new:0,old:0},guests={new})
+            order = dict(id="w",cause=dict(row="row",old=False),
+                         wanted=dict(rows=[dict(id=name,asked=dict(runtime="mlx",file=name,settings={})) for name in ("new","old")]))
+            scores = {"s":dict(week="w",rows={name:dict(good=name in good) for name in ("new","old")})}
+            with patch.object(nights,"build_of",return_value=None), patch.object(nights,"label",return_value="a row"), patch.object(nights,"evening",return_value=date(2026,12,1)):
+                nights.without_idle({"row":row},[order],lambda o: "given_up",{},scores,date(2026,12,3),[])
+            self.assertEqual(left,list(row.cells),good)
+
+    def test_a_night_too_short_for_two_files(self):
+        # The row fits alone. The file beside it does not take its place for good.
+        self.book["nights"]["test"] = rule(runtime="mlx",trial=False)
+        self.beside()
+        launch, ran = run.launch, []
+        def slow(place,doc,q,*args):
+            ran.append((int(self.lab.now[8:10]),q["file"]))
+            def start(*cmd):
+                self.lab.now = (self.lab.clock()+timedelta(seconds=1200)).isoformat()
+                return self.lab.launch(*cmd)
+            with patch.object(place,"start",start): return launch(place,doc,q,*args)
+        with patch.object(run,"launch",slow): said = self.nights_(range(1,15),"--until","14:00")
+        self.assertIn("measured without them",said)
+        self.assertTrue([day for day,file in ran if day>7 and file!="new"],ran)
+
+    def test_a_slow_file_that_the_end_of_the_night_cut_off(self):
+        # Its order stays open and would fit no night any more. The file that the row had is measured, and its releases go on.
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        tags = self.publish()
+        self.night(1)
+        self.beside()
+        class Cut(BaseException): pass
+        call, launch, end, ran = week.call, run.launch, [None], []
+        def limited(file,*args,**kw):
+            if "--plan" not in args: return call(file,*args,**kw)
+            end[0] = self.lab.clock()+timedelta(seconds=kw["timeout"])
+            try: return call(file,*args,**kw)
+            except Cut: raise week.TimeLimit("run.py stopped at the time limit") from None
+        def slow(place,doc,q,*args):
+            ran.append((int(self.lab.now[8:10]),q["file"]))
+            def start(*cmd):
+                then = self.lab.clock()+timedelta(seconds=3000 if q["file"]=="new" else 300)
+                self.lab.now = min(then,end[0]).isoformat()
+                if then>end[0]: raise Cut
+                return self.lab.launch(*cmd)
+            with patch.object(place,"start",start): return launch(place,doc,q,*args)
+        with patch.object(week,"call",limited), patch.object(run,"launch",slow):
+            self.nights_([2,3,4,5,6],"--until","14:00")
+            self.assertIn((2,"new"),ran)
+            tags.append("0.32.6")
+            said = self.nights_(range(7,13),"--until","14:00")
+        self.assertTrue([day for day,file in ran if day>2 and file!="new"],ran)
+        self.assertIn("0.32.6 is the standard",said)
+        self.assertFalse([day for day,file in ran if day>3 and file=="new"],ran)
+
+    def test_an_order_whose_other_file_cannot_even_be_listed(self):
+        # The sitting stopped halfway and then the repository went away: the row is planned again the same night.
+        self.book["nights"]["test"] = rule(runtime="mlx",trial=False)
+        self.beside()
+        launch, needed, real, ran, gone = run.launch, fetch.needed, fetch.fetch, [], [False]
+        def lost(get):
+            def got(f,*args,**kw):
+                if f["id"]=="new" and gone[0]: raise ValueError("404 repository")
+                return get(f,*args,**kw)
+            return got
+        def go(place,doc,q,*args):
+            ran.append(q["file"])
+            if q["file"]!="new": return launch(place,doc,q,*args)
+            with patch.object(place,"start",lambda *cmd: self.lab.launch(*cmd)._replace(exit=1)): return launch(place,doc,q,*args)
+        with patch.object(run,"launch",go), patch.object(fetch,"needed",lost(needed)), patch.object(fetch,"fetch",lost(real)):
+            self.nights_([1])
+            self.assertIn("new",ran)
+            gone[0] = True
+            ran.clear()
+            self.assertIn("cannot be had",self.nights_([2]))
+            self.nights_([3,4,5,6,7,8])
+        self.assertTrue(ran)
+        self.assertNotIn("new",ran)
+
+    def test_a_release_does_not_wait_for_a_file_that_cannot_be_planned(self):
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        tags = self.publish()
+        self.night(1)
+        self.beside()
+        self.book["files"]["new"]["from"] = str(self.lab.root/"not-there")
+        tags.append("0.32.6")
+        self.assertIn("0.32.6 is the standard",self.nights_(range(2,9)))
+
+    def test_room_for_one_of_two_files(self):
+        # Without room for both, the file that the row had gets it.
+        new, old = [("mlx",None,name) for name in ("new","old")]
+        w = dict(rows=[dict(asked=dict(runtime="mlx",file=name,file_mark=None,settings={})) for name in ("new","old")],
+                 lines=dict(files={name:dict(id=name) for name in ("new","old")}))
+        row, waiting, got = nights.Row(7,{new:0,old:0},guests={new}), [], []
+        def room(doc,a):
+            if len(doc["lines"]["files"])>1: raise ValueError("no room")
+        with patch.object(nights,"room",room), patch.object(week,"machine"), patch.object(nights,"build_of",return_value=None), \
+                patch.object(fetch,"fetch",got.append):
+            self.assertTrue(nights.without_absent(row,w,SimpleNamespace(on=None),waiting))
+        self.assertEqual(([old],[],"new"),(list(row.cells),got,waiting[0]["what"]))
+
+    def test_two_files_that_both_go_first(self):
+        # Only a file beside another one makes a measured row new again.
+        cells = {("mlx",None,name):0 for name in ("a","b")}
+        latest = {("row","mlx",None):1,("row","mlx",None,"a"):1}
+        self.assertFalse(nights.came("row",nights.Row(7,cells),latest))
+        self.assertEqual({("mlx",None)},nights.came("row",nights.Row(7,cells,guests={("mlx",None,"b")}),latest))
+
+    def test_the_rest_of_a_stopped_sitting_with_two_files(self):
+        # Files in turns are one comparison, as two runtimes are: it is measured again as a whole, once.
+        self.book["nights"]["test"] = rule(runtime="mlx",trial=False)
+        self.night(1)
+        self.beside()
+        launch, ran = run.launch, []
+        def once(bad):
+            def fail(place,doc,q,*args):
+                ran.append(q["file"])
+                if not bad or q["file"]!="new": return launch(place,doc,q,*args)
+                with patch.object(place,"start",lambda *cmd: self.lab.launch(*cmd)._replace(exit=1)): return launch(place,doc,q,*args)
+            return patch.object(run,"launch",fail)
+        with once(True): self.night(2,error=True)
+        self.assertEqual({"new",self.lab.file["id"]},set(ran))
+        ran.clear()
+        with once(False): self.night(3)
+        self.assertEqual({"new":3,self.lab.file["id"]:3},{f:ran.count(f) for f in set(ran)})
+        self.assertFalse(self.night(4))
+
+    def test_a_file_that_came_to_a_measured_row(self):
+        # It waits for no age, and runs in turns with the file that the row had. The night after, nothing is due.
+        self.book["nights"]["test"] = rule(runtime="mlx",trial=False)
+        self.night(1)
+        self.assertFalse(self.night(2))
+        old = self.lab.file
+        self.beside()
+        doc, = self.night(3)
+        self.assertEqual({"new",old["id"]},{r["asked"]["file"] for r in doc["rows"]})
+        self.assertFalse(self.night(4))
+
     def test_a_new_release_and_a_new_model_get_their_turn(self):
         # After the first night neither waits until every row of a long list was measured once.
         self.book["nights"]["test"] = rule(runtime="mlx")

@@ -61,7 +61,7 @@ _LISTS = {
 _EXTRA = {
     "nights": "set trial except_machines",
     "models": "base also link about chat thinking",
-    "files": "mark also revision bytes facts make_up told_by with first_on made_for public about label mark_of",
+    "files": "mark also revision bytes facts make_up told_by with first_on beside_on made_for public about label mark_of",
     "facts": "words usual about",
     "usuals": "about",
     "columns": "under about",
@@ -127,6 +127,10 @@ def is_here(place, machine, kind, processor, runtime=None):
     """A file's runtime names the program itself, even where several share a column."""
     return (place.get("machine", "*") in ("*", machine, f"kind:{kind}") and place.get("processor", "*") in ("*", processor)
             and ("runtime" not in place or runtime in engines.choices(place["runtime"])))
+
+def stands_beside(file, *here):
+    """Whether this file is here only to be measured in turns with the one that goes first."""
+    return any(is_here(p, *here) for p in file.get("beside_on", [])) and not any(is_here(p, *here) for p in file.get("first_on", []))
 
 def machine_id(lists, name):
     machines = lists.get("machines", {})
@@ -956,7 +960,7 @@ class Lists(dict):
             at = self._locations["files", row["id"]]
             if row["kind"] not in kinds:
                 self.notes.append(f'{at}: no runtime reads {row["kind"]!r}. Add one to runtimes.jsonl.')
-            for field in ("first_on", "made_for"):
+            for field in ("first_on", "beside_on", "made_for"):
                 if field in row and (why := self._wrong_places(row[field])):
                     unknown = why.startswith("names no runtime")
                     self.faults.append(f"{at}: {field} {why}. " + ("Nothing runs under that id." if unknown else "The line stands without it."))

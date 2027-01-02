@@ -66,6 +66,8 @@ def arguments():
     file.add_argument("--first-on", nargs="+", action="extend", default=[], metavar="MACHINE/PROCESSOR",
                       help="where a run that names no file takes this one, such as kind:Mac/gpu, desk or */cpu. Every file that names a "
                            "place is measured there. Where none does, the first file without a place is (default: no place)")
+    file.add_argument("--beside-on", nargs="+", action="extend", default=[], metavar="MACHINE/PROCESSOR",
+                      help="where a run that names no file takes this one as well, in turns with the one that goes first there (default: no place)")
     file.add_argument("--made-for", nargs="+", action="extend", default=[], metavar="MACHINE/PROCESSOR",
                       help="the places that the file's own page names it for, such as /gpu or kind:Android/gpu. A run that names no file "
                            "does not take it on another processor (default: nobody has read the page)")
@@ -143,7 +145,7 @@ def same_lists(a):
 
 def same_words(a):
     """What else a command for a file asked for."""
-    lists = ("--id", [a.id] if a.id else []), ("--with", a.extras), ("--fact", a.fact), ("--first-on", a.first_on), ("--made-for", a.made_for)
+    lists = ("--id", [a.id] if a.id else []), ("--with", a.extras), ("--fact", a.fact), ("--first-on", a.first_on), ("--beside-on", a.beside_on), ("--made-for", a.made_for)
     return [word for flag, words in lists if words for word in (flag, *words)] + [f for f, on in (("--first", a.first), ("--dry-run", a.dry_run)) if on]
 
 def linked(file, model, override=None):
@@ -336,7 +338,7 @@ def discover(a, lists, folder):
             return listed(old)
         old = {}
     places = {field: [place(flag, text) for text in said] for field, flag, said in
-              (("first_on", "--first-on", a.first_on), ("made_for", "--made-for", a.made_for)) if said}
+              (("first_on", "--first-on", a.first_on), ("beside_on", "--beside-on", a.beside_on), ("made_for", "--made-for", a.made_for)) if said}
     if a.first_on and a.first:
         raise ValueError("Use --first for every place or --first-on for some, not both")
     if old and old in sources and folder != SHARED and not personal(old):
@@ -403,7 +405,7 @@ def discover(a, lists, folder):
         file["facts"] = previous | file.get("facts", {})
         if folder == SHARED:
             # Results name the old line, and so do records that know only the name. The new content gets a line of its own.
-            kept = {k: v for k, v in kept.items() if k in ("with", "public", "first_on")}
+            kept = {k: v for k, v in kept.items() if k in ("with", "public", "first_on", "beside_on")}
             file["also"] = [mark for mark in file.get("also", []) if not lists.file_of(mark)]
         file.update(kept)
     file.update(places)
@@ -731,7 +733,7 @@ def main(a):
         if name == "files" and a.command != "line":
             mark = row.get("mark", "")
             if mark.startswith("sha256:") and not (a.command == "file" and a.id and folder != SHARED):
-                wish = {k: row[k] for k in ("first_on", "made_for") if k in row}
+                wish = {k: row[k] for k in ("first_on", "beside_on", "made_for") if k in row}
                 row = next((f for f in known["files"].values() if mark in (f.get("mark"), *f.get("also", []))
                             and all(f.get(k) == row.get(k) for k in ("model", "facts", "with"))), row)
                 if any(row.get(k) != v for k, v in wish.items()):
@@ -752,7 +754,7 @@ def main(a):
             key = next((k for k in known[name] if k[0] == key[0] and read_lists.release_text(k[1]) == read_lists.release_text(key[1])), key)
         existing = known[name].get(key)
         # A line of one's own may lie over a shared one where only its places differ: --first-on and --made-for propose such a line.
-        apart = {k: 0 for k in ("first_on", "made_for") if k in row}
+        apart = {k: 0 for k in ("first_on", "beside_on", "made_for") if k in row}
         if (name == "files" and a.command == "line" and existing and folder != SHARED and not own(folder, lists.where(name, key))
                 and apart and row != existing and {**existing, **apart} == {**row, **apart}):
             existing = None

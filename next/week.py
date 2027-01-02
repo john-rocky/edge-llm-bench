@@ -749,7 +749,7 @@ def tick(a,ans,say,idle,moved,stack,night=None):
                         k = nights.key(lists,doc["machine"],q,rules),q["runtime"],nights.build_of(doc,q)
                         if listed:
                             file = q["runtime"],q["processor"],q["task"],q["file"]
-                            for key in (k,file)*whole+((q["processor"],*k[1:]),):
+                            for key in (k,file,(*k,q["file"]))*whole+((q["processor"],*k[1:]),):
                                 latest[key] = max(evening,latest.get(key,evening))
                         here = measured[doc["machine"],doc.get("unit"),q["runtime"]]
                         place = q["processor"],k[2],q["model"],q["task"],q["conditions"].get("bits")
@@ -820,6 +820,15 @@ def tick(a,ans,say,idle,moved,stack,night=None):
                 window = (a.end-a.start).total_seconds() if "row" in o["cause"] else None
                 fit(w,fs,blocked,times,(a.end-now()).total_seconds(),window,o.get("timing",False),tries(o))
             o["cannot"] = blocked
+            if listed and not dry and not o["cause"]["old"] and o["id"] in paths:
+                # The row does not wait for a file that only stands beside the others. It is planned again without it.
+                kind = w["lines"]["machine"].get("kind") or nights.run.KINDS[host.split("-")[0]]
+                beside = {r["id"] for r in w["rows"] if read_lists.stands_beside(lists["files"].get(r["asked"]["file"],{}),w["machine"],kind,
+                                                                                    r["asked"]["processor"],r["asked"]["runtime"])}
+                if blocked and blocked.keys()<=beside and len(beside)<len(w["rows"]):
+                    o["stop"] = "a file beside the others cannot be had"
+                    retire(o,o["stop"])
+                    return
             job = checked(plan.again(w,fs,tries(o),blocked))
             if "rows" not in job: return
             if dry: say.append("would measure "+o["why"]+" if its files can be had"); return

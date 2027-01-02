@@ -533,6 +533,7 @@ def first_of_each(files, *here, listed=False):
     Of each form, width and companion that can be had: every file whose line names this place in `first_on`. Where no line names it,
     the first that was made for this processor alone (`made_for`), then the first without a general assignment, and where all of them are for
     other places, the first of all.
+    A file whose line names this place in `beside_on` is taken as well: a new one is measured in turns with what stands there.
     Only a place naming this very program can override made_for."""
     alike = {}
     for f in files:
@@ -541,9 +542,12 @@ def first_of_each(files, *here, listed=False):
     taken = set()
     for some in alike.values():
         named = [f for f in some if any(read_lists.is_here(place, *here) for place in f.get("first_on", []))]
-        free = [f for f in some if unassigned(f.get("first_on", []))]
+        beside = [f for f in some if any(read_lists.is_here(place, *here) for place in f.get("beside_on", []))]
+        # By itself a new file takes no place. Where nothing else can be had, it is the first.
+        others = [f for f in some if f not in beside] or some
+        free = [f for f in others if unassigned(f.get("first_on", []))]
         own = [f for f in free if not f.get("first_on") and len({p.get("processor", "*") for p in f.get("made_for", [])} - {"*"}) == 1]      # it fits here, and nowhere else
-        taken.update(f["id"] for f in named or own[:1] or free[:1] or some[:1])
+        taken.update(f["id"] for f in [*(named or own[:1] or free[:1] or others[:1]), *beside])
     return taken
 
 def order(rows, launches):

@@ -64,6 +64,10 @@ The order is the order of preference: a run without `--file` takes the first fil
 Where another file goes first on some machines only, its line names them: `"first_on":[{"machine":"kind:Mac","processor":"gpu"}]`.
 Either may be left out, and `machine` may be an id. Every file that names the place is measured there, and none of the others of its
 kind and width. `add.py file ... --first-on kind:Mac/gpu` writes it, `next/tools/first_on.py` for all the tracked models at once.
+A new file that may be faster is measured in turns with the file that goes first: `"beside_on":[{"machine":"kind:Mac","processor":"gpu"}]` in its line,
+or `add.py file ... --beside-on kind:Mac/gpu`. It is for the files of every runtime alike and takes no place from another file. When both have numbers, give the
+faster one the place and take `beside_on` out of the line.
+`python3 next/tools/beside_on.py FILE_ID` writes it at the places that the file is made for, with `--before` also for a file that no longer goes first.
 That list tracks Macs, iPhones and Android phones. Linux and Windows take the file that all of these take on the same processor.
 Where the page of a file names it for some places only, its line says so in the same form: `"made_for":[{"processor":"gpu"}]`, or
 `add.py file ... --made-for "*/gpu"`. A run without `--file` or `--all-files` does not take it on another processor there, and a number that was measured

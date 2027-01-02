@@ -71,7 +71,7 @@ def named(at, every):
         if (whole := {p for p in every if p[1] == cpu}) and whole <= at:
             words.append({"processor": cpu})
             left -= whole
-    for kind in PLATFORMS:
+    for kind in (*PLATFORMS, *OTHERS):
         here = [cpu for cpu in PROCESSORS if (kind, cpu) in left]
         words += [{"machine": f"kind:{kind}"}] if len(here) == len(PROCESSORS) else [{"machine": f"kind:{kind}", "processor": cpu} for cpu in here]
     return words
@@ -110,7 +110,8 @@ def arranged(rows, bits, wanted):
 
 def disagreements(files, wanted):
     for (model, kind, bits), places in wanted.items():
-        some = [f for f in files if (f["model"], f["kind"], f.get("facts", {}).get("bits")) == (model, kind, bits) and not f.get("with")]
+        # What only stands beside them for a while (`beside_on`) is no difference.
+        some = [{k: v for k, v in f.items() if k != "beside_on"} for f in files if (f["model"], f["kind"], f.get("facts", {}).get("bits")) == (model, kind, bits) and not f.get("with")]
         asked = dict(places)
         for way in dict.fromkeys(p[1:] for p in places):
             there = [ids for place, ids in places.items() if place[1:] == way]

@@ -469,8 +469,10 @@ class Reader(Folder):
         both = [{"runtime": [RUNTIME["id"], "second"]}]
         bad = [{"runtime": ["second", "unknown"]}]
         path = self.put("files", dict(FILE, first_on=first, made_for=both),
-                        dict(FILE, id="g", first_on=bad, made_for=[{"runtime": "other"}]))
+                        dict(FILE, id="g", first_on=bad, made_for=[{"runtime": "other"}]), dict(FILE, id="h", beside_on="kind:Mac"))
         lists = bench.read(self.root)
+        self.assertRegex(lists.faults.pop(), r":3: beside_on .* The line stands without it\.$")
+        self.assertNotIn("beside_on", lists["files"]["h"])
         self.assertEqual([f"{path}:2: {field} names no runtime: '{key}'. Nothing runs under that id."
                           for field, key in (("first_on", "unknown"), ("made_for", "other"))], lists.faults)
         row = lists["files"]["g"]

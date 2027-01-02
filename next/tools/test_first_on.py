@@ -31,6 +31,11 @@ class FirstOn(unittest.TestCase):
             self.assertEqual(words, tool.named(at, set(EVERY)))
             self.assertEqual(at, {p for p in EVERY if any(tool.read_lists.is_here(w, "some machine", *p) for w in words)})
 
+    def test_what_stands_beside_is_no_difference(self):
+        rows, here = [line("old"), line("new", beside_on=[{"machine": "*"}])], {("Mac", "gpu", "one"): {"old"}}
+        self.assertEqual([], list(tool.disagreements(rows, {("m", "gguf", "4"): here})))
+        self.assertEqual(rows[1], tool.arranged(rows, "4", here)[1])
+
     def test_any_choice_can_be_written(self):
         """Each platform and processor can select one or two of four files of the same bit width, regardless of earlier selections. Files of other widths and manual selections for
         a single machine, stay as they are, and a second time changes nothing."""
