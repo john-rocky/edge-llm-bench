@@ -13,6 +13,7 @@ RAW = "results/raw/"
 NETWORK = re.compile(r"""(?imx)(?!^\d+\.[0-5]\d\.\d{3}\.\d{3}[ ][DEIW][ ])(?<![\w.:])(?:(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01])|169\.254)\.\d{1,3}\.\d{1,3}(?![\w.])
     |(?:f[cd][0-9a-f]{2}|fe80)::?[0-9a-f]{1,4}:[0-9a-f:]+|(?:[0-9a-f]{2}:){5}[0-9a-f]{2}(?![\w:]))""")
 MESSAGE = "Add weekly measurements"
+LATE = re.compile("time limit|too late to(?:day|night)?|not enough time today")      # the words of week.py and nights.py for work that the time left was too short for
 HERE = ROOT/"next"
 sys.path[:0] = [str(HERE),str(ROOT),str(ROOT/"scripts")]
 
@@ -347,6 +348,8 @@ def main(argv=None):
     now = datetime.now()
     end = datetime.combine(now.date(),datetime.strptime(a.until,"%H:%M").time())
     if a.at and a.at>a.until and now.strftime("%H:%M")>=a.at: end += timedelta(days=1)
+    if not a.at and now-end>timedelta(hours=12): end += timedelta(days=1)      # as in week.py: from 23:30 until 05:00
+    over = f"Time ran out at {a.until}, before the start at {now:%H:%M}" if end<=now else None
     log = Path("mine/logs")/f"{now.date()}.log"
     log.parent.mkdir(parents=True,exist_ok=True)
     night = dict(new=[],ready=[],finished=set(),end=end.astimezone(),make_room_on_iphone=a.make_room_on_iphone)
@@ -383,7 +386,7 @@ def main(argv=None):
         step("Update",update)
         try:
             if late: hold(late)
-            elif why: notes.append(why)
+            elif why: hold(over or why)
             else:
                 if a.wait_with: night["check"] = lambda: ready(a.wait_with,end)
                 import week
@@ -402,6 +405,7 @@ def main(argv=None):
                     for row in answer.get(key,[]):
                         (notes if key=="waiting" else errors).append(f"{row['what']} {row['why']}")
                 if code==2: hold(f"Check the weekly options and lists in {log}")
+                if not answer.get("measured") and "--dry-run" not in args and any(LATE.search(x) for x in notes): hold("Time ran out before anything was measured")
                 if night["ready"]:
                     if not a.send: notes.append("Local only. Use --send to publish")
                     elif not branch: hold("Set an upstream before sending")

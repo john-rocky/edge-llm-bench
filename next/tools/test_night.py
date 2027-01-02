@@ -547,8 +547,27 @@ llama-server --host=127.0.0.1, loading model.local.gguf on Windows 10.0.26200.43
         words = (sp.list2cmdline if os.name=="nt" else shlex.join)(cmd)
         self.assertFalse(night.wait(words,self.lab.clock()+timedelta(seconds=.1)))
         self.assertLess(time.monotonic()-start,30)
-        self.assertIn("Time ran out",self.fire("12-04","--until","00:01"))
+        self.assertIn("Time ran out at 00:01, before the start at 03:00",self.fire("12-04","--until","00:01",code=1))
         self.assertFalse(self.seats())
+
+    def test_the_end_of_a_night_that_was_started_by_hand(self):
+        """Without --at the end is read as week.py reads it: one of more than twelve hours ago is that of the next day."""
+        for day,at,until,end in (("12-04","22:30","03:00","12-05 03:00"),("12-06","01:00","03:00","12-06 03:00"),("12-07","15:01","03:00","12-08 03:00"),("12-09","23:59","00:30","12-10 00:30")):
+            with self.subTest(at=at):
+                self.assertNotIn("Time ran out",self.fire(day,"--until",until,send=False,at=at))
+                self.assertIn(f"Start 2026-{day} {at}, until 2026-{end}",self.log.read_text())
+                self.assertEqual(1,len(self.seats()))      # measured in the first night, and not due again
+        for at,until in (("08:00","03:00"),("15:00","03:00"),("03:00","03:00")):
+            with self.subTest(at=at):
+                self.assertIn(f"Time ran out at {until}, before the start at {at}",self.fire("12-10","--until",until,send=False,code=1,at=at))
+
+    def test_a_night_that_was_too_short_for_anything_ends_with_1(self):
+        said = self.fire("12-04","--until","03:01",send=False,code=1)
+        self.assertIn("Time ran out before anything was measured",said)
+        self.assertFalse(self.seats())
+        self.fire("12-05",send=False)
+        self.assertEqual(1,len(self.seats()))
+        self.assertNotIn("Time ran out",self.fire("12-06","--until","03:01",send=False))      # nothing was left to measure
 
     def test_wait_check_after_the_last_order(self):
         # A failed check must still let the finished sitting reach the branch.
@@ -797,7 +816,7 @@ night.borrowed("week","windows_job"); assert sys.modules["week"] is week"""
     def test_a_wait_without_an_end_leaves_the_files_of_a_measurement(self):
         self.rival("new")
         words = (sp.list2cmdline if os.name=="nt" else shlex.join)([sys.executable,"-c","exit(3)"])
-        for why,code,change in (("Wait command exited 3",1,week.ExitStack()),("Time ran out",0,patch.object(night,"wait",return_value=False))):
+        for why,code,change in (("Wait command exited 3",1,week.ExitStack()),("Time ran out",1,patch.object(night,"wait",return_value=False))):
             with self.subTest(why), week.ExitStack() as stack, change:
                 week.lock(stack,self.one/"mine/results/orders/lock")
                 self.assertIn(why,self.fire("12-04","--wait-with",words,code=code))

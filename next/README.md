@@ -148,6 +148,7 @@ Choose hours in which the computer has no other work. On Linux and Windows, a me
 It runs `next/tools/night.py` with the Python that set the clock, and with `BENCH_CACHE`, `BENCH_MINE`, `BENCH_KEEP_FREE`, `BENCH_KEEP_FILES`, `BENCH_SWIFT_RESOLVE`, `BENCH_IOS_SIGNING`, `BENCH_IOS_APPS`, `HF_HOME` and `ANDROID_NDK_HOME` as they were then. See `mine/logs/YYYY-MM-DD.log` the next day.
 Add `--wait-with "program arguments"` before `--` to wait for other work. Give a program that exits with 0 when
 the machine is ready. If time runs out first, the measurement waits until the next night.
+A night ends with 1 if something failed or if time ran out before anything was measured. The last line of its log says which. Otherwise it ends with 0.
 A night also waits for another measurement on this machine to end. The clone is updated after both.
 An order can include several rows. While time remains and the machine still answers,
 the same program runs once after each attempted order.
@@ -166,7 +167,7 @@ If you cannot push to this repository, fork it on GitHub and send there: `git re
 The clone then gets new lists and programs from your fork, so press **Sync fork**, then **Update branch** on GitHub from time to time.
 If a file fails the checks, the log names the sitting to review. After a failed push the next night tries again.
 `mine/sent.txt` names what was sent. It is not sent again, also after you take it off the branch.
-To run once without changing the clock, start `python3 next/tools/night.py --at 23:30 --until 07:00` at 23:30 with the same options.
+To run once without changing the clock, start `python3 next/tools/night.py --until 07:00` with the same options. If 07:00 was more than twelve hours ago, it means the next morning.
 
 To get a page from your fork, allow workflows in its **Actions** tab and choose **GitHub Actions** under **Settings > Pages > Source**.
 GitHub keeps workflows with a schedule switched off in a fork. With [`gh`](https://cli.github.com), GitHub's own program, signed in, switch this one on:
