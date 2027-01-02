@@ -137,7 +137,10 @@ python3 next/tools/clock.py off
 
 Run `on` again to change the time or the options. Use local time. An end earlier than the start means the next morning.
 The clock uses your launchd agent, systemd user timer, crontab or Windows task. On Windows an administrator's clock starts with nobody signed in, anybody else stays signed in.
+On a Mac the clock starts only while you are signed in to its desktop, so sign in there once after a restart. A login over ssh is not enough.
+On Linux the systemd timer starts only while you are signed in. Run `loginctl enable-linger` once, and it starts with nobody signed in.
 A Windows laptop has to be on its charger.
+Choose hours in which the computer has no other work. On Linux and Windows, a measurement on the CPU does not count if other programs kept more than about 0.3 of a core busy beside it. The records of that night in `mine/results` say so.
 It runs `next/tools/night.py` with the Python that set the clock, and with `BENCH_CACHE`, `BENCH_MINE`, `BENCH_KEEP_FREE`, `BENCH_KEEP_FILES`, `BENCH_SWIFT_RESOLVE`, `BENCH_IOS_SIGNING`, `BENCH_IOS_APPS`, `HF_HOME` and `ANDROID_NDK_HOME` as they were then. See `mine/logs/YYYY-MM-DD.log` the next day.
 Add `--wait-with "program arguments"` before `--` to wait for other work. Give a program that exits with 0 when
 the machine is ready. If time runs out first, the measurement waits until the next night.
