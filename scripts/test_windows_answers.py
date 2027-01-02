@@ -627,10 +627,11 @@ windows_answers.main()
         def slow(action, plan, *args):
             if action != "ask":
                 return fake(action, plan, *args)
-            loading = self.work / json.loads(plan.read_bytes())["replies"] / "loading"
-            return [sys.executable, "-c", "import sys, time; time.sleep(.2); open(sys.argv[1], 'w').close(); "
-                    "print(sys.argv[3], flush=True); open(sys.argv[2], 'w').close(); time.sleep(.2)",
-                    str(loading), str(loading.with_name("ready")), CUDA]
+            replies = self.work / json.loads(plan.read_bytes())["replies"]
+            # The file that starts the timer comes last, and the program stays until its card was seen: no step of it has to be quick.
+            return [sys.executable, "-c", "import pathlib, sys, time; time.sleep(.2); print(sys.argv[2], flush=True); "
+                    "r = pathlib.Path(sys.argv[1]); (r / 'ready').touch(); (r / 'loading').touch(); "
+                    "next((1 for _ in range(6000) if (r / 'confirmed').exists() or time.sleep(.01)), 0)", str(replies), CUDA]
         self.use(patch.object(pc, "command", side_effect=slow))
         self.use(patch.object(pc, "VERIFY", .08))
         self.assertIn("1 waiting (record refused)", self.queue().run())
