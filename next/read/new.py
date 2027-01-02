@@ -109,6 +109,7 @@ def system_release(a):
 
 
 def enrich(a, lists, find):
+    if 'order' in a and not isinstance(a['order'], list): a['order'] = None
     if type(a.get('context')) is float and a['context'].is_integer(): a['context'] = int(a['context'])
     rt, m, tag, ctx = (a.get(k) for k in ('runtime','machine','release','context'))
     if any(x['id'] == rt and x.get('system_release') for x in rows(lists, 'runtimes') or ()):
@@ -265,26 +266,27 @@ def first_text(p, outside):
         vals['prefill_tps'][ORDER] = engine['v']
 
 
-def split(a, use_text=False):
+def split(a, record, lists):
     ps, c = a['passes'], a['conditions']
+    use_text = use_first_text(a, lists)
     for i,p in enumerate(ps):
-        outside = mapping(p.get('outside')).copy()
-        extract(p, PASS, a['details'], f'passes.{i}.')
+        outside = mapping(record['passes'][i].get('outside'))
         measures(p, a, outside, defer=True)
         # Keep the total and the reply speed on their original clocks.
         if use_text and (why := first_text(p, outside)):
             a['notes'].append(f"Pass {p.get('n') or i+1} has {why}.")
         if not isinstance(p.get('counts'), bool): p.pop('_total', None)       # a time is added up only for a pass that says whether it counts
-    for p in ps:
         p.setdefault('n')
         if not isinstance(p.get('counts'), bool): p.update(counts=False, why=p.get('why') or 'The record does not say whether it counts')
         if p.get('role') == 'after start-up run':
             p['role'] = 'after start-up'
+        if p.get('role') not in ('first','later','after start-up'):
+            p['role'] = c.get('reply') if c.get('reply') in ('later','after start-up') else 'first'
     counted = [p.get('role') for p in ps if p.get('counts') is True]
     first = next((p for p in ps if (p['counts'] or p.get('why') == 'Only the later replies count')
                   and p.get('role') in ('first', 'after start-up') and p['values'] and p.get('reply_tokens')!=0), None)
     if 'later' in counted: c['reply'] = 'later'
-    else: c.setdefault('reply', next(iter(counted), 'later'))
+    elif c.get('reply') not in ('first','later','after start-up'): c['reply'] = next(iter(counted), 'later')
     if 'later' in counted and first:
         first.update(counts=False, why=first.get('why') or 'The later replies count here')
         cold = deepcopy(dict(a, id=a['id']+'#first', conditions=dict(c,reply=first['role'])))
@@ -307,7 +309,7 @@ def kind_of(d):
     return read_lists.platform_kind(kind) if isinstance(kind, str) else kind
 
 
-def launches(objects, lists):
+def starts(objects, lists):
     times, kinds, prepared = {}, {}, []
     for rid, source, obj, *said in sorted(objects, key=lambda row: str(row[0])):
         d = mapping(obj)
@@ -319,11 +321,31 @@ def launches(objects, lists):
             kind = kind_of(d)
             if kind and (m not in kinds or t and (not kinds[m][0] or t > kinds[m][0])): kinds[m] = t, kind
         prepared.append((rid,source,obj,d,t,s,m,bool(said),*(said[0] if said else ((),None))))
-    result = converted(prepared, times, kinds, lists)
-    for a in result:
-        for p in a['passes']:
-            for k,how in p.pop(UNUSABLE,{}).items(): p['values'].setdefault(k,{'v':None,'how':how})
-    return sorted(result,key=lambda a:a['id'])
+    return converted(prepared, times, kinds, lists)
+
+
+def replies(a, record, lists, full_reader=False):
+    try:
+        made = list(split(a, record, lists))
+        mark_pause(a, reply_pause(a, record, lists))
+        # Without that start the list `withheld` takes them away (`mac-first-order`).
+        same = record.get('start_before') == 'same'
+        if same:
+            for x in made: mark_first(x, lists, same)
+        if not full_reader:
+            for x in made: withhold(x, record, lists)
+            finish_totals(made)
+        for x in made:
+            for p in x['passes']:
+                for k,how in p.pop(UNUSABLE,{}).items(): p['values'].setdefault(k,{'v':None,'how':how})
+        return made
+    except (ValueError, TypeError, AttributeError, LookupError, ArithmeticError, RecursionError):
+        a.update(broken='The record has invalid fields', passes=[])
+        return [a]
+
+
+def launches(objects, lists):
+    return sorted((x for a,d in starts(objects, lists) for x in replies(a, d, lists)), key=lambda a:a['id'])
 
 
 @lru_cache(maxsize=None)
@@ -386,7 +408,6 @@ def converted(prepared, times, kinds, lists):
     find = file_lookup(lists or {})
     machines = {x['id']:x.get('kind') for x in rows(lists,'machines')}
     early = {x['id'] for x in rows(lists,'runtimes') if parts_early(x)}
-    result = []
     for rid, source, obj, d, t, s, m, full_reader, said, no_launch in prepared:
         a = dict(id=str(rid),source=[str(source)],conditions={},notes=[],known={},asides=[],broken=None)
         try:
@@ -411,18 +432,8 @@ def converted(prepared, times, kinds, lists):
             elif missing: a['broken'] = a['broken'] or 'The record does not say its '+missing
             if not isinstance(a.get('passes'),list): a['passes'] = []
             whole_native(a, lists)
-            made = list(split(a, use_first_text(a, lists)))
-            mark_pause(a, reply_pause(a, d, lists))
-            # Without that start the list `withheld` takes them away (`mac-first-order`).
-            same = d.get('start_before') == 'same'
-            if same:
-                for x in made: mark_first(x, lists, same)
-            # The full reader validates the launches once more before adding their totals.
-            if not full_reader:
-                for x in made: withhold(x, d, lists)
-                finish_totals(made)
-            result.extend(made)
+            for i,p in enumerate(a['passes']):
+                extract(p, PASS, a['details'], f'passes.{i}.')
         except (ValueError, TypeError, AttributeError, LookupError, ArithmeticError, RecursionError):
             a.update(broken='The record has invalid fields', passes=[])
-            result.append(a)
-    return result
+        yield a, d

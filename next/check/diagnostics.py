@@ -1,5 +1,9 @@
 """Explain each discrepancy in the report. Keep programmatic results uncapped."""
 from collections import Counter
+from contextlib import contextmanager
+
+# Set to True to enforce the original-record and release watch checks.
+STOP_ON_RECORD_CHECKS = True
 
 RULES = {
     "began": "Local date of the first start for the machine and set",
@@ -60,9 +64,23 @@ class Findings(list):
         super().__init__()
         self.coordinates = {}
         self.current = None
+        self.failed = set()
 
     def locate(self, **where):
         self.current = where
+
+    @contextmanager
+    def record(self, key):
+        """One record can supply both a first and a later reply."""
+        try:
+            yield
+        except (Exception, SystemExit) as exc:
+            if key not in self.failed:
+                self.failed.add(key)
+                self.locate(record=key, error=type(exc).__name__)
+                self.add("input", f"Record {key}: {type(exc).__name__}: {exc}")
+        finally:
+            self.locate()
 
     def add(self, kind, text):
         self.append(text + f" [{kind} | rule {RULES[kind]}]")

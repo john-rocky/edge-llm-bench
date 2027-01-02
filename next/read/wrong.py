@@ -37,7 +37,7 @@ def start_reason(start, made_at):
 
 
 def outside(v, limit):
-    return v and v > 0 and not limit.get('minimum', 0) <= v <= limit.get('maximum', math.inf)
+    return type(v) in (int, float) and v > 0 and not limit.get('minimum', 0) <= v <= limit.get('maximum', math.inf)
 
 
 def remember_readings(p):
@@ -57,7 +57,9 @@ def speed_reason(passes):
         if 'ttft_s' in p and not math.isfinite(float(p['ttft_s']) * 1000):
             return LIMITS['overflow']
         for name, limit in LIMITS['measures'].items():
-            if outside(p.get('reported', {}).get(name), limit) or outside(p['values'].get(name, {}).get('v'), limit):
+            reading = p['values'].get(name, {})
+            if (outside(p.get('reported', {}).get(name), limit) or outside(reading.get('v'), limit)
+                    or outside(reading.get('order'), limit)):
                 return limit['why']
 
 
@@ -123,8 +125,7 @@ def mended(record):
 
     def clean(x, at, part=False):
         if at and (needs := fault(x, at, new, part)):
-            text = x if isinstance(x, str) else json.dumps(x, ensure_ascii=False, default=str)
-            said.setdefault('.'.join(at), (at, f"The record's {'.'.join(at)} is not {needs}: {text[:40]}"))
+            said.setdefault('.'.join(at), (at, f"A field in the record is not {needs}."))
             return nothing(at)
         if isinstance(x, dict):
             found = {k: clean(v, (*at, str(k))) for k, v in x.items()}

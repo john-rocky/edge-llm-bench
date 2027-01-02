@@ -3,9 +3,10 @@ import copy
 import re
 import statistics
 from collections import defaultdict
+from ..fields import driver
 from .fields import *
 from .identity import mapping
-from .records import HELPED, HELPER, compact
+from .records import HELPED, HELPER, compact, put_away
 
 KEY = (MACHINE, UNIT, SYSTEM, PROCESSOR, MODEL, TASK, CONDITIONS, CONTEXT, RUNTIME, PROGRAM, RELEASE, DRAFT, SETTINGS, SET, 'apart', 'paused')
 OTHER_PROGRAMS = 'other programs ran beside it'
@@ -32,10 +33,10 @@ WORDS = {HELPER_TABLE: HELPER, SHARED_GPU: SHARED_GPU, 'other programs ran besid
          "the two clocks of one side's reply": 'two clocks disagree', 'our own build': 'not the published package', 'not timed in the same state': 'state not recorded'}
 
 
-def key(x, reply=True):
+def key(x, reply=True, way=True):
     facts = x.get(CONDITIONS) or {}
     if not reply: facts = {k: v for k, v in facts.items() if k != 'reply'}
-    return compact([facts if k == CONDITIONS else x.get(k) for k in KEY] + [mapping(x.get(FILE)).get(MARK)])
+    return compact([facts if k == CONDITIONS else x.get(k) for k in KEY] + [mapping(x.get(FILE)).get(MARK)] + [driver(x)] * way)
 
 
 def numbers(launches):
@@ -327,10 +328,12 @@ def bring_back(launches, again):
     again = {i: those for i, those in again.items() if any(not x[BROKEN] for x in those)}
     others = [x for x in launches if x[ID] not in again]
     sound = {key(x) for x in others if not x[BROKEN]}
-    failed = {key(x, reply=False) for x in others if x[BROKEN] and not x[BROKEN].endswith(DIAGNOSTIC)}         # which is no launch of the number
+    # A diagnostic is no launch of the number. One that failed before its first pass may name its runner alone: it stands for each program, unless a folder of diagnostics holds it.
+    failed = {key(x, reply=False, way=bool(driver(x)[0]) or DIAGNOSTIC in map(put_away, x.get(SOURCE) or ()))
+              for x in others if x[BROKEN] and not x[BROKEN].endswith(DIAGNOSTIC)}
     back = {}
     for i, those in again.items():
-        those = [x for x in those if not x[BROKEN] and key(x) not in sound and key(x, reply=False) not in failed]
+        those = [x for x in those if not x[BROKEN] and key(x) not in sound and not failed & {key(x, reply=False), key(x, reply=False, way=False)}]
         for x in those: x['asides'] = sorted({*x['asides'], CACHED})
         if those: back[i] = those
     return back

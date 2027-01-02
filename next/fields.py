@@ -67,8 +67,13 @@ def draft_key(x):
     return draft
 
 
+def driver(x):
+    way = x.get("way") or {}
+    return way.get("program"), way.get("runner")
+
+
 def identity(x):
-    return [x["file"]["mark"]] + [draft_key(x) if f == AUXILIARY_FILE else x.get(f) for f in GROUP] + [bool(x.get("apart")), bool(x.get("paused"))]
+    return [x["file"]["mark"]] + [draft_key(x) if f == AUXILIARY_FILE else x.get(f) for f in GROUP] + [bool(x.get("apart")), bool(x.get("paused")), driver(x)]
 
 
 def pause_differs(a, b, measure=SPEED):

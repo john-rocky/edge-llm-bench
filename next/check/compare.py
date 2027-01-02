@@ -3,7 +3,7 @@ from collections import namedtuple
 from dataclasses import dataclass, field
 from itertools import product
 from math import isfinite
-from next.fields import pause_differs
+from .readings import kept_apart
 from .limits import exact, multiplier, ends, clock, label
 from . import bounds, cautions
 from .column import encode, word
@@ -161,8 +161,7 @@ def answer(outcomes):
 
 def pause_closes(b, a, z, m):
     """The line that leaves this pair without an order because only one of them followed a pause, or a start of the same program."""
-    facts = dict.fromkeys(k for k, differs in (("reply pause", pause_differs(a.data, z.data, m)), ("first start", cautions.first_starts_differ(a, z, m))) if differs)
-    for fact in facts:
+    for fact in kept_apart(a.data,z.data,m):
         _, _, line = min(cautions.matches(b, a, z, m, {fact: None}), default=(0, 0, {}))
         if line.get("percent", cautions.WORD) is None:
             return line

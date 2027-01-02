@@ -194,6 +194,7 @@ class NewRecords(unittest.TestCase):
                     reed = next(n for n in page['numbers'].values() if n['runtime'] == 'reed')
                     speed = reed['values']['prefill_tps']
                     self.assertEqual(speed['v'], 600)
+                    self.assertNotIn('no_engine', speed)
                     self.assertNotIn('order', speed)
                     prompt = [p for p in pairs if p['measure'] == 'prefill_tps']
                     self.assertTrue(prompt)

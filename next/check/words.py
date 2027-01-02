@@ -102,20 +102,21 @@ def collect(section, words, measures):
 
 
 def aside_texts(b, n, asides, ms, details):
-    aside_words = []
-    for w in asides:
+    # A shared label takes its last place in the list. If any rule names
+    # measures, show the label once for each measure covered by any of them.
+    places = {b.aside_text(w):i for i,w in enumerate(asides)}
+    measured = {b.aside_text(w) for w in asides if b.aside(w).get("measures")}
+    words = [None] * len(asides)
+    for w in n.asides:
         line = b.aside(w)
         text = b.aside_text(w)
-        if w not in n.asides:
-            aside_words.append(None)
-        elif "measures" in line:
-            aside_words.append(None)
+        if text in measured:
             for m in ms:
-                if m in line["measures"] or m in line.get("also_at", ()):
-                    details[len(aside_words),(text,m)].append(m)
+                if m in line.get("measures", ms) or m in line.get("also_at", ()):
+                    details[places[text]+1,(text,m)].append(m)
         else:
-            aside_words.append(text)
-    return aside_words
+            words[places[text]] = text
+    return words
 
 
 def render(b, picks, section):

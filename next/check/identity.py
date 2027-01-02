@@ -3,11 +3,18 @@
 
 class Files:
     def __init__(self, lists, launches):
-        self.lookup = getattr(lists, "file_of", None)
-        if self.lookup is None:
-            by_mark = {mark:line for line in lists.get("files", {}).values()
-                       for mark in [line.get("mark"), *(line.get("also") or [])] if mark}
-            self.lookup = by_mark.get
+        # A primary mark wins over an alias. An ambiguous alias names no file.
+        by_mark = {}
+        files = lists.get("files", {}).values()
+        for line in files:
+            if mark := line.get("mark"):
+                by_mark.setdefault(mark,line)
+        for line in files:
+            for alias in line.get("also") or ():
+                other = by_mark.setdefault(alias,line)
+                if other and other is not line and other.get("mark") != alias:
+                    by_mark[alias] = None
+        self.lookup = by_mark.get
 
     def group(self, f):
         # A name or a revision alone does not tell the content.

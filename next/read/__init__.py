@@ -507,11 +507,11 @@ def part(fresh):
         if (folder := Path(entry[SOURCE]).parent, data[SET]) in again: data[SET] = folder.as_posix()
 
 
-def current_launches(new, fresh, tables):
-    recent,originals=[],{k:(e,d) for k,e,d,_ in fresh}
+def current_launches(new, fresh, tables, groups=(), made_at=None):
+    pending,originals=[],{k:(e,d) for k,e,d,_ in fresh}
     if fresh:
-        for x in new.launches([(k,e[SOURCE],d,said) for k,e,d,said in fresh],tables):
-            e,d=originals[x[ID] if x[ID] in originals else x[ID].removesuffix('#first')]
+        for x,d in new.starts([(k,e[SOURCE],d,said) for k,e,d,said in fresh],tables):
+            e=originals[x[ID]][0]
             x['records']=[{k:e[k] for k in (SOURCE,RECORD)}]
             recorded = word(d.get(START))
             if recorded and not x.get(START) and wrong.start_time(recorded):
@@ -550,10 +550,28 @@ def current_launches(new, fresh, tables):
                 if x.get(PROCESSOR) and x.get(BROKEN)=='The record does not say its processor': x[BROKEN]=None
                 lists_api.complete(tables,x)
                 attach(x,[],{}, {})
-            if not publishable(x,e): continue
-            e[TO].append(x[ID])
-            recent.append(x)
-    return recent, originals
+            if publishable(x,e): pending.append(x)
+
+    # Only public starts can supply another record's kind. The last possible start decides.
+    def priority(x):
+        when = x.get('recorded_start', x.get(START))
+        return not (made_at and wrong.start_reason(when, made_at)), time_of(x.get(START))[2]
+    starts = [g[0] for g in groups] + pending
+    kinds = {x[MACHINE]:x['kind'] for x in sorted(starts,key=priority)
+             if x.get('kind') and isinstance(x.get(MACHINE),str)}
+    for x in starts:
+        name=word(x.get(MACHINE))
+        kind=tables['devices'].get(name,{}).get('kind')
+        if kind: x['known']['kind']='list'
+        x['kind']=kind or kinds.get(name)
+
+    recent=[]
+    for x in pending:
+        e,d=originals[x[ID]]
+        for launch in reversed(new.replies(x,d,tables,full_reader=True)):
+            e[TO].append(launch[ID])
+            recent.append(launch)
+    return sorted(recent,key=lambda x:x[ID]), originals
 
 
 def _read(root, lists, public, originals, copies, made_at):
@@ -619,8 +637,7 @@ def _read(root, lists, public, originals, copies, made_at):
     rows = [r for r in rows if publishable(r, ledger[r[ID]], words.get(r[ID]), facts.get(r[ID]))]
     part(fresh)
     # A rejected record must not supply a date or kind, even to a record in the other format.
-    recent, originals = current_launches(new, fresh, tables)
-    impossible = {id(r) for r in [*rows,*recent] if wrong.start_reason(r.get('recorded_start', r.get(START)), made_at)}
+    impossible = {id(r) for r in rows if wrong.start_reason(r.get('recorded_start', r.get(START)), made_at)}
     fix_clocks(rows)
     # Different repository names can refer to one measured file. Resolve
     # unknown spellings only from a unique listed model for the same digest.
@@ -637,6 +654,8 @@ def _read(root, lists, public, originals, copies, made_at):
             r[NOTES] = [s for s in r[NOTES] if not s.startswith('No model in the list names ')]
     repeated(rows)
     launches,groups,again,mine=[],list(join(rows)),{},defaultdict(list)
+    recent, originals = current_launches(new, fresh, tables, groups, made_at)
+    impossible.update(id(r) for r in recent if wrong.start_reason(r.get('recorded_start', r.get(START)), made_at))
     set_days = calendar(rows, groups, tables, recent, impossible)
     for x in recent:
         if x.get(BROKEN) != 'The record has invalid fields':
@@ -671,25 +690,16 @@ def _read(root, lists, public, originals, copies, made_at):
         new.withhold(x, record, tables, root)
         if new.alone((root/x[SOURCE][0]).parent, record, tables['engines']): x['alone']=True
     public.check_numbers(launches)
-    odd_clocks = set()
     for n,x in enumerate(launches):
         clock_error = wrong.start_reason(x.get('recorded_start', x.get(START)), made_at)
         if reason := clock_error or wrong.speed_reason(x[PASSES]):
             x[BROKEN] = reason
             x['known'] = dict(x['known'], broken='list')
-        if clock_error: odd_clocks.add(x[ID])
         # A failed reply can still have a place in its set. An impossible clock cannot.
         if x.get(BROKEN) and x.get(START) and not clock_error:
             if public.in_sequence(x) if n < old else not put_away(x[SOURCE][0]): x['in_sequence']=True
-    kinds={}
     byid={x[ID]:x for x in launches}
-    for x in sorted(launches,key=lambda a:(a[ID] not in odd_clocks,time_of(a.get(START))[2])):       # the last possible start decides
-        if x.get('kind') and isinstance(x.get(MACHINE),str): kinds[x[MACHINE]]=x['kind']
     for x in launches:
-        name=word(x.get(MACHINE))
-        kind=tables['devices'].get(name,{}).get('kind')
-        if kind: x['known']['kind']='list'
-        x['kind']=kind or kinds.get(name)
         if not x.get(RELEASE):
             x[RELEASE] = 'not told'
         say_made_for(x, tables['find'](mapping(x.get(FILE)).get(MARK)), tables)

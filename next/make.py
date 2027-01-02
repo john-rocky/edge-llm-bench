@@ -1283,7 +1283,7 @@ def checkpoint(stage, target, data):
 
 
 def written_files(folder, checked, orders):
-    """Rebuild the public view from the checked table and the watch's own answer."""
+    """Rebuild the public view from the checked table and release comparisons."""
     expected = json.loads(checked[VIEW])
     for number in expected["numbers"].values():
         number.pop("watch", None)
@@ -1516,6 +1516,13 @@ def without_today(given, folders):
 def build(args, out, before, began):
     path = report_path(args, out)
     journal = module("leave_out").Journal()
+    advisories = []
+
+    def save(**extra):
+        if advisories:
+            extra["advisories"] = advisories
+        write_report(path, dict(journal.report(), **extra))
+
     part = "read_lists.read"
     try:
         tables = lists_for(args)
@@ -1595,6 +1602,7 @@ def build(args, out, before, began):
                           where=where, records=records, omitted=journal.snapshot(),
                           **({"today": False} if alone else {}))
             run_check(findings, part, result)
+            run_check(advisories, "check.readings", getattr(result, "advisories", ()))
             if first:
                 journal.begin(view, getattr(result, "inventory", {}), previous)
                 review = result
@@ -1611,9 +1619,6 @@ def build(args, out, before, began):
             times.begin("placing the numbers")
             with Stage() as stage:
                 folder = stage.mkdir(siblings(out)[1])
-                write(stage, folder / PAIRS, pairs)
-                write(stage, folder / INPUTS, inputs)
-                write(stage, folder / FOLDERS, folders)
                 part = "for_page.add"
                 if part in available and "contract" not in view:
                     added = call(part, view, pairs, tables)
@@ -1656,8 +1661,18 @@ def build(args, out, before, began):
                     watch = call(part, view, tables, before=earlier)
                     if not isinstance(watch, dict) or not isinstance(watch.get("changes"), list):
                         raise ValueError("expected a list of changes")
+                    if not findings and hasattr(result, "check_watch"):
+                        strict = module("check.diagnostics").STOP_ON_RECORD_CHECKS
+                        try:
+                            for fault in result.check_watch(watch, view["numbers"]):
+                                run_check(findings if strict else advisories, "check.changes", [fault])
+                        except (Exception, SystemExit) as exc:
+                            if strict: raise
+                            run_check(advisories, "check.changes", [f"check.changes: {type(exc).__name__}: {exc}"])
+                        if findings:
+                            reason = journal.collect(findings)
+                            break
                     checked[WATCH] = encode(watch)
-                    checkpoint(stage, folder / WATCH, watch)
                     # A table that compares nothing says of no two releases which is faster. watch.json has it for next/week.py.
                     told = options(tables, quiet=True).get("orders", True)
                     view["changes"] = watch["changes"] if told else []
@@ -1669,6 +1684,11 @@ def build(args, out, before, began):
                     raise ValueError("a page component wrote private findings into the view")
                 if hasattr(review, "omissions"):
                     run_check(findings, TABLE, review.omissions(view, journal.snapshot(), previous, stamp))
+                write(stage, folder / PAIRS, pairs)
+                write(stage, folder / INPUTS, inputs)
+                write(stage, folder / FOLDERS, folders)
+                if WATCH in checked:
+                    checkpoint(stage, folder / WATCH, watch)
                 write_view(stage, folder, view)
                 part = BUILD
                 if part in available:
@@ -1710,8 +1730,12 @@ def build(args, out, before, began):
                 part = "publication"
                 files = stage.inventory(folder, OUTPUTS)
                 write_manifest(stage, folder / MANIFEST, files, checks)
-                write_report(path, journal.report())
+                save()
                 publish(out, folder, before, False)
+                if advisories:
+                    report("The page was still published. These findings need a look.")
+                    for fault in advisories:
+                        report(fault["text"])
                 for message in missing_releases:
                     report(message)
                 if INDEX in files:
@@ -1725,7 +1749,7 @@ def build(args, out, before, began):
         reason = f"Required input: {error}"
     except (Exception, SystemExit) as error:
         reason = f"Program error: {part}: {str(error).strip() or type(error).__name__}"
-    write_report(path, dict(journal.report(), failure=reason))
+    save(failure=reason)
     report(reason)
     return FAILED
 

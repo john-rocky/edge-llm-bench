@@ -1,5 +1,6 @@
 """Follow published references and claimed destinations without replaying the choices."""
 import csv
+from contextlib import nullcontext
 from pathlib import Path
 import json
 from functools import lru_cache
@@ -8,11 +9,14 @@ import re
 from collections import Counter, defaultdict
 from .records import index, claimed_launches, TEST_SYSTEM
 from .identity import Files
+from .readings import form_one, public_name, with_log
 from next import read_lists
 from .column import encode, read
 from .evidence import AXES, positive, tie, release, present, printed, metadata, release_group
 
 PRIVATE = re.compile(r"(?i)([/\\](?:home|users)[/\\]|serial[ _-]*(?:number|no|num|id)?\s*['\"]?[:=]|s/n:)")
+PRIVATE_WORD = "A word in this record is not for publication."
+CONTACT = re.compile(r"(?i)\b(?:ssh|scp|adb(?= -))\s|host(?:name)?=(?!127\.0\.0\.1|localhost|0\.0\.0\.0)|(?<=[\w-])\.(?:local|lan)\b(?!\.)|\b[\w-]{1,40}@[a-z][\w-]*\.[a-z]+")
 TEST_BUILD = re.compile(r"\b[0-9][0-9][A-Z][0-9]{4}[a-z]\b")
 RELEASE = re.compile(r"\b[0-9]{2}[A-Z][0-9]+\b")
 
@@ -60,28 +64,90 @@ def test_versions(path, names):
     return versions
 
 
-def recorded_systems(path):
-    # Share the decoding of record keys. Read the fields before the reader adds or replaces a build.
-    from next.read.records import entries
+def legacy_kind(raw):
+    device = raw.get("device")
+    device = device if isinstance(device, dict) else {"modelIdentifier": device}
+    machine = str(device.get("modelIdentifier") or raw.get("machine") or device.get("model")).strip()
+    name = device.get("systemName")
+    platform = str(name or raw.get("platform") or "").strip().lower()
+    kind = next((k for k in ("iOS","Mac","Windows","Android","Linux") if platform.startswith(k.lower())), None)
+    model = next((k for k in ("Mac","iPhone","iPad") if machine.startswith(k)), None)
+    fallback = name or raw.get("kind") or raw.get("platform")
+    kind = kind or ("iPhone" if model == "iPad" else model) or (fallback.strip() if isinstance(fallback,str) else None)
+    c, m = (raw[k] if isinstance(raw.get(k),dict) else {} for k in ("conditions","metrics"))
+    embedded = (c.get("launchPasses") or raw.get("passes") or m.get("passes")
+                or raw.get("iterations") or c.get("warmupIteration"))
+    return kind, bool(m and not embedded)
+
+
+def originals(path):
+    """Resolve the keys of a linked file even if the reader misclassified its records."""
+    def record(d):
+        return isinstance(d,dict) and (form_one(d) or {"runtime","task","metrics"} <= d.keys())
+
+    def decode(raw):
+        try:
+            return json.loads(raw)
+        except (ValueError,RecursionError):
+            return None
+
+    try:
+        raw = path.read_bytes()
+    except OSError:
+        return
+    lines = bool({".jsonl",".ndjson"} & set(path.suffixes))
+    data = decode(raw)
+    if isinstance(data,dict) and not record(data) and all(map(record,data.values())):
+        numbered = any(map(PRIVATE.search,data))
+        for i,(k,d) in enumerate(data.items(),1):
+            if not PRIVATE.search(k):
+                yield f"item:{i}" if numbered else k, d
+        return
+    if data is None and lines:
+        rows = [(i,decode(line)) for i,line in enumerate(raw.splitlines(),1) if line.strip()]
+    else:
+        rows = list(enumerate(data if isinstance(data,list) else [data],1))
+    # One missing or repeated id switches the whole file to line numbers.
+    ids = [d["id"].strip() if isinstance(d,dict) and isinstance(d.get("id"),str) else "" for _,d in rows]
+    unique = len(set(ids)) == len(rows) and all(ids) and not any(map(PRIVATE.search,ids))
+    for (i,d),name in zip(rows,ids):
+        if record(d):
+            key = name if unique else f"line:{i}"
+            yield key if lines or len(rows) > 1 else None, d
+
+
+def named_before_omission(d):
+    """Private IDs, program names and settings are rejected before sets can split."""
+    def hidden(value):
+        if isinstance(value,dict):
+            return any(hidden(v) for v in value.values())
+        text = public_name(value) or ""
+        return text == "[private]" or PRIVATE.search(text) or CONTACT.search(text)
+    return (not any(PRIVATE.search(str(d.get(k))) for k in ("id","kind"))
+            and not any(hidden(d.get(k)) for k in ("release","program","system","task","settings")))
+
+
+def recorded_systems(path, source=None, current=None, errors=None):
     systems = {}
-    for key, raw, error in entries(path):
-        if error:
-            continue
-        device, way = raw.get("device"), raw.get("way")
-        machine = raw.get("machine")
-        system = raw.get("system")
-        if raw.get("form") != 1:
-            device = device if isinstance(device, dict) else {"modelIdentifier": device}
-            machine = device.get("modelIdentifier") or machine or device.get("model")
-            version = device.get("systemVersion") or device.get("osVersion")
-            system = " ".join(s for s in (device.get("systemName"), version, device.get("systemBuild"))
-                              if isinstance(s, str)).strip() or raw.get("os")
-        observed = way.get("system") if isinstance(way, dict) else None
-        systems[key] = tuple(s.strip() if isinstance(s, str) else "" for s in (system, observed, machine))
+    for key, raw in originals(path):
+        with errors.record((source,key)) if errors is not None else nullcontext():
+            if current is not None:
+                current[source, key] = with_log(path, raw)
+            device, way = raw.get("device"), raw.get("way")
+            machine = raw.get("machine")
+            system = raw.get("system")
+            if not form_one(raw):
+                device = device if isinstance(device, dict) else {"modelIdentifier": device}
+                machine = device.get("modelIdentifier") or machine or device.get("model")
+                version = device.get("systemVersion") or device.get("osVersion")
+                system = " ".join(s for s in (device.get("systemName"), version, device.get("systemBuild"))
+                                  if isinstance(s, str)).strip() or raw.get("os")
+            observed = way.get("system") if isinstance(way, dict) else None
+            systems[key] = tuple(s.strip() if isinstance(s, str) else "" for s in (system, observed, machine))
     return systems
 
 
-def launches_on_test_systems(xs, sessions, machines):
+def launches_on_test_systems(xs, sessions, machines, current=None, errors=None, private=()):
     names = {alias:key for key,line in machines.items() for alias in line.get("also", ())}
     systems_file = read_lists.system_file()
     versions = None
@@ -108,7 +174,7 @@ def launches_on_test_systems(xs, sessions, machines):
             name = Path(source.removeprefix(prefix))
             if not source.startswith(prefix) or name.is_absolute() or ".." in name.parts or not (root / name).is_file():
                 continue
-            systems = recorded_systems(root / name)
+            systems = recorded_systems(root / name, source, current.setdefault(prefix, {}) if current is not None else None, errors)
             for folder in name.parents:
                 if not folder.parts and len(name.parts) > 1 and not re.fullmatch(
                         r"device-jsonl(?:-flagged)?|app-path.*|beside", name.parts[0]):
@@ -119,6 +185,12 @@ def launches_on_test_systems(xs, sessions, machines):
             return systems, {}
         return {}, {}
 
+    # A private file name can remove the only launch of a set after it was named.
+    if sessions:
+        for key in private:
+            with errors.record(key):
+                evidence(key[0])
+
     def fields(x, system, observed):
         if not sessions:
             yield system, observed, "", {}
@@ -127,8 +199,10 @@ def launches_on_test_systems(xs, sessions, machines):
         refs = x.get("records") or [dict(source=p, record=x.get("record")) for p in x["source"]]
         fallback = system.partition(" (")[0], observed.partition(" (")[0], ""
         for ref in refs:
-            systems, notes = evidence(ref["source"])
-            yield (*systems.get(ref["record"], fallback), notes)
+            key = ref["source"], ref["record"]
+            with errors.record(key) if errors is not None else nullcontext():
+                systems, notes = evidence(ref["source"])
+                yield (*systems.get(ref["record"], fallback), notes)
 
     for x in xs:
         machine = x.get("machine") or ""
@@ -189,16 +263,19 @@ def copies_of_another_machine(inputs, roots):
                 yield entry, origin, one[0], other[0]
 
 
+def check_sources(xs, lists, errors, sessions, current=None, private=()):
+    for x in launches_on_test_systems(xs, sessions, lists.get("machines", {}), current, errors if current is not None else None, private):
+        if current is not None:
+            errors.locate(launch=x["id"])
+        errors.append(f"Launch {x['id']} should have been left out. {TEST_SYSTEM}")
+    if current is not None:
+        errors.locate()
+
+
 def inspect(xs,lists,view,pairs,inputs,errors,sources=None,exclusions=(),row_of=None,omitted=None,affected=(),sessions=None):
     removed = (omitted or {}).get("numbers", ())
     absent = (omitted or {}).get("rows", ())
     numbers, seen, claims = view["numbers"], Counter(), defaultdict(list)
-    for x in launches_on_test_systems(xs, sessions, lists.get("machines", {})):
-        if row_of:
-            errors.locate(launch=x["id"])
-        errors.append(f"Launch {x['id']} should have been left out. {TEST_SYSTEM}")
-    if row_of:
-        errors.locate()
     for name,doc in (("view",view),("pairs",pairs),("inputs",inputs)):
         if not isinstance(doc,dict if name=="view" else list):
             raise ValueError(f"{name} has incorrect type {type(doc).__name__}")
@@ -244,8 +321,7 @@ def inspect(xs,lists,view,pairs,inputs,errors,sources=None,exclusions=(),row_of=
         if by_check and key not in affected:
             errors.append(f"Record {key} claims a number left out by a check but none of its numbers is out")
         other_kind = (entry.get("went") == "left-out" and
-                      (key in exclusions or entry.get("why") in (TEST_SYSTEM, "Another kind of measurement",
-                                                              "A word in this record is not for publication.")))
+                      (key in exclusions or entry.get("why") in (TEST_SYSTEM, "Another kind of measurement", PRIVATE_WORD)))
         if key not in sources and (other_kind or entry.get("went") in ("duplicate","unreadable")):
             # A duplicate names the record that it repeats, and may name its numbers.
             copy = entry.get("went") == "duplicate"
@@ -489,7 +565,9 @@ def without_manifest(entries, errors):
 def faults(launches,lists,view,pairs,inputs,options=None):
     errors = []
     try:
-        inspect(launches,read(lists),view,pairs,inputs,errors,sessions=(options or {}).get("session_roots"))
+        lists = read(lists)
+        check_sources(launches, lists, errors, (options or {}).get("session_roots"))
+        inspect(launches,lists,view,pairs,inputs,errors,sessions=(options or {}).get("session_roots"))
         without_manifest(view.get("left_out", ()), errors)
     except (ValueError,TypeError,KeyError,AttributeError,IndexError,OverflowError) as e:
         errors.append(f"Expected valid table references, found {e}")

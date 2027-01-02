@@ -1812,6 +1812,9 @@ jobs:
       - name: The weekly job handles upgrades, skipped runs, deadlines and interrupted work, part 2 of 5.
         if: ${{ !cancelled() }}
         run: python next/test_week.py --part 2/5
+      - name: The check reads the record itself and finds a number that the reader got wrong.
+        if: ${{ !cancelled() }}
+        run: python next/check/tests/test_independent.py
       # end of the tests
   new-table-selftest-4:
     runs-on: ubuntu-latest

@@ -466,6 +466,7 @@ new-table-selftest-3	120	python next/test_standard.py	The standard release moves
 new-table-selftest-3	25	python next/tests/test_answer_counts.py	Published answer counts support each verdict even when one count is damaged.
 new-table-selftest-3	5	python next/test_to_count.py	The files whose right answers decide a close row are counted first, and each goes to a computer that can ask it.
 new-table-selftest-3	86	python next/test_week.py --part 2/5	The weekly job handles upgrades, skipped runs, deadlines and interrupted work, part 2 of 5.
+new-table-selftest-3	4	python next/check/tests/test_independent.py	The check reads the record itself and finds a number that the reader got wrong.
 new-table-selftest-1	1	python next/tests/test_first_inside.py	A first reply kept inside the record of the second one is timed like one with a record of its own.
 new-table-selftest-4	86	python next/test_week.py --part 5/5	The weekly job handles upgrades, skipped runs, deadlines and interrupted work, part 5 of 5.
 new-table-selftest-4	91	python next/tests/test_make.py --part 3/3	The build command validates output paths and recovers from interrupted or failed stages, part 3 of 3.

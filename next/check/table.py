@@ -7,11 +7,12 @@ from types import SimpleNamespace
 if not __package__:
     sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
     __package__ = "check"
-from . import plain, today as current
+from . import changes, diagnostics, plain, today as current
 from .column import read, lines, encode, unique, invalid
 from .compare import width
 from .evidence import Evidence, AXES, instant, local_time, ordered, PRIVATE, PROMPT_MEASURES
 from .plain import place
+from .readings import check_passes, form_one, prepare
 from .rules import Replay
 from .page import Page, answers_text, orders
 from .limits import label
@@ -196,7 +197,8 @@ class Audit:
             name = k.split()[0].split(".")[0]
             kind = ("left" if loc.startswith("Left out") else "input" if loc.startswith("Record ") else
                     name if name in RULES else "number" if loc.startswith("Row ") else "page")
-        self.errors.add(kind,f"{loc} shows {k} {show(got)} but the launches give {show(want)}")
+        errors = self.record_errors if k == "no_engine" else self.errors
+        errors.add(kind,f"{loc} shows {k} {show(got)} but the launches give {show(want)}")
 
     def at(self,n,v=None,m="*"):
         modes = v or "/".join(k for k in self.b.views if k in self.display[n.id]) or "all"
@@ -390,7 +392,7 @@ class Audit:
         vals = obj.get("values") or {}
         self.check(loc,"measures",sorted(vals),sorted(n.values))
         for m,truth in n.data["values"].items():
-            for k in ("v","low","high","how","runs","passes","order","made"):
+            for k in ("v","low","high","how","runs","passes","order","made","no_engine"):
                 default = "timed" if k=="how" else obj.get(k,ABSENT) if k in ("runs","passes") else ABSENT
                 got = vals.get(m,{}).get(k,default)
                 if k == "order" and k in truth and isinstance(got,dict):
@@ -829,6 +831,10 @@ class Audit:
 
 class Review(list):
     """Check the final public claims against the first replay and the previous page."""
+    def check_watch(self, watch, placed=None):
+        expected = changes.expected(self.book, self.inventory, self.removed, self.absent, placed or {})
+        return changes.faults(expected, watch)
+
     def omissions(self,view,omitted,before,stamp):
         since = {(e["view"],e["row"]):min(e["since"],stamp["at"][:10]) for e in before.get("withheld",())}
         counts = {v: len(ids) for v,ids in self.counts.items()}
@@ -844,6 +850,9 @@ def finding(text, coordinates=None):
     """Keep the original sentence, even when it names more than one view."""
     result = dict(text=plain.clean([text])[0])
     if plain.PRIVATE.search(text):
+        if coordinates and "record" in coordinates:
+            result.update(coordinates)
+            result["text"] = f"Record {coordinates['record']}: {coordinates['error']}: {result['text']}"
         return result
     found = re.match(r"Row (.+?), runtime ([^,]+), view ([^,]+), measure ([^,]+), number (\d+|[^ ]+)",text)
     if found:
@@ -869,19 +878,68 @@ def finding(text, coordinates=None):
     return result
 
 
+def folder_kinds(book, originals, sources, errors):
+    """The latest possible start in a folder can replace an explicit kind."""
+    # At equal times the reader visits embedded starts, grouped starts, then form 1.
+    kinds = {}
+    for key,d in originals.items():
+        with errors.record(key):
+            if not sources.get(key): continue
+            x = sources[key][0]
+            if form_one(d):
+                kind = d.get("kind") or (str(d.get("system") or "").split() or [None])[0]
+                priority = 2
+            else:
+                if x.get("records") and x["records"][0] != dict(source=key[0], record=key[1]):
+                    continue
+                kind, priority = plain.legacy_kind(d)
+            if isinstance(kind,str) and kind:
+                stamp = (not book.start_reason(x), instant(x), priority, x["id"])
+                name = x.get("machine")
+                if name not in kinds or kinds[name][0] < stamp:
+                    kinds[name] = stamp, kind
+    return kinds
+
+
+def check_records(originals, sources, lists, errors, groups, kinds, scope=""):
+    memory, rows = prepare(originals, sources, lists, errors, groups, kinds, scope)
+    for key in rows:
+        with errors.record(key):
+            check_passes({key:originals[key]}, sources, lists, errors, memory, rows)
+
+
 def faults(launches,lists,view,pairs,inputs,options=None,*,where=None,records=None,today=None,omitted=None):
     """Audit the documents. Records supplies paths, record keys or a reader manifest.
     Set today to a checkout path to ask its renderer, False to skip it, or
     leave it unset to ask only for records from this checkout.
     """
-    errors, structure = Findings(), Findings()
+    errors, structure, notes = Findings(), Findings(), Findings()
+    record_errors = errors if diagnostics.STOP_ON_RECORD_CHECKS else notes
     audit = None
     try:
         xs = list(launches)
-        b = Evidence(xs,lists,options,made_at=view.get("made",{}).get("at"))
+        records = None if records is None else list(records)
+        sources = index(xs,records,inputs)
+        def verify(book, groups):
+            folders = {}
+            private = {(r["source"],r["record"]) for r in inputs
+                       if r.get("went") == "left-out" and r.get("why") == plain.PRIVATE_WORD}
+            plain.check_sources(xs, book.lists, structure, (options or {}).get("session_roots"), folders, private)
+            # A second folder takes a new set name in input order, before launches are sorted.
+            order = {(r["source"],r["record"]):i for i,r in enumerate(inputs)}
+            for scope, raw in folders.items():
+                originals = {}
+                for key in sorted(raw, key=lambda k:order.get(k,len(order))):
+                    with record_errors.record(key):
+                        if key in sources or key in private and plain.named_before_omission(raw[key]):
+                            originals[key] = raw[key]
+                kinds = folder_kinds(book, originals, sources, record_errors)
+                check_records(originals, sources, book.lists, record_errors, groups, kinds, scope)
+        b = Evidence(xs,lists,options,made_at=view.get("made",{}).get("at"),verify=verify)
         check_began(xs,errors,b.start_reason)
         check_bits(xs,b.files,errors)
         audit = Audit(b,view,errors,omitted)
+        audit.record_errors = record_errors
         audit.lost = {n for n in b.numbers if where is not None and all(where.get(i,[]) == [] for i in n.ids)}
         # A missing receipt cannot supply an address. The launch-to-id
         # ledger identifies removed numbers without supplying any value.
@@ -891,14 +949,18 @@ def faults(launches,lists,view,pairs,inputs,options=None,*,where=None,records=No
                 if len(ids) == 1:
                     n.id = ids.pop()
                     audit.withdrawn.add(n)
-        records = None if records is None else list(records)
-        audit.sources = index(xs,records,inputs)
+        audit.sources = sources
         audit.receipts = receipts(b,xs,records)
         # Reader keys resolve records even when one path has several receipts.
         ledger = {(r["source"],r["record"]):r["to"] for r in records or () if isinstance(r,dict) and r.get("to")}
         for key,group in audit.sources.items():
             if group is not audit.sources.loose.get(key[0]):
                 ledger.setdefault(key,[x["id"] for x in group])
+                # One surviving half of a split can still give the record a destination.
+                for lid in sorted({i for i in ledger[key] if isinstance(i,str)} - {x["id"] for x in group}):
+                    record_errors.locate(launch=lid)
+                    record_errors.add("input", f"Record {key} is missing launch {lid}")
+        record_errors.locate()
         affected = {key for key,lids in ledger.items() if any(b.support.get(i) in audit.withdrawn for i in lids)}
         exclusions = {(r["source"],r["record"]) for r in records or ()
                       if isinstance(r,dict) and r.get("went") == "left-out"}
@@ -925,11 +987,18 @@ def faults(launches,lists,view,pairs,inputs,options=None,*,where=None,records=No
             raise
         errors.append(f"Expected well-formed benchmark documents, found {type(e).__name__} {e}")
     answer = Review()
+    answer.advisories = [finding(text, notes.coordinates.get(i)) for i,text in enumerate(notes)]
     for group in (errors, structure):
         for i,text in enumerate(group):
             entry = finding(text,group.coordinates.get(i))
-            lids = ledger.get(tuple(entry["record"]), ()) if "record" in entry else entry.get("launches") or [entry.get("launch")]
+            lids = ledger.get(tuple(entry["record"]), ()) if audit and "record" in entry else entry.get("launches") or [entry.get("launch")]
             targets = {b.support[lid] for lid in lids if lid in b.support} if audit else set()
+            if audit and not targets and "record" in entry and "error" in entry:
+                answer.advisories.append(entry)
+                continue
+            # The journal may stop at its row limit and report only a count.
+            if "record" in entry and omitted is not None and targets - audit.withdrawn:
+                print(entry["text"], file=sys.stderr)
             if targets:
                 for n in sorted(targets - audit.withdrawn, key=lambda n:n.ids):
                     answer.append(dict(entry, row=b.names[n.row], runtimes=[n.rt],
@@ -944,6 +1013,8 @@ def faults(launches,lists,view,pairs,inputs,options=None,*,where=None,records=No
             answer.append(entry)
     answer.counts = audit.counts if audit else {}
     answer.inventory = audit.inventory if audit else {}
+    if audit:
+        answer.book, answer.removed, answer.absent = b, audit.removed, audit.absent
     return answer
 
 def main():
@@ -982,6 +1053,7 @@ def main():
     except (OSError,ValueError,TypeError,AttributeError) as e:
         errors = plain.clean([str(e)])
     report(errors)
+    report(getattr(errors, "advisories", ()))
     return int(bool(errors))
 
 if __name__ == "__main__":

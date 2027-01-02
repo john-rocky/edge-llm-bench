@@ -30,8 +30,11 @@ def launches(*records, made_at=None):
     return read_records(*records, made_at=made_at)[0]
 
 
+BAD_NUMBER = "A field in the record is not a number."
+
+
 def told(x):
-    return [n for n in x["notes"] if n.startswith("The record's ")]
+    return [n for n in x["notes"] if n.startswith("A field in the record ")]
 
 
 class Impossible(unittest.TestCase):
@@ -314,7 +317,7 @@ class Older(unittest.TestCase):
         """The speed is missing and counted as unusable. The other measures of the pass stay."""
         x = self.one(decodeTokensPerSecond="fast")
         self.assertIsNone(x["broken"])
-        self.assertEqual(told(x), ["The record's metrics.decodeTokensPerSecond is not a number: fast"])
+        self.assertEqual(told(x), [BAD_NUMBER])
         values = x["passes"][0]["values"]
         self.assertEqual((values["decode_tps"]["v"], values["prefill_tps"]["v"], values["ttft_ms"]["v"]), (None, 100, 800))
 
@@ -326,10 +329,10 @@ class Older(unittest.TestCase):
         """A measurement can wrap a numeric value and bounds in an object. A token count must be numeric, and a text value like "fast" is invalid."""
         x = self.one(firstTokenLatencyMS=dict(v=44, how="estimate", low=40, high=50), promptTokenCount=dict(v=80), decodeTokensPerSecond=dict(v="fast"))
         self.assertEqual((x["passes"][0]["values"]["ttft_ms"]["v"], x["passes"][0]["prompt_tokens"]), (44, None))
-        self.assertEqual(told(x), ['The record\'s metrics.decodeTokensPerSecond is not a number: {"v": "fast"}', 'The record\'s metrics.promptTokenCount is not a number: {"v": 80}'])
+        self.assertEqual(told(x), [BAD_NUMBER])
 
     def test_a_truth_value_is_no_number(self):
-        self.assertEqual(told(self.one(decodeTokensPerSecond=True)), ["The record's metrics.decodeTokensPerSecond is not a number: true"])
+        self.assertEqual(told(self.one(decodeTokensPerSecond=True)), [BAD_NUMBER])
 
     def test_nothing_is_said_of_a_missing_one_and_of_zero(self):
         for v in (None, "", 0, -3):
@@ -355,17 +358,17 @@ class Older(unittest.TestCase):
                 found = [["decode_tps" in p["values"] and p["values"]["decode_tps"]["v"] for p in x["passes"]] for x in launches(d)]
                 self.assertIn(None, found[0])
 
-    def test_one_sentence_for_each_field_in_the_order_of_their_names(self):
+    def test_one_sentence_for_an_error_in_two_fields(self):
         x = self.one(promptTokensPerSecond="x" * 60, decodeTokensPerSecond=[4])
-        self.assertEqual(told(x), ["The record's metrics.decodeTokensPerSecond is not a number: [4]", "The record's metrics.promptTokensPerSecond is not a number: " + "x" * 40])
+        self.assertEqual(told(x), [BAD_NUMBER])
 
     def test_a_launch_that_lost_every_measure(self):
         x = self.one(promptTokensPerSecond="a", decodeTokensPerSecond="b", firstTokenLatencyMS="c")
-        self.assertIn("The record's metrics.decodeTokensPerSecond is not a number: b", x["broken"] or x["passes"][0].get("why") or "")
+        self.assertIn(BAD_NUMBER, x["broken"] or x["passes"][0].get("why") or "")
 
     def test_metrics_that_are_no_object(self):
         d = record(metrics=[1, 2])
-        self.assertEqual(launches(d)[0]["broken"], "The record's metrics is not an object: [1, 2]")
+        self.assertEqual(launches(d)[0]["broken"], "A field in the record is not an object.")
 
 
 class Newer(unittest.TestCase):
@@ -378,11 +381,11 @@ class Newer(unittest.TestCase):
         x = self.later(dict(decode_tps=dict(v="fast", how="timed"), ttft_ms=dict(v=50, how="timed")), dict(decode_tps=dict(v=20, how="timed")))
         self.assertEqual([p["values"]["decode_tps"]["v"] for p in x["passes"]], [None, 20])
         self.assertEqual((x["passes"][0]["values"]["ttft_ms"]["v"], x["broken"]), (50, None))
-        self.assertEqual(told(x), ["The record's passes.values.decode_tps.v is not a number: fast"])
+        self.assertEqual(told(x), [BAD_NUMBER])
 
     def test_a_pass_that_lost_all_does_not_count(self):
         x = self.later(dict(decode_tps=dict(v="fast", how="timed")), dict(decode_tps=dict(v=20, how="timed")))
-        self.assertEqual([(p["counts"], p.get("why")) for p in x["passes"]], [(False, "The record's passes.values.decode_tps.v is not a number: fast"), (True, None)])
+        self.assertEqual([(p["counts"], p.get("why")) for p in x["passes"]], [(False, BAD_NUMBER), (True, None)])
 
     def test_a_word_in_a_setting_is_a_told_value(self):
         x = self.later(dict(decode_tps=dict(v=20, how="timed")), settings=dict(threads="default"))
@@ -404,10 +407,10 @@ class Newer(unittest.TestCase):
         d["passes"].append("lost")
         x = launches(d)[0]
         self.assertEqual([p["counts"] for p in x["passes"]], [True, False])
-        self.assertEqual(told(x), ["The record's passes is not an object: lost"])
+        self.assertEqual(told(x), ["A field in the record is not an object."])
 
     def test_passes_that_are_no_list(self):
-        self.assertEqual(launches(modern(passes={"n": 1}))[0]["broken"], 'The record\'s passes is not a list: {"n": 1}')
+        self.assertEqual(launches(modern(passes={"n": 1}))[0]["broken"], "A field in the record is not a list.")
 
     def test_a_record_that_says_in_another_form_that_it_is_broken(self):
         self.assertTrue(launches(modern(broken={"why": "it stopped"}))[0]["broken"])

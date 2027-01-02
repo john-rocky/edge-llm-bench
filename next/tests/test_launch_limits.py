@@ -2,6 +2,7 @@
 import json
 import sys
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -27,6 +28,27 @@ def outlier():
 
 
 class Reading(unittest.TestCase):
+    @patch("next.check.diagnostics.STOP_ON_RECORD_CHECKS", True)
+    def test_limit_on_the_engine_clock(self):
+        lists = read_lists.read(ROOT / "next/lists")
+        d = modern(kind="Mac", task="short-chat", reply_wait=.2, start_before="same")
+        p = d["passes"][0]
+        p.update(outside=dict(first_text_ms=100), reply_tokens=64)
+        p["values"]["prefill_tps"] = dict(v=20_000_000, how="timed")
+        good, = read_records(d, lists=lists, made_at=AT)[0]
+        self.assertIsNone(good["broken"])
+        p["values"]["prefill_tps"]["v"] = 10**12
+        bad, = read_records(d, lists=lists, made_at=AT)[0]
+        self.assertEqual(bad["passes"][0]["values"]["prefill_tps"]["v"], 190)
+        with self.subTest("reader"):
+            self.assertIn("prompt speed", bad["broken"] or "")
+        with self.subTest("check"), patch("next.read.wrong.speed_reason", return_value=None):
+            xs, ledger = read_records(d, lists=lists, made_at=AT)
+            view, pairs, where = choose(xs, lists, made=dict(at=AT, source="records"))
+            self.assertTrue(view["numbers"])
+            found = table.faults(xs, lists, view, pairs, went(ledger, where), where=where, records=ledger)
+            self.assertIn("prompt speed", str(found))
+
     @unittest.skipUnless(SAMPLE.exists(), "needs the Windows package capture")
     def test_one_start_left_out_for_two_reasons(self):
         d = outlier()

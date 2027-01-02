@@ -3,7 +3,7 @@ import re
 from itertools import combinations
 from collections import defaultdict
 from fractions import Fraction
-from next.fields import kept_apart, pause_differs
+from .readings import kept_apart, pause_differs
 from .limits import ahead, exact, label, multiplier, value_text
 from .compare import compare, width, needed, COST, HELP
 from .evidence import helper, LABELLED
@@ -147,7 +147,7 @@ def passed_over(pool, n, view, shown):
     reply = fastest and b.options.get("fastest_by") == "reply" and REPLY in n.values
     skipped, told = [], {apart_from_numbers(b,w) for w in n.words}
     for x in pool.ns:
-        if fastest and (not same_program(n.data, x.data) or pause_differs(n.data, x.data)):
+        if fastest and (not same_program(n, x) or pause_differs(n.data, x.data)):
             continue
         extra = [w for w in x.words if apart_from_numbers(b,w) not in told]
         if not extra or x in shown:        # what the view shows for another measure is not hidden
@@ -202,7 +202,7 @@ def faster_words(replay, key, m, n, z, outside=False):
     """Name the specific challenger, even if its own cell shows a better value."""
     b = replay.book
     ref = n or next(iter(replay.places[key].picks.values()),None)
-    if not ref or not same_program(ref.data, z.data) or kept_apart(ref.data, z.data, m):
+    if not ref or not same_program(ref, z) or kept_apart(ref.data, z.data, m):
         return None
     if z.series != ref.series:
         what = "another program"
@@ -226,13 +226,10 @@ def faster_words(replay, key, m, n, z, outside=False):
 
 
 def collect_details(b, n, view, ref, mixed, asides, ms, details):
-    # Give a shared label one place, even when two programs use different words for it.
-    words = aside_texts(b, n, asides, ms, details)
-    labels = {text:text for text in words if text}
     draft = n.x.get("draft")
     collect(details, [
         view.get("one_day") and elsewhere(b,n,view),
-        *(labels.pop(b.aside_text(w),None) if "measures" not in b.aside(w) else None for w in asides),
+        *aside_texts(b, n, asides, ms, details),
         draft and helper(draft),
         n.day != ref.day and "another day", n.field("unit") != ref.field("unit") and "another unit",
         n.field("system") != ref.field("system") and "another system build",

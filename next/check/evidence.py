@@ -8,12 +8,12 @@ import json
 from pathlib import Path
 import re
 from statistics import median
-from next import engines, read_lists
+from next import read_lists
 from .column import column_of, encode, read, catalog, row_name
 from .command import one_text
 from .identity import Files
 from .limits import digit_steps
-from .readings import positive, present, printed, readings, summarize
+from .readings import positive, present, printed, readings, summarize, package_names, release_line, release_text
 from . import cautions, own, sets
 from .words import CIRCLES, UNCOMPARED, another_length, clock_words, uncoloured, unfinished
 
@@ -37,11 +37,43 @@ def metadata(x, lists):
         x = dict(x, processor=key)
     if not x.get("release"):
         x = dict(x, release="not told")
-    line = read_lists.release_line(lists, x)
+    line = release_line(lists, x.get("runtime"), x["release"])
     if line:
+        pinned = x.get("program") == "mlx-swift" and x.get("commits")
         x = dict(x, order=line.get("order",x.get("order")),
-                 release_day=line.get("day",x.get("release_day")))
+                 release_day=x.get("release_day") if pinned else line.get("day",x.get("release_day")))
     return x
+
+
+def release_build(lists, rt, text):
+    """Some release labels include the build that a launch gives separately."""
+    runtimes = lists.get("runtimes", {})
+    runtime = runtimes.get(rt, {})
+    if "runtime" in runtime:
+        if not runtime.get("optional"):
+            rt = runtime["runtime"]
+        row = release_line(lists,rt,text)
+        if row.get("order"):
+            text = row.get("label",text)
+    for rule in runtimes.get(rt, {}).get("release_texts", ()):
+        if match := re.fullmatch(rule["names"], text):
+            return release_text(match[1]), rule["build"]
+    return release_text(text), None
+
+
+def listed_packages(lists, x):
+    found = x.get("packages")
+    if not isinstance(found,dict):
+        return {}
+    runtimes = lists.get("runtimes", {})
+    program = x.get("program")
+    entry = runtimes.get(program, {})
+    if entry.get("runtime") != x["runtime"]:
+        entry = runtimes.get(x["runtime"], {})
+    names = package_names(entry)
+    if entry.get("counted_apart") and (program not in names or program not in entry["counted_apart"]):
+        return {}
+    return {name:found[name] for name in names if name in found}
 
 
 @lru_cache(maxsize=4096)
@@ -213,7 +245,10 @@ class Number:
         draft = x.get("draft")
         variant_draft = (book.files.variant(draft),draft.get("mode"),draft.get("most")) if draft else None
         self.variant = (x.get("release"), x.get("program"), book.files.variant(x["file"]), variant_draft)
-        settings = engines.variant_settings(x.get("program"), x.get("settings") or {})
+        settings = x.get("settings") or {}
+        # The Android companion version belongs to the release.
+        if x.get("program") == "ortgenai_run" and re.fullmatch(r"ort\d+\.\d+\.\d+", str(settings.get("build"))):
+            settings = {k:v for k,v in settings.items() if k != "build"}
         self.settings = {k:encode(v) for k,v in settings.items()}
         self.tie, self.release = tie(x,xs), release(x)
         self.series = release_group(book.lists, x)
@@ -294,7 +329,7 @@ class Number:
                                       for m in book.aside(w).get("measures", self.values)}
         self.mixed = mixture(x["file"].get("mix"), (x.get("conditions") or {}).get("bits"))
         self.labels = width_labels(xs)
-        packages = read_lists.package_set(book.lists, x)
+        packages = listed_packages(book.lists, x)
         self.companions = [f"with {p} {v}" for p,v in list(packages.items())[1:]]
         words = number_words(book,self)
         self.words = [w for w in words if w not in self.companions]
@@ -318,6 +353,7 @@ class Number:
         display = {m:{k:(v if k in ("runs","passes") else printed(v)) for k,v in value.items()}
                    for m,value in self.values.items()}
         for value in display.values():
+            value.pop("no_engine", None)       # used to judge the order, never printed
             if "order" in value:
                 value["order"] = {k:printed(v) for k,v in value["order"].items()}
         self.data.update(packages=packages, session=x.get("set"), known={k:v for k,v in known.items() if v=="name"},
@@ -350,10 +386,10 @@ class Evidence:
 
     def short_name(self, rt, x):
         """The label of a release's line. The text of the line can end in the build, which a launch says in its settings."""
-        wanted = rt, read_lists.release_text(x.get("release")), (x.get("settings") or {}).get("build")
+        wanted = rt, release_text(x.get("release")), (x.get("settings") or {}).get("build")
         if wanted not in self.short_names:
             self.short_names[wanted] = next((line["label"] for (who,text),line in self.lines("releases").items() if who == rt
-                                             and line.get("label") and (rt,*read_lists.release_of(self.lists,rt,text)) == wanted), None)
+                                             and line.get("label") and (rt,*release_build(self.lists,rt,text)) == wanted), None)
         return self.short_names[wanted]
 
     def aside(self, word):
@@ -370,7 +406,7 @@ class Evidence:
             return self.aside_rank.get(self.aside(word).get("id"), len(self.aside_rank)), word
         return sorted(words, key=position)
 
-    def __init__(self, launches, lists, options=None, *, made_at=None):
+    def __init__(self, launches, lists, options=None, *, made_at=None, verify=None):
         self.lists, self.short_names = read(lists), {}
         self.aside_cache, self.answers = {}, read_lists.answers(self.lists)
         cautions.validate(self.lines("cautions"))
@@ -389,8 +425,13 @@ class Evidence:
                            self.lines("machines").get(x.get("machine"),{}).get("public") is not False))
         self.views = {k:{**DEFAULT.get(k, {}), **v} for k,v in (self.lines("views") or DEFAULT).items()}
         self.sources, self.support, self.broken, self.left = {}, {}, {}, {}
-        groups, sequence_only = self.group_launches(launches)
-        self.make_numbers(groups, sequence_only)
+        groups, sequence_only, memory = self.group_launches(launches)
+        parts = list(self.separate_builds(groups))
+        if verify:
+            verify(self, list(self.separate_builds(memory)))
+        self.numbers = [Number(self,group) for group in parts if self.options.get("inside") or
+                        self.lines("machines").get(group[0][0]["machine"], {}).get("public") is not False]
+        sets.find_turns(self.numbers, sequence_only, self.files)
         self.build_catalog()
         self.build_rows()
         if self.orders:
@@ -420,7 +461,8 @@ class Evidence:
                 return [], LIMITS["overflow"]
             values = p.get("values") or {}
             for name, bounds in MEASURES.items():
-                for value in (p.get("reported", {}).get(name), (values.get(name) or {}).get("v")):
+                reading = values.get(name) or {}
+                for value in (p.get("reported", {}).get(name), reading.get("v"), reading.get("order")):
                     if positive(value) and not bounds.get("minimum", 0) <= value <= bounds.get("maximum", float("inf")):
                         return [], bounds["why"]
         broken = None if (x.get("known") or {}).get("broken") == "list" else x.get("broken")
@@ -446,7 +488,7 @@ class Evidence:
 
     def group_launches(self, launches):
         groups, seen, newest_kind, measures = defaultdict(list), set(), {}, set()
-        excluded = defaultdict(list)
+        excluded, memory = defaultdict(list), defaultdict(list)
         sequence_only = []
         self.kinds = {k:v.get("kind") for k,v in self.lines("machines").items()}
         self.processor_labels = {}
@@ -469,9 +511,15 @@ class Evidence:
                 if (path,lid) in self.sources and not x.get("records"):
                     raise ValueError(f"Expected one launch for {path}, repeated in {lid}")
                 self.sources[path,lid] = PRIVATE if private else reason
-            if private:
+            # Memory is selected before an opener can lose its last usable reading, and before a start after this page's date is left out.
+            if not reason or x.get("file") and reason == self.start_reason(x) or not x.get("broken") and reason == "No pass of it has a usable value":
+                way = x.get("way") or {}
+                key = (*base, rt, way.get("program"), way.get("runner"), self.files.group(x["file"]), encode([x.get(k) for k in
+                       ("unit","system","conditions","context","program","release","draft","settings","set","apart","paused")]))
+                memory[key].append((x,samples))
+            if private and reason:
                 continue
-            if label:
+            if label and not private:
                 self.processor_labels.setdefault(x["processor"], label)
             if reason:
                 self.exclude(x, base, rt, reason)
@@ -479,10 +527,8 @@ class Evidence:
                 if x.get("in_sequence") is True and not self.start_reason(x):
                     sequence_only.append((x, instant(x)))
                 continue
-            # Use full conditions before projecting onto columns, including facts marked apart=false.
-            key = (*base, rt, self.files.group(x["file"]), encode([x.get(k) for k in
-                   ("unit","system","conditions","context","program","release","draft","settings","set","apart","paused")]))
             groups[key].append((x,samples))
+            if private: continue
             if x.get("apart"):
                 self.kept.setdefault((*base,rt,x.get("set"),x.get("release"),x["apart"]), []).append(x)
             if "measures" not in self.lists:
@@ -493,20 +539,19 @@ class Evidence:
             for x,base,rt,_ in parts:
                 self.left.setdefault((*base,rt,x.get("set"),x.get("release"),why), []).append(x)
         self.measures = self.lists.get("measures",{m:dict(id=m,label=m) for m in sorted(measures)})
-        return groups, sequence_only
+        return groups, sequence_only, memory
 
-    def make_numbers(self, groups, sequence_only):
-        self.numbers = []
+    @staticmethod
+    def separate_builds(groups):
         for group in groups.values():
             marks = {x["program_mark"] for x,_ in group if x.get("program_mark")}
             if len(marks) < 2:
-                self.numbers.append(Number(self,group))
+                yield group
             else:
                 parts = defaultdict(list)
                 for x,samples in group:
                     parts[x.get("program_mark") or None].append((x,samples))
-                self.numbers.extend(Number(self,g) for g in parts.values())
-        sets.find_turns(self.numbers, sequence_only, self.files)
+                yield from parts.values()
 
     def build_catalog(self):
         self.catalog = {k:read_lists.catalog(self.lists,k) for k in ("machines","processors","models","tasks","runtimes","measures")}

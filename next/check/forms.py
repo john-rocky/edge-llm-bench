@@ -4,7 +4,7 @@ from collections import defaultdict
 from datetime import date
 from urllib.parse import unquote, urlsplit
 
-from next.fields import pause_differs
+from .readings import pause_differs
 from .limits import exact, label, multiplier, value_text
 from .placement import label_releases
 from .rank import REPLY

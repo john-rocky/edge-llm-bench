@@ -4,8 +4,7 @@ from copy import copy
 from datetime import date
 from functools import cached_property
 from statistics import median_low
-from next.engines import same_program
-from next.fields import pause_differs
+from .readings import pause_differs
 from .evidence import ordered
 from .limits import value_text
 from .sets import preferred
@@ -26,8 +25,16 @@ def usable_files(ns):
     return [n for n in ns if n.ok is not False] or ns
 
 
+def same_program(a, b, facts=("program","runner")):
+    """Match the program name and the requested facts recorded on both sides."""
+    if a.data.get("program") != b.data.get("program"):
+        return False
+    left, right = (n.data["watch"]["way"] for n in (a, b))
+    return all(left[k] == right[k] for k in set(facts) & left.keys() & right.keys())
+
+
 def compatible(a, b):
-    return (a.variant[1:] == b.variant[1:] and same_program(a.data,b.data) and
+    return (a.variant[2:] == b.variant[2:] and same_program(a,b) and
             all(a.settings[k] == b.settings[k] for k in a.settings.keys() & b.settings.keys()))
 
 
