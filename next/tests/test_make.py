@@ -1018,6 +1018,23 @@ print(json.dumps(dict(ran=True, findings=[])))
         self.assertIn("unexpected 'notes.txt'", error)
         self.assertEqual({path.name for path in self.out.iterdir()}, {"notes.txt"})
 
+    def test_a_folder_that_somebody_looked_into(self):
+        # Finder and Explorer leave a file there. It stops no build, and goes only from a folder that this program made.
+        self.save("a.json", record("one"))
+        self.put(self.out / ".DS_Store", "view")
+        self.assertIn("unexpected '.DS_Store'", self.cli(code=2))
+        self.assertEqual({path.name for path in self.out.iterdir()}, {".DS_Store"})
+        (self.out / ".DS_Store").unlink()
+        self.cli()
+        made = {path.name for path in self.out.iterdir()}
+        for name in (".DS_Store", "Thumbs.db", "desktop.ini"):
+            self.put(self.out / name, "view")
+        self.cli()
+        self.assertEqual({path.name for path in self.out.iterdir()}, made)
+        (self.out / ".DS_Store").mkdir()
+        self.assertIn(".DS_Store", self.cli(code=2))
+        self.assertTrue((self.out / ".DS_Store").is_dir())
+
     def test_check_gets_the_list_of_the_reader_as_it_is(self):
         # The checker receives the full record list from the reader,
         # including records that produced no launch.

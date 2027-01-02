@@ -42,6 +42,7 @@ MANIFEST = ".next-make.outputs"
 REJECTED = "not-built"
 FAULTS = "faults.txt"
 PAGE = "page"
+LOOKED_INTO = (".ds_store", "desktop.ini", "thumbs.db")
 DIAGNOSTICS = tuple(f"{REJECTED}/{name}" for name in (*DATA, WATCH, FAULTS))
 COMMAND = "next/make.py"
 REFUSED = 2  # The page builder's exit code for a view it refuses.
@@ -514,6 +515,7 @@ def locked(out):
                 owned = identity(info)
         # Even the timestamp of an abandoned lock survives a refused repair.
         try:
+            sweep(out)
             moves, whole, empty = recovery_plan(out)
         except (Refusal, OSError) as error:
             reason = str(error).removesuffix(". --out must be a folder of its own")
@@ -735,6 +737,20 @@ def inventory(out, replacements=None, *, checks=None):
     if checks is not None:
         checks.update(obj.get("checks", {}))
     return located(out), files
+
+
+def sweep(out):
+    """The system writes a file of its own into a folder that somebody looked into. In a folder of ours it goes, in any other it stays."""
+    try:
+        if not stat.S_ISDIR(out.lstat().st_mode) or not single_file((out / MANIFEST).lstat()):
+            return
+        for folder in (out, out / REJECTED):
+            if stat.S_ISDIR(folder.lstat().st_mode):
+                for name in os.listdir(folder):
+                    if name.lower() in LOOKED_INTO and single_file((folder / name).lstat()):
+                        (folder / name).unlink()
+    except OSError:
+        pass    # What still lies there is refused by its name.
 
 
 def siblings(out):
