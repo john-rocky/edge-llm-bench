@@ -102,14 +102,23 @@ def shape(at, new):
     return found.get(at) or len(at) > 1 and (found.get((*at[:-1], '*')) or found.get((*at[:-2], '*', at[-1]))) or None
 
 
+def at_path(at, new):
+    """What the path of a field says without its value: (the type it needs, is it a list with typed elements, must it hold a number, is a text of a number there
+    read as one). A read asks once for each path (summary.reading), for its records have the same ones."""
+    name = at[-1]
+    amount_there = bool(AMOUNT.search(name)) and not (new and at[0] in ('conditions', 'settings'))
+    counted = bool(new and like(NUMBERS, at)) or amount_there and not OR_A_WORD.match(name) and not (new and at[-2:-1] == ('values',))
+    return shape(at, new), at in LISTS, counted, amount_there and not OR_A_WORD.match(at[-1])
+
+
 def fault(x, at, new, part):
     """Return the expected type on mismatch, otherwise None. Set part when checking a list element."""
     if x is None or isinstance(x, str) and not x.strip(): return None
-    needs = shape(at, new)
-    if needs and not part and at in LISTS: needs = list
+    needs, listed, counted, _ = at_path(at, new)
+    if needs and not part and listed: needs = list
     if needs: return None if isinstance(x, needs) else KINDS[needs]
+    if not counted: return None
     name = at[-1]
-    if not (new and like(NUMBERS, at)) and (not AMOUNT.search(name) or OR_A_WORD.match(name) or new and at[-2:-1] == ('values',) or new and at[0] in ('conditions', 'settings')): return None
     if isinstance(x, list) and not part and (not new or name == 'order'): return None if SEVERAL.match(name) or name == 'order' else 'a number'
     return 'a number' if amount(x) is None and not (isinstance(x, dict) and (SEVERAL.match(name) or 'v' in x and amount(x['v']) is not None and not new and named_by(name))) else None      # {v, how, low, high}: a value with its limits
 
@@ -135,7 +144,7 @@ def mended(record):
             found = [clean(v, at, True) for v in x]
             if all(a is b for a, b in zip(found, x)): return x
             return [v for v in found if v is not None] if at in LISTS and at != ('passes',) or at and AMOUNT.search(at[-1]) else found
-        if at and AMOUNT.search(at[-1]) and not OR_A_WORD.match(at[-1]) and not (new and at[0] in ('conditions', 'settings')):
+        if at and at_path(at, new)[3]:
             v = amount(x)
             if v is not None and v < 0 and MEASURED.search(at[-1]): return nothing(at)
             return v if isinstance(x, str) and v is not None else x

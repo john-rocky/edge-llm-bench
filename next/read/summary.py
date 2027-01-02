@@ -63,6 +63,7 @@ def reading():
     import parsers
     import stored_reply
     import cpu_library
+    from . import wrong
     with _lock:
         # The ledger and launches live until the end of the read. Repeatedly
         # tracing them as old garbage costs a full walk of a growing raw tree.
@@ -77,6 +78,7 @@ def reading():
                 (cpu_library, 'of_log', 8),
                 (stored_reply, 'one_word', 4096),
                 (board, '_release_numbers', 1024),
+                (wrong, 'at_path', 8192),
             ):
                 fn = saved[module, name] = getattr(module, name)
                 setattr(module, name, lru_cache(size)(fn))
