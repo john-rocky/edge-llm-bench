@@ -144,8 +144,9 @@ class Samples(unittest.TestCase):
         self.own = self.root / self.mlx.relative_to(ROOT)
         self.own.parent.mkdir()
         self.own.write_bytes(self.mlx.read_bytes())
-        self.enterContext(patch.object(answers_list.board, "ROOT", str(self.root)))
-        self.err = self.enterContext(redirect_stderr(io.StringIO()))
+        root, err = patch.object(answers_list.board, "ROOT", str(self.root)), redirect_stderr(io.StringIO())
+        root.start(); self.addCleanup(root.stop)
+        self.err = err.__enter__(); self.addCleanup(err.__exit__, None, None, None)
 
     def test_bad_counts_are_named_once_and_skipped(self):
         one = self.record
