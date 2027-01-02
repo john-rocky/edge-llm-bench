@@ -221,8 +221,10 @@ def check(view, inputs, before, records, limit=lambda row, runtime, measure: FAR
             for target in sorted(there.keys() & fresh, key=int):
                 number = there[target]
                 older = [(str(n.get("began") or n.get("day")), int(t)) for t, n in there.items() if t not in fresh and alike(number, n)]
+                # a pause between the replies changes the speed of the next one, and not its memory
+                same_pause = {int(t) for t, n in there.items() if bool(n.get("paused")) == bool(number.get("paused"))}
                 for measure in MEASURES:
-                    had = [x for x in older if value(there[str(x[1])], measure)]
+                    had = [x for x in older if value(there[str(x[1])], measure) and (measure in MEMORY or x[1] in same_pause)]
                     mine = value(number, measure)
                     if mine is None or not had:
                         continue

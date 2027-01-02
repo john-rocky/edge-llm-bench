@@ -150,12 +150,17 @@ class AfterPage(unittest.TestCase):
         self.view["numbers"]["2"]["settings"] = dict(build="vulkan", threads=8)
         for more in (dict(words=["not the published package"]), dict(words=["cache switched off"]), dict(settings=dict(build="cuda")),
                      dict(settings=dict(threads=4)), dict(release="1.9"), dict(file=dict(FILE, mark="sha256:bb")), dict(conditions=dict(reply="first")),
-                     dict(conditions=dict(reply="later", thinking="on")), dict(context=4096)):
+                     dict(conditions=dict(reply="later", thinking="on")), dict(context=4096), dict(paused=True)):
             with self.subTest(more=more):
                 self.view["numbers"]["1"] = good | more
                 self.check()
         self.view["numbers"]["1"] = good | dict(release="v2.0", settings=dict(build="vulkan"))
         self.check("decode_tps: -50 %")
+        self.view["numbers"]["1"], self.view["numbers"]["2"]["paused"] = good | dict(paused=True), True
+        self.check("decode_tps: -50 %")
+        self.view["numbers"]["2"]["paused"] = False
+        self.shift("1", memory_mb=0.5)
+        self.check("memory_mb: +100 %")      # a pause is no reason for another memory
 
     def test_the_last_older_number_counts(self):
         self.view["numbers"]["3"] = number("2026-12-20")
