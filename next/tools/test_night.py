@@ -561,14 +561,22 @@ llama-server --host=127.0.0.1, loading model.local.gguf on Windows 10.0.26200.43
         for at,until in (("08:00","03:00"),("15:00","03:00"),("03:00","03:00")):
             with self.subTest(at=at):
                 self.assertIn(f"Time ran out at {until}, before the start at {at}",self.fire("12-10","--until",until,send=False,code=1,at=at))
+        for start,at,end in (("18:30","18:30","12-12 07:00"),("23:30","23:10","12-11 07:00")):      # with --at, a start before it belongs to the night before
+            with self.subTest(at=at):
+                self.fire("12-11","--at",start,"--until","07:00",send=False,code=int(end<"12-12"),at=at)
+                self.assertIn(f"Start 2026-12-11 {at}, until 2026-{end}",self.log.read_text())
 
     def test_a_night_that_was_too_short_for_anything_ends_with_1(self):
         said = self.fire("12-04","--until","03:01",send=False,code=1)
         self.assertIn("Time ran out before anything was measured",said)
+        self.fire("12-04","--until","03:01","--","--dry-run",send=False)      # asked to measure nothing
+        with patch.object(week,"call",side_effect=week.TimeLimit("run.py stopped at the time limit")):
+            self.assertIn("Time ran out before anything was measured",self.fire("12-05",send=False,code=1))
+        for other in ("The program was stopped after 60.2 seconds, its time limit.","The night reached its time limit."): self.assertFalse(night.LATE.search(other))      # a launch's own, and an earlier night's
         self.assertFalse(self.seats())
-        self.fire("12-05",send=False)
+        self.fire("12-07",send=False)
         self.assertEqual(1,len(self.seats()))
-        self.assertNotIn("Time ran out",self.fire("12-06","--until","03:01",send=False))      # nothing was left to measure
+        self.assertNotIn("Time ran out",self.fire("12-08","--until","03:01",send=False))      # nothing was left to measure
 
     def test_wait_check_after_the_last_order(self):
         # A failed check must still let the finished sitting reach the branch.

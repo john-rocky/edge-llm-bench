@@ -167,7 +167,7 @@ If you cannot push to this repository, fork it on GitHub and send there: `git re
 The clone then gets new lists and programs from your fork, so press **Sync fork**, then **Update branch** on GitHub from time to time.
 If a file fails the checks, the log names the sitting to review. After a failed push the next night tries again.
 `mine/sent.txt` names what was sent. It is not sent again, also after you take it off the branch.
-To run once without changing the clock, start `python3 next/tools/night.py --until 07:00` with the same options. If 07:00 was more than twelve hours ago, it means the next morning.
+To run once without changing the clock, start `python3 next/tools/night.py --until 07:00` with the same options. If 07:00 was more than twelve hours ago, it means the next morning. Before 19:00 give the start too, like `--at 18:30`.
 
 To get a page from your fork, allow workflows in its **Actions** tab and choose **GitHub Actions** under **Settings > Pages > Source**.
 GitHub keeps workflows with a schedule switched off in a fork. With [`gh`](https://cli.github.com), GitHub's own program, signed in, switch this one on:

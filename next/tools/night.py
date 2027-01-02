@@ -13,7 +13,7 @@ RAW = "results/raw/"
 NETWORK = re.compile(r"""(?imx)(?!^\d+\.[0-5]\d\.\d{3}\.\d{3}[ ][DEIW][ ])(?<![\w.:])(?:(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01])|169\.254)\.\d{1,3}\.\d{1,3}(?![\w.])
     |(?:f[cd][0-9a-f]{2}|fe80)::?[0-9a-f]{1,4}:[0-9a-f:]+|(?:[0-9a-f]{2}:){5}[0-9a-f]{2}(?![\w:]))""")
 MESSAGE = "Add weekly measurements"
-LATE = re.compile("time limit|too late to(?:day|night)?|not enough time today")      # the words of week.py and nights.py for work that the time left was too short for
+LATE = re.compile("stopped at the time limit|too late today|not enough time today")      # week.py and nights.py on work that this night was too short for. A launch has a time limit of its own
 HERE = ROOT/"next"
 sys.path[:0] = [str(HERE),str(ROOT),str(ROOT/"scripts")]
 
