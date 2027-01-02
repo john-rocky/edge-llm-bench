@@ -404,6 +404,27 @@ class SecondReading(Witness):
             bad = [*docs[2][:-1],dict(docs[2][-1],**change)]
             self.assertIn("again",str(table.faults(xs,self.data,*docs[:2],bad,records=records)),change)
 
+    def test_a_record_of_another_machine_is_no_copy(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.opt["session_roots"] = {"": root}
+            def put(name, **more):
+                (root / name).parent.mkdir(exist_ok=True)
+                (root / name).write_text(json.dumps(dict(form=1, id="2026-03-01-plan/0001", passes=[], **more)))
+
+            put("a/0001.json", machine="ma1", unit="u1")
+            self.good(launch(1, source=["a/0001.json"]))
+            self.inputs.append(dict(self.inputs[0], source="b/0001.json", went="duplicate", why="Duplicate of a/0001.json"))
+            for other, words in ((dict(machine="ma1", unit="u1"), None), (dict(machine="ma2", unit="u1"), "measured on ma2 and the second on ma1"),
+                                 (dict(machine="ma1", unit="u2"), "another unit of it"), (dict(), None)):
+                with self.subTest(other=other):
+                    put("b/0001.json", **other)
+                    for found in (table.faults(self.xs, self.data, *self.docs, self.opt), plain.faults(self.xs, self.data, *self.docs, self.opt)):
+                        self.assertEqual(len(found), words is not None, found)
+                        self.assertIn(words or "", str(found))
+            (root / "b/0001.json").unlink()
+            self.assertEqual(table.faults(self.xs, self.data, *self.docs, self.opt), [])
+
     def test_optional_changes_references(self):
         self.good(launch(1),launch(2,rel=2,speed=120))
         self.view["changes"] = [{"row":self.view["rows"][0]["id"],"runtime":"ru1","measure":RATE,"from":number(self.view,1),

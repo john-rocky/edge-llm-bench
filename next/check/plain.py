@@ -163,6 +163,32 @@ def launches_on_test_systems(xs, sessions, machines):
                     break
 
 
+def copies_of_another_machine(inputs, roots):
+    """Yield the inputs that were put aside as copies although the two files name different machines or units.
+
+    Each machine names its first set of a day by the date alone. An id can therefore stand in the records of two machines."""
+    @lru_cache(None)
+    def measured_on(source):
+        for prefix, root in (roots or {}).items():
+            name = Path(source.removeprefix(prefix))
+            if (not source.startswith(prefix) or name.suffix != ".json" or name.is_absolute() or ".." in name.parts
+                    or not (root / name).is_file()):
+                continue
+            try:
+                record = json.loads((root / name).read_text(encoding="utf-8"))
+            except (OSError, ValueError, RecursionError):
+                return None
+            return (record["machine"], record.get("unit")) if isinstance(record, dict) and record.get("machine") else None
+        return None
+
+    for entry in inputs:
+        if isinstance(entry, dict) and entry.get("went") == "duplicate" and isinstance(entry.get("source"), str):
+            origin = str(entry.get("why")).removeprefix("Duplicate of ").removesuffix("; left out by a check")
+            one, other = measured_on(entry["source"]), measured_on(origin)
+            if one and other and one != other:
+                yield entry, origin, one[0], other[0]
+
+
 def inspect(xs,lists,view,pairs,inputs,errors,sources=None,exclusions=(),row_of=None,omitted=None,affected=(),sessions=None):
     removed = (omitted or {}).get("numbers", ())
     absent = (omitted or {}).get("rows", ())
@@ -195,6 +221,9 @@ def inspect(xs,lists,view,pairs,inputs,errors,sources=None,exclusions=(),row_of=
     days = {v["id"] for v in view["views"] if v.get("one_day")}
     if sources is None:
         sources = index(xs,inputs=inputs)
+    for entry, origin, one, other in copies_of_another_machine(inputs, sessions):
+        errors.append(f"Input {entry['source']} counts as a copy of {origin}, but the first was measured on {one} and the second on "
+                      + (other if one != other else "another unit of it"))
     files = Files(lists,xs)
     destinations = defaultdict(set)
     covered = defaultdict(set)
