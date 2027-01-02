@@ -3103,6 +3103,48 @@ class Reading(unittest.TestCase):
         other["wanted"] = False
         self.assertTrue(run.complete(record, task))
 
+    def test_qwen_passes(self):
+        data = ENGINE.parents[2] / "android/bench/testdata/executorch"
+        chat = (data / "short-chat.qwen3-chat.txt").read_text(encoding="utf-8")
+        out, err = (next(data.glob(f"*two-pass*.{s}.txt")).read_bytes() for s in ("stdout","stderr"))
+        cpu = load(ENGINE.parents[1] / "lists/runtimes/executorch.json")
+        marks = b"".join(l for l in err.splitlines(True) if l.startswith(b"ET_PASS"))
+        phone = re.sub(rb"(PyTorchObserver .*\n)(ET_PASS_END .*\n)", rb"\2\1", out)
+        for host, tag, said, log in (("linux-x64","v1.5.1",out,err), ("mac-arm64","v1.7.0",out,marks),
+                                     ("android-arm64","v1.7.0",phone,err), ("android-arm64","v1.7.0",phone+err,b"")):
+            entry = engines.for_file(engines.on(cpu, host), {"from":"Qwen3.pte"}, tag)
+            self.assertEqual("et_llama_passes", entry["programs"][host]["program"])
+            done = places.Done(0, said, log, 0, [(len(said),1)], 60, False, None)
+            first, later = run.measure(entry,"cpu",done,128,[],False,replies=2,chat=chat)["passes"]
+            for p, role, rates in ((first,"first",(10.82,8.54701,1756)), (later,"later",(18.981,7.18732,1001))):
+                self.assertEqual((role,True,19,128), (p["role"],p["counts"],p["prompt_tokens"],p["reply_tokens"]))
+                self.assertEqual(rates, tuple(round(p["values"][k]["v"],5) for k in ("prefill_tps","decode_tps","ttft_ms")))
+                self.assertEqual(out.decode().split(chat)[1].split("\nPyTorchObserver")[0], p["reply"])
+
+        # The second log's time arrives while stdout is still on the first reply.
+        i, j = out.index(b"ET_PASS pass=2"), err.rindex(b"\nI ", 0, err.rindex(b"Time to first")) + 1
+        joined = err[:j] + out[:i] + err[j:] + out[i:]
+        for fault, said in (("joined", joined),
+                            ("log", out.replace(b"Okay,", b"I 00:01:02.345 executorch:log\nOkay,", 1)),
+                            ("quote", out.replace(b"Okay,", b"ET_PASS_END pass=1\nTTFT: 9.999 s\nOkay,", 1)),
+                            ("missing count", out.replace(b'"prompt_tokens":19,', b"", 1)),
+                            ("cut JSON", out.replace(b'1000}', b'1000', 1))):
+            with self.subTest(fault):
+                bad = run.measure(entry,"cpu",done._replace(out=said,err=b""),128,[],False,replies=2,chat=chat)
+                self.assertTrue(bad["broken"])
+                for p in bad["passes"]:
+                    self.assertFalse(p["counts"] or p["values"] or "reply_tokens" in p)
+
+    def test_qwen_one_reply_can_quote_a_time(self):
+        cpu = engines.on(load(ENGINE.parents[1] / "lists/runtimes/executorch.json"), "mac-arm64")
+        entry = engines.for_file(cpu, {"from":"Qwen3.pte"}, "v1.6.0")
+        out = (ENGINE.parents[1] / "testdata/executorch-stats.txt").read_bytes().split(b"\nI 00:")[0]
+        out = out.replace(b"First,", b"TTFT: 9.999 s\nFirst,")
+        done = places.Done(0, out, b"", 0, [(len(out),1)], 60, False, None)
+        record = run.measure(entry,"cpu",done,128,[],False,chat="<|im_start|>assistant\n")
+        self.assertTrue(record["reply"].startswith("TTFT: 9.999 s"))
+        self.assertEqual(46, record["passes"][0]["values"]["ttft_ms"]["v"])
+
     def test_one_gemma_report_within_budget(self):
         cpu = engines.on(load(ENGINE.parents[1] / "lists/runtimes/executorch.json"), "mac-arm64")
         entry = engines.for_file(cpu, {"from":"gemma4.pte"}, "v1.6.0")

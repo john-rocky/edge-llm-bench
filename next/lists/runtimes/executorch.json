@@ -72,7 +72,18 @@
   "fixed": {
     "sampler": "greedy"
   },
-  "by_file": {
+  "by_file": [{
+    "file_names": "(?is).*qwen.*",
+    "program": "llama_main",
+    "replies": {
+      "program": "et_llama_passes",
+      "from": {"android-arm64": "v1.7.0", "mac-arm64": "v1.7.0", "linux-x64": "0"},
+      "default": 2,
+      "add": ["--passes", "{value}"],
+      "each": "^ET_PASS pass=[0-9]+ ",
+      "anew": "The runner resets the token position and counters before each later pass and reads the full prompt again."
+    }
+  }, {
     "file_names": "(?is).*gemma-?4.*",
     "program": "gemma4_e2e_runner",
     "run": [
@@ -111,5 +122,5 @@
       ],
       "reply": "stdout"
     }
-  }
+  }]
 }

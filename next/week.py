@@ -352,6 +352,11 @@ def planned(cmd,lists,a,waiting,idle,say,baseline=None):   # Replan if fetching 
             except Exception as exc:
                 if HALT: raise KeyboardInterrupt
                 lost[k] = str(exc)
+        if "by_file" in w["lines"]["runtimes"][name]:
+            import run
+            off = {}
+            run.check_passes(w,off,[x for x in cmd if x.startswith("reply=")],lost)
+            lost.update({r["asked"]["file"]:off[l["id"]][2] for r in w["rows"] for l in r["launches"] if l["id"] in off})
     if any(not known(r) and r["asked"]["file"] not in lost for r in w["rows"]):
         w = ask()
     say += odd

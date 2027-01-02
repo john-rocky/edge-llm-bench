@@ -63,7 +63,7 @@ If the runtime gives a `file_names` regular expression, the whole file name in `
 This also applies to `--file` and `--all-files`. For ExecuTorch put `-mlx-` in the name of your own GPU `.pte` file and leave it out for the CPU (a Qwen name with both `-mlx-` and `-xnnpack-` goes to both).
 The model selects the CPU program for Qwen and Gemma 4. For a model of your own, put `gemma-4` or `gemma4` in the file name to use the Gemma runner.
 Gemma requires a CPU export. Give its `tokenizer.json` in `with.tokenizer`.
-The runner puts the question in Gemma's chat form itself. Qwen uses `llama_main` and a formatted prompt file.
+The Gemma runner formats the question. Qwen reads a formatted prompt file.
 The order is the order of preference: a run without `--file` takes the first file of each kind and width.
 `add.py file ... --first` puts one before the others of its model and kind. Shared files stay before your own: name yours with `--file`.
 Where another file goes first on some machines only, its line names them: `"first_on":[{"machine":"kind:Mac","processor":"gpu"}]`.
@@ -124,9 +124,10 @@ To put a separate file in display order, write just `{"id":"example-engine"}` in
 `runtimes.jsonl` and give the full entry in `runtimes/example-engine.json`.
 Files without an order line follow in name order.
 For a downloaded program, `"beside":["mlx.metallib"]` requires a nonempty file next to the executable. The runner skips this check for your own executable.
-Use `by_file` for another program in the same archive with the same settings and release order.
-Its `file_names` selects which files use its `program`, `run` and `reads`. Its `replies` can name a program for several passes,
-the first release expected to include it (`from`) and the usual count (`default`). A night checks the archive before saving the count.
+Use `by_file` for programs in the same archive with the same settings and release order.
+Give one rule or a list. The first matching `file_names` selects the `program` and can replace `run` and `reads`.
+Its `replies` can name a program for several passes, the first release expected to include it (`from`, one tag or a tag per platform)
+and the usual count (`default`). A night checks the archive before saving the count.
 The page uses the single-pass program name for both. The command and digest identify the executable that ran.
 With `"optional":true` a run takes only final releases already installed here, unless you name the program with `--runtime` or `--try`.
 After a night that measured something and built its page, the computer looks once for a final release of each optional
@@ -201,6 +202,8 @@ The Linux x86-64 program comes from `linux-executorch-TAG` in this repository.
 The [release notes](https://github.com/john-rocky/edge-llm-bench/releases) give the minimum glibc version for each package.
 The Linux trial runs Qwen3 0.6B on short-chat with six threads. The export sets the context size.
 The Mac and Android programs come from `macos-executorch-TAG` and `android-executorch-TAG`.
+Qwen normally runs the full prompt twice with `et_llama_passes` (Linux, or Mac and Android from v1.7.0).
+Without it, `llama_main` runs once. A comparison then uses one reply from each release.
 
 ### ONNX Runtime GenAI
 

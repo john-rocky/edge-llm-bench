@@ -34,6 +34,8 @@ class Checks(unittest.TestCase):
         self.fault("by_file.file_names: invalid expression", by_file=dict(other, file_names="["))
         self.fault("by_file.program: give a file name", by_file=dict(other, program="../other"))
         self.fault("by_file.run: nothing fills", by_file=dict(other, run=["{wrong}"]))
+        self.fault("by_file.1.program: give a file name", by_file=[other, dict(other, program="../other")])
+        self.fault("by_file.0.replies.from: give the first release", by_file=[dict(other, replies={"from":{"mac-arm64":"v1"}})])
         self.fault("optional: use true or false", optional=1)
         self.fault("programs.mac-arm64.beside: give a list of file names",
                    programs={"mac-arm64": dict(program="example", beside=["../bad"])})
@@ -705,7 +707,8 @@ class Entries(unittest.TestCase):
         self.assertAlmostEqual(1106 / 4.24, measures["prefill_tps"])
         self.assertAlmostEqual(256 / 38.55, measures["decode_tps"])
         self.assertEqual((4240, 42790), (measures["ttft_ms"], measures["total_ms"]))
-        self.assertIs(cpu, engines.for_file(cpu, {"from":"hf:org/gemma4/Qwen3.pte"}, "v1.7.0"))
+        qwen = engines.for_file(cpu, {"from":"hf:org/gemma4/Qwen3.pte"}, "v1.7.0")
+        self.assertEqual("et_llama_passes", qwen["programs"]["mac-arm64"]["program"])
 
     def test_gemma4_passes(self):
         entry = engines.for_file(self.entry("executorch", "android-arm64"), {"from":"gemma4-E2B.pte"}, "v1.7.0")

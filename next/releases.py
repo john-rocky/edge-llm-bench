@@ -1449,7 +1449,9 @@ def install(entry, spec, name, home, files, stage, day=None, pair=None, early=Fa
         several = "python" in spec and len(wanted) > 1
         if "python" in spec and not has_python(folder):
             raise (ValueError if several else BadRelease)(f"{package} lacks python with execute permission")
-        if why := program_problem(spec, folder, entry.get("optional")):
+        # A Qwen CPU archive must have llama_main even when the plan expects several passes.
+        required = dict(spec, program="llama_main") if engines.llama_passes(entry) else spec
+        if why := program_problem(required, folder, entry.get("optional")):
             raise (ValueError if several else BadRelease)(f"{package} {why}")
         if several:
             if installed(spec, folder) != wanted: raise ValueError(f"{folder} has different packages than requested")

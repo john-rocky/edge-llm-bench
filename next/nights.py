@@ -243,6 +243,7 @@ def table(book, facts, host, rules, tags, say, places=None, needed=None, catalog
         row.guests = {c for c in row.guests if any(o[:2]==c[:2] and o not in row.guests for o in row.cells)}
         for items in row.trials.values():
             for cell,tag in [i for i in items if i[0] in row.guests]: del items[cell,tag]
+            items.update(zip(items,run.common_replies(items.values())))
     # A listed file may be unreadable. A rule with no matching file in the list is still invalid on its own.
     trials.update(n for n,_,_,listed in gaps or () if listed)
     missing = {n for row in rows.values() for n,_,_ in row.cells}-trials
@@ -592,18 +593,11 @@ def label_of(q):
     return f"{q['model']} {q['processor']} {q['task']} {q['conditions'].get('bits','?')} bit"
 
 
-def gemma(entry,f):
-    return entry.get("id")=="executorch" and "by_file" in entry and engines.matches_file(entry["by_file"],f)
-
-
 def archive_row(w,r,entry,f,folder=None):
     """Use the replies the installed program can give, leaving the prediction alone."""
     q = r["asked"]
     engine,count = run.file_program(entry,f,q["release"],w["lines"]["machine"].get("replies"),w["platform"],folder)
-    if engine is entry or count == q.get("replies",1): return r
-    q = dict(q,conditions=q["conditions"].copy(),settings=q["settings"].copy())
-    run.ask_replies(q,engine,count)
-    return dict(r,asked=q,launches=[dict(l,passes=min(4,count)) for l in r["launches"]])
+    return r if engine is entry else run.with_replies(r,engine,count)
 
 
 def current(row,o):
@@ -612,13 +606,14 @@ def current(row,o):
     def today(w,r):
         q,lines,host = r["asked"],w["lines"],w["platform"]
         entry,f = lines["runtimes"][q["runtime"]],lines["files"][q["file"]]
-        if gemma(entry,f) and q["release"] and releases.is_here(entry,q["release"],host):
+        if engines.file_rule(entry,f) and q["release"] and releases.is_here(entry,q["release"],host):
             folder = releases.slot(entry,q["release"],host)/"program"
-            try: r = archive_row(w,r,entry,f,folder)
-            except (OSError,ValueError): return None
-        return launch(w,r)
+            r = archive_row(w,r,entry,f,folder)
+        return w,r
     def cells(items):
-        return {(r["asked"]["release"],today(w,r)) for w,r in items}
+        try: live = [today(w,r) for w,r in items]
+        except (OSError,ValueError): return set()
+        return {(r["asked"]["release"],launch(w,r)) for w,r in run.common_replies(live)}
     saved = ordered(o["wanted"])
     if c["old"]:
         pair = c["runtime"],c["old"],c["new"]
@@ -841,7 +836,7 @@ def prepare(w):
         try:
             if not (q["file_mark"] or "").startswith("sha256:") or f.get("mark_of"):
                 q["file_mark"] = fetch.mark_of(fetch.fetch(f)["file"], kind=f["kind"])
-            elif len(lines["runtimes"]) > 1 or gemma(entry,f):
+            elif len(lines["runtimes"]) > 1 or engines.file_rule(entry,f):
                 fetch.fetch(f)     # A known digest does not say whether the file and its companions are there.
             if not engines.COMES.intersection(entry["programs"][host]):
                 q["program_mark"] = week.own_mark(entry,host)
@@ -850,6 +845,7 @@ def prepare(w):
         except (OSError, ValueError) as why:
             if fetch.shortage(why): raise
             raise Unavailable(q["runtime"], build_of(w,q), why) from why
+    w["rows"] = [r for _,r in run.common_replies([(w,r) for r in w["rows"]])]
     return run.for_others(w)
 
 

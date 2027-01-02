@@ -1,4 +1,5 @@
 """Short nights with the local publishers, clocks and engines of test_source."""
+import errno
 import hashlib, io, json, os, shutil, sys, unittest
 from contextlib import ExitStack, nullcontext, redirect_stderr, redirect_stdout
 from datetime import date, timedelta
@@ -312,7 +313,7 @@ class Night(unittest.TestCase):
                                         for n in (1,2)) + b"ET_PASSES_END passes=2\n"
                     out, err = passes(reply), passes(report)
                 return run.places.Done(0, out, err, 1, [(len(out),2)], 100, False, None)
-            self.assertEqual("et_llama_passes" if backend=="mlx" else "llama_main", program.name)
+            self.assertEqual("et_llama_passes" if "--passes" in command else "llama_main", program.name)
             self.assertIn("-"+backend+"-", Path(command[2]).name)
             self.assertEqual(str(tokenizer), command[4])
             out = Path(command[6]).read_bytes() + stats
@@ -320,9 +321,12 @@ class Night(unittest.TestCase):
             if backend=="mlx":
                 self.assertEqual(b"metal", program.with_name("mlx.metallib").read_bytes())
                 err = b"Metadata: get_max_context_len = 2048\n"
+            if "--passes" in command:
                 count = int(command[command.index("--passes")+1])
-                out = b"".join(f"ET_PASS pass={i+1} passes={count} rest_s=0 process_started_at=1.000\n".encode() + out
-                               for i in range(count))
+                out = out.split(b"\nI 00:")[0] + b"\n"
+                out = b"".join(f"ET_PASS pass={n} passes={count} rest_s=0 process_started_at=1.000\n".encode() + out +
+                               f"ET_PASS_END pass={n} started_at=1798489817.490 first_token_at=1798489817.536 ended_at=1798489819.702\n".encode()
+                               for n in range(1,count+1)) + f"ET_PASSES_END passes={count}\n".encode()
             return run.places.Done(0, out, err, 1, [(len(out),2)], 30, False, None)
         def call(file,*args,**kw):
             if file.name!="releases.py": return lab.call(file,*args,**kw)
@@ -500,6 +504,7 @@ class Night(unittest.TestCase):
         self.book["nights"]["mac-cpu"] = dict(cpu,machine="kind:Mac",when=dict(cpu["when"],model=[MODEL,"qwen3-1.7b","qwen3-4b"]))
         first = self.night(1)
         self.assertEqual([("executorch","v1.7.0")]*6, [pair for doc in first for pair in self.tags(doc)])
+        self.assertEqual({2},{r["asked"].get("replies",1) for w in first for r in w["rows"]})
         self.assertFalse(self.answer["waiting"] or self.answer["errors"] or self.answer["given_up"])
         self.assertFalse(self.night(1))
         second = self.night(2)
@@ -542,6 +547,72 @@ class Night(unittest.TestCase):
         self.assertTrue(run.engines.same_program(*records))
         self.assertNotEqual(records[0]["program_mark"],records[1]["program_mark"])
         self.assertFalse(run.engines.same_program(records[0],dict(records[1],program="llama_main")))
+
+    def test_qwen_without_passes(self):
+        files, rows = self.mac_packages("executorch")
+        rows.append(executorch(files,"xnnpack",omit="et_llama_passes"))
+        self.book["nights"] = {"test":rule(runtime="executorch",processor="cpu")}
+        args = ["--runtime","executorch","--model",MODEL,"--task",CHAT,"--processor","cpu"]
+        for how in ("direct","week","night"):
+            self.root = self.lab.root / how
+            with self.subTest(how), patch.dict(os.environ,BENCH_CACHE=str(self.lab.root/(how+"-cache"))):
+                if how=="direct":
+                    with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as err:
+                        self.assertEqual(0,run.main([*args,"--into",str(self.root)]),err.getvalue())
+                else:
+                    self.night(1,*(args if how=="week" else []))
+                    self.assertEqual(1,self.answer["orders"]["done"],self.said)
+                record = week.read(next(self.root.glob("*/0001.json")))
+                self.assertEqual("llama_main",Path(record["command"][0]).name)
+                p, = record["passes"]
+                self.assertTrue(p["counts"] and p["role"]=="first")
+                home = releases.slot(self.book["runtimes"]["executorch"],"v1.7.0",MAC)
+                self.assertEqual(b"",(home/"tries").read_bytes())
+
+    def test_qwen_later_reply_without_passes(self):
+        files, rows = self.mac_packages("executorch")
+        rows.append(executorch(files,"xnnpack",omit="et_llama_passes"))
+        args = ["--runtime","executorch","--model",MODEL,"--task",CHAT,"--processor","cpu","--fact","reply=later"]
+        for how in ("direct","here","week"):       # the archive comes with the first run, then it is here
+            self.root = self.lab.root / how
+            with self.subTest(how), patch.dict(os.environ,BENCH_CACHE=str(self.lab.root/("cache-"+("week" if how=="week" else "run")))):
+                if how=="week":
+                    self.night(1,*args,error=None)
+                    said = json.dumps(self.answer)
+                else:
+                    with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as err:
+                        self.assertNotEqual(0,run.main([*args,"--into",str(self.root)]))
+                    said = err.getvalue()
+                self.assertIn("cannot give 'later'",said)
+                self.assertFalse(list(self.root.glob("*/0001.json")))
+
+    def test_check_of_passes_leaves_others(self):
+        entry = json.loads(Path(run.__file__).with_name("lists").joinpath("runtimes/executorch.json").read_text())
+        q = dict(runtime="executorch",file="f",release="v1.7.0",replies=2,settings={},conditions={})
+        doc = dict(platform=MAC,lines=dict(runtimes={"executorch":entry},files={"f":{"from":"Qwen3.pte"}}),
+                   rows=[dict(id="r1",asked=q,launches=[dict(id="r1.1")])])
+        for error,lost,left,calls in ((OSError(errno.ENOSPC,"full"),(),0,1), (ValueError("no archive"),(),1,1), (None,("f",),0,0)):
+            with self.subTest(str(error)), patch.object(run,"file_program",side_effect=error) as look, redirect_stderr(io.StringIO()):
+                off = {}
+                self.assertFalse(run.check_passes(doc,off,lost=lost))
+                self.assertEqual((left,calls),(len(off),look.call_count))
+
+    def test_qwen_upgrade(self):
+        files, rows = self.mac_packages("executorch")
+        self.book["nights"] = {"test":rule(runtime="executorch",processor="cpu")}
+        rows.extend(executorch(files,"xnnpack",tag=t) for t in ("v1.7.0","v1.6.0"))
+        self.standards(dict(runtime="executorch",machine="kind:Mac",release="v1.6.0"))
+        self.night(1)
+        for day in (2,3):
+            trial, = self.night(day)
+            self.assertEqual(["first","first"],[r["asked"]["conditions"]["reply"] for r in trial["rows"]])
+        self.assertIn("v1.7.0 is the standard",self.said)
+        self.reload()
+        self.assertFalse(self.night(4))
+        doc, = self.night(10)
+        record = week.read(self.root / doc["sitting"] / "0001.json")
+        self.assertEqual(("v1.7.0","llama_main"),(record["release"],record["program"]))
+        self.assertEqual(["first","later"],[p["role"] for p in record["passes"] if p["counts"]])
 
     def two_builds(self):
         self.book["nights"]["test"] = rule(runtime="mlx")
@@ -3584,14 +3655,15 @@ class Plans(unittest.TestCase):
                 self.assertEqual(2048,q["conditions"]["context"])
                 self.assertNotIn("context",q["settings"])
                 gemma = q["model"]==GEMMA
-                two = gemma and q["release"]=="v1.7.0"
+                two = q["release"]=="v1.7.0"
                 self.assertEqual(2 if two else 1,q.get("replies",1))
                 self.assertEqual({q.get("replies",1)}, {l["passes"] for l in row["launches"]})
                 with redirect_stdout(io.StringIO()) as out:
                     run.launch(SimpleNamespace(), doc, q, None, Path("question.txt"), run.preview(), None, None)
                 cmd = json.loads(out.getvalue())
                 file = doc["lines"]["files"][q["file"]]
-                program = "et_gemma4_passes" if two else "gemma4_e2e_runner" if gemma else "llama_main"
+                if gemma: program = "et_gemma4_passes" if two else "gemma4_e2e_runner"
+                else: program = "et_llama_passes" if two else "llama_main"
                 self.assertEqual(program,Path(cmd[0]).name)
                 self.assertEqual(["--model_path",file["from"],"--tokenizer_path",file["with"]["tokenizer"]],cmd[1:5])
                 if gemma:
@@ -3698,10 +3770,31 @@ class Plans(unittest.TestCase):
             for row in doc["rows"]:
                 q = row["asked"]
                 engine = run.engines.for_row(doc["lines"], MAC, q)
-                self.assertEqual("et_gemma4_passes" if q["model"]==GEMMA else "llama_main",engine["programs"][MAC]["program"])
+                self.assertEqual("et_gemma4_passes" if q["model"]==GEMMA else "et_llama_passes",engine["programs"][MAC]["program"])
+
+    def test_qwen_trial_uses_the_replies_both_releases_give(self):
+        line = rule(processor="cpu",runtime="executorch")
+        tags = {"executorch":dict.fromkeys(("v1.6.0","v1.7.0"))}
+        row, = nights.table(self.book,dict(machine="Mac17,14"),MAC,[line],tags,[]).values()
+        with TemporaryDirectory() as tmp, patch.dict(os.environ,BENCH_CACHE=tmp), patch.object(fetch,"fetch"):
+            for tag in tags["executorch"]:
+                folder = releases.slot(self.book["runtimes"]["executorch"],tag,MAC)/"program"
+                folder.mkdir(parents=True)
+                (folder/".ready").touch()
+                for binary in ("llama_main","et_llama_passes"):
+                    (folder/binary).write_bytes(b"program")
+                    (folder/binary).chmod(0o755)
+            def trial(count):
+                doc = nights.prepare(row.plan("executorch"))
+                self.assertEqual([count,count],[r["asked"].get("replies",1) for r in doc["rows"]])
+                self.assertTrue(nights.current(row,dict(wanted=doc,cause=dict(runtime="executorch",old="v1.6.0",new="v1.7.0"))))
+            trial(2)
+            (folder/"et_llama_passes").chmod(0o644)
+            trial(1)
+            self.assertEqual(2,nights.prepare(row.plan())["rows"][0]["asked"]["replies"])
 
     def test_program_and_count_must_match_the_order(self):
-        for model,wrong,count in ((MODEL,"gemma4_e2e_runner",1),(GEMMA,"llama_main",2),(GEMMA,"gemma4_e2e_runner",1)):
+        for model,wrong,count in ((MODEL,"gemma4_e2e_runner",2),(MODEL,"llama_main",1),(GEMMA,"llama_main",2),(GEMMA,"gemma4_e2e_runner",1)):
             a = run.preview(model=[model],runtime=["executorch"],task=[CHAT],launches=1)
             _, doc = run.make_plan(a,{},MAC,self.book,{"executorch":{"v1.7.0":None}})
             row, = doc["rows"]

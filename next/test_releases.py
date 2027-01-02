@@ -39,16 +39,18 @@ def response(data):
     return stream
 
 
-def executorch(files, backend, library=b"metal", tag="v1.7.0"):
+def executorch(files, backend, library=b"metal", tag="v1.7.0", omit=None):
     """Two Mac packages with the same version and different programs."""
     data = io.BytesIO()
     with tarfile.open(fileobj=data, mode="w:gz") as archive:
-        parts = {"llama_main": backend.encode(), "et_llama_passes": backend.encode()}
+        parts = {"llama_main": backend.encode()}
+        if tag != "v1.6.0": parts["et_llama_passes"] = backend.encode()
         if backend == "xnnpack":
             parts["gemma4_e2e_runner"] = b"gemma4"
             if tag == "v1.7.0": parts["et_gemma4_passes"] = b"passes"
         if backend == "mlx" and library is not None: parts["mlx.metallib"] = library
         for name, content in parts.items():
+            if name == omit: continue
             member = tarfile.TarInfo("package/" + name)
             member.mode, member.size = 0o755, len(content)
             archive.addfile(member, io.BytesIO(content))
@@ -109,6 +111,16 @@ class Releases(unittest.TestCase):
         self.assertNotEqual(r.slot(cpu, "v1.7.0", host), r.slot(gpu, "v1.7.0", host))
         with patch.object(r, "urlopen", return_value=response([xnn])):
             self.assertEqual(("no release yet",), r.check({"gpu": gpu}, host)["gpu"])
+
+    def test_qwen_archive_requires_llama_main(self):
+        cpu = read_lists.read(Path(__file__).with_name("lists"))["runtimes"]["executorch"]
+        host, tag = "mac-arm64", "v1.7.0"
+        entry = engines.for_file(engines.on(cpu, host), {"from":"Qwen3.pte"}, tag)
+        files = {}
+        row = executorch(files, "xnnpack", omit="llama_main")
+        with patch.object(r, "urlopen", side_effect=[response([row]), response(next(iter(files.values())))]):
+            with self.assertRaisesRegex(r.BadRelease, "llama_main"):
+                r.fetch(entry, tag, host)
 
     def test_executorch_checks_the_archive_and_library(self):
         entry = read_lists.read(Path(__file__).with_name("lists"))["runtimes"]["executorch-mlx"]

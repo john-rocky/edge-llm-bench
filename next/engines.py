@@ -112,7 +112,7 @@ def basename(file):
 def matches_file(rule, file):
     if "file_names" not in rule: return True
     name = basename(file)
-    if rule.get("program") == "gemma4_e2e_runner" and executorch_family(file.get("model", "")):
+    if rule.get("program") in ("gemma4_e2e_runner", "llama_main") and executorch_family(file.get("model", "")):
         name = file["model"]
     return bool(re.fullmatch(rule["file_names"], name))
 
@@ -130,21 +130,29 @@ def merge(line, key, value, where):
         raise ValueError(f"The plans disagree about {where} {key}.")
 
 
+def file_rule(entry, file):
+    return next((rule for rule in choices(entry.get("by_file", [])) if matches_file(rule, file)), None)
+
+
 def for_plan(entry, files):
     """Keep the other program in a saved plan only when one of the files uses it."""
-    if (other := entry.get("by_file")) and not any(matches_file(other, f) for f in files):
+    if "by_file" in entry and not any(file_rule(entry, f) for f in files):
         return {k:v for k,v in entry.items() if k != "by_file"}
     return entry
 
 
 def for_file(entry, file, tag, several=None):
     """The program beside the usual one uses the same archive, defaults and release order."""
-    other = entry.get("by_file")
-    if not other or not matches_file(other, file): return entry
+    other = file_rule(entry, file)
+    if not other: return entry
     name = other["program"]
-    own = dict(entry, run=other["run"], reads=other["reads"])
+    own = dict(entry, run=other.get("run", entry["run"]), reads=other.get("reads", entry["reads"]))
     replies = other.get("replies")
-    if replies and (in_range(replies, tag) if several is None else several):
+    if replies and several is None:
+        first = replies["from"]
+        if isinstance(first, dict): first = first[next(iter(entry["programs"]))]
+        several = release_number(tag) >= release_number(first)
+    if replies and several:
         own["replies"] = replies
         name = replies["program"]
     else:
@@ -161,8 +169,9 @@ def for_row(lines, platform, q):
 
 def program_name(entry, path):
     # The several-pass executable repeats the same runner. Its path and digest identify the binary.
-    if (other := entry.get("by_file")) and Path(path).name == other.get("replies", {}).get("program"):
-        return other["program"]
+    for other in choices(entry.get("by_file", [])):
+        if Path(path).name == other.get("replies", {}).get("program"):
+            return other["program"]
     return next((Path(word).name for word in entry.get("run", ()) if word.startswith("{programs}/")), Path(path).name)
 
 
@@ -545,11 +554,17 @@ def faults_of(entry, place, source=""):
                 fault(path, "use an object with add, each and anew.")
             else:
                 allowed = ["add", "each", "anew", "only"]
-                if prefix == "by_file.":
+                if prefix.startswith("by_file."):
                     allowed += ["program", "from", "default"]
                     if not string(spec.get("program")) or not re.fullmatch(r"[\w-][\w.-]*", spec["program"]):
                         fault(path + ".program", "give a file name beside the program.")
-                    if release_number(spec.get("from")) == (math.inf,):
+                    first = spec.get("from")
+                    if isinstance(first, dict):
+                        hosts = entry.get("programs")
+                        if (not isinstance(hosts, dict) or not hosts.keys() <= first.keys() <= set(PLATFORMS)
+                                or any(release_number(t) == (math.inf,) for t in first.values())):
+                            fault(path + ".from", "give the first release for each platform.")
+                    elif release_number(first) == (math.inf,):
                         fault(path + ".from", "give the first release with this program.")
                     if type(spec.get("default", 1)) is not int or spec.get("default", 1) < 1:
                         fault(path + ".default", "give a positive number of replies.")
@@ -657,15 +672,17 @@ def faults_of(entry, place, source=""):
     kinds = entry.get("kinds")
     if "file_names" in entry:
         regex("file_names", entry["file_names"], tip='Try ".*[.]gguf".')
-    if "by_file" in entry:
-        other = entry["by_file"]
-        if not isinstance(other, dict) or not {"program", "file_names", "run", "reads"} <= other.keys():
-            fault("by_file", "give file_names, program, run and reads.")
+    if entry.get("by_file") == []:
+        fault("by_file", "give at least one file rule.")
+    for n, other in enumerate(choices(entry.get("by_file", []))):
+        path = f"by_file.{n}" if isinstance(entry["by_file"], list) else "by_file"
+        if not isinstance(other, dict) or not {"program", "file_names"} <= other.keys():
+            fault(path, "give file_names and program.")
         else:
-            program("by_file", other, ["file_names", "program", "run", "reads", "replies"])
-            regex("by_file.file_names", other["file_names"])
+            program(path, other, ["file_names", "program", "run", "reads", "replies"])
+            regex(path + ".file_names", other["file_names"])
             if string(other["program"]) and not re.fullmatch(r"[\w-][\w.-]*", other["program"]):
-                fault("by_file.program", "give a file name beside the program.")
+                fault(path + ".program", "give a file name beside the program.")
     if not isinstance(kinds, list) or not kinds or not all(map(string, kinds)):
         fault("kinds", 'expected a nonempty list like ["gguf"].')
     apart = entry.get("counted_apart", [])
@@ -791,15 +808,88 @@ def gemma4_parts(found):
     return parts
 
 
+def llama_passes(entry):
+    return entry.get("replies", {}).get("program") == "et_llama_passes"
+
+
+def llama_main(entry):
+    return entry.get("id") == "executorch" and [s.get("program") for s in entry.get("programs", {}).values()] == ["llama_main"]
+
+
+def llama_stats(line):
+    """The observer prints one flat object. Never fill gaps from another line."""
+    def unique(pairs):
+        obj = dict(pairs)
+        if len(obj) != len(pairs): raise ValueError
+        return obj
+    if not line.startswith(b"PyTorchObserver "): return
+    try:
+        stats = json.loads(line.split(b" ", 1)[1], object_pairs_hook=unique)
+    except (ValueError, RecursionError):
+        return
+    if not isinstance(stats, dict): return
+    for key in ("prefill_token_per_sec", "decode_token_per_sec"):
+        speed = stats.get(key)
+        if type(speed) not in (int, float) or not 0 < speed <= sys.float_info.max: return
+    for key in ("prompt_tokens", "generated_tokens", "inference_start_ms", "first_token_ms", "inference_end_ms"):
+        if type(stats.get(key)) is not int or not 0 <= stats[key] < 2**63: return
+    if stats["prompt_tokens"] and stats["inference_start_ms"] < stats["first_token_ms"] <= stats["inference_end_ms"]:
+        return stats
+
+
+ET_LOG = re.compile(rb"[DIWEF] \d\d:\d\d:\d\d\.\d+ executorch:")
+
+
+def llama_parts(out, err, split, chat):
+    """Read only stdout. A capture can append stderr, but a log inside the reply has no safe boundary."""
+    echo = (chat or "").encode()
+    if not echo: return None
+    if split is None:
+        reply, mark, report = out.partition(b"\nPyTorchObserver ")
+        if not mark or not reply.startswith(echo) or ET_LOG.search(reply): return None
+        if re.search(rb"(?m)^ET_PASS", out) or b"PyTorchObserver " in report or b"PyTorchObserver " in err: return None
+        observer = mark[1:] + report.split(b"\n", 1)[0]
+        if llama_stats(observer): return [(0, reply.removesuffix(b"\r"), observer)]
+        return None
+    last = re.search(rb"(?m)^ET_PASSES_END passes=(\d+)\r?$", out)
+    if not last: return None
+    tail = out[last.end():].removeprefix(b"\n")
+    if tail and err: return None
+    err = err or tail
+    marks = re.compile(rb"(?m)^ET_PASS[^\r\n]*")
+    if err and marks.findall(out[:last.end()]) != marks.findall(err): return None
+    if b"PyTorchObserver " in err or ET_LOG.search(out[:last.start()]): return None
+    blocks = list(split(out[:last.start()]))
+    if not blocks or blocks[0][1] or last[1] != str(len(blocks)).encode(): return None
+    parts = []
+    for n, (key, _, at, end) in enumerate(blocks, 1):
+        if not key.startswith(f"ET_PASS pass={n} passes={len(blocks)} ".encode()) or not out.startswith(echo, at): return None
+        stop = re.search(rb"(?m)^(?:PyTorchObserver |ET_PASS)", out[at:end])
+        if not stop: return None
+        report = out[at+stop.start():end].splitlines()
+        if len(report) != 2: return None
+        if report[0].startswith(b"ET_PASS_END "): report.reverse()
+        observer, closing = report
+        stats = llama_stats(observer)
+        if not stats: return None
+        # The runner copies these three clocks from this pass into its closing line.
+        start, first, ended = (stats[k] / 1000 for k in ("inference_start_ms", "first_token_ms", "inference_end_ms"))
+        expected = f"ET_PASS_END pass={n} started_at={start:.3f} first_token_at={first:.3f} ended_at={ended:.3f}"
+        if closing != expected.encode(): return None
+        parts.append((at, out[at:at+stop.start()].removesuffix(b"\n").removesuffix(b"\r"), observer))
+    return parts
+
+
 def parts(entry, out, err, question="", chat=None):
     """Each reply's byte offset in stdout for the clock, its output and its matching messages. None if the markers disagree."""
     if gemma4(entry):
         marks = re.compile(rb"^ET_PASS.*", re.M)
-        if re.search(rb"[DIWEF] \d\d:\d\d:\d\d\.\d+ executorch:", out): return None
+        if ET_LOG.search(out): return None
         if "replies" not in entry:
             if marks.search(out) or marks.search(err) or not gemma4_report(err): return None
         elif marks.findall(err) != marks.findall(out): return None
     if "replies" not in entry:
+        if llama_main(entry) and chat: return llama_parts(out, err, None, chat)
         return [(0, out, err)]
     marker = re.compile(entry["replies"]["each"], re.M)
 
@@ -879,6 +969,8 @@ def parts(entry, out, err, question="", chat=None):
         if mark:
             yield (*mark, at)
 
+    if llama_passes(entry):
+        return llama_parts(out, err, split, chat)
     messages = {}
     for key, mark, _, end in split(err):        # with the line of the mark: it can hold a time
         messages.setdefault(key, []).append(err[mark:end])
@@ -991,6 +1083,13 @@ def reads(entry, out, err, question="", chat=None, log=b""):
     notes = [] if "reply" in entry["reads"] else ["the program does not show its reply"]
     value, result, (begin, end, keep) = answer(entry, stdout, text, question, chat)
     reply = "" if value is None else str(value)
+    if llama_passes(entry) or llama_main(entry) and chat:
+        reports = re.findall(rb"(?m)^PyTorchObserver [^\r\n]*", out + b"\n" + err)
+        if len(reports) == 1 and (stats := llama_stats(reports[0])):
+            measures = dict(prefill_tps=float(stats["prefill_token_per_sec"]), decode_tps=float(stats["decode_token_per_sec"]),
+                            ttft_ms=float(stats["first_token_ms"] - stats["inference_start_ms"]))
+            fields = dict(prompt_tokens=stats["prompt_tokens"], reply_tokens=stats["generated_tokens"] + 1)
+        return measures, fields, reply, notes
     if gemma4(entry):
         text = err.decode("utf-8", "replace")
     elif "replies" in entry:

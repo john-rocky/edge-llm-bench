@@ -194,6 +194,9 @@ def measure(entry, cpu, done, tokens, notes, trial, changed=False, question="", 
     markers = 0 if driver and replies == 1 else replies
     if entry.get("benchmark_info") and len(parts) != replies:
         broken = broken or "Wrong number of benchmark iterations or turns."
+    elif (engines.llama_passes(entry) or engines.llama_main(entry)) and (extra or len(parts) != replies):
+        broken = broken or "The ExecuTorch pass markers, replies or observer reports did not match."
+        parts = []
     elif extra and engines.gemma4(entry):
         broken = broken or "The Gemma report, pass markers or output did not match."
     elif extra or ("reply" in entry["reads"] or not answer) and len(parts) > markers:
@@ -751,15 +754,20 @@ def launch_settings(book, machine, platform, kind=None, trial=False):
 
 def file_program(entry, file, tag, count, host=None, folder=None):
     """For a fresh row use the archive when available, otherwise the release rule."""
-    engine = engines.for_file(entry, file, tag, several=True if host else None)
-    if engine is entry: return engine, count
+    rule = engines.file_rule(entry, file)
+    if not rule: return entry, count
+    if not host and tag and tag is not ...:
+        platform = next(iter(entry["programs"]))
+        if releases.is_here(entry, tag, platform):
+            folder = releases.slot(entry, tag, platform) / "program"
+    if host and folder is None: folder = releases.fetch(entry, tag, host)
+    engine = engines.for_file(entry, file, tag, several=True if folder else None)
     replies = engine.get("replies", {})
     count = count or replies.get("default", 2)
-    if host and folder is None: folder = releases.fetch(entry, tag, host)
-    if replies and count > 1 and (not host or not releases.program_problem(replies, folder, optional=True)):
-        return engine, count
-    if host and (why := releases.program_problem(entry["by_file"], folder, optional=True)):
+    several = replies and count > 1 and (folder is None or not releases.program_problem(replies, folder, optional=True))
+    if host and (not several or engines.llama_passes(rule)) and (why := releases.program_problem(rule, folder, optional=True)):
         raise ValueError(f"{tag} {why}")
+    if several: return engine, count
     return engines.for_file(entry, file, tag, several=False), 1
 
 
@@ -772,6 +780,59 @@ def ask_replies(q, engine, count):
         q["conditions"]["reply"] = reply_roles(engine, count)[0]
         for name in engine.get("replies", {}).get("only", []):
             q["settings"].pop(name, None)        # the program refuses it without a second reply
+
+
+def with_replies(row, engine, count):
+    q = row["asked"]
+    if count == q.get("replies", 1): return row
+    q = dict(q, conditions=q["conditions"].copy(), settings=q["settings"].copy())
+    ask_replies(q, engine, count)
+    return dict(row, asked=q, launches=[dict(l, passes=min(4, count)) for l in row["launches"]])
+
+
+def common_replies(items):
+    """Compare just the first replies when only one release has the several-pass program."""
+    def key(q):
+        return q["runtime"], q["file"], q["processor"], q["task"], q["settings"].get("build")
+    single = {key(r["asked"]) for w, r in items if r["asked"].get("replies", 1) == 1}
+    for w, r in items:
+        q = r["asked"]
+        if q.get("replies", 1) > 1 and key(q) in single:
+            engine = engines.for_row(w["lines"], w["platform"], q)
+            if engine.get("replies", {}).get("program"):
+                r = with_replies(r, engine, 1)
+        yield w, r
+
+
+def check_passes(doc, off, facts=(), lost=()):
+    """Check the predicted reply count before saving a sitting or a week order.
+    off gets the launches that cannot run. facts: the choices of the command, reply=later among them. lost: files that did not come."""
+    roles = [value for key, _, value in (fact.partition("=") for fact in facts) if key == "reply"]
+    host, lines, rows = doc["platform"], doc["lines"], doc["rows"]
+    changed = False
+    for i, row in enumerate(rows):
+        q = row["asked"]
+        entry = lines["runtimes"][q["runtime"]]
+        if "by_file" not in entry or q.get("replies", 1) == 1: continue
+        if q["file"] in lost or off and all(l["id"] in off for l in row["launches"]): continue
+        file = lines["files"][q["file"]]
+        if not engines.llama_passes(engines.file_rule(entry, file) or {}): continue
+        try:
+            engine, count = file_program(engines.on(entry, host, q["settings"].get("build")), file, q["release"], q["replies"], host)
+            if roles and not set(roles).intersection(reply_roles(engine, count)):
+                raise ValueError(f"{q['runtime']} {q['release']} cannot give {roles[0]!r} for {q['file']}. Remove --fact reply={roles[0]}")
+        except (OSError, ValueError) as error:
+            say(str(error))
+            # A full disk here stops no other row. This one meets it again at its own turn.
+            if not fetch.shortage(error):
+                off.update({l["id"]: (row["id"], "unavailable", str(error), False) for l in row["launches"]})
+            continue
+        if count == 1:
+            rows[i] = with_replies(row, engine, 1)
+            changed = True
+    if changed:
+        doc["rows"] = [r for _, r in common_replies([(doc, r) for r in rows])]
+    return changed
 
 
 def make_plan(a, facts, platform, book, releases_here=None, machine=None, catalogs=None):
@@ -1144,6 +1205,8 @@ def make_plan(a, facts, platform, book, releases_here=None, machine=None, catalo
         launch["named"] = [a.trial] if a.trial else a.runtime
     doc = dict(form=2, sitting=folder.name, made=stamp, why="compare", machine=name, rows=rows, base=[],
                lines=lines, platform=platform, unit=facts.get("unit"), wait=a.wait, limit=a.limit, rest=rest(platform, a.rest, machine), days=days, **launch)
+    if not hasattr(a, "when"):     # The night list chooses its pairs after planning the individual releases.
+        doc["rows"] = [r for _, r in common_replies([(doc, r) for r in rows])]
     return folder, plan.for_machine(doc)
 
 def costs(items, sizes, most):
@@ -1825,7 +1888,9 @@ def execute(a, place, installed=None):
             off.update({l["id"]: (row["id"], *left) for l in row["launches"]})
             continue
         columns[row["launches"][-1]["at"]] = [read_lists.column_of(book, dict(q["conditions"], reply=role), rid, doc["machine"]) for role in roles_in(entry, q)]
-    todo = [(l["at"], l["id"], r["asked"]) for r in doc["rows"] for l in r["launches"]]
+    def launches():
+        return [(l["at"], l["id"], r["asked"]) for r in doc["rows"] for l in r["launches"]]
+    todo = launches()
     if off: say("\n".join(dict.fromkeys(why for _, _, why, _ in off.values())))
     if todo and len(off) == len(todo) and not (a.again or a.plan) and all(what != "unavailable" for _, what, *_ in off.values()):
         return 2
@@ -1885,6 +1950,8 @@ def execute(a, place, installed=None):
     try:
         try:
             inputs = {} if a.dry_run else prepare(lines, todo, files, details, place.platform)
+            if not (a.dry_run or a.again or "week" in doc) and check_passes(doc, off, a.fact):
+                todo = sorted(launches())
         finally:
             if not (a.dry_run or a.trial):
                 told(plan.make(folder, for_others(doc)))
