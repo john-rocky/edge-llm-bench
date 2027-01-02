@@ -1835,6 +1835,7 @@ def update(entry, platform, evening):
         note.write(evening.encode())
         page = catalog(entry)
         if name := final_archive(entry, page):
+            # Again each evening: a package that was broken may have been replaced under its name.
             if not is_here(entry, name, platform): fetch(entry, name, platform, again=True)
         elif any(not r.early for r in ordered(page)):
             raise ValueError(f"No final release has all its files for {platform} yet")

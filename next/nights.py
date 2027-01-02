@@ -972,7 +972,7 @@ def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, tim
         scope = name,c["new"],tuple(cpus or ())
         if scope in scopes: continue
         pair = dict.fromkeys((c["old"],c["new"]))
-        past = table(book,facts,host,[r for r in rules if r.get("trial")],{name:pair},[],needed=needed,
+        past = table(book,facts,host,rules,{name:pair},[],needed=needed,
                      omitted=omitted,gaps=gaps,view=view)
         checks[scope] = line,past,{(k,c["old"]) for k,row in past.items() if name in row.trials},pair
     comparisons = []

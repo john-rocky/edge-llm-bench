@@ -408,6 +408,8 @@ class Verdict(unittest.TestCase):
         self.assertEqual("v2",self.decide()[0])
         line["order"] = None
         self.assertIsNone(self.decide()[0])
+        self.book["releases"] = {("rt","2"):line}       # the same release, written another way
+        self.assertIsNone(self.decide()[0])
 
     def test_pinned_dates(self):
         self.book["releases"] = {("rt","v1"):dict(order=None)}

@@ -339,7 +339,12 @@ class Night(unittest.TestCase):
         releases.urlopen.assert_not_called()
         self.assertIn(GPU+" v1.8.0 waits for",self.said)
         self.assertNotIn("is the standard",self.said)
-        self.book["files"] = {k:f for k,f in self.book["files"].items() if run.can_be_had(f)}
+        # Both exports are here now, but the one that was missing has its own turn.
+        exports = self.book.files_for(GPU,MODEL)
+        own, = [f for f in exports if not run.can_be_had(f)]
+        own["from"] = str(self.lab.root/Path(own["from"]).name)
+        for f in exports: f["first_on"] = [dict(machine="Mac16,9")]
+        self.book["nights"]["own"] = dict(rule(runtime=GPU,file=own["id"],task=[CHAT,LONG]),id="own",trial=False)
         self.assertFalse(self.night(15,night=night))
         releases.urlopen.assert_not_called()
         self.assertEqual({w["sitting"] for w in first+shared+trial},
