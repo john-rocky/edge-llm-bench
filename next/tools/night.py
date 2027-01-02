@@ -45,7 +45,7 @@ def fetch(remote,ref,track):
 def records(commit):
     """Made by this program: new files of finished sittings and nothing else."""
     lines = git("diff-tree","-r","--no-commit-id","--name-status",commit).splitlines()
-    return bool(lines) and git("log","-1","--format=%s",commit).strip()==MESSAGE and all(s.startswith("A\t"+RAW) for s in lines)
+    return bool(lines) and git("log","-1","--format=%s",commit).strip()==MESSAGE and all(s.startswith("A\t"+RAW) and "/" in s[len(RAW)+2:] for s in lines)
 
 def advance(tip,branch):
     if git("-c","core.fileMode=false","status","--porcelain","--untracked-files=normal") or upstream()!=branch:      # a copy from a Windows disk can be marked as a program
@@ -53,8 +53,10 @@ def advance(tip,branch):
     if git("rev-parse","HEAD")!=tip:
         ahead = git("rev-list",tip+"..HEAD").split()
         if not all(map(records,ahead)): return "Local commits. Check git status"
-        # The branch can hold what we sent in a commit of its own. Ours goes then. mine/ keeps the sittings.
-        if ahead: git("reset","-q","--keep",git("merge-base",tip,"HEAD"))
+        # The branch can hold what we sent in a commit of its own. Ours goes then. mine/ keeps the sittings, and the ref whatever else was in it.
+        if ahead:
+            git("update-ref","refs/night/"+ahead[0],ahead[0])
+            git("reset","-q","--keep",git("merge-base",tip,"HEAD"))
         git("-c","merge.autoStash=false","merge","--ff-only","--no-overwrite-ignore",tip)
     return "Using "+tip[:10]
 

@@ -455,16 +455,30 @@ llama-server --host=127.0.0.1, loading model.local.gguf on Windows 10.0.26200.43
         self.assertEqual([sent],self.names())
         self.assertTrue(Path(sent,"plan.json").exists())
         # Somebody's own work stays, whatever its message says, and so does the copy.
-        for path in ("personal",night.RAW+"README.md",sent+"/plan.json"):
+        for path in ("personal",night.RAW+"README.md",night.RAW+"hand/plan.json",sent+"/plan.json"):
             before = git("rev-parse","HEAD")
+            Path(path).parent.mkdir(exist_ok=True)
             Path(path).write_text("never share")
             git("add","-f",path)
-            git("commit","-qm",night.MESSAGE if path!=night.RAW+"README.md" else "mine")
+            git("commit","-qm",night.MESSAGE if path!=night.RAW+"hand/plan.json" else "mine")
             own = git("rev-parse","HEAD")
             self.rival("newer than "+path)
             self.assertIn("Local commits",self.fire("12-05"))
             self.assertEqual((own,"never share"),(git("rev-parse","HEAD"),Path(path).read_text()))
             git("reset","-q","--hard",before)
+
+    def test_records_that_somebody_brought_by_hand_can_be_had_back(self):
+        brought = Path(night.RAW,"brought","plan.json")
+        brought.parent.mkdir(parents=True)
+        brought.write_text("of another machine")
+        git("add","-f",str(brought))
+        git("commit","-qm",night.MESSAGE)
+        own = git("rev-parse","HEAD")
+        self.rival("new")
+        self.assertNotIn("Local commits",self.fire())
+        self.assertEqual("new",Path("notes").read_text())
+        self.assertFalse(brought.exists())
+        self.assertEqual("of another machine",git("show",f"refs/night/{own}:{brought.as_posix()}"))
 
     def test_sent_records_that_were_left_out_stay_in_mine(self):
         self.fire()
