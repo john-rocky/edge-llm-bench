@@ -39,7 +39,8 @@ Only the four publishing jobs can write to the repository. Each runs on a
 separate machine and never starts any of the downloaded programs.
 
 At 02:23, 10:23 and 18:23 UTC, `look` checks stable ExecuTorch releases from the
-last 60 days. It skips published platforms. For Linux it starts at v1.7.0.
+last 60 days. GitHub often starts these runs hours late, so another clock can ask for
+the same with `gh api repos/OWNER/REPO/dispatches -f event_type=look`. It skips published platforms. For Linux it starts at v1.7.0.
 A manual run can also add Linux to an older release. With `PUBLISH_RUNNERS` unset, a
 checked package waits for publication. The summary gives the `gh run download`
 command while the artifact is available. Losing a day-old artifact does not
