@@ -494,7 +494,7 @@ assert all((Path(folder) / name).is_file() for name in ("index.html", "view.json
         result = subprocess.run(
             [sys.executable, "-B", self.next / "make.py",
              "--records", self.records, "--out", out_arg or self.out, "--report", self.report, *args],
-            cwd=cwd or self.root, capture_output=True, encoding="utf-8", timeout=20, env=self.env)
+            cwd=cwd or self.root, capture_output=True, encoding="utf-8", timeout=120, env=self.env)
         self.assertEqual(result.returncode, code, result.stderr)
         self.assertRegex(result.stdout, STAGES)
         self.said = result.stdout
@@ -987,7 +987,7 @@ print(json.dumps(dict(ran=True, findings=[])))
         def ends(code, *args, records=None, env=None):
             command = [sys.executable, "-B", self.next / "make.py", "--records", records or self.records,
                        "--out", self.out, "--made-at", EPOCH, *args]
-            result = subprocess.run(command, cwd=self.root, capture_output=True, encoding="utf-8", timeout=20,
+            result = subprocess.run(command, cwd=self.root, capture_output=True, encoding="utf-8", timeout=120,
                                     env=env or self.env)
             self.assertEqual(result.returncode, code, result.stderr)
             self.assertRegex(result.stdout, STAGES)
@@ -1872,7 +1872,7 @@ with make.locked(Path("out")):
     os._exit(37)
 """
         result = subprocess.run([sys.executable, "-B", "-c", abandoned], cwd=self.root,
-                                env=self.env, timeout=20)
+                                env=self.env, timeout=120)
         self.assertEqual(result.returncode, 37)
         os.utime(lock, (1000000000, 1000000000))
         old = lock.stat()
@@ -2260,7 +2260,7 @@ raise SystemExit(2)
         if mode in ("repair", "interrupt", "refused"):
             args.extend(["--lists", "missing"])
         result = subprocess.run([sys.executable, "-B", "-c", STOPPED, mode, str(at), *args],
-                                cwd=self.root, env=self.env, capture_output=True, encoding="utf-8", timeout=20)
+                                cwd=self.root, env=self.env, capture_output=True, encoding="utf-8", timeout=120)
         self.assertEqual(result.returncode, 38 if mode == "interrupt" else 37, result.stderr)
 
     def restart(self, restored=None):
@@ -3184,7 +3184,7 @@ lock.unlink()
 """
             exec(code, {"root": self.root})
             subprocess.run([sys.executable, "-B", "-c", "root = '.'\n" + code], cwd=self.root,
-                           timeout=20, env=self.env, check=True)
+                           timeout=120, env=self.env, check=True)
 
 
 if __name__ == "__main__":

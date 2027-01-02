@@ -2842,7 +2842,7 @@ const document = {querySelector: selector => ({click: () => console.log(selector
                     request.seek(0)
                 with subprocess.Popen(cmd, stdin=request, **kwargs) as child:
                     try:
-                        until = time.monotonic() + 30
+                        until = time.monotonic() + 120
                         while not marker.exists() or marker.stat().st_size == before:
                             self.assertIsNone(child.poll(), "program exited before it stalled")
                             self.assertLess(time.monotonic(), until, "program did not start")

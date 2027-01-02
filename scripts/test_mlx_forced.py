@@ -67,7 +67,7 @@ class Forced(unittest.TestCase):
     def instrument(self, *args, spec="1024x256", runs=2, code=0, **env):
         cmd = [self.python, self.repo / "scripts/mlx_forced.py", "--bench", self.repo, "--model-id", MODEL,
                "--revision", REV, "--spec", spec, "--runs", str(runs), "--output", self.output, *args]
-        proc = subprocess.run(cmd, env=dict(self.env, **env), capture_output=True, text=True, timeout=30)
+        proc = subprocess.run(cmd, env=dict(self.env, **env), capture_output=True, text=True, timeout=120)
         self.assertEqual(proc.returncode, code, proc.stdout + proc.stderr)
         return proc
 

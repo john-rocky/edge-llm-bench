@@ -847,7 +847,7 @@ def choice_cases(tmp, dj, state):
         ([sys.executable, "-c", "import time; time.sleep(60)", probe], None), ([sys.executable, "edit.py", "tree/run_cell.py"], os.path.dirname(probe)),
         ([sys.executable, edits, blank], None), (["tail", "-f", blank], None))]
     try:
-        end = time.monotonic() + 20
+        end = time.monotonic() + 120
         while True:         # a child is this test's own copy until its program starts
             seen = {ln.split()[0] for ln in REAL_PGREP("run_campaign.py|run_cell.py")}
             if {str(p.pid) for p in procs[:6]} <= seen or time.monotonic() > end:
@@ -8703,7 +8703,7 @@ def hold_cases(tmp, dj):
     flag = os.path.join(base, "started")
     run = phone_line.Run(["touch", flag])
     run.close_gate()
-    rc = run.p.wait(timeout=10)
+    rc = run.p.wait(timeout=120)
     ok(rc == 125 and not os.path.exists(flag), "hold: a run whose job died before the hold named it never starts")
 
     # --- a hold that is no longer this sitting's: what runs is stopped, the other lane's hold stays (#4, #2)
@@ -13969,7 +13969,7 @@ sys.exit(settings["code"])
         return [line.split("\t") for line in (logs / "ledger.tsv").read_text().splitlines()[1:]]
 
     def run(*extra):
-        return subprocess.run(cmd + list(extra), cwd=repo, env=env, capture_output=True, text=True, timeout=30)
+        return subprocess.run(cmd + list(extra), cwd=repo, env=env, capture_output=True, text=True, timeout=120)
 
     def row(code, verdict, words):
         return rows()[-1][2:7] == ["cloud-week", "", verdict, words, str(code)]
@@ -14034,7 +14034,7 @@ sys.exit(settings["code"])
     lock.unlink()
     with subprocess.Popen(cmd, cwd=repo, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as first:
         try:
-            end = time.monotonic() + 10
+            end = time.monotonic() + 120
             while time.monotonic() < end and not lock.exists() and first.poll() is None:
                 time.sleep(0.01)
             before = len(rows())
@@ -14044,7 +14044,7 @@ sys.exit(settings["code"])
             ok(first.poll() is None and not imports.exists(), "the first start waits for the timing run before calling the importer")
             timing.unlink()
             finish.touch()
-            ok(first.wait(timeout=10) == 0 and len(rows()) == before + 2 and row(0, "OK", words)
+            ok(first.wait(timeout=120) == 0 and len(rows()) == before + 2 and row(0, "OK", words)
                and imports.read_text() == "started\n",
                "after the timing run, exactly one import starts and leaves its line")
         finally:

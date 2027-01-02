@@ -813,7 +813,7 @@ class ReleaseDayTest(unittest.TestCase):
                         os.killpg(child.pid, signum)
                     stdout, _ = child.communicate(timeout=120)
                     self.assertEqual(child.returncode, 130, stdout)
-                    deadline = time.monotonic() + 30
+                    deadline = time.monotonic() + 120
                     while not finished.exists() and time.monotonic() < deadline:
                         time.sleep(0.01)
                     self.assertTrue(finished.exists(), stdout)

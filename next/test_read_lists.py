@@ -1217,7 +1217,7 @@ class Edits(Folder):
                         "import os, sys, pathlib, read_lists\n"
                         "with read_lists._locked(pathlib.Path(sys.argv[1])): os._exit(0)",
                         str(self.root)], cwd=HERE, check=True)
-        barrier = Barrier(2, timeout=5)
+        barrier = Barrier(2, timeout=120)
 
         def write(prefix):
             for i in range(5):

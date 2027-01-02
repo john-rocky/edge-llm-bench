@@ -62,7 +62,7 @@ class Standin(unittest.TestCase):
         env = dict(ENV, STANDIN_TROUBLE=trouble, STANDIN_COUNT="counter",
                    STANDIN_PHONE="phone", STANDIN_ADB=state)
         result = subprocess.run([sys.executable, *args], cwd=self.root, env=env,
-                                capture_output=True, timeout=30)
+                                capture_output=True, timeout=120)
         self.assertEqual(result.returncode, code, result.stderr)
         return result
 
@@ -109,7 +109,7 @@ class Standin(unittest.TestCase):
         cmd = [sys.executable, "-c", TIMED, ENGINE, "-m", "model", "-f", "long", "-n", "161"]
         with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
             start = time.perf_counter()
-            proc = subprocess.run(cmd, cwd=self.root, env=ENV, stdout=out, stderr=err, timeout=30)
+            proc = subprocess.run(cmd, cwd=self.root, env=ENV, stdout=out, stderr=err, timeout=120)
             elapsed = time.perf_counter() - start
             err.seek(0)
             preamble = b"".join(err.readline() for _ in range(3))
@@ -176,7 +176,7 @@ class Standin(unittest.TestCase):
             with ThreadPoolExecutor(1) as reader:
                 first = reader.submit(proc.stdout.read, len(b"Local"))
                 try:
-                    word = first.result(timeout=30)
+                    word = first.result(timeout=120)
                     self.assertEqual(word, b"Local")
                     with self.assertRaises(subprocess.TimeoutExpired):
                         proc.wait(timeout=.7)

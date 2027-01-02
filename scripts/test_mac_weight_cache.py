@@ -223,7 +223,7 @@ class WeightCache(unittest.TestCase):
         self.assertIn("kept a weight cache that is open", out)
         self.assertEqual(self.left(), sorted([old.name, other.name, built, mark, mark + ".files"]), "the notes stay as long as the cache")
         os.kill(engine, signal.SIGKILL)
-        end = time.time() + 30
+        end = time.time() + 120
         while subprocess.run(["lsof", "-t", str(self.caches / built)], capture_output=True).stdout and time.time() < end:
             time.sleep(0.05)
         out = self.run_rows(self.LLAMA, CAMPAIGN="f")

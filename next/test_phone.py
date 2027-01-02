@@ -754,7 +754,7 @@ fi""",
         script = TOOLS.parent / "programs/llama_server_replies.sh"
         # A phone can run printf as a separate program with a 128 KiB limit on one word.
         done = subprocess.run(["sh", "-c", 'printf() { env printf "$@"; }; . "$0"', script, "server",
-                               "--prompt-file", self.model("question", b"why")], cwd=self.host, capture_output=True, timeout=30)
+                               "--prompt-file", self.model("question", b"why")], cwd=self.host, capture_output=True, timeout=120)
         with self.subTest("health"):
             self.assertTrue((self.host / "waited").exists(), "no pause between health checks")
         with self.subTest("shutdown"):

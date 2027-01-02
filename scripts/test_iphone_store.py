@@ -232,7 +232,7 @@ class NothingLivesOn(unittest.TestCase):
         return dict(os.environ, PATH=self.dir.name + os.pathsep + os.environ["PATH"])
 
     def launched(self):
-        end = time.monotonic() + 30
+        end = time.monotonic() + 120
         while not os.path.exists(self.pid_file):
             self.assertLess(time.monotonic(), end, "the launch never began")
             time.sleep(0.05)

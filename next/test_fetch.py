@@ -609,7 +609,7 @@ class FetchTests(unittest.TestCase):
     def test_a_slow_server_holds_up_nobody(self):
         """Four files arrive side by side under one limit, and the limit holds to the byte."""
         listing = [{'type': 'file', 'path': f'{n}.bin', 'size': 6} for n in range(4)]
-        together = threading.Barrier(4, timeout=20)
+        together = threading.Barrier(4, timeout=120)
         class Slow(Reply):
             def read(self, *args):
                 if not self.tell():

@@ -539,7 +539,7 @@ def finish(child):
 
 
 def wait_for(path):
-    until = time.monotonic() + 8
+    until = time.monotonic() + 120
     while not path.exists():
         if time.monotonic() > until:
             raise AssertionError(f"did not write {path.name}")

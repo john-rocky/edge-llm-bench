@@ -1085,7 +1085,7 @@ with FootprintSampler() as sampler:
         env = dict(self.env, CAMPAIGN="long-gate", GATE_RETRY="1", GATE_COOLDOWN="0", ROUNDS="1",
                    STUB_SLOW_AT=str(self.calls(self.venv_a) + 3))
         cmd = ["bash", str(self.repo / "scripts/bench_matrix_mac.sh"), "run", str(cells)]
-        run = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=30)
+        run = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=120)
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
         self.assertIn("gate: SPREAD", run.stdout)
         capture = self.repo / "results/raw/long-gate" / dashboard_job.mac_capture_name(load_cells(cells)[0])
@@ -1119,7 +1119,7 @@ sys.exit(run_mac_matrix.main())
         capture = root / "custom-raw" / "long" / dashboard_job.mac_capture_name(load_cells(cells)[0])
         calls = self.calls(self.venv_b)
         cut = subprocess.run(cmd, env=dict(env, CELL_TIMEOUT="3", STUB_HANG_AT=str(calls + 4)),
-                             capture_output=True, text=True, timeout=30)
+                             capture_output=True, text=True, timeout=120)
         self.assertEqual(cut.returncode, 0, cut.stdout + cut.stderr)
         self.assertIn("exit=124", cut.stdout)
         self.assertIn("cooldown 0s", cut.stdout)

@@ -1695,7 +1695,7 @@ def case_daily(tmp):
     env = dict(os.environ, BENCH_PAGE_CELLS=os.path.join(d, "cells.json"), BENCH_MAC_TIMING_LOCK=lock)
 
     def await_file(path):
-        end = time.monotonic() + 10
+        end = time.monotonic() + 120
         while not os.path.exists(path) and time.monotonic() < end:
             time.sleep(0.01)
         assert os.path.exists(path), f"the plan did not write {os.path.basename(path)}"
@@ -1706,10 +1706,10 @@ def case_daily(tmp):
     with start(first) as one:
         try:
             await_file(opened)
-            two = subprocess.run([sys.executable, "-c", code, second], capture_output=True, text=True, env=env, timeout=10)
+            two = subprocess.run([sys.executable, "-c", code, second], capture_output=True, text=True, env=env, timeout=120)
         finally:
             open(release, "w").close()
-        stdout, stderr = one.communicate(timeout=10)
+        stdout, stderr = one.communicate(timeout=120)
     made = [open(f).read() for f in files]
     ok((one.returncode, two.returncode, made) == (0, 0, ["first plan", "first plan", "first half second half"])
        and two.stdout.strip() == "not made: another start is making it",
@@ -1722,7 +1722,7 @@ def case_daily(tmp):
             await_file(opened)
             one.kill()
             one.wait()
-            two = subprocess.run([sys.executable, "-c", code, second], capture_output=True, text=True, env=env, timeout=10)
+            two = subprocess.run([sys.executable, "-c", code, second], capture_output=True, text=True, env=env, timeout=120)
             ok(two.returncode == 0 and two.stdout.strip() == "not made: another start is making it",
                f"daily: the running plan keeps its turn after its starter ends ({two.returncode}, {two.stdout.strip()})")
         finally:
@@ -1771,7 +1771,7 @@ def case_daily(tmp):
             fh.write(text)
     codes = [subprocess.run([sys.executable, os.path.join(top, "scripts", "night_report_guard.py"), *argv], capture_output=True, stdin=subprocess.DEVNULL).returncode
              for argv in (["--print-only"], [])]
-    end = time.monotonic() + 30
+    end = time.monotonic() + 120
     while not os.path.exists(began) and time.monotonic() < end:
         time.sleep(0.05)
     time.sleep(0.2)

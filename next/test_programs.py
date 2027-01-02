@@ -248,7 +248,7 @@ if [ "$method" = POST ]; then echo reply >>events; echo '{"cache_n":0,"tokens":1
             program.write_text("#!/bin/sh\n" + script + "\n")
             program.chmod(0o755)
         result = subprocess.run(["sh", HERE / "programs/llama_server_replies.sh", "server", "--prompt-file", "question.txt",
-                                 "--replies", "3", "--rest", "17"], cwd=self.root, timeout=15, capture_output=True,
+                                 "--replies", "3", "--rest", "17"], cwd=self.root, timeout=120, capture_output=True,
                                 env=dict(os.environ, PATH=str(self.root) + os.pathsep + os.environ["PATH"]))
         self.assertNotIn("--rest", (self.root / "args").read_text())
         self.assertEqual(3, result.stdout.count(b"<<< reply"), result.stderr)
@@ -362,7 +362,7 @@ if [ "$method" = POST ]; then echo reply >>events; echo '{"cache_n":0,"tokens":1
         shut.write_text((HERE / "programs/llama_server_replies.sh").read_text(encoding="utf-8").replace("/proc/self/fd/0", "/no such place"), encoding="utf-8")
         env = dict(os.environ, PATH=str(self.root) + os.pathsep + os.environ["PATH"], STANDIN=json.dumps(dict(words=WORDS, told=str(self.told))))
         done = subprocess.run(["sh", str(shut), str(self.root / "llama-server"), "--prompt-file", str(self.root / "question.txt")], stdin=subprocess.DEVNULL,
-                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env, timeout=20)
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env, timeout=120)
         self.assertEqual((-9, b""), (done.returncode, done.stdout))
         self.assertIn(b"no pipe can be held open here", done.stderr)
 

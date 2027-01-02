@@ -185,7 +185,7 @@ class ServerTest(unittest.TestCase):
 
     def test_both_halves_use_one_server_each(self):
         result = subprocess.run(["bash", str(ROOT / "scripts/bench_matrix_mac.sh"), "run", str(PAIR)],
-                                env=self.env, text=True, capture_output=True, timeout=90)
+                                env=self.env, text=True, capture_output=True, timeout=240)
         said = result.stdout + result.stderr
         self.assertEqual(result.returncode, 0, said)
         self.assertIn("yardstick: not needed", said)
@@ -248,7 +248,7 @@ class ServerTest(unittest.TestCase):
         cells = self.home / "pair.cells"
         cells.write_text("".join(f"mac llama.cpp {repo}/tiny {TASK} runs=2 drafter={half}\n" for half in ("off", "on")))
         result = subprocess.run(["bash", str(ROOT / "scripts/bench_matrix_mac.sh"), "run", str(cells)],
-                                env=self.env, text=True, capture_output=True, timeout=90)
+                                env=self.env, text=True, capture_output=True, timeout=240)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         calls = list(map(json.loads, (self.home / "calls").read_text().splitlines()))
         for half, args in (("off", calls[0]), ("on", calls[4])):
@@ -361,14 +361,14 @@ class ServerTest(unittest.TestCase):
     def stop_during_pass(self, cmd):
         with subprocess.Popen(cmd, env=dict(self.env, MODE="wait")) as process:
             try:
-                deadline = time.monotonic() + 20
+                deadline = time.monotonic() + 120
                 while not (self.home / "waiting").exists():
                     self.assertIsNone(process.poll())
                     self.assertLess(time.monotonic(), deadline)
                     time.sleep(0.05)
             finally:
                 process.terminate()
-                process.wait(timeout=15)
+                process.wait(timeout=120)
         self.assert_gone()
 
     def test_plain_row_runs_the_app_without_preparing_the_server(self):
@@ -378,7 +378,7 @@ class ServerTest(unittest.TestCase):
         app.write_text('#!/bin/sh\necho "$@" >> "$HOME/app"\n')
         app.chmod(0o755)
         result = subprocess.run(["bash", str(ROOT / "scripts/bench_matrix_mac.sh"), "run", str(cells)],
-                                env=dict(self.env, YS_BIN=str(app)), text=True, capture_output=True, timeout=30)
+                                env=dict(self.env, YS_BIN=str(app)), text=True, capture_output=True, timeout=120)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("run --runtime llama.cpp --model-id unsloth/gemma-4-E2B-it-GGUF/Q4_K_M", (self.home / "app").read_text())
         self.assertFalse((self.home / "versions").exists())

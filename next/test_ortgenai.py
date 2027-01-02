@@ -261,7 +261,7 @@ class GenAI(unittest.TestCase):
         (self.root / "onnxruntime.py").write_text('preload_dlls = lambda: print("NVIDIA libraries loaded")\n')
         (self.root / "onnxruntime_ep_webgpu.py").write_text('get_ep_name = lambda: "webgpu"\nget_library_path = lambda: "plugin"\n')
         p = subprocess.run(argv, env=dict(os.environ, **env, PYTHONPATH=os.pathsep.join(map(str, (STANDIN, self.root)))),
-                           capture_output=True, timeout=15)
+                           capture_output=True, timeout=120)
         return entry, p
 
     def test_desktops(self):

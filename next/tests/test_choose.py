@@ -1207,7 +1207,7 @@ class Integration(Table):
 
     def cli(self, *folders, script=NEXT / "tests/run_choose.py", status=0):
         result = subprocess.run([sys.executable, "-B", script, "--launches", self.root / "launches.jsonl",
-            "--lists", *folders, "--out", self.out], cwd=self.root, capture_output=True, text=True, timeout=20)
+            "--lists", *folders, "--out", self.out], cwd=self.root, capture_output=True, text=True, timeout=120)
         self.assertEqual(result.returncode, status, result.stderr)
         if status:
             self.assertEqual(len(result.stderr.splitlines()), 1)

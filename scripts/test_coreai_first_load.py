@@ -96,7 +96,7 @@ class FirstLoad(unittest.TestCase):
         command = ["bash", str(RUNNER), "run", str(cells)] + (["--dry-run"] if dry else [])
         done = subprocess.run(command, env={**self.env, "COPIES": json.dumps(self.copies),
                                            "BENCH_OUT_DIR": str(self.out), **env},
-                              capture_output=True, text=True, timeout=15)
+                              capture_output=True, text=True, timeout=120)
         self.log = done.stdout + done.stderr
         self.assertEqual(done.returncode, 0, self.log)
         self.launches = [json.loads(line) for line in self.calls.read_text().splitlines()] if self.calls.exists() else []

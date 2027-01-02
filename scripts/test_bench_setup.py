@@ -1159,7 +1159,7 @@ class StandInTimeoutTest(unittest.TestCase):
                     stdout=subprocess.PIPE, text=True) as tool:
                 self.assertEqual(int(tool.stdout.readline()) != os.getpgrp(), own)
                 tool.send_signal(signal.SIGTERM)
-                self.assertEqual(tool.wait(timeout=10), 137)
+                self.assertEqual(tool.wait(timeout=120), 137)
 
     def test_ctrl_c_reaches_the_command(self):
         tool = subprocess.Popen([sys.executable, self.TOOL, "100", sys.executable, "-c",

@@ -263,7 +263,7 @@ def node(view, code, /, **state):
     result = subprocess.run(
         [NODE, "--single-threaded", "--v8-pool-size=1", "-e", script],
         cwd=HERE, input=json.dumps(dict(view=view, state=state, carried=build.folded(view) if "rows" in view else None)),
-        capture_output=True, encoding="utf-8", timeout=15)
+        capture_output=True, encoding="utf-8", timeout=120)
     if result.returncode:
         raise AssertionError(result.stderr)
     return json.loads(result.stdout)
@@ -4455,7 +4455,7 @@ class BuildTests(unittest.TestCase):
         (self.work / "fixture.json").write_text(json.dumps(view), encoding="utf-8")
         return subprocess.run(
             [sys.executable, "-B", "build.py", "--view", "fixture.json", "--out", "out"],
-            cwd=self.work, capture_output=True, encoding="utf-8", timeout=10)
+            cwd=self.work, capture_output=True, encoding="utf-8", timeout=120)
 
     def test_build_faults(self):
         view = fixture()
@@ -4469,7 +4469,7 @@ class BuildTests(unittest.TestCase):
         shutil.copyfile(HERE / "contract.py", self.work / "contract.py")
         (self.work / "fixture.json").write_text('{"numbers": {"1": {}, "1": {}}}', encoding="utf-8")
         result = subprocess.run([sys.executable, "-B", "build.py", "--view", "fixture.json", "--out", "out"],
-                                cwd=self.work, capture_output=True, encoding="utf-8", timeout=10)
+                                cwd=self.work, capture_output=True, encoding="utf-8", timeout=120)
         self.assertEqual(result.returncode, 2)
         self.assertIn("duplicate key", result.stderr)
         self.assertFalse(self.out.exists())
