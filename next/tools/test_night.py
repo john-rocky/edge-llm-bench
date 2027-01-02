@@ -258,6 +258,52 @@ class Nights(unittest.TestCase):
         self.assertEqual("7",self.public("rev-list","--count",REF))
         self.assertEqual("edit 5",Path("notes").read_text())
 
+    def test_push_to_another_repository_where_records_still_wait(self):
+        """Fetch from the public repository, push to a fork. The fork holds the records of one night when the next one ends, and the public branch has moved on."""
+        fork = self.root/"fork.git"
+        git("init","--bare","-q",fork)
+        git("remote","set-url","--push","public",fork)
+        there = lambda *args: git(*args,cwd=fork)
+        names = lambda: there("ls-tree","--name-only",REF,"--",night.RAW).splitlines()
+        def public(path,sitting):
+            """Somebody lays a folder on the public branch."""
+            git("fetch","-q",fork,REF,cwd=self.two)
+            git("pull","-q","--ff-only",cwd=self.two)
+            git("read-tree","-u","--prefix="+path+"/",sitting,cwd=self.two)
+            git("commit","-qm","laid by hand",cwd=self.two)
+            git("push","-q",cwd=self.two)
+        self.fire()                         # the fork is empty
+        first, = names()
+        waits = there("rev-parse",REF)
+        self.assertFalse(self.names())
+        self.rival("newer")
+        name = first.replace("12-04","12-24").replace("0.32.5","0.33.0")
+        folder = self.two/name
+        folder.mkdir(parents=True)
+        (folder/"plan.json").write_text("{}")
+        git("add","-f",folder,cwd=self.two)
+        git("commit","-qm","records of another computer",cwd=self.two)
+        git("push","-q",cwd=self.two)
+        self.fire("12-24")
+        self.assertEqual(waits,there("rev-parse",REF+"^"))
+        self.assertEqual([first,name+"-2"],names())
+        self.assertEqual("newer",Path("notes").read_text())
+        self.assertEqual(self.public("rev-parse",REF),git("rev-parse","HEAD"))
+        # The public branch takes the first one under another name. Nobody sends it again.
+        public(first+"-5",there("rev-parse",REF+":"+first))
+        Path("mine/sent.txt").unlink()
+        last = there("rev-parse",REF)
+        self.fire("12-25")
+        self.assertEqual(last,there("rev-parse",REF))
+        self.assertEqual(2,len(Path("mine/sent.txt").read_text().splitlines()))
+        # A commit that is not ours stops the sending, and the fork stays as it is.
+        other = there("commit-tree",REF+"^{tree}","-p",REF,"-m","of somebody else")
+        there("update-ref",REF,other)
+        Path("mine/sent.txt").unlink()
+        self.assertIn("not records",self.fire("12-26",code=1))
+        self.assertEqual(other,there("rev-parse",REF))
+        self.assertFalse(Path("mine/sent.txt").exists())
+
     def test_no_network(self):
         other = self.remote.rename(self.root/"unavailable")
         self.assertIn("fetch",self.fire(code=1))

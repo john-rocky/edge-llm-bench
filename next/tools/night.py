@@ -44,6 +44,17 @@ def fetch(remote,ref,track):
     git("fetch","--no-tags","--no-prune","--no-recurse-submodules","--no-write-fetch-head",remote,ref)
     return git("rev-parse",track)
 
+def ground(tip,remote,ref):
+    """The commit that the next one goes on. Some clones fetch from one repository and push to another, such as a fork. Records that wait
+    there are not on the branch yet, and a commit beside them would be refused. So it goes on top of them."""
+    place = git("remote","get-url","--push","--all",remote).splitlines()
+    if len(place)!=1 or place==git("remote","get-url","--all",remote).splitlines() or not git("ls-remote",place[0],ref): return tip
+    git("fetch","--no-tags","--no-recurse-submodules","--no-write-fetch-head",place[0],"+"+ref+":refs/night/there")
+    there = git("rev-parse","refs/night/there")
+    waiting = git("rev-list",tip+".."+there).split()
+    if not all(map(records,waiting)): raise ValueError("The repository for git push has commits that are not records. Bring them into the branch first")
+    return there if waiting else tip
+
 def records(commit):
     """Made by this program: new files of finished sittings and nothing else."""
     lines = git("diff-tree","-r","--no-commit-id","--name-status",commit).splitlines()
@@ -245,11 +256,11 @@ def snapshot(folder,order,patterns,tables,index,send_tasks=()):
     git("update-index","-z","--index-info",index=index,data=entries.encode())
     return base,git("write-tree",index=index)
 
-def ever(tip):
+def ever(*tips):
     """Every folder of records that the branch has held, also those withdrawn since. Only trees are read: with --find-object git
     would fetch the files of every commit, one commit at a time, into a clone made without them. Without --full-history git leaves out
     the side of a merge on which a set came and went."""
-    lines = git("log","--full-history","--format=","--raw","-t","--no-abbrev","--no-renames",tip,"--",RAW).splitlines()
+    lines = git("log","--full-history","--format=","--raw","-t","--no-abbrev","--no-renames",*tips,"--",RAW).splitlines()
     return {oid for s in lines if s.startswith(":") for oid in s.split("\t",1)[0].split()[2:4]}
 
 def publish(ready,branch,tip,hold,send_tasks=(),log=print):
@@ -277,20 +288,20 @@ def publish(ready,branch,tip,hold,send_tasks=(),log=print):
         for attempt in range(5):
             if attempt or not tip: tip = fetch(*branch)
             # Build on the fetched commit alone, even if HEAD holds somebody's unfinished work.
-            rows = git("ls-tree","-z",tip,"--",RAW).split("\0")
-            taken = {s.split("\t",1)[1]:s.split("\t",1)[0].split()[-1] for s in rows if s}
-            remote = {oid:path for path,oid in taken.items()}
-            tree,pending,held = tip,[],None
+            on = ground(tip,*branch[:2])
+            rows = [(s.split("\t",1)[1],s.split("\t",1)[0].split()[-1]) for x in dict.fromkeys((on,tip)) for s in git("ls-tree","-z",x,"--",RAW).split("\0") if s]
+            taken,remote = {path for path,_ in rows},{oid:path for path,oid in rows}
+            tree,pending,held = on,[],None
             plan = lambda oid: git("rev-parse",oid+":plan.json")
             for (base,oid),local in batch.items():
                 if oid in remote:
                     remember(remote[oid],local)
                     continue
-                if any(p.startswith(base) and plan(there)==plan(oid) for p,there in taken.items()):
+                if any(p.startswith(base) and plan(there)==plan(oid) for p,there in rows):
                     hold(f"{local} changed after it was sent. The public copy stays")
                     continue
                 if local in before: continue        # withdrawn from the branch since
-                if held is None: held = ever(tip)
+                if held is None: held = ever(on,tip)
                 if oid in held:
                     remember(None,local)            # withdrawn before we knew that it had arrived
                     continue
@@ -308,16 +319,19 @@ def publish(ready,branch,tip,hold,send_tasks=(),log=print):
                     else: why = why or git("write-tree",index=index)!=after and "The pre-commit hook changed the files"
                 if why: hold(f"{local} held. {why}")
                 else:
-                    tree,taken[path] = after,oid
+                    tree = after
+                    taken.add(path)
+                    rows.append((path,oid))
                     pending.append((path,local))
             if not pending: return sent
             hook("commit-msg","--",msg,index=index)
-            commit = git("-c","user.useConfigOnly=true","commit-tree",tree,"-p",tip,"-F",msg)
+            commit = git("-c","user.useConfigOnly=true","commit-tree",tree,"-p",on,"-F",msg)
             try: git("push","--no-follow-tags",branch[0],commit+":"+branch[1])
             except ValueError:
                 if attempt==4: raise
                 continue
             for path,local in pending: remember(path,local)
+            if on!=tip: return sent         # the clone stays on the branch, which may have newer code
             try: advance(commit,branch)
             except (OSError,ValueError,sp.TimeoutExpired): hold("Sent. Check git status before updating this copy")
             return sent

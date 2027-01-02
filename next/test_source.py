@@ -984,6 +984,7 @@ class Weeks(Source):
             git("init", "-q")
             git("config", "user.name", "Bench")
             git("config", "user.email", "bench@example.invalid")
+            git("remote", "add", "local", self.root / "remote.git")
             git("commit", "-qm", "Start", "--allow-empty")
             start = git("rev-parse", "HEAD")
             def send(tip): return night.publish(ready, ("local", "main", "track"), tip, self.fail)
