@@ -1124,12 +1124,12 @@ def size_cases(d: dict, model: dict) -> None:
         return ml.week_files(d, {**model, "files": made}, where)[3]
 
     alone = "; its LiteRT-LM file of 3.5 GB passed the answer check, but is at the bits of no set this run compares"
-    # Gemma 4 E4B, K2 Horizon 7B and Inkling 2 Mini with the sizes of 2026-12-23: only E4B has a file that fits, on Android
+    # Gemma 4 E4B, K2 Horizon 7B and Inkling 2 Mini with the sizes of 2026-12-23: only E4B has a file that fits, on both
     for name, files, android, ios in (
-            ("Gemma 4 E4B", ((lm, None, 3.486), (lm, "w8", 8.21), (gguf_, "w8", 8.03), (mlx_, "w8", 8.88)), ("8.2", alone), ("8.9", "")),
+            ("Gemma 4 E4B", ((lm, None, 3.486), (lm, "w8", 8.21), (gguf_, "w8", 8.03), (mlx_, "w8", 8.88)), ("8.2", alone), ("8.9", alone)),
             ("K2 Horizon 7B", ((lm, None, 6.66), (lm, "w8", 9.07), (gguf_, "w8", 9.57), (mlx_, "w8", 9.56)), ("9.6", ""), ("9.6", "")),
             ("Inkling 2 Mini", ((lm, None, 19.91), (lm, "w8", 27.74), (gguf_, "w8", 27.82)), ("27.8", ""), ("27.8", ""))):
-        for where, limit, (size, more) in (("android", "4.5", android), ("ios", "3.4", ios)):
+        for where, limit, (size, more) in (("android", "4.5", android), ("ios", "3.6", ios)):
             eq(said(where, *files), f"its files with the same bits are {size} GB; this run takes files of up to {limit} GB{more}",
                f"week {where}: the reason of {name} names its files by what they are")
     eq("no set" in said("android", (lm, "w4", 3.0), (gguf_, "w4", 5.0)), False, "week: a file of a set is not said to be of none")

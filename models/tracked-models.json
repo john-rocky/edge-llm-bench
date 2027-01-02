@@ -4,13 +4,13 @@
   "order": "A model without `week` stands behind the models that have it, the newest first, and a limit of money or time drops from the end.",
   "max_file_bytes": {
    "android": 4535463776,
-   "ios": 3376000000,
+   "ios": 3600000000,
    "mac": 40000000000
   },
   "room_gb": {
    "android": 10
   },
-  "basis": "android: the Galaxy S26 limit below; ios: what an app may use on an iPhone 16 Pro, 3,376 MB; mac: the limit below; room_gb: Android planning allowance"
+  "basis": "android: the Galaxy S26 limit below; ios: just above the 3.55 GB of 4 bit MLX weights of Gemma 4 E2B, with which both text benchmarks completed on an iPhone 18 Pro; mac: the limit below; room_gb: Android planning allowance"
  },
  "devices": {
   "m4max": {

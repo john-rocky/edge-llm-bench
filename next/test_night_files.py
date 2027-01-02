@@ -20,10 +20,9 @@ def exceptions():
     def add(devices, processors, tasks, files):
         out.update(dict.fromkeys(itertools.product(devices,processors,tasks,files),reason))
 
-    reason = "The iPhone file limit is 3,376,000,000 bytes."
-    add(["iphone18pro"], ["gpu"], [CHAT,LONG], ["gemma-4-e4b-it/gguf/Q4_K_XL", "gemma-4-e4b-it/litertlm/gemma-4-E4B-it"])
-    add(["iphone18pro"], ["gpu"], [CHAT,LONG], ["gemma-4-e2b-it/mlx/gemma-4-e2b-it-4bit",
-                                               "gemma-4-e2b-it/mlx/gemma-4-e2b-it-qat-OptiQ-4bit",
+    reason = "The iPhone file limit is 3,600,000,000 bytes."
+    add(["iphone18pro"], ["gpu"], [CHAT,LONG], ["gemma-4-e4b-it/gguf/Q4_K_XL"])
+    add(["iphone18pro"], ["gpu"], [CHAT,LONG], ["gemma-4-e2b-it/mlx/gemma-4-e2b-it-qat-OptiQ-4bit",
                                                "gemma-4-e4b-it/mlx/gemma-4-e4b-it-4bit"])
     return out
 
