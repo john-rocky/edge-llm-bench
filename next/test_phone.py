@@ -21,6 +21,16 @@ import places
 TOOLS = Path(__file__).resolve().with_name("standin")
 ADB = TOOLS / "adb"
 ODD = "an 'odd' \"$value\";\nnext line"
+# For a program that has to be seen while it runs. It waits for the phone's looks and not for a time, because a busy computer looks late.
+# The phone writes one line for each look into a file of its folder.
+LOOKS = """import os, sys, time
+from pathlib import Path
+def looks(more, root="."):
+    def count():
+        return sum(not line.startswith("cores") for file in Path(root).glob(".peak-*") for line in file.read_text().splitlines())
+    end = count() + more
+    while count() < end: time.sleep(.01)
+"""
 # The stand-in runs Python files for commands it doesn't implement. Supply
 # Linux's own shell and utilities so the device scripts run unchanged.
 UTILITY = """
@@ -1207,9 +1217,10 @@ fi
             self.assertEqual((others, False), (state["others"], "busy" in state))
 
     def test_resident(self):
-        for seconds in (1.7, 9, 30):    # a busy computer looks less often
-            script = f"import time; print('a', flush=True); held=bytearray(32<<20); time.sleep({seconds}); print('b')"
-            done = self.p.start([sys.executable, "-c", script], {}, phone.ROOT, 60 + 5 * seconds)
+        for more in (4, 20, 60):        # a busy computer reads the first word late
+            # It ends at once: a look during a slow end would find the memory given back already.
+            script = LOOKS + f"print('a', flush=True); held = bytearray(32 << 20); looks({more}); print('b', flush=True); os._exit(0)"
+            done = self.p.start([sys.executable, "-c", script], {}, phone.ROOT, 60 + 5 * more)
             numbers = {}
             places.outside(done, numbers, 2, {}, (0, 3))
             if len(done.samples) > 2 and "memory_steady_mb" in numbers: break
@@ -1233,12 +1244,20 @@ fi
     def test_the_lowest_clock_limit_during_a_launch(self):
         """The limit can fall while a program runs and be back when it ends, so a look at each end is not enough."""
         clocks = self.host / "cpufreq"
-        script = "import sys, time\nfor now in (1200000, 1400000, 2000000):\n    time.sleep(.6)\n    open(sys.argv[1], 'w').write(f'{now}\\n')\ntime.sleep(.6)"
+        script = LOOKS + """looks(1)
+for now in (1200000, 1400000, 2000000):
+    Path(sys.argv[1]).write_text(f"{now}\\n")
+    looks(2)        # the first one can have read the clocks before they changed
+"""
+        # This test waits for the looks, however late they come. That the phone looks soon after the start and then twice a second is written here.
+        for wait in ("sleep 0.15 ", "sleep 0.5 "):
+            self.assertEqual(1, phone.RUN.count(wait), wait)
+        often = phone.RUN.replace("/sys/devices/system/cpu/cpufreq", str(clocks)).replace("sleep 0.5 ", "sleep 0.05 ")
         def run(files, *before):
             for name, text in files.items():
                 (clocks / name).parent.mkdir(parents=True, exist_ok=True)
                 (clocks / name).write_text(text, encoding="utf-8")
-            with patch.object(phone, "RUN", phone.RUN.replace("/sys/devices/system/cpu/cpufreq", str(clocks))):
+            with patch.object(phone, "RUN", often):
                 return self.p.start([*before, sys.executable, "-c", script, str(self.host / "cpufreq/policy4/scaling_max_freq")] if files else ["true"], {}, phone.ROOT, 60)
         done = run({})
         self.assertEqual((None, None), (done.clock_limit, done.ran_on))      # a phone that does not say it
@@ -1259,8 +1278,8 @@ fi
             near = dict(files, **{"policy0/cpuinfo_max_freq": "1000500\n", "policy0/scaling_max_freq": f"{now}\n"})
             self.assertEqual((share, share), run(near, "taskset", "-c", str(some[0])).clock_limit)
         # Cores that the phone takes away while the program runs are missing too.
-        late = "import os, sys, time\ntime.sleep(.6)\nos.sched_setaffinity(0, {int(sys.argv[1])})\ntime.sleep(1.2)"
-        with patch.object(phone, "RUN", phone.RUN.replace("/sys/devices/system/cpu/cpufreq", str(clocks))):
+        late = LOOKS + "looks(1)\nos.sched_setaffinity(0, {int(sys.argv[1])})\nlooks(2)"
+        with patch.object(phone, "RUN", often):
             self.assertEqual(str(some[0]), self.p.start([sys.executable, "-c", late, str(some[0])], {}, phone.ROOT, 60).ran_on[0])
         # A group that is switched off during the launch: its file opens and gives nothing.
         (clocks / "policy6/scaling_max_freq").mkdir(parents=True)
@@ -1276,20 +1295,19 @@ fi
         (path / ODD).mkdir()
         (path / ODD / ODD).write_text("ok", encoding="utf-8")
         folder = self.p.put(path) + "/" + ODD
-        script = """import os, sys, time
-from pathlib import Path
-text = sys.argv[1]
+        script = LOOKS + """text = sys.argv[1]
 assert text == os.environ["TEST"]
 assert Path(text).read_text(encoding="utf-8") == "ok"
 sys.stderr.buffer.write(b"error\\xff")
 sys.stdout.buffer.write(text.encode())
 sys.stdout.flush()
 buf = bytearray(32 * 1024 * 1024)
-time.sleep(1)       # longer than the time between two looks at its memory, also where Python starts slowly
+time.sleep(1)
+looks(1, os.environ["ROOT"])        # one at its memory
 sys.stdout.buffer.write(b"\\xfe")
 sys.exit(42)
 """
-        done = self.p.start([sys.executable, "-c", script, ODD], {"TEST": ODD}, folder, 20)
+        done = self.p.start([sys.executable, "-c", script, ODD], {"TEST": ODD, "ROOT": str(self.root)}, folder, 60)
         self.assertEqual(done.exit, 42)
         self.assertEqual(done.out, ODD.encode() + b"\xfe")
         self.assertEqual(done.err, b"error\xff")

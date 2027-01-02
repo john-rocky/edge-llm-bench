@@ -959,13 +959,14 @@ sys.exit(code)
                     + "sys.stdin.read()"]
         self.use(patch.object(pc, "command", side_effect=cold))
         self.assertGreaterEqual(pc.PROBE, 30)
-        self.use(patch.object(pc, "PROBE", .3))
         self.use(patch.object(pc, "WATCH", .05))
-        q = self.queue()
-        with patch.object(q, "process") as process:
-            self.assertIn("WSL did not answer", str(q.run()))
-            process.assert_called_once_with(self.f, None)
-        request_hold = True
+        for seconds in (.3, 3, 30):         # on a busy computer the native program answers late too
+            q = self.queue()
+            with patch.object(pc, "PROBE", seconds), patch.object(q, "process") as process:
+                self.assertIn("WSL did not answer", str(q.run()))
+            if process.called: break
+        process.assert_called_once_with(self.f, None)
+        request_hold = True         # it ends the question long before its time is over
         q = self.queue()
         with patch.object(q, "process", side_effect=AssertionError):
             q.run()
