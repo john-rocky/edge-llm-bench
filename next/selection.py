@@ -400,7 +400,7 @@ def shared_day(ns, apart, listed, left=None, behind=None):
     """The newest day on which two runtimes met, its numbers, and for each runtime the measures that it lacks because its number is one of those in left.
     Such a number counts for no day. Of the day that the others give, it stands with the measures that are right, where its runtime has no other.
     behind: whether this view puts a number behind others. A day on which two runtimes have one that it does not comes first.
-    A number of a run that only compared releases of its runtime makes no day, unless the days that others made are more than COMPANY older. It takes part in each."""
+    A number of a run that was planned with its runtime alone makes no day, unless the days that others made are more than COMPANY older. It takes part in each."""
     # Filtering representatives first would lose an earlier shared measurement.
     groups, left, late = defaultdict(list), left or {}, {}
     for n in ns:

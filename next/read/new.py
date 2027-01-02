@@ -310,26 +310,25 @@ def launches(objects, lists):
 
 @lru_cache(maxsize=None)
 def asked(path):
-    """What a plan asked for: the line of the table that each of its launches belongs to, and the releases of each such line."""
-    lines, releases = {}, {}
+    """What a plan asked for: the line of the table that each of its launches belongs to, and the programs of each such line."""
+    lines, programs = {}, {}
     try:
         for row in json.loads(path.read_bytes())['rows']:
             wish = row['asked']
             line = json.dumps([*(wish[k] for k in ('model','task','processor')), mapping(wish.get('conditions')).get('bits')])
-            releases.setdefault(line, set()).add((wish['runtime'], wish['release']))
+            programs.setdefault(line, set()).add(wish['runtime'])
             lines.update((x['id'], line) for x in row['launches'])
     except (OSError, ValueError, TypeError, LookupError, RecursionError):
         return {}, {}           # a record without a plan that can be read says nothing of its company
-    return lines, releases
+    return lines, programs
 
 
 def alone(folder, record, engines):
-    """Did the plan beside a record only compare releases of its runtime, for its model, task, processor and width? The programs of one runtime are one."""
-    lines, releases = asked(folder/'plan.json')
+    """Did the plan beside a record ask for no other runtime, for its model, task, processor and width? The programs of one runtime are one."""
+    lines, programs = asked(folder/'plan.json')
     launch = record.get('launch')
-    found = releases.get(lines.get(launch), ()) if isinstance(launch, str) else ()
-    programs = {rt for rt, _ in found}
-    return len({mapping(engines.get(rt)).get('runtime', rt) for rt in programs}) == 1 and len(found) > len(programs)
+    found = programs.get(lines.get(launch), ()) if isinstance(launch, str) else ()
+    return len({mapping(engines.get(rt)).get('runtime', rt) for rt in found}) == 1
 
 
 def swift_driver(a):
