@@ -1,0 +1,229 @@
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798865290.755658   17230 litert_lm_lib.cc:917] Choose backend: cpu
+I0000 00:00:1798865290.755766   17230 litert_lm_lib.cc:1243] executor_settings: backend: CPU
+backend_config:
+kv_increment_size: 16
+prefill_chunk_size: -1
+number_of_threads: 4
+enable_ynnpack: auto
+
+max_tokens: 4096
+activation_data_type: Not set
+max_num_images: 4
+lora_rank: 0
+pad_token_id: -1
+cache_dir: 
+cache_file: Not set
+litert_dispatch_lib_dir: Not set
+litert_compiler_lib_dir: Not set
+model_assets: model_path: /data/local/tmp/edge-llm-bench/64773d798dd8a295.61c65dbcaa864611/Qwen3.5-0.8B_mixed48_h1024.litertlm
+fake_weights_mode: FAKE_WEIGHTS_NONE
+
+advanced_settings: prefill_batch_sizes: []
+num_output_candidates: 1
+configure_magic_numbers: true
+allow_context_length_expansion: false
+verify_magic_numbers: false
+clear_kv_cache_before_prefill: true
+num_logits_to_print_after_decode: 0
+gpu_madvise_original_shared_tensors: true
+gpu_enable_metal_residency_set: false
+is_benchmark: true
+enable_profiling: false
+preferred_device_substr: 
+num_threads_to_upload: -1
+num_threads_to_compile: -1
+num_steps_of_command_buffer_preparations: -1
+convert_weights_on_gpu: true
+wait_for_weights_conversion_complete_in_benchmark: true
+optimize_shader_compilation: true
+cache_compiled_shaders_only: false
+share_constant_tensors: true
+sampler_handles_input: true
+allow_src_quantized_fc_conv_ops: Not set
+hint_waiting_for_completion: Not set
+gpu_context_low_priority: Not set
+enable_speculative_decoding: false
+disable_delegate_clustering: false
+hint_kernel_batch_size: Not set
+error_on_invalid_sampled_token_id: false
+mtp_gating_config: Not set
+
+speculative_decoding_config: SpeculativeDecodingConfig{mode: OFF, lenience: Not set}
+
+I0000 00:00:1798865290.755793   17230 litert_lm_lib.cc:1250] vision_executor_settings: not set
+I0000 00:00:1798865290.755795   17230 litert_lm_lib.cc:1256] audio_executor_settings: not set
+I0000 00:00:1798865290.755799   17230 litert_lm_lib.cc:1281] Creating engine
+W0000 00:00:1798865290.757141   17230 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1798865290.757161   17230 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798865290.757171   17230 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798865290.757182   17230 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798865290.757236   17236 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+W0000 00:00:1798865290.757478   17236 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+W0000 00:00:1798865290.757571   17236 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+W0000 00:00:1798865290.768293   17230 magic_number_configs_helper.cc:420] Too many prefill batch sizes=1 for magic numbers of prefill lengths=0. 1 small prefill batch sizes won't be used.
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000746f20e210, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000746f20f010, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [magic_number_utils.cc:105] Loaded: num_subgraphs=384, num_signatures=3
+INFO: [magic_number_utils.cc:113]   signature=prefill_128, subgraph_index=0, num_tensors=978, num_inputs=52, num_outputs=49, num_ops=503
+INFO: [magic_number_utils.cc:113]   signature=prefill_1024, subgraph_index=1, num_tensors=978, num_inputs=52, num_outputs=49, num_ops=503
+INFO: [magic_number_utils.cc:113]   signature=decode, subgraph_index=2, num_tensors=981, num_inputs=52, num_outputs=49, num_ops=509
+INFO: [magic_number_utils.cc:117] Magic number configs: num_configs=1
+INFO: [magic_number_utils.cc:124]   config[0]: magic_number=32771, target_number=4096, signature_prefix=null
+INFO: [magic_number_utils.cc:850] 116 tensors of signature prefill_128 have been updated for magic numbers
+INFO: [magic_number_utils.cc:850] 116 tensors of signature prefill_1024 have been updated for magic numbers
+INFO: [magic_number_utils.cc:850] 116 tensors of signature decode have been updated for magic numbers
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Initialized TensorFlow Lite runtime.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc Float to integer conversion is not supported
+VERBOSE: Replacing 1499 out of 1535 node(s) with delegate (YNNPackDelegate) node, yielding 52 partitions for subgraph 0 (prefill_128).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc Float to integer conversion is not supported
+VERBOSE: Replacing 1499 out of 1535 node(s) with delegate (YNNPackDelegate) node, yielding 52 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+VERBOSE: Replacing 1441 out of 1456 node(s) with delegate (YNNPackDelegate) node, yielding 16 partitions for subgraph 2 (decode).
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+VERBOSE: XNNPack weight cache loaded from '/data/local/tmp/edge-llm-bench/64773d798dd8a295.61c65dbcaa864611/Qwen3.5-0.8B_mixed48_h1024.litertlm_1798864202_486539264.xnnpack_cache'.
+INFO: [environment.cc:36] Creating LiteRT environment with options
+WARNING: [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000746f241120, name=LiteRT GPU
+INFO: [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000746f241b30, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000746f241900, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1798865291.319512   17230 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1798865291.319643   17230 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798865291.319648   17230 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798865291.319652   17230 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+I0000 00:00:1798865291.323557   17230 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1798865291.324033   17230 litert_lm_lib.cc:1612] Running single-turn conversation
+I0000 00:00:1798865297.253197   17230 llm_litert_compiled_model_executor.cc:2314] Sampler handles decode input: false (can_handle_input=false, decode_takes_tokens=true, speculative_decoding_off=true, local_mask_ok=true)
+I0000 00:00:1798865304.126023   17230 litert_lm_lib.cc:261] Captured model output: 1. **Automatic Transcription of Voice Messages**: A cloud model processes text, but an on-device AI can recognize and translate spoken words directly into text, bypassing the need for an external microphone and rendering speech intelligible in real-time without latency.
+2. **Real-Time Translation**: While cloud models require an internet connection to translate between languages, a phone's on-device AI utilizes a built-in neural network that translates speech instantly as it is being said, eliminating the need for a computer to be online at that moment.
+3. **Automatic Voice Cloning**: A cloud model must be trained on audio data from the user, but a phone's on-device AI can generate a voice that sounds exactly like the user speaking, regardless of the speaker's location, by analyzing the user's audio patterns.
+4. **Automatic Translation of Text**: A cloud model requires a server to translate English to another language, but a phone's on-device AI can translate text immediately, even if the user is outside their home, by processing the text input before it reaches the cloud server.
+5. **Automatic Translation of Images**: A cloud model needs an image to translate it, but a phone's on-device AI can translate images instantly by using an OCR (Optical Character Recognition)
+
+I0000 00:00:1798865304.126149   17230 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.04 ms
+    - Init Executor: 124.95 ms
+    - Init LLM metadata: 0.01 ms
+    - Init Model assets: 1.27 ms
+    - Init Tokenizer: 562.28 ms
+    - Init Total: 567.73 ms
+--------------------------------------------------
+  Time to first token: 5.92 s
+  Init to first token: 6.50 s
+--------------------------------------------------
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 3015 tokens in 5.892956091s duration.
+      Prefill Speed: 511.63 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 6.898153643s duration.
+      Decode Speed: 37.11 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1798865304.129225   17230 litert_lm_lib.cc:1677] Sleeping for 2m before iteration 2 of 2...
+I0000 00:00:1798865424.129647   17230 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1798865424.131670   17230 litert_lm_lib.cc:1612] Running single-turn conversation
+I0000 00:00:1798865436.424444   17230 litert_lm_lib.cc:261] Captured model output: 1. **Automatic Transcription of Voice Messages**: A cloud model processes text, but an on-device AI can recognize and translate spoken words directly into text, bypassing the need for an external microphone and rendering speech intelligible in real-time without latency.
+2. **Real-Time Translation**: While cloud models require an internet connection to translate between languages, a phone's on-device AI utilizes a built-in neural network that translates speech instantly as it is being said, eliminating the need for a computer to be online at that moment.
+3. **Automatic Voice Cloning**: A cloud model must be trained on audio data from the user, but a phone's on-device AI can generate a voice that sounds exactly like the user speaking, regardless of the speaker's location, by analyzing the user's audio patterns.
+4. **Automatic Translation of Text**: A cloud model requires a server to translate English to another language, but a phone's on-device AI can translate text immediately, even if the user is outside their home, by processing the text input before it reaches the cloud server.
+5. **Automatic Translation of Images**: A cloud model needs an image to translate it, but a phone's on-device AI can translate images instantly by using an OCR (Optical Character Recognition)
+
+I0000 00:00:1798865436.424576   17230 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.13 ms
+    - Init Executor: 124.95 ms
+    - Init LLM metadata: 0.01 ms
+    - Init Model assets: 1.27 ms
+    - Init Tokenizer: 562.28 ms
+    - Init Total: 567.73 ms
+--------------------------------------------------
+  Time to first token: 5.25 s
+  Init to first token: 138.64 s
+--------------------------------------------------
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 3015 tokens in 5.220126352s duration.
+      Prefill Speed: 577.57 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 7.056100206s duration.
+      Decode Speed: 36.28 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1798865436.427459   17230 litert_lm_lib.cc:835] Aggregated BenchmarkInfo (median of 2 iterations):
+  Init Phases (7):
+    - Init Conversation: 0.09 ms
+    - Init Executor: 124.95 ms
+    - Init LLM metadata: 0.01 ms
+    - Init Model assets: 1.27 ms
+    - Init Session: 0.03 ms
+    - Init Tokenizer: 562.28 ms
+    - Init Total: 567.73 ms
+--------------------------------------------------
+  Time to first token: 5.58 s
+  Init to first token: 72.57 s
+--------------------------------------------------
+    Prefill Turn 1:
+      Prefill Speed: 544.60 tokens/sec.
+    Decode Turn 1:
+      Decode Speed: 36.70 tokens/sec.
+--------------------------------------------------
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000746f20f010, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000746f20e210, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000746f241900, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000746f241b30, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000746f241120, name=LiteRT GPU
