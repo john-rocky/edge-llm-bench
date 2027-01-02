@@ -13,6 +13,9 @@ that one is new. Four checks:
               (see `alike`): no more than 20 percent from it, the memory no more than 30, or what lists/swings.jsonl has counted for that
               place where it is more. Both are values of the page that is out now, so a new rule of the page is no finding
 
+A set that waits before its numbers go on the page (waits.json beside it, next/tools/door.py) is no finding. The first line counts those that
+wait for a person or for a second evening.
+
 It prints the names of the sets, the measures and the distance in percent. The
 first line says how many sets differ. A finding is a place to look at, not a fault: a machine can have had a reason. The page stays as it is.
 """
@@ -27,9 +30,11 @@ from pathlib import Path
 from statistics import median
 import sys
 import time
+import urllib.error
 import urllib.request
 
 FILES = "view.json", "inputs.json"
+WAITS = "waits.json"
 MARKS = "files.json"     # the SHA-256 of each file, so that files of two builds are not taken for one page
 MEMORY = "memory_mb", "memory_steady_mb"
 MEASURES = "decode_tps", "prefill_tps", "ttft_ms", *MEMORY
@@ -45,8 +50,32 @@ class OlderPage(OSError):
     pass
 
 
-def fetch(address, since=None):
-    """The page's two files, of one build that was made after SINCE: for a while an address can still give the page before."""
+def held(address, made):
+    """The sets that wait, as the page says. A page that holds none back has no such list."""
+    try:
+        with urllib.request.urlopen(f"{address.rstrip('/')}/{WAITS}?at={time.time():.0f}", timeout=60) as answer:
+            found = json.loads(answer.read())
+    except urllib.error.HTTPError as error:
+        if error.code != 404:
+            raise
+        return []
+    if found.get("made") != made:
+        raise OlderPage(f"The address still gives {WAITS} of another page.")
+    return found["waits"]
+
+
+def waiting(entries):
+    """How many sets wait for somebody or something, in words"""
+    needs = Counter(entry["needs"] for entry in entries)
+    some = [(needs[need], need) for need in ("person", "second evening") if needs[need]]
+    if not some:
+        return ""
+    first = some[0][0]
+    return f"{first} set{' waits' if first == 1 else 's wait'} " + ", ".join(f"{'' if at == 0 else f'{n} '}for a {need}" for at, (n, need) in enumerate(some))
+
+
+def fetch(address, since=None, waits=False):
+    """The page's two files, and with WAITS the sets that wait, of one build that was made after SINCE: for a while an address can still give the page before."""
     for left in reversed(range(TRIES)):
         try:
             files = {}
@@ -59,7 +88,7 @@ def fetch(address, since=None):
             view, inputs = (json.loads(files[name]) for name in FILES)
             if since and datetime.fromisoformat(view["made"]["at"]) < since:
                 raise OlderPage("The address still gives the page before.")
-            return view, inputs
+            return (view, inputs, held(address, (view.get("made") or {}).get("at"))) if waits else (view, inputs)
         except (OSError, ValueError, http.client.HTTPException):      # the last: an answer that was cut
             if not left:
                 raise
@@ -251,9 +280,10 @@ def main(argv=None):
     lines = []
     try:
         due = {Path(line).name for line in args.sets.read_text(encoding="utf-8").splitlines()} if args.sets else ()
-        (view, inputs), (_, before) = fetch(args.address, args.since), fetch(args.address.rstrip("/") + "/before")
-        new, found, notes = check(view, inputs, before, args.records, usual(args.lists), due)
-        first = f"{len(found)} of {len(new)} new sets differ"
+        (view, inputs, wait), (_, before) = fetch(args.address, args.since, waits=True), fetch(args.address.rstrip("/") + "/before")
+        new, found, notes = check(view, inputs, before, args.records, usual(args.lists), set(due) - {entry["set"] for entry in wait})
+        first = ", ".join(filter(None, [f"{len(found)} of {len(new)} new sets differ", waiting(wait)]))
+        notes += [f"Waits, needs {entry['needs']}: {entry['set']}" for entry in wait]
         for name, said in found.items():
             lines += [f"- {name}", *(f"  - {line}" for line in said)]
         lines += ["", *notes]

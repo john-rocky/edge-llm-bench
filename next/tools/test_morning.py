@@ -205,6 +205,78 @@ class Morning(unittest.TestCase):
                     self.assertIn(says, public)
                     self.assertEqual(self.before[runs:], [] if says == stays else [None])
 
+    def hold(self, url, name, waits, *more):
+        """One build that may hold sets back, with an answer in the place of door.py's questions: (public words, names of the records it was made from)"""
+        raw = self.root / f"raw {name}"
+        for folder in "AB":
+            (raw / folder).mkdir(parents=True)
+            (raw / folder / "plan.json").write_text("{}", encoding="utf-8")
+        seen, output = [], io.StringIO()
+
+        def build(argv):
+            seen.extend(sorted(p.name for p in Path(argv[argv.index("--records") + 1]).iterdir()))
+            return self.build(argv)
+
+        class Door:
+            said = []
+
+            def __init__(door, records, page, was, held, today, first):
+                self.given = dict(page=page, was=was, today=today, first=first)
+
+            def run(door):
+                return dict(waits=waits, went=[])
+
+        site = self.root / name / "site"
+        argv = [str(site), "--records", str(raw), *(["--hold", str(self.root / name / "waiting"), "--page", url] if url else []), *more]
+        with at(self.now), patch.object(make, "main", build), patch.object(make, "not_to_publish", return_value=[]), \
+                patch.object(morning.door, "Door", Door), redirect_stdout(output), redirect_stderr(output):
+            code = morning.main(argv)
+        return code, output.getvalue(), seen, site
+
+    def test_sets_that_wait(self):
+        entry = dict(set="A", sitting="", kind="far", why=PRIVATE, since="2026-06-05", needs="person")
+        put(self.old, at=(self.now - timedelta(days=1)).isoformat())
+        listed = dict(waits=[entry], went=[])
+        with serve(self.root) as url, patch.dict(os.environ, READ_FIRST="on"):
+            code, public, seen, site = self.hold(url, "one", [entry], "--before", url)
+            self.assertEqual((code, seen), (0, ["B"]))
+            self.assertTrue((site.parent / "waiting/A/plan.json").is_file())
+            self.assertIn("1 set waits for a person", public)
+            self.assertNotIn("812", public)
+            self.assertEqual(json.loads((site / "waits.json").read_bytes()), dict(made=json.loads((site / "view.json").read_bytes())["made"]["at"], **listed))
+            self.assertEqual(set(json.loads((site / "files.json").read_bytes())), set(FILES))      # the next build reads a page with or without it
+            self.assertFalse((site / "before/waits.json").exists())
+            self.assertEqual(self.given, dict(page=(json.loads((self.old / "view.json").read_bytes()), []), was=dict(waits=[], went=[]), today=self.now.date(), first=True))
+            # The next build takes the list from the page that is out, also when it is not compared with one.
+            shutil.copy(site / "waits.json", self.old)
+            for name, more in (("two", ["--before", url]), ("first", [])):
+                self.assertEqual(self.hold(url, name, [], *more)[2], ["A", "B"])
+                self.assertEqual(self.given["was"]["waits"], [entry])
+                self.assertTrue(self.given["page"])
+            (self.old / "waits.json").write_bytes(b'{"waits": [')
+            self.assertEqual(self.hold(url, "damaged", [], "--before", url)[0], 0)
+            self.assertEqual(self.given["was"], dict(waits=[], went=[]))
+            self.assertIn("asked anew", (self.root / "damaged/log.txt").read_text(encoding="utf-8"))
+
+    def test_sets_that_wait_and_a_broken_page(self):
+        put(self.old, at=(self.now - timedelta(days=1)).isoformat())
+        (self.old / "view.json").write_bytes(b'{"rows":')
+        with serve(self.root) as url:
+            code, public, seen, site = self.hold(url, "one", [], "--before", url)
+            self.assertEqual((code, seen, (self.root / "one/waiting").exists()), (1, [], False))
+            self.assertIn("It stays", public)
+            self.assertEqual(self.hold(url, "first", [])[0], 0)      # the way out: no comparison, and no page to ask about
+            self.assertIsNone(self.given["page"])
+            shutil.rmtree(self.old)
+            self.assertEqual(self.hold(url, "new", [], "--before", url)[0], 0)
+            self.assertIsNone(self.given["page"])
+            self.assertEqual(json.loads((self.root / "new/site/waits.json").read_bytes())["waits"], [])
+
+    def test_without_the_flag_no_folder_moves(self):
+        code, _, seen, site = self.hold("", "by hand", [dict(set="A")])
+        self.assertEqual((code, seen, (site / "waits.json").exists()), (0, ["A", "B"], False))
+        self.assertTrue((self.root / "raw by hand/A").is_dir())
+
     def test_history(self):
         put(self.old)
         with patch.object(make, "main", self.build), patch.object(make, "not_to_publish", return_value=[]), serve(self.root) as url:
@@ -327,6 +399,9 @@ class Morning(unittest.TestCase):
         self.assertIn("BEFORE: ${{ !inputs.first && steps.pages.outputs.url || '' }}", build)
         self.assertIn("github.event_name == 'schedule' && '--skip-recent'", build)
         self.assertNotIn("github.sha", build)
+        # The sets that wait are read from the page that is out also when it is not compared with, and a person's line about one builds the page.
+        for part in ("PAGE: ${{ steps.pages.outputs.url }}", 'if [[ -f next/tools/door.py ]]; then hold=(--page "$PAGE" --hold page/waiting); else hold=(); fi', '"${hold[@]}"', "READ_FIRST: ${{ vars.READ_FIRST }}", "- 'next/tools/held.jsonl'"):
+            self.assertIn(part, build)
         for part in ("schedule:", "workflow_dispatch:",
                      "concurrency:\n  group: page\n  cancel-in-progress: false",
                      "contents: read", "pages: read", "GitHub Actions", "GITHUB_REPOSITORY", "html_url",

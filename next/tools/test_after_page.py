@@ -11,6 +11,7 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import patch
+import urllib.error
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import after_page
@@ -206,6 +207,8 @@ class AfterPage(unittest.TestCase):
         def answer(address, timeout):
             name = address.split("?")[0].removeprefix("https://page/")
             files = (before or self.files(self.view, self.before)) if name.startswith("before/") else page
+            if name == "waits.json" and name not in files:
+                raise urllib.error.HTTPError(address, 404, "Not Found", {}, None)
             return io.BytesIO(files[name.removeprefix("before/")])
         said, out = io.StringIO(), {k: str(Path(self.temp.name) / k) for k in ("GITHUB_STEP_SUMMARY", "GITHUB_OUTPUT")}
         with patch.object(after_page, "WAIT", 0), patch("urllib.request.urlopen", answer), patch.dict(os.environ, out), redirect_stdout(said):
@@ -250,6 +253,27 @@ class AfterPage(unittest.TestCase):
             for file in ("plan.json", "0001.json"):
                 with self.subTest(name=name, file=file):
                     self.assertTrue(any(PurePosixPath("/results/raw", name, file).match(line) for line in lines))
+
+    def test_after_page_names_waiting_sets(self):
+        """None of the sets that wait is a finding, and the first line counts those that somebody or something has to settle."""
+        names = [f"2027-01-02-week-X-engine-{i}" for i in (1, 2, 3)]
+        sets = Path(self.temp.name) / "sets"
+        sets.write_text("".join(f"results/raw/{name}\n" for name in (OLD, NEW, *names)), encoding="utf-8")
+        for name in names:
+            self.write(name, "plan", dict(rows=[]))
+        self.view["made"] = dict(at="2027-01-02T12:00:00+09:00")
+        entries = [dict(set=name, needs=needs, why=f"decode 100.0 -> {SPEED}") for name, needs in zip(names, ("person", "second evening", "nothing"))]
+        page = self.files(self.view, self.inputs)
+        page["waits.json"] = json.dumps(dict(made=self.view["made"]["at"], waits=entries, went=[])).encode()
+        said, _, output = self.run_main(page, None, "--sets", str(sets))
+        self.assertEqual(output, "said=0 of 1 new sets differ, 1 set waits for a person, 1 for a second evening\n")
+        self.assertIn(f"Waits, needs nothing: {names[2]}\n", said)
+        self.assertNotIn("812", said)
+        page["waits.json"] = json.dumps(dict(made="2027-01-01T12:00:00+09:00", waits=entries, went=[])).encode()      # of the page before
+        self.assertIn("not checked: OlderPage", self.run_main(page, None, "--sets", str(sets))[2])
+        words = after_page.waiting
+        self.assertEqual([words(entries[:1] * 2), words(entries[1:]), words(entries[2:]), words([])],
+                         ["2 sets wait for a person", "1 set waits for a second evening", "", ""])
 
     def test_files_of_two_builds(self):
         page = self.files(self.view, self.inputs)

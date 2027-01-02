@@ -217,6 +217,16 @@ The command still ends with 0 and writes the page. That copy is not for publicat
 
 `--out` belongs to this command alone. It refuses a folder that holds anything else.
 
+Where GitHub builds the page, a new set can wait before its numbers go on it: a reply speed more than 20 percent from the page's last number of
+the same row, file and release, or a reply with words twice in a row. Its records stay in `results/raw`. `waits.json` beside the page names it,
+says why, and says what it needs: a second evening, a person, or nothing more. A second set of another evening within 10 percent of the first
+settles it. A computer that sends its own records measures that second evening by itself: its next night moves the sitting from `mine/results` to
+`mine/aside`, so its rows are among the first again. A nightly comparison of two releases stays. The next nights repeat it by themselves until it
+is decided. A person reads the first garbled reply of a row and file. Once its
+number is out with that word beside it, the next ones go by themselves. To decide yourself, add a line to `next/tools/held.jsonl`. `gh variable set READ_FIRST --body on` has a person read the first set of
+a program or question on a machine too, and a set of one program whose speed has moved from the page's number or that the page has no number to
+lay beside. A page that you make on your own computer shows every set that is in `mine/results`. `next/tools/door.py` has the rules.
+
 ## What comes out
 
 `index.html` is the page in one file. It asks no server for anything. `view.json` holds the same numbers for other

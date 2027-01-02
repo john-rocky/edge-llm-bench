@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 import add, fetch, find_files, nights, read_lists, releases, run, standard, test_source, week
+from tools import second_evening
 from test_releases import executorch, response
 from test_source import MAC, CHAT, SWIFT
 from next.tests.clock_inputs import setUpModule
@@ -3284,6 +3285,41 @@ class Night(unittest.TestCase):
         self.standards(week.read(self.lab.root/"standards.jsonl"))
         long, = [w for w in self.night(16) if w["rows"][0]["asked"]["task"]==LONG]
         self.assertIn((SWIFT,"0.33.1"),self.tags(long))
+
+    def test_a_sitting_that_was_put_aside_comes_first(self):
+        """The page waits for a second evening of it (tools/second_evening.py). Its order is open again, before a new release and the other rows."""
+        self.book["nights"]["old"] = dict(rule(task=LONG),trial=False)
+        long = next(w for w in self.night(6) if w["rows"][0]["asked"]["task"]==LONG)
+        self.assertFalse(self.night(7))
+        folder, = (p.parent for p in self.root.glob("*/plan.json") if week.read(p)["week"]==long["week"])
+        aside = self.root.with_name("aside")
+        aside.mkdir()
+        folder.rename(aside/folder.name)
+        first, *others = self.night(10)
+        self.assertEqual((long["week"],self.tags(long)),(first["week"],self.tags(first)))
+        self.assertEqual([[(SWIFT,"0.33.0"),(SWIFT,"0.33.1")]],[self.tags(w) for w in others])
+        self.assertFalse((self.root/folder.name).exists())
+
+    def test_a_comparison_of_two_releases_is_not_put_aside(self):
+        """The next nights repeat it by themselves, as long as its first sitting is there."""
+        standard, *_ = self.night(6)
+        compared, = self.night(10)
+        self.assertEqual([(SWIFT,"0.33.0"),(SWIFT,"0.33.1")],self.tags(compared))
+        orders = self.root/"orders"
+        for plan,day,moves in ((standard,6,True),(compared,10,False)):
+            folder, = (p.parent for p in self.root.glob("*/plan.json") if week.read(p)["week"]==plan["week"])
+            def asked(tonight): return second_evening.here(lambda *args,**kw: "the same",None,self.root,dict(set="a-week",sitting=folder.name),f"2026-12-{tonight:02}")
+            self.assertEqual((None,folder if moves else None),(asked(day),asked(day+1)))
+            away = orders.rename(self.root.with_name("orders-away"))
+            self.assertIsNone(asked(day+1))      # nobody can say what it was for
+            away.rename(orders)
+        again, *_ = self.night(11)
+        self.assertEqual(self.tags(compared),self.tags(again))
+        order, = orders.glob(f"*-{compared['week']}.json")
+        asked_for = json.loads(order.read_text())
+        del asked_for["cause"]["row"]      # a comparison that a clock with its own options asked for has only the nights that it is asked again
+        order.write_text(json.dumps(asked_for))
+        self.assertEqual(folder,asked(11))
 
     def test_standard_per_place(self):
         self.book["runtimes"]["mlx"]["processors"]["cpu"] = []

@@ -1736,6 +1736,9 @@ jobs:
       - name: A new model of the pages goes into the lists once, and one with a licence, size or maker in doubt stays out with the reason.
         if: ${{ !cancelled() }}
         run: python next/tools/test_new_models.py
+      - name: A set that is far from the page, the first of its kind or garbled waits for a second evening or a person, and the others go.
+        if: ${{ !cancelled() }}
+        run: python next/tools/test_door.py
       - name: "After a new page: its new sets are whole, it shows what their records give, and numbers far from the last one of the same file and release are named."
         if: ${{ !cancelled() }}
         run: python next/tools/test_after_page.py

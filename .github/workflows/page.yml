@@ -8,6 +8,8 @@ name: page
 # Now:             gh workflow run page.yml
 # An earlier page: gh workflow run page.yml -f commit=SHA
 #                  It stays until the next run, which the next set of records starts.
+# Sets that wait:  a new set whose reply speed is far from the page waits for a second evening or a person (next/tools/door.py). waits.json beside
+#                  the page names them. To have the first set of a program or question on a machine read too: gh variable set READ_FIRST --body on
 
 on:
   push:
@@ -16,6 +18,7 @@ on:
       - 'results/raw/**'
       - 'next/lists/**'
       - 'results/school-maths/**'
+      - 'next/tools/held.jsonl'
   schedule:
     # Fallback only. GitHub may start a scheduled run hours late.
     - cron: "43 18 * * *"
@@ -86,9 +89,13 @@ jobs:
         id: page
         env:
           BEFORE: ${{ !inputs.first && steps.pages.outputs.url || '' }}
+          PAGE: ${{ steps.pages.outputs.url }}
+          READ_FIRST: ${{ vars.READ_FIRST }}
         run: |
           mkdir page
-          python3 -B next/tools/morning.py page/site --before "$BEFORE" ${{ github.event_name == 'schedule' && '--skip-recent' || '' }} 2>>page/log.txt
+          # An earlier commit that is built again can be one that holds no set back.
+          if [[ -f next/tools/door.py ]]; then hold=(--page "$PAGE" --hold page/waiting); else hold=(); fi
+          python3 -B next/tools/morning.py page/site --before "$BEFORE" "${hold[@]}" ${{ github.event_name == 'schedule' && '--skip-recent' || '' }} 2>>page/log.txt
           if [[ -d page/site ]]; then echo "built=true" >> "$GITHUB_OUTPUT"; fi
       - name: Keep the build log and both tables
         if: always()

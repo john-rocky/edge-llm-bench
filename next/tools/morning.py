@@ -1,5 +1,8 @@
 """Build SITE for GitHub Pages, using --before URL to find the last page of an earlier day.
 
+With --hold DIR, sets that are not on the page at --page URL yet can wait (next/tools/door.py): for this build their folders are moved from
+the records to DIR, which GitHub's own checkout can bear and a folder of yours could not. SITE then has waits.json, the list of them.
+
 Beside SITE it writes log.txt, with everything the build says, and lists/ with left-out.tsv
 (counts by reason and new omissions) and moved.tsv (changes over 20 percent and numbers no
 longer shown). Only counts are printed.
@@ -15,6 +18,7 @@ import json
 import math
 import os
 from pathlib import Path
+import shutil
 import sys
 import traceback
 import urllib.error
@@ -22,6 +26,7 @@ import urllib.request
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import make
+from tools import after_page, door
 
 # make accepts watch.json alongside a complete group of these three files.
 TAKEN = make.VIEW, make.PAIRS, make.INPUTS, make.WATCH
@@ -61,6 +66,41 @@ def made_at(files):
         return datetime.fromisoformat(stamp.replace("Z", "+00:00")).astimezone()
     except (KeyError, OSError, OverflowError, RecursionError, TypeError, ValueError):
         return None
+
+
+def waiting(address):
+    """The list beside the page that is out. It is no part of files.json: a page without it is whole."""
+    try:
+        with urllib.request.urlopen(address.rstrip("/") + "/" + door.NAME, timeout=60) as answer:
+            found = door.before(answer.read())
+        if not found:
+            print(f"{door.NAME} of the page that is out cannot be read. Its sets are asked anew.")
+    except urllib.error.HTTPError as error:
+        if error.code != 404:
+            raise
+        found = None
+    return found or dict(waits=[], went=[])
+
+
+def hold(args, files, whole, now):
+    """Move the sets that wait out of the records, and return the list."""
+    page = (json.loads(files[make.VIEW]), json.loads(files[make.INPUTS])) if files else None
+    was = dict(waits=[], went=[])
+    if files or not whole:
+        try:
+            was = waiting(args.page)
+        except Exception:
+            if whole:
+                raise
+            traceback.print_exc()       # only a build that was asked for without a comparison comes here: the way out when the page that is out is broken
+    held, wrong = door.lines(door.LINES.read_text(encoding="utf-8") if door.LINES.is_file() else "")
+    asked = door.Door(args.records, page, was, held, now.date(), os.environ.get("READ_FIRST") == "on")
+    found = asked.run()
+    print(*wrong, *asked.said, *(f"{entry['set']} waits, needs {entry['needs']}: {entry['why']}" for entry in found["waits"]), sep="\n")
+    args.hold.mkdir(parents=True)
+    for entry in found["waits"]:
+        shutil.move(args.records / entry["set"], args.hold / entry["set"])
+    return found
 
 
 def carried(address, today):
@@ -199,11 +239,15 @@ def build(site, args):
     make.times.clear()
     make.times.begin("reading the page that is out")
     before, why = None, "Built without a comparison, as asked"
-    if args.before:
+    out, whole = None, True
+    if args.before or args.hold:
         try:
-            files = fetch(args.before)
+            files = out = fetch(args.before or args.page)
         except Exception:
             traceback.print_exc()
+            whole = False
+    if args.before:
+        if not whole:
             return 1, ("The page that is out could not be read whole. It stays, and the next run tries once more. If that one says "
                        "the same, publish without a comparison: gh workflow run page.yml -f first=true, with this run's --ref and commit")
         why = "Built as the first page"
@@ -222,6 +266,9 @@ def build(site, args):
             else:
                 why = f"Built without a comparison because {reason}"
                 print(why)
+    if args.hold:
+        make.times.begin("asking which sets wait")
+        held = hold(args, out, whole, now)
     here = os.environ.get("GITHUB_REPOSITORY")      # the page's head names where its records are, a fork its own
     code = make.main(["--records", str(args.records), "--out", str(site), "--made-at", now.isoformat(timespec="seconds"),
                       *(["--made-source", here] if here else [])])
@@ -236,7 +283,11 @@ def build(site, args):
         if not (site / name).is_file():
             raise FileNotFoundError(name)
     (site / MARKS).write_text(json.dumps(marks({name: (site / name).read_bytes() for name in TAKEN})), encoding="utf-8")
-    said = lists(before, json.loads((site / make.VIEW).read_bytes()), site.with_name("lists"))
+    view = json.loads((site / make.VIEW).read_bytes())
+    said = lists(before, view, site.with_name("lists"))
+    if args.hold:
+        (site / door.NAME).write_text(json.dumps(dict(made=view["made"]["at"], **held), ensure_ascii=False, indent=1), encoding="utf-8")
+        said += "".join(f", {words}" for words in [after_page.waiting(held["waits"])] if words)
     if before:
         (site / CARRIED).mkdir()
         for name, data in files.items():
@@ -250,7 +301,11 @@ def main(argv=None):
     parser.add_argument("--before", metavar="URL")
     parser.add_argument("--skip-recent", action="store_true", help="Do nothing if the page went out in the last 12 hours")
     parser.add_argument("--records", type=Path, default=make.RAW)
+    parser.add_argument("--hold", type=Path, metavar="DIR", help="A new folder for the sets that wait. Their folders leave the records")
+    parser.add_argument("--page", metavar="URL", help="The page that is out, for --hold")
     args = parser.parse_args(argv)
+    if bool(args.hold) != bool(args.page):
+        parser.error("--hold and --page need each other")
     try:
         site = args.site.resolve()
         if site.exists():

@@ -1,11 +1,12 @@
 """Measure with the local MLX stand-ins, then read the result from a bare remote."""
 from contextlib import redirect_stdout, redirect_stderr
 from datetime import datetime, timedelta
-import io, json, os, shlex, shutil, subprocess as sp, sys, tempfile, time, unittest
+import io, json, os, shlex, shutil, subprocess as sp, sys, tempfile, time, unittest, urllib.error
 from pathlib import Path
 from unittest.mock import patch
 
 import night
+import door, second_evening
 import test_source, test_week, week, places
 
 TOP = night.ROOT
@@ -502,6 +503,131 @@ llama-server --host=127.0.0.1, loading model.local.gguf on Windows 10.0.26200.43
         self.assertNotIn("Local changes",self.fire())
         self.assertEqual("new",Path("notes").read_text())
         self.assertEqual(0o755,Path(".gitignore").stat().st_mode&0o777)
+
+    def page_says(self,needs,day="12-05",**more):
+        """The page names the set that was sent, as door.py writes it. The clone sends to GitHub, as far as its address says."""
+        folder, = self.seats()
+        entry = dict(dict(set=self.names()[-1][len(night.RAW):],sitting=folder.name,kind="far",why="far",since="2026-12-04",needs=needs),**more)
+        answer = json.dumps(dict(made=f"2026-{day}T00:00:00+00:00",waits=[entry],went=[])).encode()
+        real,asked = night.git,[]
+        def local(*args,**kw): return "https://github.com/some/bench.git" if args[:2]==("remote","get-url") else real(*args,**kw)
+        def page(url,timeout):
+            asked.append(url.split("?")[0])
+            return io.BytesIO(answer)
+        self.lab.stack.enter_context(patch.object(night,"git",local))
+        self.lab.stack.enter_context(patch("urllib.request.urlopen",page))
+        return folder,asked
+
+    def test_a_second_evening(self):
+        """The page waits for another evening of a set: its rows are measured again in the next night, and both sets are public."""
+        self.fire()
+        first, = self.names()
+        sent = self.public("rev-parse",REF+":"+first)
+        folder,asked = self.page_says("second evening")
+        self.fire("12-05")
+        self.assertEqual(["https://some.github.io/bench/waits.json"],asked)
+        again, = self.seats()
+        self.assertNotEqual(folder.name,again.name)
+        self.assertEqual([folder.name],[p.name for p in Path("mine/aside").iterdir()])
+        self.assertIn(f"Measured {again.name}",self.said)
+        self.assertEqual(2,len(self.names()))
+        self.assertIn("is measured again, because the page waits for a second evening",self.log.read_text())
+        # The next night finds the new one there and has nothing left to do. What was sent stays, and goes no second time.
+        self.fire("12-06")
+        self.assertIn("Measured none. Sent none",self.said)
+        self.assertEqual([again],self.seats())
+        self.assertEqual([folder.name,again.name],Path("mine/sent.txt").read_text().split())
+        self.assertEqual(2,len(self.names()))
+        self.assertEqual(sent,self.public("rev-parse",REF+":"+first))
+
+    def test_a_second_evening_that_is_a_week_late(self):
+        """The page waits no longer than a month for it."""
+        self.fire()
+        for since,moves in (("2026-11-10",False),("2026-11-12",True)):      # the page of 12-12 is the 32nd and the 30th day after them
+            folder,_ = self.page_says("person",day="12-11",why="far"+door.ALONE,since=since)
+            self.fire("12-11")
+            self.assertEqual(moves,(Path("mine/aside")/folder.name/"plan.json").is_file())
+        self.assertEqual(2,len(self.names()))
+        second,_ = self.page_says("person",day="12-11",why="far"+door.ALONE,set=self.names()[0][len(night.RAW):],sitting=folder.name)
+        self.fire("12-12")      # the page still names the first one: it is in mine/aside, and the second one stays
+        self.assertEqual([second],self.seats())
+        self.assertIn("Measured none. Sent none",self.said)
+
+    def test_nothing_is_put_aside_during_a_measurement(self):
+        self.fire()
+        folder,_ = self.page_says("second evening")
+        tip, now = self.public("rev-parse",REF), datetime(2026,12,5,3).astimezone()
+        results = Path("mine/results").resolve()
+        with week.ExitStack() as stack:
+            week.lock(stack,results/"orders/lock")
+            said, = second_evening.put_aside(night.git,"origin",tip,results,now)
+        self.assertIn("Nothing is put aside: ",said)
+        self.assertEqual([folder],self.seats())
+        said, = second_evening.put_aside(night.git,"origin",tip,results,now)
+        self.assertIn(folder.name+" is measured again",said)
+        self.assertFalse(self.seats())
+
+    def test_another_set_that_cannot_be_repeated(self):
+        """A set that was measured by hand has no order, and an order can be damaged. The page waits for such a set too: it stays, and the others move."""
+        self.fire()
+        folder,_ = self.page_says("second evening")
+        results, real = Path("mine/results").resolve(), night.git
+        other, order = results/"2026-12-04-by-hand", results/"orders"/f"x-{'0'*32}.json"
+        shutil.copytree(folder,other)
+        plan = json.loads((other/"plan.json").read_bytes())
+        def sent(*args,**kw):      # the plan of the other set is in the repository as it is here
+            return real("hash-object","--stdin",data=(other/"plan.json").read_bytes()) if args[0]=="rev-parse" and ":" in args[-1] and "by-hand" in args[-1] else real(*args,**kw)
+        entry = dict(kind="far",why="far",since="2026-12-04",needs="second evening")
+        answer = json.dumps(dict(made="2026-12-05T00:00:00+00:00",waits=[dict(entry,set="by-hand",sitting=other.name),dict(entry,set=self.names()[-1][len(night.RAW):],sitting=folder.name)],went=[])).encode()
+        for week_of,damaged in ((None,None),("0"*32,'{"cause": '),("0"*32,"[]"),("0"*32,'{"cause": null}')):
+            with self.subTest(week=week_of,order=damaged), patch("urllib.request.urlopen",lambda url,timeout: io.BytesIO(answer)):
+                plan.pop("week",None)
+                if week_of: plan["week"] = week_of; order.write_text(damaged)
+                (other/"plan.json").write_text(json.dumps(plan))
+                said, = second_evening.put_aside(sent,"origin",self.public("rev-parse",REF),results,datetime(2026,12,5,3).astimezone())
+                self.assertIn(folder.name+" is measured again",said)
+                self.assertTrue(other.is_dir())
+                (results.with_name("aside")/folder.name).rename(folder)
+
+    def test_what_the_page_says_moves_nothing_else(self):
+        self.fire()
+        for needs,more in (("person",{}),("nothing",{}),("second evening",dict(kind="first")),("second evening",dict(sitting="2026-12-04-plan-of-another")),
+                           ("second evening",dict(sitting="../results")),("second evening",dict(sitting="")),("second evening",dict(set="of-another-computer"))):
+            with self.subTest(needs=needs,**more):
+                folder,asked = self.page_says(needs,**more)
+                self.fire("12-05")
+                self.assertEqual(1,len(asked))
+                self.assertEqual([folder],self.seats())
+                self.assertIn("Measured none. Sent none",self.said)
+                self.assertFalse(Path("mine/aside").exists())
+        # Without --send the sets of this computer are on no page of GitHub, and nobody asks it.
+        _,asked = self.page_says("second evening")
+        self.fire("12-05",send=False)
+        self.assertEqual(([],[folder]),(asked,self.seats()))
+
+    def test_no_second_evening_without_a_page_of_these_days(self):
+        self.fire()
+        folder,_ = self.page_says("second evening",day="12-02")
+        self.fire("12-05")
+        self.assertEqual([folder],self.seats())
+        self.assertIn("older than two days",self.log.read_text())
+        for fault,said in ((OSError("no network"),"does not answer"),(urllib.error.HTTPError("","500","","",io.BytesIO()),"gives 500"),(RuntimeError("?"),"RuntimeError")):
+            with self.subTest(said), patch("urllib.request.urlopen",side_effect=fault):
+                self.fire("12-05")
+                self.assertEqual([folder],self.seats())
+                self.assertIn(said,self.log.read_text())
+        for page in (urllib.error.HTTPError("",404,"","",io.BytesIO()),[io.BytesIO(b'{"made": "2026-10-01T00:00:00+00:00", "waits": [], "went": []}')]):      # nothing waits: not a word of it
+            with patch("urllib.request.urlopen",side_effect=page):
+                before = self.log.read_text().count("Again")
+                self.fire("12-05")
+                self.assertEqual(before,self.log.read_text().count("Again"))
+
+    def test_the_same_evening_is_no_second_one(self):
+        """A night that begins again a few hours later belongs to the evening before, like the first one."""
+        self.fire(at="01:00")
+        folder,_ = self.page_says("second evening",day="12-04")
+        self.fire(at="05:00")
+        self.assertEqual([folder],self.seats())
 
     def test_wait_and_fast_forward(self):
         self.rival("new")

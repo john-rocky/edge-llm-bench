@@ -390,6 +390,12 @@ def main(argv=None):
             else:
                 if a.wait_with: night["check"] = lambda: ready(a.wait_with,end)
                 import week
+                if a.send and branch and tip:
+                    try:
+                        from next.tools import second_evening
+                        again = second_evening.put_aside(git,branch[0],tip,Path(places_of(args).results),datetime.now().astimezone())
+                    except Exception as exc: again = [f"Nothing is put aside: {type(exc).__name__}"]      # whatever the page holds, the night measures
+                    if again: step("Again",*again)
                 output = io.StringIO()
                 with redirect_stdout(output),redirect_stderr(output):
                     try: code = week.main([*args,"--until",a.until],night)
