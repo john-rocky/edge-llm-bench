@@ -1,0 +1,30 @@
+<<< reply 1 >>>
+<think>
+Okay, the user is asking for an explanation of on-device AI in simple terms. Let me start by breaking down what on-device AI refers to. From what I remember, AI is a subset of machine learning that focuses on training models on data from the user's devices. So on-device AI would be the application of AI models developed in a general sense, but they are implemented on the user's devices. 
+
+Wait, but I should make sure I'm not mixing this with other terms. For example, off-device AI might involve training models on external data sources. But the user is asking about on-device AI, so I
+{"prompt_tokens": 19, "reply_tokens": 128, "prefill_tps": 481.78921709146107, "decode_tps": 632.7379616520303, "ttft_ms": 47.825708985328674, "outside": {"first_text_ms": 47.825708985328674, "last_text_ms": 248.49987495690584, "texts": 128, "end_ms": 250.2769170096144}}
+<<< reply 2 >>>
+<think>
+Okay, the user is asking for an explanation of on-device AI in simple terms. Let me start by breaking down what on-device AI refers to. From what I remember, AI is a subset of machine learning that focuses on training models on data from the user's devices. So on-device AI would be the application of AI models developed in a general sense, but they are implemented on the user's devices. 
+
+Wait, but I should make sure I'm not mixing this with other terms. For example, off-device AI might involve training models on external data sources. But the user is asking about on-device AI, so I
+{"prompt_tokens": 19, "reply_tokens": 128, "prefill_tps": 2543.47911644526, "decode_tps": 633.5977690107701, "ttft_ms": 7.8602919820696115, "outside": {"first_text_ms": 7.8602919820696115, "last_text_ms": 208.29666696954519, "texts": 128, "end_ms": 210.13133390806615}}
+<<< reply 3 >>>
+<think>
+Okay, the user is asking for an explanation of on-device AI in simple terms. Let me start by breaking down what on-device AI refers to. From what I remember, AI is a subset of machine learning that focuses on training models on data from the user's devices. So on-device AI would be the application of AI models developed in a general sense, but they are implemented on the user's devices. 
+
+Wait, but I should make sure I'm not mixing this with other terms. For example, off-device AI might involve training models on external data sources. But the user is asking about on-device AI, so I
+{"prompt_tokens": 19, "reply_tokens": 128, "prefill_tps": 2548.397112964648, "decode_tps": 633.4775414338335, "ttft_ms": 7.821458973921835, "outside": {"first_text_ms": 7.821458973921835, "last_text_ms": 208.29754194710404, "texts": 128, "end_ms": 210.25166695471853}}
+<<< reply 4 >>>
+<think>
+Okay, the user is asking for an explanation of on-device AI in simple terms. Let me start by breaking down what on-device AI refers to. From what I remember, AI is a subset of machine learning that focuses on training models on data from the user's devices. So on-device AI would be the application of AI models developed in a general sense, but they are implemented on the user's devices. 
+
+Wait, but I should make sure I'm not mixing this with other terms. For example, off-device AI might involve training models on external data sources. But the user is asking about on-device AI, so I
+{"prompt_tokens": 19, "reply_tokens": 128, "prefill_tps": 2520.8410354589782, "decode_tps": 633.5170412503703, "ttft_ms": 7.904625032097101, "outside": {"first_text_ms": 7.904625032097101, "last_text_ms": 208.36741698440164, "texts": 128, "end_ms": 210.20541701000184}}
+<<< reply 5 >>>
+<think>
+Okay, the user is asking for an explanation of on-device AI in simple terms. Let me start by breaking down what on-device AI refers to. From what I remember, AI is a subset of machine learning that focuses on training models on data from the user's devices. So on-device AI would be the application of AI models developed in a general sense, but they are implemented on the user's devices. 
+
+Wait, but I should make sure I'm not mixing this with other terms. For example, off-device AI might involve training models on external data sources. But the user is asking about on-device AI, so I
+{"prompt_tokens": 19, "reply_tokens": 128, "prefill_tps": 2545.3102079771793, "decode_tps": 633.7198858214807, "ttft_ms": 7.827332941815257, "outside": {"first_text_ms": 7.827332941815257, "last_text_ms": 208.22670799680054, "texts": 128, "end_ms": 209.93454090785235}}
