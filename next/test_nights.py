@@ -3876,13 +3876,16 @@ class Windows(unittest.TestCase):
         if "cuda" in builds: files += [(f"llama-{tag}-bin-win-cuda-13.4-x64.zip",),("cudart-llama-bin-win-cuda-13.4-x64.zip",)]
         self.catalog[tag] = releases.describe(tag),files
 
-    def night(self):
+    def night(self,hours=4,each=0):
+        """A night of so many hours in which each group of runs takes `each` of them."""
         now = week.now().replace(hour=18)+timedelta(days=len(self.dates))
-        a = run.preview(start=now,end=now+timedelta(hours=4),dry_run=False,on=None,page=self.saved)
+        clock = [now]
+        a = run.preview(start=now,end=now+timedelta(hours=hours),dry_run=False,on=None,page=self.saved)
         ans = dict(waiting=[],given_up=[])
         jobs = [("llama.cpp",self.orders,self.line,["gpu"])]
         ran = set()
         def start(o,opened):
+            clock[0] += timedelta(hours=each)
             self.orders.append(o)
             self.dates[o["id"]] = now.date()
             for r in o["wanted"]["rows"]:
@@ -3890,7 +3893,7 @@ class Windows(unittest.TestCase):
                 ran.add((q["settings"]["build"],q["release"]))
                 for k in (o["cause"]["row"],q["processor"]): self.latest[k,"llama.cpp",q["settings"]["build"]] = now.date()
             return True
-        with patch.object(releases,"catalog",return_value=self.catalog), patch.object(week,"now",return_value=now), \
+        with patch.object(releases,"catalog",return_value=self.catalog), patch.object(week,"now",side_effect=lambda: clock[0]), \
                 patch.object(nights,"room"), patch.object(week,"machine"):
             self.comparisons = nights.follow(a,self.book,dict(machine="Windows laptop"),"windows-x64",[self.rule],jobs,
                 {"llama.cpp":self.orders},lambda o:"done",self.dates,self.latest,{},self.saved,start,ans,[])
@@ -3922,6 +3925,14 @@ class Windows(unittest.TestCase):
         for _ in range(2):
             self.assertEqual({("cuda","b14000"),("cuda","b14001"),("vulkan","b14000"),("vulkan","b14002")},self.night())
             self.assertFalse(self.comparisons)
+
+    def test_a_release_that_had_no_turn_is_named(self):
+        self.publish("b14001",["cuda"])
+        self.publish("b14002",["vulkan"])
+        self.assertEqual({("vulkan","b14000"),("vulkan","b14002")},self.night(hours=.25,each=.2))
+        self.assertIn(dict(what="llama.cpp b14000 to b14001 in 1 row",why="not enough time today",deferred=True),self.waiting)
+        self.assertLess({("cuda","b14000"),("cuda","b14001")},self.night())
+        self.assertFalse([w for w in self.waiting if "time" in w["why"]])
 
 
 class Plans(unittest.TestCase):

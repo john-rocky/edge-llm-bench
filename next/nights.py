@@ -1234,7 +1234,7 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
     tonight["seconds"] = max(scheduled,tonight["seconds"])
     longest = max(w["seconds"] for d,w in windows.items() if age(d)<7)
     window, measured, first, untried = Window(total), False, [], []
-    failed, spare = set(), []
+    failed, spare, unmet = set(), [], {}
     def turns():
         yield from window.order(jobs)
         # Nothing was measured. First the rows held back that fit, then those that may need less than their guess.
@@ -1366,10 +1366,12 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
                 waiting.append(dict(what=title,why="waiting for the longest window to time it"))
                 continue
             if (again or reason in ("held","open")) and minimum<window.left: seconds = window.left
+        if reason=="trial": unmet[k,name] = runtime+" "+" to ".join(tags[name])
         if not window.fits(reason,k,name,seconds,prior):
             if not (again or measured) and (window.extra or [None])[-1]!=job: spare.append(job)
             elif reason=="open": waiting.append(dict(what=title,why="too late today"))
             continue
+        unmet.pop((k,name),None)
         try:
             doc = w
             if retry and not a.dry_run and without_absent(rows[k],w,a,waiting,clean):
@@ -1453,7 +1455,9 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
     if untried: summary.append(f"{(n := len({k for k,_ in untried}))} {'row waits' if n==1 else 'rows wait'} for the iPhone")
     if window.later:
         next_up = label(rows[window.held[0]].plan()) if window.held else ""
-        if next_up: waiting.append(dict(what=next_up,why="not enough time today",deferred=True))
+        if next_up and tuple(window.held) not in unmet: waiting.append(dict(what=next_up,why="not enough time today",deferred=True))
+        # A new release that had no turn is named, however many rows of it wait.
+        for what,n in Counter(unmet.values()).items(): waiting.append(dict(what=f"{what} in {n} row{'s'*(n>1)}",why="not enough time today",deferred=True))
         summary.append(f"{window.later} wait for more time."+(" Next: "+next_up if next_up else ""))
     elif window.left>0 and not getattr(a,"gone",False) and not waiting and not ans["given_up"] and not count["open"] and count["age"]+count["new"]<len(rows): summary.append("Finished early. No other row has reached 70% of its days.")
     if not a.dry_run and saved is not None:
