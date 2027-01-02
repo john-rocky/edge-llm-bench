@@ -24,9 +24,9 @@ def line_of(table, a, b, m, runtime="*", **which):
 
 
 def pause(table, a, b, m):
-    """Why two speeds have no order where a line closes the pairs of which only one followed a pause. That also holds for a mark and for a faster number that is not shown."""
-    if F.pause_differs(a, b, m):
-        line = line_of(table, a, b, m, fact="reply pause")
+    """Why two speeds have no order where a line closes the pairs of which only one followed a pause, or a start of the same program. That also holds for a mark and for a faster number that is not shown."""
+    for fact in F.kept_apart(a, b, m):
+        line = line_of(table, a, b, m, fact=fact)
         if line.get("percent", SILENT) is None:
             yield line["says"]
 
@@ -139,7 +139,8 @@ HOLDS = {"set": lambda a, b, m, high: PAIR if a["session"] != b["session"] else 
          "reply_tokens": counts("reply_tokens", lambda apart, _: apart > 1),
          "prompt_tokens": counts("prompt_tokens", lambda apart, smaller: apart >= 100 and apart * 100 > smaller), "empty context": one_alone(lambda n: n["told"]["empty_context"]),
          "thinks first": thinks_first, "first text": first_text, "rest": rested, "cores": other_cores,
-         "reply pause": lambda a, b, m, high: PAIR if F.pause_differs(a, b, m) else None}
+         "reply pause": lambda a, b, m, high: PAIR if F.pause_differs(a, b, m) else None,
+         "first start": lambda a, b, m, high: PAIR if F.start_differs(a, b, m) else None}
 WORD = "word"           # the fact of a line whose sentence is a word: one of the two numbers has it beside it, and the other one has not
 OWN = "own"             # the fact of the line that lets a number's own sentences for the order hold (`for_order` of a launch)
 

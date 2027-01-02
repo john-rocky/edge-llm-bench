@@ -55,7 +55,7 @@ class Withheld(unittest.TestCase):
                 if x is later or order == 'same' and saved:
                     expected.update(PROMPT | {'total_ms'})
                 self.assertEqual(set(counted(x)['values']), expected)
-                self.assertEqual(len(x['notes']), (x is first and order != 'same') + (x is first and not saved) + (not saved))
+                self.assertEqual(len(x['notes']), (x is first) + (x is first and not saved) + (not saved))        # one says what ran before the first reply
             self.assertEqual(d, before)
 
     def test_first_reply_on_a_mac_keeps_only_decode_for_every_runtime(self):
@@ -76,7 +76,7 @@ class Withheld(unittest.TestCase):
         for files in ('made', 'read'):
             warm, cold = new.launches([('x', 'x.json', dict(d, kept_files=files, start_before='same'))], book)
             self.assertEqual(warm['asides'], ['short'])
-            self.assertEqual(cold['asides'], ['short', word] if files == 'read' else ['short'])
+            self.assertEqual(cold['asides'], [new.AFTER_ITS_OWN, 'short', *[word] * (files == 'read')])
 
     def test_record_without_passes_under_the_same_id(self):
         d = question(runtime='litert-lm', reply_wait=.2, asked_replies=2, kept_files='read')
@@ -92,10 +92,10 @@ class Withheld(unittest.TestCase):
             x = one(dict(first, asked_replies=asked), self.book)
             self.assertEqual(counted(x)['values']['ttft_ms'], timed(125))
             self.assertEqual(set(counted(x)['values']), PROMPT | REST | {'total_ms'})
-            self.assertFalse(x['notes'])
+            self.assertEqual(x['notes'], [new.NOT_OPENED_THAT_DAY])
         lite = one(dict(first, runtime='litert-lm', kept_files='made'), self.book)
         self.assertEqual(set(counted(lite)['values']), {'decode_tps'})
-        self.assertEqual(len(lite['notes']), 2)
+        self.assertEqual(len(lite['notes']), 3)
 
     def test_start_fields_stay_with_the_launch(self):
         book = read_lists.read(LISTS)

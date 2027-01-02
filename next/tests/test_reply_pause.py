@@ -53,7 +53,14 @@ class Records(unittest.TestCase):
             if before: d['start_before'] = before
             later, first = new.launches([('x', 'x.json', d)], self.book)
             self.assertEqual([new.FIRST_ON_A_MAC in x['asides'] for x in (first, later)], [yes, False])
+            self.assertEqual([new.AFTER_ITS_OWN in x['asides'] for x in (first, later)], [before == 'same', False])
             self.assertIn('ttft_ms', counted(first)['values'])
+        for kind, before, words in (('Mac', 'same', [new.AFTER_ITS_OWN]), ('Mac', None, []), ('Linux', 'same', [])):
+            d = dict(question(asked_replies=2), kind=kind)
+            if before: d['start_before'] = before
+            later, first = new.launches([('x', 'x.json', d)], self.book)
+            self.assertEqual([[w for w in x['asides'] if w in (new.AFTER_ITS_OWN, new.FIRST_ON_A_MAC)] for x in (first, later)], [words, []])
+            self.assertEqual([new.NOT_OPENED_THAT_DAY in x['notes'] for x in (first, later)], [bool(words), False])
 
     def test_older_replies(self):
         # The app, MLX-LM, ONNX Runtime GenAI and ExecuTorch each wrote one record per reply.
@@ -154,6 +161,31 @@ class Comparisons(unittest.TestCase):
             self.assertEqual([n['asides'] if 'asides' in n else [] for n in page['numbers'].values()], [words] * 2)
         self.assertEqual(*orders)
         self.assertIn(orders[0]['newest', 'ttft_ms'], ('a', 'b'))
+
+    def test_first_replies_after_different_starts(self):
+        """One came right after a start of the same program, the other one after any program. Only their Decode and memory say the same."""
+        times = {'prefill_tps', 'ttft_ms', 'total_ms'}
+        for left, right in itertools.product((new.AFTER_ITS_OWN, new.FIRST_ON_A_MAC), repeat=2):
+            xs = [self.launch(name, speed=speed, runtime=name) for name, speed in (('ash', 100), ('reed', 200))]
+            xs = [dict(x, conditions=dict(x['conditions'], reply='first'), asides=[word]) for x, word in zip(xs, (left, right))]
+            cell, page, pairs = self.build(*xs)
+            found = {p['measure']: p for p in pairs if p['view'] == 'newest'}
+            self.assertEqual(found.keys(), SPEEDS | MEMORY)
+            for m, p in found.items():
+                self.assertEqual(p['order'] == 'open', m in times and left != right, m)
+                self.assertEqual(p['why'] == 'only one run followed a start of the same program', m in times and left != right, m)
+            self.assertEqual(times <= set(cell['best']['newest']), left == right)
+            self.assertIn('decode_tps', cell['best']['newest'])
+            self.assertFalse(any(n.get('paused') for n in page['numbers'].values()))
+
+    def test_a_release_is_not_compared_across_different_starts(self):
+        for words in ((new.FIRST_ON_A_MAC, new.FIRST_ON_A_MAC), (new.FIRST_ON_A_MAC, new.AFTER_ITS_OWN)):
+            xs = [self.launch(str(i), speed=200/r, release=r, hour=12+i, day=D1) for i, r in enumerate((1, 2, 2, 1, 1, 2))]
+            xs = [dict(x, conditions=dict(x['conditions'], reply='first'), asides=[words[x['release'] == 'r2']]) for x in xs]
+            _, page, _ = self.build(*xs)
+            report = watch(page, self.book)
+            lost = {'prefill_tps', 'ttft_ms', 'total_ms'} if words[0] != words[1] else set()
+            self.assertEqual({p['measure'] for p in report['pairs']}, (SPEEDS | MEMORY) - lost)
 
     def test_same_day_without_the_pause(self):
         xs = [self.launch(name+day, wait, speed, MAC, runtime=name, day=day, hour=hour)

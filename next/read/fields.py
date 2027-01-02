@@ -22,3 +22,8 @@ SHORT_REPLY = 32        # tokens; the speed of a shorter reply says nothing
 KEPT_BESIDE = 'kept beside its set, not counted in it'       # a record in a folder beside/ of its set: for the watch alone
 DIAGNOSTIC = 'This is a diagnostic run.'
 KNOWN_AS = 'known_as'
+# What a first reply of a Mac says of the starts before it.
+AFTER_ITS_OWN = "right after another start of the same program"
+NOT_OPENED_THAT_DAY = ("On this Mac, each first reply comes right after an uncounted start of the same program with the same file. "
+                       "It is not the wait of someone who opens the program for the first time that day.")
+FIRST_ON_A_MAC = "on a Mac this also depends on which programs ran before it"

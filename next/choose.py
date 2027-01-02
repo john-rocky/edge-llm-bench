@@ -430,7 +430,7 @@ class Table:
         i = c["show"][v].get(m)
         if i == b["id"] or (not i and not took): return
         shown = self.view["numbers"].get(str(i or next(iter(c["show"][v].values()), None)))
-        if not selection.same_program(shown, b) or F.pause_differs(shown, b, m): return
+        if not selection.same_program(shown, b) or F.kept_apart(shown, b, m): return
         if not took:
             p = self.duel(row, v, m, shown, b, strongest=True)
             if (p["order"] if p["why"] else p.get("for_best", p["order"])) != "b":

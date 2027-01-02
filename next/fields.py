@@ -26,6 +26,7 @@ UNMEASURED = "whether a longer context helps has not been measured"
 DIFFERENCES = {"day": "another day", "unit": "another unit", "system": "another system build"}
 MEASURE_DEFAULTS = dict(unit="")
 
+FIRST_ON_A_MAC = "on a Mac this also depends on which programs ran before it"
 OTHER_GROUP = "Measured that day on another unit or system build"
 NO_DAY = "No day on which two runtimes were measured together"
 OLDER_WAY = "older way of measuring"
@@ -75,6 +76,18 @@ def pause_differs(a, b, measure=SPEED):
     def paused(n):
         return bool((n.get("watch") or {}).get("paused"))
     return measure in (*BY_PROGRAM, TOTAL) and paused(a) != paused(b)
+
+
+def start_differs(a, b, measure=SPEED):
+    """A first reply of a Mac right after a start of the same program says another thing than one after any program. Its Decode is the same."""
+    def unwatched(n):
+        return FIRST_ON_A_MAC in (n.get("asides") or ())
+    return measure in (PROMPT_SPEED, FIRST, TOTAL) and unwatched(a) != unwatched(b)
+
+
+def kept_apart(a, b, measure=SPEED):
+    """What came right before the reply of only one of them, as the facts of cautions.jsonl call it."""
+    return [fact for fact, differs in (("reply pause", pause_differs), ("first start", start_differs)) if differs(a, b, measure)]
 
 
 def form_error(row, marks, runtimes):

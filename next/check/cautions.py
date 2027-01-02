@@ -4,7 +4,7 @@ from next.fields import pause_differs
 from . import own
 from .limits import ahead, clock, exact, end, ends, label, measure_text, multiplier
 
-FACTS = {"set", "set of one day", "runs", "turns", "rest", "cores", "reply pause", "drawn", "first token clock", "first text",
+FACTS = {"set", "set of one day", "runs", "turns", "rest", "cores", "reply pause", "first start", "drawn", "first token clock", "first text",
          "reply_tokens", "prompt_tokens", "empty context", "word", "own", "thinks first"}
 Caution = namedtuple("Caution", "fact owner text percent")
 WORD = object()
@@ -72,6 +72,12 @@ def set_facts(x, y):
     return dict.fromkeys(("set", "set of one day") if one_day else ("set",))
 
 
+def first_starts_differ(x, y, m):
+    """Only one of two first replies on a Mac came right after a start of its own program. Decode does not ask that."""
+    unwatched = [any("which programs ran before it" in word for word in n.asides) for n in (x,y)]
+    return m in ("prefill_tps","ttft_ms","total_ms") and unwatched[0] != unwatched[1]
+
+
 def differences(x, y, m):
     """The owner is a number, the pair (None), or the marked number's rival."""
     facts = set_facts(x, y)
@@ -84,6 +90,8 @@ def differences(x, y, m):
         facts["rest"] = None
     if pause_differs(x.data, y.data, m):
         facts["reply pause"] = None
+    if first_starts_differ(x, y, m):
+        facts["first start"] = None
     cores = [n.order_facts.get("cores") for n in (x,y)]
     if None not in cores and cores[0] != cores[1]:
         facts["cores"] = None

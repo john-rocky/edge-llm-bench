@@ -70,6 +70,10 @@
 {"text": "{runtime}: only one run paused between replies", "place": "head"}
 {"text": "on a Mac this also depends on which programs ran before it", "place": "head"}
 {"text": "{runtime}: on a Mac this also depends on which programs ran before it", "place": "head"}
+{"text": "right after another start of the same program", "place": "details"}
+{"text": "{runtime}: right after another start of the same program", "place": "details"}
+{"text": "only one run followed a start of the same program", "place": "head"}
+{"text": "{runtime}: only one run followed a start of the same program", "place": "head"}
 {"text": "it is not known where this runtime's prompt clock stops", "place": "head"}
 {"text": "{runtime} is not in the list", "place": "head"}
 {"text": "the number of the prompt's tokens was not recorded", "place": "head"}

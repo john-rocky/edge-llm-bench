@@ -174,6 +174,8 @@ class Ways:
             changes.append(UNSURE)
         if fields.pause_differs(a.source, b.source, self.m):
             changes.append("Only one set had a pause between replies.")
+        if fields.start_differs(a.source, b.source, self.m):
+            changes.append("Only one set had a start of the same program before its first replies.")
         if (self.m in a.own) != (self.m in b.own):
             changes.append("clock: " + " before, ".join("the engine's own" if self.m in p.own else "timed" for p in (a, b)) + " now")
         for p in (a, b):
@@ -387,7 +389,7 @@ class Series:
     def one_count(self, a, b):
         """Even a tentative loss or a request to repeat it needs comparable runs."""
         return (engines.same_program(a.source, b.source, self.ways.fixed)
-                and not fields.pause_differs(a.source, b.source, self.m))
+                and not fields.kept_apart(a.source, b.source, self.m))
 
     def pct(self, a, b):
         x, y = (a, b) if self.high else (b, a)

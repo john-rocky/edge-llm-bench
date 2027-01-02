@@ -3,7 +3,7 @@ import re
 from itertools import combinations
 from collections import defaultdict
 from fractions import Fraction
-from next.fields import pause_differs
+from next.fields import kept_apart, pause_differs
 from .limits import ahead, exact, label, multiplier, value_text
 from .compare import compare, width, needed, COST, HELP
 from .evidence import helper, LABELLED
@@ -201,7 +201,7 @@ def faster_words(replay, key, m, n, z, outside=False):
     """Name the specific challenger, even if its own cell shows a better value."""
     b = replay.book
     ref = n or next(iter(replay.places[key].picks.values()),None)
-    if not ref or not same_program(ref.data, z.data) or pause_differs(ref.data, z.data, m):
+    if not ref or not same_program(ref.data, z.data) or kept_apart(ref.data, z.data, m):
         return None
     if z.series != ref.series:
         what = "another program"

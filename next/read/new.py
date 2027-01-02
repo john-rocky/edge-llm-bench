@@ -4,7 +4,7 @@ from copy import deepcopy
 from datetime import datetime, timedelta
 from fnmatch import fnmatchcase
 from .elapsed import clock_count, current_total, finish_totals
-from .fields import ORDER, UNUSABLE, SHORT_REPLY
+from .fields import ORDER, UNUSABLE, SHORT_REPLY, AFTER_ITS_OWN, FIRST_ON_A_MAC, NOT_OPENED_THAT_DAY
 from .identity import quantization
 from .tables import say_made_for, read_lists
 
@@ -180,15 +180,13 @@ def mark_pause(a, seconds):
         a['asides'] = sorted({*a['asides'], f'{seconds} s pause between replies'})
 
 
-FIRST_ON_A_MAC = 'on a Mac this also depends on which programs ran before it'
-
-
-def mark_first(a, lists):
-    """Nobody watched which programs ran before this first reply. Its time up to the first token and its total keep their place, with a word."""
+def mark_first(a, lists, same=False):
+    """What ran before a first reply of a Mac: another start of the same program, or nobody watched it. Its times keep their place, with a word."""
     task = a.get('task')
     if (isinstance(task, str) and (task == 'chat' or task.startswith(('short-chat', 'long-context', 'endurance-chat-', 'native-benchmark-')))
             and place(a, lists)[1] == 'Mac' and a['conditions'].get('reply') in ('first', 'after start-up')):
-        a['asides'] = sorted({*a['asides'], FIRST_ON_A_MAC})
+        a['asides'] = sorted({*a['asides'], AFTER_ITS_OWN if same else FIRST_ON_A_MAC})
+        if same: a['notes'] = [*a['notes'], NOT_OPENED_THAT_DAY]
 
 
 def use_first_text(a, lists):
@@ -372,9 +370,10 @@ def converted(prepared, times, kinds, lists):
             whole_native(a, lists)
             made = list(split(a, use_first_text(a, lists)))
             mark_pause(a, reply_pause(a, d, lists))
-            # Those of a text question are withheld (`mac-first-order`).
-            if str(a.get('task')).startswith('native-benchmark-') and d.get('start_before') != 'same':
-                for x in made: mark_first(x, lists)
+            # Without that start those of a text question are withheld (`mac-first-order`).
+            same = d.get('start_before') == 'same'
+            if same or str(a.get('task')).startswith('native-benchmark-'):
+                for x in made: mark_first(x, lists, same)
             # The full reader validates the launches once more before adding their totals.
             if not full_reader:
                 for x in made: withhold(x, d, lists)

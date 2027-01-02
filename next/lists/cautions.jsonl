@@ -244,5 +244,6 @@
 {"id": "a pause between replies, iPhone", "fact": "reply pause", "machine": "kind:iPhone", "says": "only one run paused between replies", "percent": null}
 {"id": "a pause between replies, Mac Studio (M4 Max), short-chat, prefill_tps", "fact": "reply pause", "machine": "Mac16,9", "task": "short-chat", "measure": "prefill_tps", "says": "only one run paused between replies", "percent": null}
 {"id": "a pause between replies, Mac Studio (M4 Max), short-chat, ttft_ms", "fact": "reply pause", "machine": "Mac16,9", "task": "short-chat", "measure": "ttft_ms", "says": "only one run paused between replies", "percent": null}
+{"id": "a start of the same program before a first reply, Mac", "fact": "first start", "machine": "kind:Mac", "says": "only one run followed a start of the same program", "percent": null}
 {"id": "other cores, a phone with Android", "fact": "cores", "machine": "kind:Android", "says": "not started on the same cores", "percent": null}
 {"id": "cores limited from outside", "fact": "word", "says": "the cores were limited from outside"}
