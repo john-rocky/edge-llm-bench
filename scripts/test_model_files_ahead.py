@@ -705,16 +705,8 @@ class Safety(Ahead):
 
     def test_cache_entry_written_during_fetch_survives(self):
         blob = self.repo() / "blobs" / sha(OLD)
-        def writer():
-            while not self.asked():
-                time.sleep(0.005)
-            blob.parent.mkdir(parents=True, exist_ok=True)
-            blob.write_bytes(b"other writer")
-        os.environ["FAKE_SECONDS"] = "0.15"
-        other = threading.Thread(target=writer)
-        other.start()
-        code, words = self.fire()
-        other.join()
+        with mock.patch.object(ahead, "CHILD", CHILD + f"open({str(blob)!r}, 'wb').write(b'other writer')\n"):
+            code, words = self.fire()
         self.assertEqual(blob.read_bytes(), b"other writer")
         self.assertEqual(code, ahead.PERSON)
 
@@ -900,7 +892,7 @@ class Safety(Ahead):
     def test_recheck_space_during_download(self):
         def available(path):
             return types.SimpleNamespace(free=1 if self.asked() else 1000)
-        with mock.patch.dict(os.environ, {"FAKE_SECONDS": "0.5"}), mock.patch.object(
+        with mock.patch.dict(os.environ, {"FAKE_SECONDS": str(HANGS_S)}), mock.patch.object(
                 ahead.shutil, "disk_usage", side_effect=available):
             self.assertEqual(self.fire()[0], ahead.PERSON)
         self.assertEqual(ahead.load_state()["tries"], {})

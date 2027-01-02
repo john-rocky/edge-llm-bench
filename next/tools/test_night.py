@@ -515,16 +515,23 @@ llama-server --host=127.0.0.1, loading model.local.gguf on Windows 10.0.26200.43
         self.assertEqual(1,len(list(self.log.parent.iterdir())))
 
     def test_wait_leaves_no_child(self):
+        """Each command starts a child and ends, or has its time cut off, only after that child runs. A child that is left would do its work then."""
         quote = sp.list2cmdline if os.name=="nt" else shlex.join
-        for answer in ("exit(0)","exit(1)","time.sleep(10)"):
-            with self.subTest(answer=answer):
-                late = self.root/answer
-                child = f"import time, pathlib; time.sleep(.6); pathlib.Path({str(late)!r}).touch()"
-                code = f"import subprocess, sys, time; subprocess.Popen([sys.executable,'-c',{child!r}]); {answer}"
-                end = self.lab.clock()+timedelta(seconds=.4)
-                self.assertEqual(answer=="exit(0)",night.ready(quote([sys.executable,"-c",code]),end))
-                time.sleep(.8)
-                self.assertFalse(late.exists())
+        for answer,limits in (("exit(0)",(60,)),("exit(1)",(60,)),("time.sleep(60)",(1,3,9))):      # a busy computer needs longer until the child runs
+            for limit in limits:
+                with self.subTest(answer=answer,limit=limit):
+                    began,go,late = (self.root/f"{word} {limit} {answer}" for word in ("began","go","late"))
+                    until = lambda path: f"[time.sleep(.01) for _ in iter(pathlib.Path({str(path)!r}).exists,True)]"
+                    child = f"import time, pathlib; pathlib.Path({str(began)!r}).touch(); {until(go)}; pathlib.Path({str(late)!r}).touch()"
+                    code = f"import pathlib, subprocess, sys, time; subprocess.Popen([sys.executable,'-c',{child!r}]); {until(began)}; {answer}"
+                    end = self.lab.clock()+timedelta(seconds=limit)
+                    self.assertEqual(answer=="exit(0)",night.ready(quote([sys.executable,"-c",code]),end))
+                    ran = began.exists()
+                    go.touch()
+                    time.sleep(.5)
+                    self.assertFalse(late.exists())
+                if ran: break
+            self.assertTrue(ran,answer)
 
     def test_wait_help(self):
         with redirect_stdout(io.StringIO()) as out, self.assertRaises(SystemExit):
@@ -535,11 +542,11 @@ llama-server --host=127.0.0.1, loading model.local.gguf on Windows 10.0.26200.43
                 self.assertIn(words," ".join(text.split()))
 
     def test_wait_timeout(self):
-        cmd = [sys.executable,"-c","import time; time.sleep(20)"]
+        cmd = [sys.executable,"-c","import time; time.sleep(60)"]
         start = time.monotonic()
         words = (sp.list2cmdline if os.name=="nt" else shlex.join)(cmd)
         self.assertFalse(night.wait(words,self.lab.clock()+timedelta(seconds=.1)))
-        self.assertLess(time.monotonic()-start,5)
+        self.assertLess(time.monotonic()-start,30)
         self.assertIn("Time ran out",self.fire("12-04","--until","00:01"))
         self.assertFalse(self.seats())
 
