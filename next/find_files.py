@@ -77,6 +77,11 @@ def relation(info):
     card = (info.get("cardData") or {}).get("base_model") or ""
     return "", card[0] if isinstance(card, list) and len(card) == 1 else card
 
+def parents(info):
+    """The models that one was made from, as its own page says."""
+    card = (info.get("cardData") or {}).get("base_model") or []
+    return {t.rsplit(":", 1)[1] for t in info.get("tags", []) if t.startswith("base_model:")} | set([card] if isinstance(card, str) else card)
+
 def extra_word(repo, base):
     """The first word of a repository's name that neither the base nor a form accounts for. The whole name, where it only is not the
     base's: a part of it is missing. Or None."""
@@ -145,7 +150,7 @@ def describe(what, look=None, known=None):
 def _describe(what, look, get, info=None, known=None, most=Source.most, form=None):
     """known: mark -> the entry of a list, whose bits are taken instead of reading the file again."""
     repo, rev, prefix, model, notes, root = "", "", "", "", [], None
-    kind, fields, config = kind_of(what.rstrip("/")), {}, {}
+    kind, fields, config, how = kind_of(what.rstrip("/")), {}, {}, ""
     try:
         if what.startswith("hf:"):
             org, project, *parts = what[3:].split("/")
@@ -262,7 +267,14 @@ def _describe(what, look, get, info=None, known=None, most=Source.most, form=Non
             _, kv = mb.gguf_facts(mb.Cursor(src))
             template = kv.get("tokenizer.chat_template")
             match = re.search(r"(?:^|huggingface\.co/)([\w.-]+/[\w.-]+)", kv.get("general.base_model.0.repo_url", ""))
-            model = match[1] if match else model
+            told = match[1] if match else model
+            # A conversion copies this field from the page of the model it converts. There it is what that model was made from, and no other model.
+            if how and told != model:
+                try:
+                    told = model if told in parents(info if model == repo else get(f"{API}/{model}?blobs=true")) else told
+                except ERRORS:
+                    pass        # the header is all that there is
+            model = told
             arch = kv.get("general.architecture", "")
             if arch.endswith("-assistant"):
                 notes.append("draft model beside the main file")

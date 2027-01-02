@@ -529,6 +529,25 @@ class Files(unittest.TestCase):
         self.assertIn("4 bit 0.50, 8 bit 0.50", found.taken[0]["make_up"])
         self.assertIn("different base model (example/Example-3B)", " ".join(found.left_out))
 
+    def test_a_header_that_names_what_the_model_was_made_from(self):
+        """The company's own file comes before another maker's, also when its header names the model before the training."""
+        before = {"general.base_model.0.repo_url": "https://huggingface.co/" + BASE + "-Base"}
+        own, other = "example/Example-2B-GGUF", "other/Example-2B-GGUF"
+        for page in (dict(tags=["base_model:finetune:" + BASE + "-Base"]), dict(cardData={"base_model": BASE + "-Base"}), {}):
+            hub = Hub()
+            hub.add(BASE, {"README.md": b""}, **page)
+            hub.add(own, {"4.gguf": gguf(**before)})
+            hub.add(other, {"4.gguf": gguf()}, downloads=9)
+            found = ff.find(BASE, hub)
+            self.assertEqual([f["from"] for f in found.taken], [f"hf:{own if page else other}/4.gguf"])
+            self.assertEqual(any("different base model" in line for line in found.left_out), not page)
+            row, _ = ff.describe(f"hf:{own}/4.gguf", hub)
+            self.assertEqual(row["model"], BASE if page else BASE + "-Base")
+        # A file beside the model's own weights
+        hub = Hub()
+        hub.add(BASE, {"4.gguf": gguf(**before)}, tags=["base_model:finetune:" + BASE + "-Base"])
+        self.assertEqual(ff.describe(f"hf:{BASE}/4.gguf", hub)[0]["model"], BASE)
+
     def test_marks_and_ranges(self):
         name = "sub/Q4_0 extra.gguf"
         data = gguf(8) + bytes(1_000_000)
