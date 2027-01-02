@@ -136,7 +136,10 @@ class Morning(unittest.TestCase):
             code, public = run_page(site or self.site, url, skip)
         self.assertEqual(code != 0, failed, public)
         self.assertNotRegex(public, r"reader|measurement|812|Traceback|/|again|Monday|121|100")
-        self.assertEqual(len(public.splitlines()), 1)
+        public, *parts = public.splitlines()
+        self.assertEqual(parts[0], "    0 s reading the page that is out")
+        for line in parts:
+            self.assertRegex(line, r"^ {4}\d s [a-z ]+$")
         if failed:
             self.assertRegex(public, r"lists.*log.txt|log.txt.*lists")
         return public
@@ -382,6 +385,9 @@ class Published(unittest.TestCase):
         code, public = self.first
         self.assertEqual(code, 0)
         self.assertIn("as asked", public)
+        self.assertEqual([line.split(" s ")[1] for line in public.splitlines()[1:]], [
+            "reading the page that is out", "reading the records", "choosing the numbers", "checking the table", "placing the numbers",
+            "building the page", "checking the drawn page", "checking the written files", "listing what changed"])
         with serve(self.root) as url:
             with urlopen(url) as answer:
                 html = answer.read().decode()

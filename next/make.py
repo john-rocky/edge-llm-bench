@@ -17,7 +17,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from time import time_ns
+from time import monotonic, time_ns
 from urllib.parse import quote
 
 try:
@@ -1246,6 +1246,20 @@ def progress(message):
         pass
 
 
+class Times(dict):
+    """The seconds of each part of a build, in their order. A part that runs again adds to its own."""
+    part = since = None
+
+    def begin(self, part=None):
+        now = monotonic()
+        if self.part:
+            self[self.part] = self.get(self.part, 0) + now - self.since
+        self.part, self.since = part, now
+
+
+times = Times()
+
+
 def installed_parts():
     available = set()
     for name, path in OPTIONAL.items():
@@ -1529,6 +1543,7 @@ def build(args, out, before, began):
         stamp = made(args, began)
         part = "read.read"
         progress("reading records …")
+        times.begin("reading the records")
         try:
             launches, records, public, folders = read_folders(args.records, tables, stamp["at"])
         except Refusal as error:
@@ -1545,6 +1560,7 @@ def build(args, out, before, began):
         launches = sorted(launches, key=lambda x: x["id"])
         part = "choose.choose"
         progress(f"choosing numbers from {len(records)} record{'s' if len(records) != 1 else ''} …")
+        times.begin("choosing the numbers")
         journal.day = stamp["at"][:10]
         view, pairs, where = call(part, launches, tables, opts, stamp.copy())
         part = "read.went"
@@ -1569,6 +1585,7 @@ def build(args, out, before, began):
                     module("for_page")._machines(view, tables)
             part = TABLE
             progress("checking the table …")
+            times.begin("checking the table")
             apart = lists_for(args, tables)
             set_links(apart, public, checking=True)
             checked = {PAIRS: encode(pairs), INPUTS: encode(inputs), FOLDERS: encode(folders)}
@@ -1591,6 +1608,7 @@ def build(args, out, before, began):
                 journal.public(view)
             checks = dict.fromkeys(CHECKS, "not reached")
             checks[TABLE] = "ran"
+            times.begin("placing the numbers")
             with Stage() as stage:
                 folder = stage.mkdir(siblings(out)[1])
                 write(stage, folder / PAIRS, pairs)
@@ -1654,6 +1672,7 @@ def build(args, out, before, began):
                 write_view(stage, folder, view)
                 part = BUILD
                 if part in available:
+                    times.begin("building the page")
                     with Stage() as scratch:
                         words = build_page(stage, scratch, folder,
                                            [p.resolve() for p in list_paths(args.lists)])
@@ -1662,6 +1681,7 @@ def build(args, out, before, began):
                     part = DRAWN
                     if not (HERE / DRAWN).is_file():
                         raise BadInput(f"{DRAWN}: the checker is missing")
+                    times.begin("checking the drawn page")
                     if os.environ.get("NODE") or shutil.which("node"):
                         drawn = page([f"next/{DRAWN}", "--dist", str(folder), "--jobs", str(cores()), "--findings"], drawn=True)
                         run_check(findings, DRAWN, drawn)
@@ -1675,6 +1695,7 @@ def build(args, out, before, began):
                 missing = [k for k,v in checks.items() if v != "ran" and (k,v) != (DRAWN, NO_NODE)]
                 if "rows" in view and missing:
                     raise BadInput("a required check did not run: " + ", ".join(missing))
+                times.begin("checking the written files")
                 part = "the written files"
                 run_check(findings, part, written_files(folder, checked, opts.get("orders", True)))
                 if not findings:

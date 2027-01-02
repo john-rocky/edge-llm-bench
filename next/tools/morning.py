@@ -196,6 +196,8 @@ def lists(before, now, folder):
 
 def build(site, args):
     now = datetime.now().astimezone()
+    make.times.clear()
+    make.times.begin("reading the page that is out")
     before, why = None, "Built without a comparison, as asked"
     if args.before:
         try:
@@ -223,6 +225,7 @@ def build(site, args):
     here = os.environ.get("GITHUB_REPOSITORY")      # the page's head names where its records are, a fork its own
     code = make.main(["--records", str(args.records), "--out", str(site), "--made-at", now.isoformat(timespec="seconds"),
                       *(["--made-source", here] if here else [])])
+    make.times.begin("listing what changed")
     if code:
         print(f"The build ended with {code}.")
         return code, "The build failed, or a check held the page back"
@@ -265,6 +268,9 @@ def main(argv=None):
             traceback.print_exc()
             code, message = 1, "The page could not be prepared"
     print(message + (" (see log.txt in the lists artifact)." if code else ""))
+    make.times.begin()
+    for part, seconds in make.times.items():
+        print(f"{seconds:5.0f} s {part}")
     return code
 
 
