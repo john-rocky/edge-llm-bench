@@ -271,6 +271,8 @@ def report(start, cutoff=None, today=None):
         for n in range(1, run["run_attempt"] + 1):
             try:
                 jobs = list(api(f'runs/{run["id"]}/attempts/{n}/jobs?per_page=100', "jobs"))
+                if not jobs and run.get("conclusion") == "cancelled":
+                    return None         # it waited, and the run of a later push took its place
                 if not jobs:
                     raise ValueError("no jobs")
                 result = outcomes(jobs, titles)
@@ -286,7 +288,11 @@ def report(start, cutoff=None, today=None):
     wanted = [run for _, run in runs.values()]
     with ThreadPoolExecutor(8) as pool:
         replies = list(pool.map(asked, wanted))
-    for (when, run), (answers, results, errors) in zip(runs.values(), replies):
+    for (when, run), reply in zip(runs.values(), replies):
+        if reply is None:
+            details.append(f'{run["created_at"]} run {run["id"]} → not needed, a later run has its records')
+            continue
+        answers, results, errors = reply
         attempts, label = run["run_attempt"], f'Run {run["id"]}'
         state = run.get("conclusion") or "unfinished"
         if run.get("status", "completed") != "completed":

@@ -10,6 +10,16 @@ on:
   push:
     branches: [main]
 
+# Each push starts about thirty jobs, and the page is published by the same few machines. The nights push records several times in a few
+# minutes: of those runs one runs and only the newest waits, which has the records of all of them. Every other push, a pull request
+# and a run that is asked for again keep a run of their own.
+concurrency:
+  group: >-
+    data-pipeline-${{ github.event_name == 'push' && github.run_attempt == 1
+    && contains(fromJSON('["Add weekly measurements", "Record counts of right answers"]'), github.event.head_commit.message)
+    && 'records' || github.run_id }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
 

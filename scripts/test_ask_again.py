@@ -228,6 +228,16 @@ class AskAgain(unittest.TestCase):
         self.assertIn("cancelled", out.getvalue())
         self.assertNotIn("no runner", out.getvalue())
 
+    def test_a_run_that_gave_way_to_a_later_one(self):
+        """A run of records that waited has no job at all. It is nothing to look at, and a run that failed without a job still is."""
+        for conclusion, clean in (("cancelled", True), ("failure", False)):
+            run = dict(id=14, run_attempt=1, conclusion=conclusion, created_at="2027-01-02T02:00:00Z")
+            with patch.object(ask_again, "test_paths", return_value={}), patch.object(ask_again, "runs_since", return_value=[run]), \
+                    patch.object(ask_again, "api", return_value=[]), contextlib.redirect_stdout(io.StringIO()) as out:
+                ask_again.report(datetime.date(2027, 1, 2))
+            self.assertEqual("No named failures to count." in out.getvalue(), clean, out.getvalue())
+            self.assertEqual("run 14 → not needed" in out.getvalue(), clean, out.getvalue())
+
     def test_a_failed_run_without_a_failed_job_is_not_clean(self):
         run = dict(id=14, run_attempt=1, conclusion="failure", created_at="2026-12-25T02:00:00Z")
         with patch.object(ask_again, "test_paths", return_value={}), patch.object(ask_again, "runs_since", return_value=[run]), \
