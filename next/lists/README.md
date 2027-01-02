@@ -482,6 +482,8 @@ says that the value itself is wrong at these: it is shown with its word and comp
 where it changes nothing. `alters` belongs to an older way of measuring: the measures that it changed, all of them without it. **Same day**
 leaves out only these. `"spoiled":true` says that the reply itself went wrong:
 the page gives the speed of such a reply no colour.
+The line about a clock that moved reads `state.during.clock_mhz`: on Linux on x86, the `low`, `middle` and `high` clock in MHz of the cores that a launch on the CPU worked on,
+read once a second while at least half of them were busy, also with other people's work, at least ten times, and `steady`, the mean as a share of the highest. With fewer readings, or where the system does not say the clock, the record has no such field.
 
 A line of `cautions` is a sentence for two compared numbers that differ in one thing, its `fact`. With `percent` no order is
 stated while the lead is not larger than that, with `"percent":null` never, and without it the sentence stands beside the order.

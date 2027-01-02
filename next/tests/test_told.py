@@ -187,6 +187,22 @@ class Lines(unittest.TestCase):
         at = lambda processor, limit, kind="Android": dict(kind=kind, processor=processor, state=dict(before=dict(clock_limit=limit)))
         self.ask("the clock of the processor was held down when it started", (True, True, at("cpu", .94)), (False, False, at("cpu", .95)), (True, True, at("gpu", .99)), (False, False, at("gpu", 1)), (False, False, at("cpu", .5, "Mac")))
 
+    def test_a_clock_that_moved(self):
+        """The word stands beside the number. It takes no colour and no order away."""
+        word = "the clock of the processor moved during the launch"
+        at = lambda steady, processor="cpu", kind="Linux": dict(kind=kind, processor=processor, state=dict(during=dict(clock_mhz=dict(low=1200, middle=1200, high=2769, steady=steady))))
+        self.ask(word, (True, False, at(.433)), (True, False, at(.899)), (False, False, at(.9)), (False, False, at(1)), (False, False, at(.433, "gpu")), (False, False, dict(kind="Linux", processor="cpu", state=dict(during=dict(busy=0)))))
+
+    def test_the_word_of_a_clock_keeps_nothing_back(self):
+        line = read_lists.read(Path(read_lists.__file__).parent / "lists")["asides"]["the clock of the processor moved during the launch"]
+        self.assertEqual(([], True, None, None, None), (line["views"], line["compare"], *map(line.get, ("wrong", "spoiled", "order"))))
+
+    def test_a_clock_that_is_no_number_is_told(self):
+        from next.read import wrong
+        for name in ("low", "middle", "high", "steady"):
+            record, said, _ = wrong.mended(dict(form=1, processor="cpu", passes=[], state=dict(during=dict(clock_mhz=dict(dict(low=1, middle=1, high=1, steady=1), **{name: "odd"})))))
+            self.assertEqual(([f"state.during.clock_mhz.{name}"], None), (list(said), record["state"]["during"]["clock_mhz"][name]))
+
     def test_a_prompt_too_short_for_a_speed(self):
         self.ask("too few prompt tokens for a speed", (True, True, dict(prompt=99)), (False, False, dict(prompt=100)))
         replies = passes(100, 100, prompt=20)

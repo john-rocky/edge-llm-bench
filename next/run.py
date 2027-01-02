@@ -7,7 +7,7 @@ from statistics import median
 from tempfile import TemporaryDirectory
 
 import add, engines, fetch, llama_bench, phone, places, read_lists, releases
-from places import Here, hold, no_places, outside, put_program, ready, save_record, too_busy, with_home
+from places import Here, clock_range, hold, no_places, outside, put_program, ready, save_record, too_busy, with_home
 from plan import plan
 from replies import problem, remark
 
@@ -1629,6 +1629,7 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready, left_out=Non
         during["busy"] = done.busy
         beside["machine_threads"] = os.cpu_count()
     if done.ran_on: during["cores"], during["all_cores"] = done.ran_on
+    if clock := clock_range(done.clock_mhz): during["clock_mhz"] = clock
     if during: beside["during"] = during
     versions = tag or ""
     if releases.android_driver(spec): versions += " " + spec["build"]

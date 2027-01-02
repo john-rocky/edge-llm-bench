@@ -304,6 +304,7 @@ class Native(unittest.TestCase):
         pair = llama_bench.together(pre._replace(gpu_others=20, ran_on=("0-3", "0-11")), gen._replace(gpu_others=0, ran_on=("0-11", "0-11")))
         self.assertEqual(("0-3", "0-11"), pair.ran_on)
         self.assertEqual(pair.gpu_others, 20)
+        self.assertEqual((1, 2, 3), llama_bench.together(pre._replace(clock_mhz=(1, 2)), gen._replace(clock_mhz=(3,))).clock_mhz)
         self.assertIn(pre.out, pair.out)
         self.assertIn(gen.out, pair.out)
 

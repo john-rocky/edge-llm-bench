@@ -13,8 +13,8 @@ else:
 
 # pieces = (length, time) of each piece of standard output as it came, on the clock of started and ended. gpu_others = gpu_share() around the program.
 # clock_limit = the first and the lowest one while the program ran, of the cores that it could use. ran_on = (the cores that a phone let it use all the time, all its cores)
-Done = namedtuple("Done", "exit out err started pieces ended killed peak_mb gpu_others samples cores note windows clock_limit busy ran_on",
-                  defaults=[None, (), None, None, None, None, None, None])
+Done = namedtuple("Done", "exit out err started pieces ended killed peak_mb gpu_others samples cores note windows clock_limit busy ran_on clock_mhz",
+                  defaults=[None, (), None, None, None, None, None, None, ()])
 MIB = 1024 ** 2
 
 def text(path):
@@ -312,6 +312,48 @@ def monitor(process):
         stop.set()
         thread.join()
 
+def each_cpu():
+    """For each logical processor of Linux: its clock in MHz, and the ticks so far in which it worked and in all. Empty where the system does not say the clock."""
+    info = text("/proc/cpuinfo")
+    if not re.search(r"^flags\b.*\baperfmperf\b", info, re.M): return {}       # a virtual machine can name the clock of its model at all times
+    clocks = dict(re.findall(r"^processor\s*:\s*(\d+)$(?:\n.+)*?\ncpu MHz\s*:\s*([\d.]+)", info, re.M))
+    found = {}
+    for name, *ticks in map(str.split, text("/proc/stat").splitlines()):
+        if name[:3] == "cpu" and name[3:] in clocks and len(ticks) >= 8:
+            ticks = list(map(int, ticks[:8]))
+            found[int(name[3:])] = float(clocks[name[3:]]), sum(ticks) - ticks[3] - ticks[4], sum(ticks)
+    return found
+
+def clock_at_work(last, now, cpus):
+    """The middle clock of those of `cpus` that worked at least nine tenths of the time between two looks. None: fewer than half of them did.
+    One thread that loads the model alone has a higher clock than all of them together can have."""
+    busy = [now[n][0] for n in cpus if n in now and n in last and now[n][2] > last[n][2] and (now[n][1] - last[n][1]) / (now[n][2] - last[n][2]) >= .9]
+    return statistics.median(busy) if busy and 2 * len(busy) >= len(cpus) else None
+
+@contextmanager
+def clocks(cpus):
+    """Once a second clock_at_work(), until the launch is over."""
+    readings, stop = [], threading.Event()
+    def sample():
+        last = each_cpu()
+        while last and not stop.wait(1):
+            now = each_cpu()
+            if clock := clock_at_work(last, now, cpus): readings.append(clock)
+            last = now
+    thread = threading.Thread(target=sample, daemon=True)
+    if cpus: thread.start()
+    try: yield readings
+    finally:
+        stop.set()
+        if cpus: thread.join()
+
+def clock_range(readings):
+    """The lowest, middle and highest clock in MHz of a launch, and its mean as a share of the highest: a second at half the clock costs a launch of a minute one percent.
+    Too few readings say nothing: the one taken as the work ends can show the clock of an idle processor, and that alone is never more than a tenth of ten."""
+    if len(readings) < 10: return
+    low, high = min(readings), max(readings)
+    return dict(low=round(low), middle=round(statistics.median(readings)), high=round(high), steady=round(statistics.fmean(readings) / high, 3))
+
 OMIT = ("LLAMA_ARG_", "GGML_", "OMP_", "GOMP_", "KMP_", "LD_", "DYLD_", "PYTHON")
 
 class Here:
@@ -390,6 +432,7 @@ class Here:
             self.warned = True
         # Respect an explicit CPU affinity setting in the command prefix.
         tied = cores() if self.processor == "cpu" and self.platform.startswith("linux-") and not ties(argv[:self.ahead]) else None
+        watched = tied or ()
         tied = listed(tied) if tied else None
         if tied: argv = ["taskset", "-c", tied, *argv]
         argv, own = behind(argv)
@@ -408,7 +451,7 @@ class Here:
             killed, note = False, high_power(process)
             try:
                 threading.Thread(target=drain, daemon=True).start()
-                with nullcontext([]) if server else monitor(process) as readings:
+                with nullcontext([]) if server else monitor(process) as readings, clocks(watched) as speeds:
                     if not finished.wait(started + limit - time.monotonic()):
                         raise subprocess.TimeoutExpired(argv, limit)
                     process.wait(timeout=max(0, started + limit - time.monotonic()))
@@ -427,7 +470,8 @@ class Here:
                 with suppress(ValueError): readings, note = json.loads(report)
             return Done(process.returncode, bytes(out), err.read(), started, pieces, ended, killed,
                         max((p for _, p, _ in readings), default=None), gpu_share(others, gpu_users()),
-                        [(t, rss) for t, _, rss in readings], tied, note, [], busy=None if killed else busy_beside(looked, now, own, ended - started))
+                        [(t, rss) for t, _, rss in readings], tied, note, [], busy=None if killed else busy_beside(looked, now, own, ended - started),
+                        clock_mhz=() if killed else tuple(speeds))
 
 def system_text(name, version, build=""):
     """One wording of a system for new and old records: its name, its version and, where it is told, its build in brackets."""

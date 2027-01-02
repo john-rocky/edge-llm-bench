@@ -67,14 +67,14 @@ OR_A_WORD = re.compile('-|atSeconds$|contextTokens$|contextBudget$|add_special_t
 SEVERAL = re.compile('vl[A-Z]|allocationWitness|logged|measuredIterations$|samples_|peakSeconds$|warmupIteration$')
 MEASURED = re.compile(r'(?:Count|PerSecond|WallClock|_tps|_ts|_ms|_tokens)$')       # below zero there is no such amount
 # Additional numeric paths for new records. Conditions and settings can contain text.
-NUMBERS = {tuple(at.split('.')) for at in 'context asked_context order passes.n passes.values.*.v passes.values.*.low passes.values.*.high state.*.busy state.*.free_mb state.*.battery_c state.*.clock_limit state.gpu_others state.machine_threads'.split()}
+NUMBERS = {tuple(at.split('.')) for at in 'context asked_context order passes.n passes.values.*.v passes.values.*.low passes.values.*.high state.*.busy state.*.free_mb state.*.battery_c state.*.clock_limit state.during.clock_mhz.low state.during.clock_mhz.middle state.during.clock_mhz.high state.during.clock_mhz.steady state.gpu_others state.machine_threads'.split()}
 # Field types for legacy and current records. A trailing [] specifies the type of list elements.
 SHAPES = {False: {str: 'id task runtime timestamp engineVersion engineArtifact outputSample model.id model.sha256 model.quantization device.modelIdentifier device.systemName '
                        'conditions.instrument metrics.harnessStamp provenance.rawLog provenance.decodedText',
                   dict: 'conditions metrics provenance parameters'},
           True: {str: 'set machine kind system start day runtime program release processor model task purpose reply conditions.reply passes.role passes.why passes.reply passes.values.*.how '
                       'builds[] command[] notes[] broken file.mark file.name file.link draft.mark draft.name draft.link way.*',
-                 dict: 'conditions settings state state.before state.during state.after file draft way details passes[] passes.values passes.values.* passes.outside',
+                 dict: 'conditions settings state state.before state.during state.during.clock_mhz state.after file draft way details passes[] passes.values passes.values.* passes.outside',
                  bool: 'passes.counts file.public draft.public conditions.draft'}}
 LISTS = {tuple(at[:-2].split('.')) for kinds in SHAPES.values() for names in kinds.values() for at in names.split() if at.endswith('[]')}
 SHAPES = {new: {tuple(at.removesuffix('[]').split('.')): kind for kind, names in kinds.items() for at in names.split()} for new, kinds in SHAPES.items()}

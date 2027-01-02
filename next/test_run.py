@@ -1778,6 +1778,11 @@ class Runner(unittest.TestCase):
         there = dict(before={}, after={}, during=dict(busy=.5), machine_threads=4)      # what others used of the processor does too
         self.assertEqual([dict(there, gpu_others=2.5), dict(there, gpu_others=0), there], [r["state"] for r in self.records()])
 
+    def test_the_clock_of_the_processor(self):
+        with patch.object(places, "clocks", lambda cpus: places.nullcontext([1200] * 3 + [2600] * 9)), patch.object(places, "busy_beside", return_value=None):
+            self.call("--file", "4", "--processor", "cpu", "--launches", "1")
+        self.assertEqual([dict(clock_mhz=dict(low=1200, middle=2600, high=2600, steady=.865))], [r["state"].get("during") for r in self.records()])
+
     def test_dry_machine(self):
         self.book["machines"] = {"other": dict(id="other", launches=2, before=["prefix"], threads=3)}
         self.engine["run"] = ["{program}", "{prompt}", "{threads}"]
