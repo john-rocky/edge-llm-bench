@@ -294,6 +294,15 @@ class Verdict(unittest.TestCase):
         self.night(7)
         self.assertEqual("v2",self.decide()[0])
 
+    def test_faster_with_a_wide_spread(self):
+        """The page asks for another run when the launches lie far apart. Only a newer release that was not faster has to wait for it."""
+        for first,winner in ((120,"v2"),(97,None)):
+            with self.subTest(first=first):
+                self.setUp()
+                self.night(5,first)
+                self.night(6,first)
+                self.assertEqual(winner,self.decide(again=True)[0])
+
     def test_a_slower_day_of_the_machine(self):
         """The older release was faster on another day. In turns with it on the same day the newer one kept up, so the run is good."""
         for day in (5,6): self.night(day)

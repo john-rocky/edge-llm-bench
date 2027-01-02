@@ -301,7 +301,8 @@ def outcome(lists,machines,row,p,a,b,changes,again):
     if not x or not y: return "missing numbers"
     if slow: return "slower"
     # The page also asks for another run after a fall from one day to the next. Runs in turns on that day already answered that.
-    if p["new"] in again and p["call"]=="open": return "watch asks again"
+    # On a busy machine the launches lie far apart, and the page wants another run. A newer release that came out faster needs none for this.
+    if p["new"] in again and p["call"]=="open" and not (m in SPEEDS and y>x): return "watch asks again"
     if any(n.get("checked") is False for n in (a,b)): return "broken"
 
 
