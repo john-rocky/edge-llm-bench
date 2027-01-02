@@ -267,6 +267,9 @@ def guess(w,q):
 
 def pace_of(w,q): return "pace",w["machine"],w.get("unit"),q["processor"],q["runtime"],q["settings"].get("build")
 
+COOLING = 7200      # seconds; places.ready() stops waiting for a phone well before this, also when all its reasons follow each other
+def gap_of(w,q): return "gap",w["machine"],w.get("unit"),q["processor"],q["task"]
+
 def paced(w,q,times):
     """The guess, shortened to twice what the slowest launch here needed of its own guess. It never grows."""
     return guess(w,q)*min(1,2*max(times.get(pace_of(w,q)) or [1]))
@@ -278,7 +281,10 @@ def seconds(w,r,times,minimum=False):
     def short():
         return (min(pause,run.BRIEF) if w.get("start_before") else pause) + (0 if minimum else w.get("limit") or paced(w,engines.one_token(q),times))
     # Recorded durations start after the uncounted start and its rest. Before that start the rest is brief.
-    outside = pause + (short() if w.get("start_before") else 0)
+    # An Android phone is also given time to cool before a launch. Reserve for the slowest of the last five runs
+    # with such waits: a row that the end of the night cuts is measured from its start again.
+    cooling = sorted(times.get(gap_of(w,q),()))[-5:] if w.get("platform")=="android-arm64" and not minimum else []
+    outside = max([pause,*(wait for _,wait in cooling)]) + (short() if w.get("start_before") else 0)
     # An iPhone can have one more, after an install: one reply, where the launch asks for all of them.
     starts = 1 + (1/q.get("replies",1) if w.get("platform")=="ios-arm64" and not minimum else 0)
     for k in neighbours(w,r,same_task=True):
@@ -293,9 +299,16 @@ def seconds(w,r,times,minimum=False):
 
 def durations(f,doc,times):
     rows,starts = {x["id"]:r for r in doc["rows"] for x in r["launches"]},{}
+    gaps,free = defaultdict(list),None
     for e in plan._objects(f/"events.jsonl",[],plan._event):
         lid = e.get("launch")
-        if e["what"]=="began": starts[lid] = e["at"]
+        if e["what"]=="began":
+            starts[lid] = e["at"]
+            if free and doc.get("platform")=="android-arm64":
+                with suppress(ValueError,KeyError,TypeError):
+                    r,gap = rows[lid],stamp(e["at"])-stamp(free)
+                    # A longer gap is no wait of this tool, for example a phone that was away.
+                    if 0<=gap<=(r.get("rest",doc.get("rest")) or 0)+COOLING: gaps[gap_of(doc,r["asked"])].append(gap)
         elif e["what"]=="ended" and lid in starts:
             with suppress(ValueError,KeyError,TypeError):
                 dt = stamp(e["at"])-stamp(starts.pop(lid))
@@ -303,6 +316,8 @@ def durations(f,doc,times):
                     for k in neighbours(doc,rows[lid]): times[k].append(dt)
                     q = rows[lid]["asked"]
                     if doc["lines"]["files"][q["file"]].get("bytes"): times[pace_of(doc,q)].append(dt/guess(doc,q))
+        free = e["at"] if e["what"]=="ended" else None      # a run that stopped and went on later did not wait in between
+    for k,waits in gaps.items(): times[k].append((plan._made(doc),statistics.mean(waits)))      # a run needs the sum of its waits
 def cost(w,r,times,minimum=False):
     duration = seconds(w,r,times,minimum=True) if minimum else seconds(w,r,times)
     return len(r["launches"])*duration

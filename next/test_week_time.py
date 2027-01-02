@@ -116,6 +116,51 @@ class Estimates(unittest.TestCase):
             measured = {key:[35+pauses] for key in week.neighbours(doc,row)}
             self.assertEqual(week.cost(doc,row,measured), 3*(35+pauses+7))
 
+    def test_a_phone_cools_between_two_launches(self):
+        from collections import defaultdict
+        from tempfile import TemporaryDirectory
+        ok = dict(how="ok", exit=0, records=[])
+        def run(doc, times, *events):
+            with TemporaryDirectory() as folder:
+                f = Path(folder)
+                week.checked(week.plan.make(f, doc))
+                for at, what, fields in events:
+                    week.checked(week.plan.append(f, dict(what=what, at=f"2026-01-01T{at}Z", **fields)))
+                week.durations(f, doc, times)
+        for host, kind in (("android-arm64","Android"), ("linux-x64","Linux")):
+            doc, row = self.order(host,kind)
+            row.update(id="a", group="g")
+            row["asked"].update(file_mark="file", prompt_mark="prompt")
+            doc.update(form=2, made="2026-01-01T10:00:00Z", sitting="s", why="measure", rows=[row], base=[])
+            times, phone = defaultdict(list), host=="android-arm64"
+            key, gap = next(week.neighbours(doc,row)), ("gap","desk",None,"cpu","short-chat")
+            with self.subTest(host):
+                run(doc, times, ("10:00:00","began",dict(launch="1")), ("10:00:08","ended",dict(ok,launch="1")),
+                    ("10:00:28","began",dict(launch="2")), ("10:00:36","ended",dict(ok,launch="2")),
+                    ("10:01:06","began",dict(launch="3")), ("10:01:14","ended",dict(ok,launch="3")))
+                self.assertEqual(times[key], [8,8,8])
+                made = week.plan._made(doc)
+                self.assertEqual(times.get(gap), [(made,25)] if phone else None)        # 20 and 30 seconds
+                wait = 25 if phone else 7
+                self.assertEqual(week.cost(doc,row,times), 3*(8+wait))
+                self.assertEqual(week.cost(doc,row,times,minimum=True), 3*(8+7))
+                other = dict(row, asked=dict(row["asked"], file="new"))          # a file that has not run here yet
+                doc["lines"]["files"]["new"] = dict(bytes=1e9)
+                if phone: self.assertEqual(week.cost(doc,other,times), 3*(40+25))
+                # A later run waited less. A stop in between and a phone that was away are no waits.
+                run(doc, times, ("10:00:00","began",dict(launch="1")), ("10:00:08","ended",dict(ok,launch="1")),
+                    ("10:00:11","began",dict(launch="2")), ("10:00:19","ended",dict(ok,launch="2")),
+                    ("22:00:00","began",dict(launch="3")), ("22:00:08","ended",dict(ok,launch="3")))
+                run(doc, times, ("10:00:00","began",dict(launch="1")), ("10:00:08","ended",dict(ok,launch="1")),
+                    ("10:00:10","closed",dict(how="stopped")), ("10:09:00","began",dict(launch="2")))
+                self.assertEqual(times.get(gap), [(made,25),(made,3)] if phone else None)
+                self.assertEqual(week.cost(doc,row,times), 3*(8+wait))
+                self.assertEqual(week.cost(doc,row,{key:[8],gap:[(1,3)]}), 3*(8+7))  # never less than the rest
+                # One odd run counts for the next five, in whatever order the folders are read.
+                runs = [(n,11) for n in range(7,1,-1)]+[(2.5,900)]
+                self.assertEqual(week.cost(doc,row,{key:[8],gap:runs[1:]}), 3*(8+(900 if phone else 7)))
+                self.assertEqual(week.cost(doc,row,{key:[8],gap:runs}), 3*(8+(11 if phone else 7)))
+
     def test_use_history_without_adding_the_wait_again(self):
         doc, row = self.order()
         doc["reply_wait"] = .2
