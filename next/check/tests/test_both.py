@@ -31,18 +31,63 @@ class BothPrograms(unittest.TestCase):
     def two_programs(self):
         self.lists["runtimes"]["reed"]["counted_apart"] = ["read", "other"]
 
-    def shown(self, xs, view="fastest"):
+    def shown(self, xs, view="fastest", wrong=None):
         """The set that each measure shows, once the check has found nothing."""
-        xs = [dict(x, set=x["id"], session=x["id"]) for x in xs]
+        xs = [dict(x, set=x.get("session", x["id"])) for x in xs]
         self.lists["sets"] = {x["set"]: dict(id=x["set"]) for x in sorted(xs, key=lambda x: x["start"], reverse=True)}
-        made, *rest = choose(deepcopy(xs), self.lists, OPTIONS, dict(at="2026-03-01", source="records"))
+        made, pairs, where = choose(deepcopy(xs), self.lists, OPTIONS, dict(at="2026-03-01", source="records"))
         inputs = stand_in.produce(deepcopy(xs), self.lists, OPTIONS)[2]
-        found = [f["text"] for f in table.faults(xs, self.lists, made, rest[0], inputs, OPTIONS, today=False)]
-        self.assertEqual(found, [])
+        def problems(sheet):
+            return [f["text"] for f in table.faults(xs, self.lists, sheet, pairs, inputs, OPTIONS, today=False)]
+        self.assertEqual(problems(made), [])
+        if wrong:
+            changed = deepcopy(made)
+            changed["rows"][0]["cells"]["reed"]["show"][view]["decode_tps"] = where[wrong][0]
+            self.assertIn("shows selection", str(problems(changed)))
         self.made = made
         cells = made["rows"][0]["cells"]
         sets = {i: n["session"] for i, n in made["numbers"].items()}
         return {m: sets[str(i)] for m, i in cells["reed"]["show"].get(view, {}).items()} if "reed" in cells else {}
+
+    def test_another_program_measured_the_same_file_again(self):
+        a = run("a", program="read", passes=[sample(80, 1600, 128)] * 2)
+        b = run("b", program="other", day="2026-02-02", passes=[sample(40, 3200, 128)] * 2)
+        self.assertEqual(set(self.shown([a, b], "newest", wrong="a").values()), {"b"})
+        self.assertEqual(set(self.shown([a, b]).values()), {"a"})
+        busy = "other programs ran beside it"
+        self.lists["asides"][busy] = dict(id=busy, label=busy, views=[])
+        self.assertEqual(set(self.shown([a, dict(b, asides=[busy])], "newest").values()), {"b"})
+        self.assertIn(busy, self.made["rows"][0]["cells"]["reed"]["beside"]["newest"])
+        self.two_programs()
+        self.assertEqual(set(self.shown([a, b], "newest", wrong="b").values()), {"a"})
+
+    def test_a_later_number_that_does_not_replace_the_earlier_one(self):
+        a = run("a", settings=dict(threads=2), passes=[sample(80, 1600, 128)] * 2)
+        b = run("b", program="other", day="2026-02-02", passes=[sample(40, 3200, 128)] * 2)
+        extra = dict(a, id="extra", source=["extra.json"], session="a", start="2026-02-01T02:00:00Z")
+        half = dict(b, made_again="first", passes=b["passes"][:1])
+        again = dict(half, id="again", source=["again.json"], session="b", made_again="again", start="2026-02-02T02:00:00Z")
+        for case, xs in (("fewer runs", [a, extra, b]),
+                         ("two short halves", [a, half, again]),
+                         ("warning", [a, dict(b, asides=["heat"])]),
+                         ("unnumbered releases", [dict(x, order=None, release=x["id"], release_day=a["day"]) for x in (a, b)]),
+                         ("setting", [a, dict(b, settings=dict(threads=4))]),
+                         ("file", [a, dict(b, file=dict(b["file"], mark="stem"))]),
+                         ("draft", [a, dict(b, draft=dict(mark="twig", mode="on"))]),
+                         ("same day", [a, dict(b, day=a["day"], start="2026-02-01T02:00:00Z")])):
+            with self.subTest(case=case):
+                self.assertEqual(set(self.shown(xs, "newest", wrong="b").values()), {"a"})
+
+    def test_release_and_sampler_names_in_one_program_of_two(self):
+        self.two_programs()
+        a = run("a", release="0.21.0", order=[0, 21, 0], settings=dict(sampler="engine-default"),
+                passes=[sample(80, 1600, 128, prefill_tps=700)] * 2)
+        b = run("b", release="v0.21.0", order=a["order"], day="2026-02-02", passes=[sample(40, 3200, 128)] * 2)
+        c = run("c", program="other", passes=[sample(30, 4300, 128, prefill_tps=500)] * 2)
+        for sampler, winner in (("as the file or the engine sets it", "b"), ("model file: top-k 20", "b"), ("greedy", "a")):
+            with self.subTest(sampler=sampler):
+                shown = self.shown([a, dict(b, settings=dict(sampler=sampler)), c], "newest")
+                self.assertEqual(shown, dict(decode_tps=winner, total_ms=winner, prefill_tps="a"))
 
     def test_prompt_clocks_come_from_the_passes_and_picks(self):
         self.lists["machines"]["tulip"]["complete"]["*"]["passes"] = 3

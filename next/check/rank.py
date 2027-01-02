@@ -59,6 +59,25 @@ def shorter(a, b):
     return (not a.runs.complete, bool(a.short)) > (not b.runs.complete, bool(b.short))
 
 
+def default_sampler(n):
+    value = n.x["settings"]["sampler"]
+    return isinstance(value, str) and (value in ("engine-default", "as the file or the engine sets it")
+                                       or value.startswith("model file: "))
+
+
+def measured_again(n, other):
+    """A later day can replace a faster reply even across programs that count releases together."""
+    if other.day <= n.day or other.series != n.series or other.variant[2:] != n.variant[2:]:
+        return False
+    if other.variant[0] != n.variant[0] and not (n.release[0] and other.release == n.release):
+        return False
+    if shorter(other, n) or len(other.ids) < len(n.ids):
+        return False
+    return all(n.settings[k] == other.settings[k] or
+               (k == "sampler" and default_sampler(n) and default_sampler(other))
+               for k in n.settings.keys() & other.settings.keys())
+
+
 def holding(b, n, mode, scoped=False):
     """The warnings of a number that this view minds."""
     found = set()
@@ -192,14 +211,15 @@ class Pool:
         return [self.writer(group) or min(group, key=self.fastest_key) for group in self.by_program(pool)]
 
     def newest_ones(self, m=None):
-        """Of the last release of every program those with checked answers, if it has any, that give the measure. Then none that a warning more puts behind another, of whatever program."""
+        """Pick the last release and best answers per program. Set aside extra warnings before checking for later measurements."""
         last = defaultdict(list)
         for group in self.by_program(self.tier):
             latest = max(n.release for n in group)
             group = [n for n in group if n.release == latest]
             best = min(self.priority(n)[0] for n in group)
             last[best] += [n for n in group if self.priority(n)[0] == best and (m is None or m in n.values)]
-        return [n for answers in sorted(last) for n in not_outdone(self.book, last[answers], self.mode)]
+        front = [n for answers in sorted(last) for n in not_outdone(self.book, last[answers], self.mode)]
+        return [n for n in front if not any(measured_again(n, other) for other in front)]
 
     @cached_property
     def latest(self):
