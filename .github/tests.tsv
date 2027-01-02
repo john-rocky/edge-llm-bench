@@ -369,6 +369,7 @@ new-table-selftest-1	1	python next/tests/test_effects.py	Changing day selection 
 new-table-selftest-1	5	python next/tests/test_end_log.py	The time of a whole reply comes from the engine's own log when the record has no clock for it.
 new-table-selftest-1	1	python next/tests/test_fastest.py	The chooser and independent checker agree on which result is fastest.
 new-table-selftest-1	2	python next/tests/test_join.py	The reader joins shared rows and long answers to the right source records.
+new-table-selftest-1	1	python next/tests/test_kept_answers.py	What a read keeps is gone after it, and its quick looks give the answer of the full ones.
 new-table-selftest-1	70	python next/tests/test_left_out.py	Only the checked rows are published and the private report accounts for each omission.
 new-table-selftest-1	1	python next/tests/test_new.py	The reader accepts new records and reports malformed entries without losing valid ones.
 new-table-selftest-1	20	python next/tests/test_plain.py	The table shows each number with its own conditions and compares no two of them.

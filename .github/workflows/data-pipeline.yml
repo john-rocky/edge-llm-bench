@@ -1497,6 +1497,9 @@ jobs:
       - name: The reader joins shared rows and long answers to the right source records.
         if: ${{ !cancelled() }}
         run: python next/tests/test_join.py
+      - name: What a read keeps is gone after it, and its quick looks give the answer of the full ones.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_kept_answers.py
       - name: Only the checked rows are published and the private report accounts for each omission.
         if: ${{ !cancelled() }}
         run: python next/tests/test_left_out.py
