@@ -342,6 +342,12 @@ On a Windows CPU, the log must also say that the program loaded the same weight 
 When a task has no measured times, the night planner includes the waits the program can actually make between replies.
 It allows one extra start to fill each LiteRT-LM folder and a rest before the first measurement. With a recorded time for the task, it uses the median without adding the reply waits again.
 
+`{"machine":"kind:Mac","setting":"start_before","value":"same"}`
+
+On computers, start the same program with the same file, settings and question for one token before each launch. Rest at most 5 seconds before that start and as usual after it.
+llama-bench reads the prompt once instead. A short start that gives no token, or as many as the launch itself, does not count as one.
+On a Mac the first reply gives prompt speed, time to first text and total time only if that start succeeded and the launch came next within 120 seconds.
+
 ## Withholding measurements
 
 Each line in `withheld.jsonl` removes the listed `measures` from new records for a `machine` or kind and matching `tasks` (names or shell patterns), unless the record has the field and value in `unless` (or one of a list of values).

@@ -4,10 +4,14 @@ import math
 import re
 
 
+def prefill(base, prompt, repetitions):
+    return base + ["-p", str(prompt), "-n", "0", "-r", str(repetitions)]
+
+
 def commands(base, prompt, tokens, replies, phone):
     # Warm-up reads a whole prompt but writes only one token.
     n = max(2, replies)
-    return (base + ["-p", str(prompt), "-n", "0", "-r", str(n - 1 if phone else n)],
+    return (prefill(base, prompt, n - 1 if phone else n),
             base + ["-p", "0", "-n", str(tokens), "-d", str(prompt), "-r", str(n)])
 
 

@@ -293,7 +293,7 @@ class LiteRT(unittest.TestCase):
             self.book["files"][key] = dict(id=key,kind="litertlm",model="qwen3-0.6b",facts=dict(bits="4"),**{"from":str(path)})
             self.book._locations["files",key] = "files.jsonl:1"
 
-    def run_litert(self, start, *args, android=False, code=0, platform="windows-x64",
+    def run_litert(self, start, *args, android=False, code=0, platform="windows-x64", runtime="litert-lm",
                    task="native-benchmark-1024x256", tag="0.21.0", processor="cpu"):
         host = Mock(platform="android-arm64" if android else platform)
         system = {"mac-arm64":"macOS 27", "linux-x64":"Linux"}.get(platform, "Windows 11")
@@ -310,7 +310,7 @@ class LiteRT(unittest.TestCase):
                 patch.multiple(run.releases,needed=lambda *a:{},fetch=lambda *a:self.home,mark=lambda *a:"sha256:"+"b"*64,
                                program_of=lambda *a:self.home/("litert_lm_advanced_main" if android else "python")), \
                 contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
-            status = run.main(["--into",str(root),"--runtime","litert-lm","--task",task,
+            status = run.main(["--into",str(root),"--runtime",runtime,"--task",task,
                                "--processor",processor,"--launches","1","--replies","2","--rest","0","--wait","0",
                                *(["--on","fake"] if android else []),*args])
         self.assertEqual(code,status,err.getvalue())
@@ -361,9 +361,9 @@ class LiteRT(unittest.TestCase):
                 if self.fault == "missing":
                     self.assertEqual(start.call_count, 2)  # Deleting the weights did not build them.
 
-    def question(self, log, quote=""):
+    def question(self, log, quote="", replies=2):
         row = dict(prompt_tokens=20, reply_tokens=20, prefill_tps=1000, decode_tps=25, first_s=.04, ended_s=.8)
-        out = "".join(f"<<< reply {i} >>>\nA phone can answer offline because the model runs on its own chip.{quote}\n{json.dumps(row)}\n" for i in (1,2)).encode()
+        out = "".join(f"<<< reply {i} >>>\nA phone can answer offline because the model runs on its own chip.{quote}\n{json.dumps(row)}\n" for i in range(1,replies+1)).encode()
         return done(out,log)._replace(pieces=[(len(out),1)])
 
     def test_bad_start_that_writes_files(self):
@@ -529,6 +529,82 @@ class LiteRT(unittest.TestCase):
                 self.assertEqual(record["kept_files"], "unknown")
                 self.assertIn("CPU weight cache", record["broken"])
                 self.assertFalse(any(p["counts"] for p in record["passes"]))
+
+    def short_starts(self):
+        self.book["platforms"] = [*self.book["platforms"].values(), dict(machine="test", setting="start_before", value="same")]
+
+    def test_folder_then_short_start_for_each_attempt(self):
+        self.short_starts()
+        order, calls = [], []
+        def start(argv):
+            tokens = int(argv[argv.index("--tokens")+1])
+            order.append(tokens)
+            calls.append(argv)
+            if tokens > 1 and order.count(tokens) == 1:
+                (Path(argv[argv.index("--cache-dir")+1])/"new").write_bytes(b"new")
+            return self.question(CPU, replies=min(tokens,2))._replace(started=310*len(calls), ended=310*len(calls)+300)
+        with patch.object(run.time, "sleep", side_effect=lambda n: order.append(("rest", n))), \
+                patch.object(run, "wait_for", wraps=run.wait_for) as waits:
+            records = self.run_litert(start, "--file", "one", "--launches", "2", "--rest", "6",
+                                      platform="mac-arm64", task="short-chat")
+        tokens = self.book["tasks"]["short-chat"]["tokens"]
+        self.assertEqual(order, [1, ("rest", 5), 1, ("rest", 6), tokens, ("rest", 5),
+                                 1, ("rest", 6), tokens, ("rest", 5), 1, ("rest", 6), tokens])
+        self.assertEqual(waits.call_count, len(calls))
+        self.assertEqual(calls[0], calls[1])
+        for argv in calls:
+            for option in ("--cache-dir", "--prompt-file"):
+                self.assertEqual(argv[argv.index(option)+1], calls[0][calls[0].index(option)+1])
+        self.assertEqual(len(records), 2)
+        for record in records:
+            self.assertEqual(record["start_before"], "same")
+            self.assertEqual(record["started_before"], dict(runtime="litert-lm", release="0.21.0",
+                                                           file="one", counted=False, seconds=10.0))
+        self.assertEqual(sum("It is left out" in str(r["notes"]) for r in records), 1)
+
+    def test_interrupted_retry_stays_owed(self):
+        self.short_starts()
+        starts = []
+        def start(argv):
+            starts.append(argv[argv.index("--tokens")+1])
+            if starts[-1] != "1":
+                (Path(argv[argv.index("--cache-dir")+1])/"new").write_bytes(b"new")
+            if len(starts) == 4: raise KeyboardInterrupt
+            return self.question(CPU)
+        records = self.run_litert(start, "--file", "one", platform="mac-arm64", task="short-chat", code=130)
+        self.assertFalse(records)
+        folder = self.home/"results"/self.plan["sitting"]
+        debt = run.plan.owed(self.plan, [folder])["g1"]
+        self.assertEqual((debt["state"], debt["tries"]), ("owed", 0))
+
+    def test_only_prefill_before_a_pair(self):
+        self.book["files"]["one"]["kind"] = "gguf"
+        self.book["platforms"] = [dict(machine="test", setting="start_before", value="same")]
+        for device in ("auto", "CUDA0"):
+            calls = []
+            def start(argv):
+                p, n, r = (int(argv[argv.index(option)+1]) for option in ("-p","-n","-r"))
+                calls.append((p,n,r))
+                obj = dict(n_prompt=p, n_gen=n, n_depth=1024 if n else 0, n_threads=4,
+                           samples_ts=[20]*r, backends="CPU", n_gpu_layers=-1, devices=device if r==1 else "auto")
+                return done(json.dumps([obj]).encode())._replace(started=5*len(calls), ended=5*len(calls)+1)
+            record, = self.run_litert(start, "--file", "one", runtime="llama.cpp", tag="b13368")
+            self.assertEqual(calls, [(1024,0,1), (1024,0,2), (0,256,2)])
+            self.assertEqual(record["started_before"]["seconds"], 4)
+            self.assertEqual(record.get("start_before"), "same" if device=="auto" else None)
+
+    def test_phone_id_does_not_apply_start_before(self):
+        self.book["platforms"] = [dict(machine="test", setting="start_before", value="same")]
+        calls = []
+        def start(argv):
+            calls.append(argv)
+            return done(ANDROID, CPU)
+        record, = self.run_litert(start, "--file", "one", android=True)
+        self.assertNotIn("start_before", self.plan)
+        self.assertNotIn("start_before", record)
+        self.assertEqual(len(calls), 2)  # Android's own preparation
+        self.assertFalse(record["started_before"]["counted"])
+        self.assertEqual(record["started_before"]["file"], "one")
 
     def test_kept_files(self):
         starts = []

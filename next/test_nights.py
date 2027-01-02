@@ -3001,6 +3001,19 @@ class Night(unittest.TestCase):
                 self.night(2,"--until","13:06","--dry-run")
                 self.assertIn("First: "+MODEL,self.said)
 
+    def test_window_needs_both_rests(self):
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        before = dict(machine="kind:Mac",setting="start_before",value="same")
+        self.book["machines"]["Mac16,9"]["rest"] = 38           # three of them alone fit in two minutes, with the brief ones they do not
+        with patch.dict(self.book["platforms"], {read_lists.key_of("platforms",before):before}):
+            self.assertFalse(self.night(1, "--until", "12:02", error=True))
+            self.assertIn("fits no night", self.said)
+            self.assertFalse(self.lab.commands)
+            doc, = self.night(2, "--until", "12:07")
+            self.assertEqual(doc["start_before"], "same")
+            self.assertEqual(len(self.lab.commands), 6)
+            self.assertLessEqual(sum(week.cost(doc, r, {}) for r in doc["rows"]), 420)
+
     def test_exactly_one_window(self):
         self.book["nights"]["test"] = rule(runtime="mlx")
         with patch.object(week,"seconds",return_value=1320):

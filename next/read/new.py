@@ -10,7 +10,7 @@ from .tables import say_made_for, read_lists
 
 FIELDS = """id source day details set start machine unit system kind processor model task runtime
 program packages commits MACOSX_DEPLOYMENT_TARGET release order release_day file draft conditions context settings passes asides broken
-way builds out guest refused lab known purpose prompt notes command asked_context""".split()
+way builds out guest refused lab known purpose prompt notes command asked_context start_before started_before""".split()
 REQUIRED = dict(machine=str, processor=str, model=str, task=str, runtime=str, file=dict, day=str, passes=list)
 FILE = "name mark repository revision path bytes public bits".split()
 JUDGED = "decode_tps", "prefill_tps", "ttft_ms"      # what an order is stated of

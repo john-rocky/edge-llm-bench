@@ -18,6 +18,7 @@ WAIT, DOWNLOAD = 5, 100         # minutes and GB, where the command says nothing
 CHANGED = "The file changed while it was measured."
 MINUTE = 60
 CROWDED = 2       # launches left out beside other work before one stays and does not count
+BRIEF = 5         # seconds, the most that a start which does not count rests before it
 
 def say(message):
     print(message, file=sys.stderr, flush=True)
@@ -598,6 +599,11 @@ def ready_plan(a, facts, platform, book):
     doc = json.loads(path.read_bytes())
     if not is_rest(doc.get("reply_wait", 0)) or type(doc.get("keep_litert", False)) is not bool:
         raise SelectionError(f"{path}:1: give reply_wait in seconds and keep_litert true or false")
+    if "start_before" in doc:
+        try:
+            read_lists.check_start_before(doc["start_before"], KINDS.get(platform.split("-")[0]))
+        except ValueError as error:
+            raise SelectionError(f"{path}:1: {error}") from None
     words = ahead_of(doc)
     lost = find_again(doc, book)
     # --dry-run starts nothing on a phone, not even adb, so nobody can say which phone it is.
@@ -1092,6 +1098,8 @@ def make_plan(a, facts, platform, book, releases_here=None, machine=None, catalo
     launch = {k: options[k] for k in ("reply_wait", "keep_litert") if options.get(k)}
     if releases_here is None and not local and (a.runtime or a.trial) and any(x.get("optional") for x in entries):
         launch["named"] = [a.trial] if a.trial else a.runtime
+    if not phone and not a.trial and "start_before" in options:
+        launch["start_before"] = options["start_before"]
     doc = dict(form=2, sitting=folder.name, made=stamp, why="compare", machine=name, rows=rows, base=[],
                lines=lines, platform=platform, unit=facts.get("unit"), wait=a.wait, limit=a.limit, rest=rest(platform, a.rest, machine), days=days, **launch)
     return folder, plan.for_machine(doc)
@@ -1205,6 +1213,38 @@ def complete(record, task):
     return not record["broken"] and all(
         p["counts"] is True and all(plan.valid_number(p, name) for name in needed)
         for p in record["passes"] if p.get("wanted", True))
+
+
+def preparation(q, entry, start, event, check=None):
+    """Report a short start separately from the launch whose numbers count, and return what is wrong with it and its messages. check says what is wrong with one that has to come before every launch."""
+    began = now()
+    try:
+        with sign_of_life():
+            done = start()
+    except (OSError, ValueError) as error:
+        if not check: raise
+        code, problem, err = -1, f"could not run ({error})", b""
+    else:
+        code, err = done.exit, done.err
+        problem = (f"was stopped after {done.ended - done.started:.3g} seconds, its time limit" if done.killed
+                   else f"ended with code {code}" if code
+                   else check(done) if check
+                   else f"did not say that it ran on {q['processor']}"
+                   if engines.ran_on(entry, q["processor"], done.out, done.err) is False else None)
+    event("prepared", began=began, exit=code, how="broken" if problem else "ok",
+          **(dict(purpose="start_before") if check else {}))
+    return problem, err
+
+
+def previous_start(last, started, expected, mode):
+    """All three places return start and end times from time.monotonic()."""
+    if last is None: return {}
+    ended, fields = last
+    seconds = started - ended
+    result = dict(started_before=dict(fields, seconds=round(seconds, 1)))
+    if last is expected and 0 <= seconds <= 120:
+        result["start_before"] = mode
+    return result
 
 
 def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready, left_out=None):
@@ -1322,15 +1362,52 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready, left_out=Non
         return
     pauses = timing.pauses
     limit = (doc["limit"] or 60 + info["bytes"] / 5e7 + replies * (2 * tokens + len(task["text"]) / 20)) + pauses
-    before, waits = wait_for(place, a)
+    def start_program(argv, environment, seconds, counted=False):
+        done = place.start(argv, environment, str(folder), seconds)
+        a.last_start = done.ended, dict(runtime=rid, release=tag, file=q["file"], counted=counted)
+        return done
+
+    def short():
+        once, around = engines.command(entry, folder, engines.one_token(values), settings, cpu)
+        if bench:
+            once = llama_bench.prefill(once, task["prompt_tokens"], 1)
+        return start_program(first + once, around, limit - pauses)
+
+    def too_little(done):
+        """What keeps this start from standing for one of the same program with a single token."""
+        if bench:
+            try:
+                llama_bench.samples(done, (task["prompt_tokens"], 0, 0), 1, entry["processors"][cpu]["device"])
+            except ValueError as error:
+                return str(error)
+            return
+        record = measure(entry, cpu, done, 1, [], False, question=task["text"], chat=chat, answer=False)
+        reply = record["passes"][0]
+        count = reply.get("reply_tokens") or 0
+        if record["processor"] is None:
+            return f"did not say that it ran on {cpu}"
+        if not reply["counts"]:
+            return f"does not count: {reply['why'].rstrip('.')}"
+        if count < 1:
+            return "did not say that it wrote a token"
+        if count >= tokens:
+            return f"wrote {count} tokens instead of one"
+
+    mode = doc.get("start_before") if not a.trial else None
+    def settle():
+        """Wait for the next start. One that is not counted needs little rest: the full one stands between it and the launch."""
+        if mode: a.pause = min(getattr(a, "pause", 0), BRIEF)
+        return wait_for(place, a)
+
+    before, waits = settle()
     notes = []
-    def pair():
-        runs = [place.start(command, env, str(folder), limit)]
+    def pair(counted=False):
+        runs = [start_program(command, env, limit, counted)]
         if not runs[0].exit and not runs[0].killed:
             a.pause = doc["rest"]
             _, extra = wait_for(place, a)
             waits.extend(extra)
-            runs.append(place.start(decode, env, str(folder), limit))
+            runs.append(start_program(decode, env, limit, counted))
         return runs
 
     if bench and cpu == "gpu" and platform.startswith("windows-") and not a.trial:
@@ -1340,14 +1417,13 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready, left_out=Non
                 llama_bench.passes(entry, cpu, runs, task["prompt_tokens"], tokens, replies, settings.get("threads"))
             return runs[-1]
         if get_ready(limit * 2, entry, prepare_driver):
-            before, waits = wait_for(place, a)
+            before, waits = settle()
         notes.append("The first pair of tests builds the driver cache and does not count.")
     elif prepares and not a.trial:
-        once, around = engines.command(entry, folder, engines.one_token(values), settings, cpu)
         files = tuple(place.copy_of(paths[k]) for k in local) if platform == "android-arm64" else (cuts,) if keep else ()
-        if get_ready(limit - pauses, entry, lambda: place.start(first + once, around, str(folder), limit - pauses), files):
+        if get_ready(limit - pauses, entry, short, files):
             if keep: fetch._room(cache, 0)
-            before, waits = wait_for(place, a)
+            before, waits = settle()
         notes.append("Before the first of these launches the program was started once with this file, for one token and without a clock.")
     if delay and not extra:
         notes.append(f"This program cannot wait {delay:g} seconds between replies. It ran without the requested wait.")
@@ -1357,6 +1433,12 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready, left_out=Non
         notes.append(f"The release {tag} was given by hand. The entry of {rid} has no version to ask the program for.")
     crowded = 0
     while True:
+        expected, problem = None, None
+        if mode:
+            problem = get_ready(limit - pauses, entry, short, check=too_little)
+            if problem: problem = f"The start before this launch {problem}."
+            else: expected = a.last_start
+            before, waits = wait_for(place, a)
         kept = inside(cache) if keep else None
         weights = None
         if not a.trial and rid == "litert-lm" and "cache" in values and cpu == "cpu" and platform.startswith("windows-"):
@@ -1364,16 +1446,16 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready, left_out=Non
             weights = cpu_weights.Launch(values["cache"])
         start = now()
         begin(limit, pauses)
-        tests = None
+        previous, tests = getattr(a, "last_start", None), None
         with sign_of_life():
             if bench:
-                tests = pair()
+                tests = pair(counted=True)
                 done = tests[0]
                 if len(tests) == 2:
                     done = llama_bench.together(*tests)
                     command = [*command, "&&", *decode]
             else:
-                done = place.start(command, env, str(folder), limit)
+                done = start_program(command, env, limit, counted=True)
         if keep and (done.exit or done.killed): Path(f"{beside}.cut{cuts}").touch()
         a.ended, a.reading, a.stopped = None, None, None
         ended = now()
@@ -1396,10 +1478,11 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready, left_out=Non
                 raise
             phone.notice(f"Could not read the phone after the launch. {error}", stdout=False)
             after = {}
-        record = measure(entry, cpu, done, tokens, waits + notes, a.trial, changed=not fetch.same(stamps),
+        record = measure(entry, cpu, done, tokens, waits + notes + [problem] * bool(problem), a.trial, changed=not fetch.same(stamps),
                          question=task["text"], chat=chat, answer=task.get("answer", True), replies=replies, rests=pauses,
                          prompt_tokens=task["prompt_tokens"] if native else None, tests=tests, threads=settings.get("threads"),
                          saved=(kept, inside(cache)) if keep else None, weights=weights)
+        record.update(previous_start(previous, done.started, expected, mode))
         weight_state = record.pop("weight_state", None)
         # Only a successful start that built files can take the place of preparation, once per folder.
         note = None
@@ -1422,8 +1505,9 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready, left_out=Non
             break
         if left_out: left_out(start, note)
         notes.append(note)
+        a.last_start = a.last_start[0], dict(a.last_start[1], counted=False)
         a.pause = doc["rest"]
-        before, waits = wait_for(place, a)
+        before, waits = settle()
     if doc.get("reply_wait"):
         record["reply_wait"] = extra
     elif platform == "ios-arm64":
@@ -1728,7 +1812,7 @@ def execute(a, place, installed=None):
             if not (a.dry_run or a.trial):
                 told(plan.make(folder, for_others(doc)))
                 persistent = True
-        ready = {}
+        ready, a.last_start = {}, None
         with TemporaryDirectory() as tmp:
             fetch.sitting.set(Path(tmp))
             # Downloads are finished. Check all folders together before even the first program starts.
@@ -1751,24 +1835,23 @@ def execute(a, place, installed=None):
                     event("prepared", launch=key, began=start, exit=0, how="ok", why=why)
                     say(prefix + why)
                 detail = ""
-                def get_ready(limit, entry, start, files=()):
-                    """Once in a set for each file, program and way to run it. It is no launch: nothing of it is a number."""
+                def get_ready(limit, entry, start, files=(), check=None):
+                    """Once in a set for each file, program and way to run it, or with check before every launch. It is no launch: nothing of it is a number."""
                     nonlocal detail
+                    report = functools.partial(event, launch=key)
+                    if check:
+                        say(prefix + "one short start before measurement, at most " + until(limit))
+                        issue, _ = preparation(q, entry, start, report, check)
+                        a.pause = pause
+                        return issue
                     what = (q["file"], q["runtime"], q["release"], q["processor"], tuple(entry["run"]), json.dumps(q["settings"], sort_keys=True),
                             q["task"] if doc.get("keep_litert") and "--cache-dir" in entry["run"] else None)
                     previous, problem, detail = ready.get(what, (None, None, ""))
                     if new := files != previous:
                         say(prefix + "gets ready once, at most " + until(limit))
-                        began = now()
-                        with sign_of_life():
-                            done = start()
+                        problem, err = preparation(q, entry, start, report)
                         a.pause = pause
-                        elsewhere = engines.ran_on(entry, q["processor"], done.out, done.err) is False
-                        event("prepared", launch=key, began=began, exit=done.exit, how="broken" if done.exit or done.killed or elsewhere else "ok")
-                        problem = (f"was stopped after {done.ended - done.started:.3g} seconds, its time limit" if done.killed
-                                   else f"ended with code {done.exit}" if done.exit
-                                   else f"did not say that it ran on {q['processor']}" if elsewhere else None)
-                        detail = preparation_error(done.err, paths, a.on, place.platform) if problem else ""
+                        detail = preparation_error(err, paths, a.on, place.platform) if problem else ""
                         ready[what] = files, problem, detail
                     if problem:
                         raise ValueError(f"The start that gets this program ready {problem}")

@@ -42,7 +42,7 @@ class Withheld(unittest.TestCase):
         cls.book = read_lists.read(support.LISTS)
 
     def test_wait_files_and_order_are_independent(self):
-        for wait, files, order in itertools.product((None, 0, .1, '0.2', .2), (None, 'made', 'none', 'read'), (None, 'same')):
+        for wait, files, order in itertools.product((None, 0, .1, '0.2', .2), (None, 'made', 'none', 'read'), (None, 'other', 'same')):
             d = question(runtime='litert-lm', asked_replies=2)
             for name, value in dict(reply_wait=wait, kept_files=files, start_before=order).items():
                 if value is not None: d[name] = value
@@ -52,10 +52,10 @@ class Withheld(unittest.TestCase):
             for x in (first, later):
                 self.assertIsNone(x['broken'])
                 expected = REST.copy() if saved else {'decode_tps'}
-                if x is later or order and saved:
+                if x is later or order == 'same' and saved:
                     expected.update(PROMPT | {'total_ms'})
                 self.assertEqual(set(counted(x)['values']), expected)
-                self.assertEqual(len(x['notes']), (x is first and not order) + (x is first and not saved) + (not saved))
+                self.assertEqual(len(x['notes']), (x is first and order != 'same') + (x is first and not saved) + (not saved))
             self.assertEqual(d, before)
 
     def test_first_reply_on_a_mac_keeps_only_decode_for_every_runtime(self):
@@ -96,6 +96,22 @@ class Withheld(unittest.TestCase):
         lite = one(dict(first, runtime='litert-lm', kept_files='made'), self.book)
         self.assertEqual(set(counted(lite)['values']), {'decode_tps'})
         self.assertEqual(len(lite['notes']), 2)
+
+    def test_start_fields_stay_with_the_launch(self):
+        book = read_lists.read(LISTS)
+        previous = dict(runtime="reed", release="r1", file="leaf", counted=False, seconds=12.3)
+        a = run("a", form=1)
+        b = dict(a, id="b", start_before="same", started_before=previous)
+        launches = new.launches([("a","a.json",a), ("b","b.json",b)], book)
+        first, second = launches
+        self.assertEqual(second["start_before"], "same")
+        self.assertEqual(second["started_before"], previous)
+        self.assertEqual(first["conditions"], second["conditions"])
+        self.assertFalse(second["broken"])
+        page, _, where = choose(launches, book)
+        self.assertEqual(len(page["rows"]), 1)
+        self.assertEqual(len(page["numbers"]), 1)
+        self.assertEqual(where["a"], where["b"])
 
     def test_desktop_files(self):
         for kind in ('Linux', 'Windows'):

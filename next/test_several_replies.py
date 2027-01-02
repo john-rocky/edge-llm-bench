@@ -88,6 +88,152 @@ class Several(unittest.TestCase):
             path.write_text(line("kind:Mac",key,bad))
             self.assertTrue(self.read_folder(self.root).faults)
 
+    def test_start_before_plans(self):
+        path = self.root / "platforms.jsonl"
+        def read(machine, value):
+            path.write_text(json.dumps(dict(machine=machine, setting="start_before", value=value)))
+            return self.read_folder(self.root, broken="keep")
+        for who in ("kind:iPhone", "kind:Android"):
+            self.assertIn("computer", " ".join(read(who, "same").faults))
+        for value in (False, 1, "once", {"same": 2}):
+            self.assertTrue(read("desk", value).faults)
+        with patch.object(run, "now", return_value=test_run.STAMP):
+            off = self.plan_only()
+            self.book["platforms"] = read("desk", "same")["platforms"]
+            on = self.plan_only()
+            self.assertEqual(json.loads(on), dict(json.loads(off), start_before="same"))
+            self.book["platforms"] = []
+            self.assertEqual(self.plan_only(), off)
+        path = self.root / "plan.json"
+        path.write_text(on)
+        self.call("--plan", str(path), "--plan-only")
+        self.assertEqual(json.loads(self.out)["start_before"], "same")
+        path.write_text(json.dumps(dict(json.loads(on), start_before=True)))
+        self.assertIn("start_before", self.call("--plan", str(path), "--plan-only", code=2))
+
+    def before_each(self):
+        self.book["platforms"] = [dict(machine="desk", setting="start_before", value="same")]
+        self.engine["reads"] = test_run.READS
+
+    def short(self, count=1, **given):
+        done = test_run.output()
+        return done._replace(err=done.err.replace(b"/ 128 tokens", b"/ %d tokens" % count), **given)
+
+    def test_a_short_start_writes_a_token_and_no_full_reply(self):
+        self.before_each()
+        for count, says in ((1, None), (2, None), (0, "did not say that it wrote a token"), (32, "32 tokens"), (128, "128 tokens")):
+            with self.subTest(count=count), patch.object(places.Here, "start", side_effect=[self.short(count, started=-2, ended=-1), test_run.output()]):
+                record, passes = self.one("--replies", "1")
+                self.assertEqual(record.get("start_before"), None if says else "same")
+                self.assertIn(says or "", " ".join(record["notes"]))
+                self.assertTrue(passes[0]["counts"])
+
+    def test_a_short_start_that_fails_stands_for_nothing(self):
+        self.before_each()
+        self.engine["processors"]["cpu"] = dict(proof="on CPU")
+        whole = test_run.output(extra="on CPU")
+        short = self.short(started=-2, ended=-1)
+        for done, says in ((short._replace(err=short.err + b"on GPU"), "did not say that it ran on cpu"),
+                           (short._replace(out=b"", err=b"on CPU", pieces=[]), "did not say that it wrote a token"),
+                           (short._replace(err=short.err + b"on CPU"), None)):
+            with self.subTest(says=says), patch.object(places.Here, "start", side_effect=[done, whole]):
+                record, passes = self.one("--replies", "1")
+                self.assertEqual(record.get("start_before"), None if says else "same")
+                self.assertIn(says or "", " ".join(record["notes"]))
+                self.assertTrue(passes[0]["counts"])
+        real, bad = run.measure, [dict(passes=[dict(counts=False, why="The program printed extra reply markers.", reply_tokens=1)], processor="cpu")]
+        with patch.object(run, "measure", side_effect=lambda *args, **more: bad.pop() if bad else real(*args, **more)), \
+                patch.object(places.Here, "start", side_effect=[short, whole]):
+            record, _ = self.one("--replies", "1")
+        self.assertNotIn("start_before", record)
+        self.assertIn("The start before this launch does not count: The program printed extra reply markers.", record["notes"])
+
+    def test_the_rest_before_each_start(self):
+        """The start that does not count rests briefly. The whole rest stands between it and its launch, as without that start."""
+        for before, rest, rests in ((True, 30, [30, 5, 30, 5, 30]), (False, 30, [30, 30]), (True, 3, [3] * 5)):
+            self.book["platforms"] = [dict(machine="desk", setting="start_before", value="same")] * before
+            self.engine["reads"] = test_run.READS
+            order = []
+            def start(*args, **more):
+                order.append("start")
+                return test_run.output()
+            with self.subTest(before=before, rest=rest), patch.object(places.Here, "start", side_effect=start), \
+                    patch.object(run.time, "sleep", side_effect=order.append):
+                self.single("--replies", "1", "--launches", "3", "--rest", str(rest))
+            self.assertEqual([s for s in order if s != "start"], rests)
+            self.assertEqual(order.count("start"), 6 if before else 3)
+            self.assertEqual(order[0], "start")
+
+    def test_one_program_and_the_cutoff(self):
+        self.before_each()
+        for gap in (120, 120.01, 7.18):
+            short = self.short(started=-gap-1, ended=1-gap)
+            with patch.object(places.Here, "start", side_effect=[short, test_run.output()]) as start:
+                record, _ = self.one("--replies", "1")
+            self.assertEqual(start.call_count, 2)
+            self.assertEqual(record.get("start_before"), "same" if gap <= 120 else None)
+            self.assertEqual(record["started_before"], dict(runtime=test_run.RID, file="4",
+                             release=record["release"], seconds=round(gap, 1), counted=False))
+        with patch.object(places.Here, "start", return_value=test_run.output()) as start:
+            self.single("--dry-run")
+            start.assert_not_called()
+            self.single("--try", test_run.RID)
+            start.assert_called_once()
+
+    def test_failed_start_still_counts_replies(self):
+        self.before_each()
+        self.engine["processors"]["cpu"] = dict(proof="loaded")
+        data = Path(__file__).with_name("testdata") / "several-replies/in"
+        self.engine["reads"] = test_run.load(data/"entry.json")["reads"]
+        out = (data/"out.txt").read_bytes()
+        done = places.Done(0, out, b"loaded\n"+(data/"err.txt").read_bytes(), 5, [(len(out),6)], 15, False, None)
+        for failure in (dict(exit=2), dict(killed=True), dict(out=b"", err=b"")):
+            short = done._replace(started=0, ended=2, **failure)
+            with patch.object(places.Here, "start", side_effect=[short, done]):
+                record, passes = self.one()
+            self.assertNotIn("start_before", record)
+            self.assertIn("before", " ".join(record["notes"]))
+            self.assertFalse(record["started_before"]["counted"])
+            self.assertTrue(passes[1]["counts"])
+            event, began, end, closed = self.events()
+            self.assertEqual((event["what"], event["how"], end["how"]), ("prepared", "broken", "ok"))
+            self.assertTrue({"began", "at", "exit"} <= event.keys())
+
+    def test_in_turn_without_start_before(self):
+        self.engine["reads"] = test_run.READS
+        self.book["runtimes"]["second"] = dict(self.engine, id="second")
+        with patch.object(places.Here, "start", side_effect=[test_run.output(), test_run.output()._replace(started=5.3, ended=10)]):
+            self.single("--replies", "1")
+        first, second = self.records()
+        self.assertNotIn("started_before", first)
+        self.assertNotEqual(first["runtime"], second["runtime"])
+        self.assertNotIn("start_before", second)
+        self.assertEqual(second["started_before"], dict(runtime=first["runtime"], release=first["release"],
+                                                        file="4", counted=True, seconds=.3))
+
+    def test_again_after_interrupting_start_before(self):
+        self.before_each()
+        short = self.short(started=0, ended=.7)
+        with patch.object(places.Here, "start", side_effect=[short, test_run.output(), KeyboardInterrupt]):
+            self.single("--launches", "2", "--replies", "1", code=130)
+        folder = self.folder()
+        self.assertEqual([e["what"] for e in self.events()], ["prepared", "began", "ended", "closed"])
+        self.book["platforms"] = []
+        with patch.object(places.Here, "start", side_effect=[short, test_run.output()]*2):
+            self.call("--again", str(folder))
+        self.assertEqual([r["start_before"] for r in self.records()], ["same", "same"])
+        self.assertEqual([e["what"] for e in self.events()], ["prepared", "began", "ended"]*2+["closed"])
+
+    def test_interrupted_rest_is_still_owed(self):
+        self.before_each()
+        with patch.object(places.Here, "start", return_value=test_run.output()), \
+                patch.object(run, "wait_for", side_effect=[({}, []), KeyboardInterrupt]):
+            self.single("--replies", "1", code=130)
+        self.assertEqual([e["what"] for e in self.events()], ["prepared", "closed"])
+        doc = test_run.load(self.folder()/"plan.json")
+        debt = run.plan.owed(doc, [self.folder()])["g1"]
+        self.assertEqual((debt["state"], debt["tries"]), ("owed", 0))
+
     def test_wait_does_not_change_the_row(self):
         self.book["machines"] = dict(desk=dict(id="desk",kind="Mac"))
         self.book["facts"]["rest"] = dict(apart=False)

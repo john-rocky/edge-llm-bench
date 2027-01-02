@@ -144,6 +144,13 @@ def platform_settings(lists, machine, kind):
     return {r["setting"]: r["value"] for place in (f"kind:{kind}", machine) for r in rows if r["machine"] == place}
 
 
+def check_start_before(value, kind):
+    if kind in ("Android", "iPhone"):
+        raise ValueError("Use start_before on a computer only. It cannot be used on a phone.")
+    if value != "same":
+        raise ValueError('Give start_before the value "same".')
+
+
 def platform_kind(kind):
     return {"macOS": "Mac", "iOS": "iPhone"}.get(kind, kind)
 
@@ -397,8 +404,10 @@ def _check(name, row, needed):
             if not _names(value): raise ValueError("Give first_text a list of task names or patterns.")
         elif setting == "keep_litert":
             if type(value) is not bool: raise ValueError("Give keep_litert true or false.")
+        elif setting == "start_before":
+            check_start_before(value, row["machine"][5:] if row["machine"].startswith("kind:") else None)
         else:
-            raise ValueError("Use reply_wait, first_text or keep_litert.")
+            raise ValueError("Use reply_wait, first_text, keep_litert or start_before.")
     if name == "answers": _fields(row, {k: str for k in (fields.COUNT, fields.AGAINST) if k in row}, name)
     if name == "nights":
         if extra := row.keys() - _KNOWN[name]:

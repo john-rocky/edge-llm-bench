@@ -254,7 +254,9 @@ def _score(folder, answers=False):
             # The runner has exited, even if it could not close the sitting itself.
             closed, stop = closed or "stopped", e["why"]
         elif e["what"] == "began": began.add(e["launch"])
-        elif e["what"] != "prepared": ends.setdefault(e["launch"], e)
+        elif e["what"] == "prepared":
+            if "why" in e: began.discard(e["launch"])          # left out: the launch is still to come
+        else: ends.setdefault(e["launch"], e)
     readings = {lid: e["why"] for lid, e in ends.items() if e["what"] == "ended" and _name(e.get("why"))}
     notes.extend(readings.values())
     records, ids = _records(root, ends, doc["sitting"], notes)

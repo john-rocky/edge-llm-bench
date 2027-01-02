@@ -111,6 +111,9 @@ class Settings(unittest.TestCase):
             return found
         calls = [c.args for c in place.start.call_args_list if c.args[3] is not None]
         records = self.records()
+        if line["platform"].startswith("mac-") and any(r["setting"] == "start_before" for r in test_run.run.read_lists.read()["platforms"].values()):
+            self.assertEqual(len(calls), 2 * len(records))
+            calls = calls[1::2]
         self.assertEqual(len(calls), len(records))
         for call, record in zip(calls, records):
             if rid == "mlx":
